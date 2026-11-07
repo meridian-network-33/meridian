@@ -1,0 +1,148 @@
+# Meridian — peer-to-peer AI inference that actually runs locally
+
+A local OpenAI-compatible router that sends each request to a provider
+machine running a **real model on its own CPU** — and pays per answer
+with signed running-total vouchers. No external inference API, no
+API keys, no token, no admin, no protocol fee.
+
+This project was built as a direct answer to
+[Orrery](https://orrerynode.com) (orrerynode.com). Orrery's *design*
+— local router, payment channels, ed25519 vouchers, 0% fee — is good.
+Its *deployment* is not: its only live provider is the team's own
+seed node on Render, which is just an OpenRouter reseller. Every
+request it "serves" is forwarded to `openrouter.ai` with the dev's
+API key, at a 1.5× markup (2.7× on gpt-oss-120b). The other providers
+on its homepage are fictional rehearsal characters. Meridian fixes
+that, point by point.
+
+## How Meridian differs from Orrery
+
+| Orrery's flaw | Meridian's fix |
+|---|---|
+| Only provider resells OpenRouter (config points at `openrouter.ai/api/v1`, models are 1:1 renames, 1.5–2.7× markup) | Providers run a real GGUF on local CPU via llama.cpp. No external inference API exists anywhere in the code — `grep -ri openrouter .` returns nothing. Model files live on disk; their SHA-256 is published. |
+| No way to tell a reseller from a real provider | **Fingerprint verification.** Before routing, the router fetches the provider's manifest (weights SHA-256) and runs a live canary check: greedy-decode a fixed prompt and compare the output hash to the manifest. A reseller cannot fake this — reproducing the output requires running the weights. A provider that declares any `upstream` is rejected outright. |
+| One wallet is admin + upgrade authority + token creator + seed provider; program is upgradeable, so "admin can't add a fee" is only true for the current code | There is no admin, no upgrade authority, no on-chain program in this prototype. The router's session key is generated fresh on every start and can only sign totals for its own channels. Nothing can change the rules under you. |
+| $OREY token; buyback-and-burn roadmap with no funding source (the program earns 0%) | No token. Payments are plain micro-USD running totals recorded in a local ledger (`router/ledger.jsonl`). No buyback promises, no tokenomics. |
+| Hardware-attestation verifier for the `:private` route unfinished | Meridian doesn't claim enclave privacy it can't verify. The fingerprint check above is the trust mechanism, and it is implemented and tested — not a roadmap item. |
+| Network scale at diligence: 12 channels, $0.0167 settled, 1 provider | Three providers ship in this repo, all verifiable — two different models, plus a cheaper duplicate of one so failover is exercised live, not just in tests (kill one mid-run; the router falls through and the ledger records the surviving channel). |
+
+## What you get
+
+```
+meridian/
+├── provider/server.py     local model server (llama.cpp, OpenAI-compatible)
+│                          /v1/chat/completions, /v1/models,
+│                          /v1/manifest (weights hash + prices),
+│                          /v1/fingerprint (canary proof)
+├── router/server.py       verifies providers, routes, signs vouchers
+├── router/voucher.py      Ed25519 vouchers + usage hash chain + ledger
+├── router/providers.json  the registry: URLs + expected weights hashes
+├── tests/test_meridian.py unit tests (vouchers, verification, failover)
+├── models/                GGUF files (git-ignored, downloaded below)
+└── README.md
+```
+
+### The voucher format (original to Meridian)
+
+A voucher is a canonical UTF-8 string signed with Ed25519:
+
+```
+meridian-voucher/1
+channel=<channel id>
+total_micro_usd=<cumulative integer>
+usage=<sha256 hex of the usage chain head>
+issued=<unix seconds>
+```
+
+The usage chain binds each voucher to the work it pays for:
+`h0 = sha256("meridian-usage/1")`,
+`hn = sha256(h(n-1) || "<channel>|<model>|<in>|<out>|<cost>")`.
+This maps directly to on-chain settlement later: a program holding
+channel deposits only needs to check
+`ed25519_verify(session_key, message, signature)` — the message
+format is already chain-ready.
+
+## Run it
+
+```bash
+# 1. environment (Python 3.12)
+python3 -m venv .venv && .venv/bin/pip install llama-cpp-python cryptography
+
+# 2. models (small, CPU-friendly; ~880 MB total)
+cd models
+curl -LO https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
+curl -LO "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/main/smollm2-360m-instruct-q8_0.gguf?download=true"
+cd ..
+
+# 3. three providers (two models; SmolLM2 runs twice at different
+#    prices so :cheap routing and failover are both real)
+.venv/bin/python provider/server.py --model models/qwen2.5-0.5b-instruct-q4_k_m.gguf \
+    --model-id qwen2.5-0.5b --port 8101 --price-in 200 --price-out 500 &
+.venv/bin/python provider/server.py --model models/smollm2-360m-instruct-q8_0.gguf \
+    --model-id smollm2-360m --port 8102 --price-in 120 --price-out 300 &
+.venv/bin/python provider/server.py --model models/smollm2-360m-instruct-q8_0.gguf \
+    --model-id smollm2-360m --port 8103 --price-in 100 --price-out 250 &
+# (or just run ./start.sh — it starts all three providers + router)
+
+# 4. router (verifies both providers at startup)
+.venv/bin/python router/server.py --port 7171 --providers router/providers.json
+
+# 5. ask it something (in another terminal)
+curl -s http://127.0.0.1:7171/v1/chat/completions -H 'Content-Type: application/json' -d '{
+  "model": "qwen2.5-0.5b",
+  "messages": [{"role": "user", "content": "What is the capital of France? Answer in one word."}],
+  "max_tokens": 32, "temperature": 0
+}'
+# cheapest route: "model": "smollm2-360m:cheap" (or qwen2.5-0.5b:cheap)
+
+# 6. check verification + ledger
+curl -s http://127.0.0.1:7171/v1/manifests | python3 -m json.tool
+curl -s http://127.0.0.1:7171/v1/ledger | python3 -m json.tool
+```
+
+## Verify no OpenRouter is involved
+
+```bash
+grep -ri "openrouter\|OPENROUTER" provider/ router/ tests/
+# -> no matches (the string appears in this README only, in the
+#    comparison table explaining what Meridian does NOT do)
+
+# no API keys in the environment of any running process:
+for p in $(pgrep -f "provider/server.py|router/server.py"); do
+  echo "== $p =="; tr '\0' '\n' < /proc/$p/environ | grep -v JARVIS_TRACE_CONTEXT \
+    | grep -iE "API_KEY|OPENROUTER|OPENAI|ANTHROPIC" || echo "no keys"
+done
+
+# the weights are the files on disk — compare the manifest hash:
+sha256sum models/*.gguf
+curl -s http://127.0.0.1:8101/v1/manifest | python3 -c "import json,sys; print(json.load(sys.stdin)['weights_sha256'])"
+# the two hashes must match, and the fingerprint endpoint must agree:
+curl -s -X POST http://127.0.0.1:8101/v1/fingerprint | python3 -m json.tool
+```
+
+## Tests
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+Covers: voucher sign/verify + tamper detection, usage-chain binding,
+cost math, manifest hash rejection, fingerprint mismatch rejection,
+reseller (upstream-declaring) rejection, and router failover from a
+dead provider to a live one. No model or network needed.
+
+## Limitations (honest)
+
+- CPU inference of 0.5B models is slow-ish (~5–20 tok/s per provider
+  on this VM) and the models are small — answers are short and
+  simple. That is the price of *provably local* on a plain VM.
+- The ledger is local JSONL, not on-chain settlement. The voucher
+  format is designed so a future Solana program can accept it
+  unchanged; that program does not exist yet, and Meridian does not
+  pretend otherwise.
+- Fingerprint verification proves the provider runs the claimed
+  weights *at check time*. A provider could in principle swap
+  weights between checks; re-verification runs every 120 seconds to
+  bound that window.
+- No enclave/private route: Meridian makes no privacy claim it
+  cannot verify.
