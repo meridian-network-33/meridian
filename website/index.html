@@ -377,6 +377,95 @@
   .foot-links a{color:var(--ink-2);text-decoration:none}
   .foot-links a:hover{color:var(--bronze)}
 
+  /* Watch it work — looping 3D journey */
+  .watch-stage{
+    position:relative;border-radius:var(--radius);overflow:hidden;
+    background:var(--code-bg);border:1px solid color-mix(in srgb, var(--line) 55%, transparent);
+    box-shadow:var(--shadow);height:380px;
+  }
+  .watch-stage canvas{display:none;width:100%;height:100%}
+  .watch-stage.is-3d canvas{display:block}
+  .watch-label{
+    position:absolute;left:0;top:0;transform:translate(-50%,-135%);
+    pointer-events:none;text-align:center;white-space:nowrap;opacity:0;
+    font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.05em;
+    color:#e8dfc8;text-shadow:0 1px 6px rgba(0,0,0,.75);
+  }
+  .watch-label b{display:block;font-family:"Cinzel",serif;font-size:13px;letter-spacing:.08em;color:#e3b959}
+  .watch-label small{display:block;font-size:10.5px;color:#9db4c4;letter-spacing:.02em}
+  .watch-steps{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .watch-steps li{
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:12px 13px;font-size:14.5px;line-height:1.45;color:var(--ink-2);
+    opacity:.55;transition:opacity .35s ease,border-color .35s ease;
+  }
+  .watch-steps li b{display:block;font-family:"Cinzel",serif;font-size:14.5px;color:var(--ink);margin-bottom:2px}
+  .watch-steps li .n{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--bronze)}
+  .watch-steps li.active{opacity:1;border-color:var(--bronze-bright)}
+  .watch-steps li.done{opacity:1}
+  .watch-steps li.done .n{color:var(--ok)}
+  .watch-note{font-size:14.5px;color:var(--ink-3);font-style:italic;margin:14px 0 0}
+  /* 2D fallback diagram — visible until the 3D scene takes over */
+  .watch-fallback{display:block;width:100%;height:100%}
+  .watch-stage.is-3d .watch-fallback{display:none}
+  .watch-stage.is-3d .watch-label{display:block}
+  .watch-fallback .flow-path{fill:none;stroke:#33506c;stroke-width:2;stroke-dasharray:5 5}
+  .watch-fallback .flow-node{fill:#0d1b29;stroke:#c9a24d;stroke-width:2}
+  .watch-fallback .flow-gate{fill:#22384d;stroke:#33506c;stroke-width:1.5}
+  .watch-fallback .flow-dot{fill:#e3b959}
+  .watch-fallback .flow-txt{font-family:"JetBrains Mono",monospace;font-size:12px;fill:#e8dfc8;text-anchor:middle}
+  .watch-fallback .flow-sub{font-family:"JetBrains Mono",monospace;font-size:9.5px;fill:#9db4c4;text-anchor:middle}
+  /* Fallback motion (pure CSS, same 16s loop as the 3D scene) */
+  .watch-stage:not(.is-3d) .flow-dot{
+    animation:watchDot 16s linear infinite;
+  }
+  @keyframes watchDot{
+    0%{transform:translate(60px,190px)}
+    14%{transform:translate(230px,120px)}
+    20%{transform:translate(230px,120px)}
+    32%{transform:translate(400px,190px)}
+    48%{transform:translate(400px,190px)}
+    58%{transform:translate(570px,120px)}
+    72%{transform:translate(570px,120px)}
+    82%{transform:translate(740px,190px)}
+    90%{transform:translate(740px,190px)}
+    92.5%{transform:translate(570px,120px)}
+    95%{transform:translate(400px,190px)}
+    97.5%{transform:translate(230px,120px)}
+    100%{transform:translate(60px,190px)}
+  }
+  .watch-stage:not(.is-3d) .flow-gate{animation:watchGate 16s linear infinite}
+  @keyframes watchGate{
+    0%,31%{fill:#22384d}
+    33%,47%{fill:#8fce97}
+    49%,100%{fill:#22384d}
+  }
+  .watch-stage:not(.is-3d) .flow-gate.g2{animation-name:watchGate2}
+  @keyframes watchGate2{
+    0%,35%{fill:#22384d}
+    37%,47%{fill:#8fce97}
+    49%,100%{fill:#22384d}
+  }
+  .watch-stage:not(.is-3d) .watch-steps li:nth-child(1){animation:watchStep1 16s linear infinite}
+  .watch-stage:not(.is-3d) .watch-steps li:nth-child(2){animation:watchStep2 16s linear infinite}
+  .watch-stage:not(.is-3d) .watch-steps li:nth-child(3){animation:watchStep3 16s linear infinite}
+  .watch-stage:not(.is-3d) .watch-steps li:nth-child(4){animation:watchStep4 16s linear infinite}
+  .watch-stage:not(.is-3d) .watch-steps li:nth-child(5){animation:watchStep5 16s linear infinite}
+  @keyframes watchStep1{0%,13%{opacity:1;border-color:var(--bronze-bright)}17%,100%{opacity:.55}}
+  @keyframes watchStep2{0%,13%{opacity:.55}14%,31%{opacity:1;border-color:var(--bronze-bright)}35%,100%{opacity:.55}}
+  @keyframes watchStep3{0%,31%{opacity:.55}32%,47%{opacity:1;border-color:var(--bronze-bright)}51%,100%{opacity:.55}}
+  @keyframes watchStep4{0%,47%{opacity:.55}48%,71%{opacity:1;border-color:var(--bronze-bright)}75%,100%{opacity:.55}}
+  @keyframes watchStep5{0%,71%{opacity:.55}72%,99%{opacity:1;border-color:var(--bronze-bright)}100%{opacity:.55}}
+  @media (max-width:860px){
+    .watch-stage{height:300px}
+    .watch-steps{grid-template-columns:1fr}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .watch-stage:not(.is-3d) .flow-dot{animation:none;transform:translate(740px,190px)}
+    .watch-stage:not(.is-3d) .flow-gate{animation:none;fill:#8fce97}
+    .watch-stage:not(.is-3d) .watch-steps li{animation:none;opacity:1}
+  }
+
   /* Responsive */
   @media (max-width:1020px){
     .stat-band{grid-template-columns:repeat(3,1fr)}
@@ -423,6 +512,7 @@
   <div class="wrap nav-in">
     <a class="wordmark" href="#top">MERIDIAN<span>.</span></a>
     <nav class="nav-links" aria-label="Sections">
+      <a href="#watch">Watch it work</a>
       <a href="#pantheon">Pantheon</a>
       <a href="#providers">Providers</a>
       <a href="#protocol">Protocol</a>
@@ -473,6 +563,52 @@
       <div class="stat" role="listitem"><b>120<i>s</i></b><span>Re-verification interval</span></div>
     </div>
   </div>
+
+  <!-- WATCH IT WORK -->
+  <section id="watch" class="wrap" aria-labelledby="watch-title">
+    <div class="sec-head">
+      <p class="sec-label">Watch it work — no jargon, just the journey</p>
+      <h2 id="watch-title">One question, five stops.</h2>
+      <p>Every request takes the same road. Nothing is taken on trust: the answer only counts if every check along the way passes.</p>
+    </div>
+    <div class="watch-stage" id="watchStage">
+      <canvas id="watchCanvas" aria-hidden="true"></canvas>
+      <div class="watch-label" data-node="0"><b>YOU</b><small>ask a question</small></div>
+      <div class="watch-label" data-node="1"><b>HERMES</b><small>the router</small></div>
+      <div class="watch-label" data-node="2"><b>THE ORACLE</b><small>checks the fingerprint</small></div>
+      <div class="watch-label" data-node="3"><b>HEPHAESTUS</b><small>forges the answer</small></div>
+      <div class="watch-label" data-node="4"><b>&#10003; VERIFIED</b><small>real weights, no middleman</small></div>
+      <svg class="watch-fallback" viewBox="0 0 800 260" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Diagram of one request: you ask, Hermes picks a verified provider, the Oracle checks the model's fingerprint, Hephaestus forges the answer, and the answer returns stamped verified.">
+        <path class="flow-path" d="M 60 190 L 230 120 L 400 190 L 570 120 L 740 190" />
+        <circle class="flow-node" cx="60" cy="190" r="16" />
+        <circle class="flow-node" cx="230" cy="120" r="16" />
+        <circle class="flow-node" cx="400" cy="190" r="16" />
+        <circle class="flow-node" cx="570" cy="120" r="16" />
+        <circle class="flow-node" cx="740" cy="190" r="16" />
+        <circle class="flow-gate" cx="378" cy="166" r="6" />
+        <circle class="flow-gate g2" cx="422" cy="166" r="6" />
+        <circle class="flow-dot" r="7" cx="0" cy="0" />
+        <text class="flow-txt" x="60" y="230">YOU</text>
+        <text class="flow-sub" x="60" y="245">ask a question</text>
+        <text class="flow-txt" x="230" y="84">HERMES</text>
+        <text class="flow-sub" x="230" y="99">the router</text>
+        <text class="flow-txt" x="400" y="230">ORACLE</text>
+        <text class="flow-sub" x="400" y="245">checks the fingerprint</text>
+        <text class="flow-txt" x="570" y="84">HEPHAESTUS</text>
+        <text class="flow-sub" x="570" y="99">forges the answer</text>
+        <text class="flow-txt" x="740" y="230">&#10003; VERIFIED</text>
+        <text class="flow-sub" x="740" y="245">real weights</text>
+      </svg>
+    </div>
+    <ol class="watch-steps" id="watchSteps">
+      <li><span class="n">1 &middot; You</span><b>You ask a question</b>Plain words in, nothing to install.</li>
+      <li><span class="n">2 &middot; Hermes</span><b>Hermes picks a provider</b>The router chooses a machine that has already proven itself.</li>
+      <li><span class="n">3 &middot; The Oracle</span><b>The Oracle checks the fingerprint</b>The model&rsquo;s weights are measured &mdash; if they don&rsquo;t match, no answer is served.</li>
+      <li><span class="n">4 &middot; Hephaestus</span><b>Hephaestus forges the answer</b>The model runs on the provider&rsquo;s own computer.</li>
+      <li><span class="n">5 &middot; Verified</span><b>The answer returns, stamped verified</b>Real weights, no middleman reseller in between.</li>
+    </ol>
+    <p class="watch-note">The loop never stops &mdash; and neither do the checks. If a provider&rsquo;s fingerprint ever fails, the road closes before any answer is served.</p>
+  </section>
 
   <!-- PANTHEON -->
   <section id="pantheon" class="wrap">
@@ -1154,5 +1290,225 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
   });
 })();
 </script>
+<script>
+/* ---------- Watch it work — looping 3D journey ----------
+   Progressive enhancement: if Three.js (pinned CDN) loads, a WebGL
+   scene animates one request around five stations on a 16s loop.
+   If it fails to load, the section keeps its pure-CSS 2D animation
+   (the .watch-fallback SVG, visible by default). Reduced motion
+   renders one static frame instead of animating. */
+(function(){
+  "use strict";
+  var stage = document.getElementById("watchStage");
+  if(!stage) return;
+  var steps = Array.prototype.slice.call(document.querySelectorAll("#watchSteps li"));
+  var CYCLE = 16000;
+  var reduced = false;
+  try{ reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
+  var STEP_WIN = [[0,.14],[.14,.32],[.32,.48],[.48,.72],[.72,1]];
+  function setSteps(t){
+    for(var i=0;i<steps.length;i++){
+      steps[i].classList.toggle("active", t>=STEP_WIN[i][0] && t<STEP_WIN[i][1]);
+      steps[i].classList.toggle("done", t>=STEP_WIN[i][1]);
+    }
+  }
+  function loadThree(cb){
+    if(window.THREE){ cb(true); return; }
+    var s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js";
+    var done = false;
+    function fin(ok){ if(done) return; done = true; cb(ok); }
+    s.onload = function(){ fin(!!window.THREE); };
+    s.onerror = function(){ fin(false); };
+    document.head.appendChild(s);
+    setTimeout(function(){ fin(!!window.THREE); }, 6000);
+  }
+  function ease(u){ return u<.5 ? 2*u*u : 1-Math.pow(-2*u+2, 2)/2; }
+  function seg(t, a, b){ if(t<=a) return 0; if(t>=b) return 1; return ease((t-a)/(b-a)); }
+
+  function init3D(){
+    var THREE = window.THREE;
+    var canvas = document.getElementById("watchCanvas");
+    var renderer;
+    try{
+      renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:true});
+    }catch(e){ return false; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    var scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a1622);
+    scene.fog = new THREE.FogExp2(0x0a1622, 0.018);
+    var camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+    camera.position.set(0, 0.8, 12.5);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    var dir = new THREE.DirectionalLight(0xffe9b0, 0.9);
+    dir.position.set(4, 6, 8);
+    scene.add(dir);
+
+    var NODES = [
+      {p:[-6.4,-0.9, 0.4], c:0xe3b959, r:0.55},
+      {p:[-3.2, 1.2,-0.7], c:0x7fb0d6, r:0.62},
+      {p:[ 0.0,-0.9, 0.9], c:0xd4a94e, r:0.62},
+      {p:[ 3.2, 1.2,-0.7], c:0xd98a63, r:0.62},
+      {p:[ 6.4,-0.9, 0.4], c:0x8fce97, r:0.62}
+    ];
+    var nodeObjs = [];
+    NODES.forEach(function(n){
+      var g = new THREE.Group();
+      var ball = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(n.r, 1),
+        new THREE.MeshStandardMaterial({color:n.c, roughness:0.35, metalness:0.25, flatShading:true})
+      );
+      g.add(ball);
+      var ring = new THREE.Mesh(
+        new THREE.TorusGeometry(n.r+0.35, 0.03, 8, 64),
+        new THREE.MeshBasicMaterial({color:0xc9a24d, transparent:true, opacity:0.55})
+      );
+      ring.rotation.x = Math.PI/2.6;
+      g.add(ring);
+      g.position.set(n.p[0], n.p[1], n.p[2]);
+      g.userData.ring = ring;
+      scene.add(g);
+      nodeObjs.push(g);
+    });
+    /* Oracle gates: two small orbs that light up as the checks pass. */
+    var gates = [];
+    [[-0.85,0.35],[0.85,0.35]].forEach(function(o){
+      var m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.17, 16, 16),
+        new THREE.MeshBasicMaterial({color:0x33506c})
+      );
+      m.position.set(o[0], -0.9+o[1], 1.35);
+      scene.add(m);
+      gates.push(m);
+    });
+    function tube(points, color, opacity){
+      var curve = new THREE.CatmullRomCurve3(points.map(function(p){
+        return new THREE.Vector3(p[0], p[1], p[2]);
+      }));
+      scene.add(new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 80, 0.035, 8, false),
+        new THREE.MeshBasicMaterial({color:color, transparent:true, opacity:opacity})
+      ));
+      return curve;
+    }
+    var fwd = tube(NODES.map(function(n){ return n.p; }), 0x33506c, 0.9);
+    var back = tube([[6.4,-0.9,0.4],[4.5,-2.7,0],[0,-3.0,0],[-4.5,-2.7,0],[-6.4,-0.9,0.4]], 0x2e6b34, 0.55);
+    /* Drifting gold dust. */
+    var pCount = 170, pos = new Float32Array(pCount*3), i;
+    for(i=0;i<pCount;i++){
+      pos[i*3] = (Math.random()-0.5)*15;
+      pos[i*3+1] = (Math.random()-0.5)*6;
+      pos[i*3+2] = (Math.random()-0.5)*5;
+    }
+    var pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    var particles = new THREE.Points(pGeo, new THREE.PointsMaterial({
+      color:0xc9a24d, size:0.07, transparent:true, opacity:0.45
+    }));
+    scene.add(particles);
+    /* The travelling packet, its glow, and two fading ghosts behind it. */
+    var packet = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 20, 20),
+      new THREE.MeshBasicMaterial({color:0xffd97a})
+    );
+    packet.add(new THREE.PointLight(0xe3b959, 30, 10, 1.6));
+    scene.add(packet);
+    var ghosts = [0.45, 0.22].map(function(o){
+      var m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 12, 12),
+        new THREE.MeshBasicMaterial({color:0xe3b959, transparent:true, opacity:o})
+      );
+      scene.add(m);
+      return m;
+    });
+    /* HTML labels projected from the 3D node positions. */
+    var labels = Array.prototype.slice.call(stage.querySelectorAll(".watch-label"));
+    var v = new THREE.Vector3();
+    function placeLabels(){
+      var w = stage.clientWidth, h = stage.clientHeight;
+      labels.forEach(function(el, idx){
+        v.set(NODES[idx].p[0], NODES[idx].p[1]+0.95, NODES[idx].p[2]).project(camera);
+        if(v.z>1){ el.style.opacity = "0"; return; }
+        el.style.opacity = "1";
+        el.style.left = ((v.x*0.5+0.5)*w)+"px";
+        el.style.top = ((-v.y*0.5+0.5)*h)+"px";
+      });
+    }
+    function resize(){
+      var w = stage.clientWidth, h = stage.clientHeight;
+      if(!w || !h) return;
+      renderer.setSize(w, h, false);
+      camera.aspect = w/h;
+      camera.updateProjectionMatrix();
+    }
+    resize();
+    if(window.ResizeObserver){ new ResizeObserver(resize).observe(stage); }
+    else{ window.addEventListener("resize", resize); }
+
+    /* Packet position for any point in the 16s loop (fraction 0..1). */
+    function posAt(tt, out){
+      var t = ((tt % 1)+1) % 1;
+      if(t < 0.14){ fwd.getPointAt(seg(t,0,0.14)*0.25, out); }
+      else if(t < 0.20){ fwd.getPointAt(0.25, out); }
+      else if(t < 0.32){ fwd.getPointAt(0.25 + seg(t,0.20,0.32)*0.25, out); }
+      else if(t < 0.48){ fwd.getPointAt(0.5, out); }
+      else if(t < 0.58){ fwd.getPointAt(0.5 + seg(t,0.48,0.58)*0.25, out); }
+      else if(t < 0.72){ fwd.getPointAt(0.75, out); }
+      else if(t < 0.82){ fwd.getPointAt(0.75 + seg(t,0.72,0.82)*0.25, out); }
+      else if(t < 0.90){ fwd.getPointAt(1, out); }
+      else{ back.getPointAt(seg(t,0.90,1), out); }
+      return out;
+    }
+    var tmp = new THREE.Vector3();
+    function renderAt(now, t){
+      /* Camera: slow drift, never a full spin. */
+      camera.position.x = Math.sin(now*0.00006)*1.4;
+      camera.position.y = 0.8 + Math.sin(now*0.00009)*0.35;
+      camera.lookAt(0, -0.1, 0);
+      particles.rotation.y = now*0.00002;
+      /* Oracle gates light up as each check passes. */
+      gates[0].material.color.setHex(t>=0.36 && t<0.48 ? 0x8fce97 : 0x33506c);
+      gates[1].material.color.setHex(t>=0.42 && t<0.48 ? 0x8fce97 : 0x33506c);
+      /* Hephaestus pulses while forging; the Verified ring flashes at the stamp. */
+      var fs = (t>=0.58 && t<0.72) ? 1 + 0.12*Math.sin(now*0.02) : 1;
+      nodeObjs[3].scale.set(fs, fs, fs);
+      var vs = (t>=0.82 && t<0.90) ? 1 + 0.12*Math.sin(now*0.03) : 1;
+      nodeObjs[4].userData.ring.scale.set(vs, vs, vs);
+      posAt(t, packet.position);
+      posAt(t-0.015, tmp); ghosts[0].position.copy(tmp);
+      posAt(t-0.03, tmp); ghosts[1].position.copy(tmp);
+      setSteps(t);
+      placeLabels();
+      renderer.render(scene, camera);
+    }
+    if(reduced){
+      /* One static frame: the answer, stamped verified. */
+      steps.forEach(function(li){ li.classList.add("done"); li.classList.remove("active"); });
+      renderAt(0, 0.86);
+      placeLabels();
+      return true;
+    }
+    var visible = true;
+    if(window.IntersectionObserver){
+      new IntersectionObserver(function(en){ visible = en[0].isIntersecting; }, {threshold:0.05}).observe(stage);
+    }
+    function frame(now){
+      requestAnimationFrame(frame);
+      if(!visible || document.hidden) return;
+      renderAt(now, (now % CYCLE)/CYCLE);
+    }
+    requestAnimationFrame(frame);
+    return true;
+  }
+
+  loadThree(function(ok){
+    if(ok && init3D()){
+      stage.classList.add("is-3d");
+    }
+    /* Otherwise the CSS 2D fallback stays visible — nothing else to do. */
+  });
+})();
+</script>
+
 </body>
 </html>
