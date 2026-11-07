@@ -1,0 +1,11 @@
+# Build context for the demo image: never ship local weights, the
+# venv, git history, or the static website (the site is deployed
+# separately on Vercel; the image only needs provider/router/demo).
+.git/
+.venv/
+__pycache__/
+*.pyc
+models/
+website/
+tests/
+*.log
