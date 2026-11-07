@@ -1073,6 +1073,16 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     fetch(DEMO_API_URL + "/v1/demo/health").then(function(r){ return r.json(); }).then(function(h){
       if (h && h.ok){
         demoSetEnabled(true);
+        /* Offer only the models this backend actually serves, so a
+           single-model deployment never offers a model it can't run. */
+        if (h.models && h.models.length){
+          demoModel.innerHTML = "";
+          h.models.forEach(function(m){
+            var o = document.createElement("option");
+            o.value = m.model_id; o.textContent = m.model_id;
+            demoModel.appendChild(o);
+          });
+        }
         demoSetStatus("✓ Connected to the live demo backend — " + h.models.map(function(m){ return m.model_id; }).join(" · ") + " verified on local CPU. 10 questions a minute per visitor.", true);
       } else {
         demoSetEnabled(false);

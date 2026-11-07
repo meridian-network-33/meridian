@@ -123,7 +123,7 @@ def load_registry(path=None):
 class ModelInstance:
     """One loaded model + its verification state."""
 
-    def __init__(self, model_path, model_id, registry, n_threads=2):
+    def __init__(self, model_path, model_id, registry, n_threads=2, n_ctx=2048):
         self.model_id = model_id
         self.model_path = os.path.abspath(model_path)
         entry = registry.get(model_id, {})
@@ -134,7 +134,7 @@ class ModelInstance:
               flush=True)
         self.provider = Provider(model_path, model_id,
                                  self.price_in or 0, self.price_out or 0,
-                                 n_threads=n_threads)
+                                 n_threads=n_threads, n_ctx=n_ctx)
         # Snapshot of the weights file at load time; a swapped file
         # is caught by the per-request check below.
         self._file_size = os.path.getsize(self.model_path)
@@ -411,6 +411,8 @@ def main():
     ap.add_argument("--model2-id", default=os.environ.get(
         "MODEL_ID_2", "smollm2-360m"))
     ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--n-ctx", type=int, default=int(
+        os.environ.get("DEMO_N_CTX") or 2048))
     ap.add_argument("--rate-limit", type=int, default=int(
         os.environ.get("DEMO_RATE_LIMIT") or DEFAULT_RATE_LIMIT))
     ap.add_argument("--registry", default=os.path.join(
@@ -429,7 +431,8 @@ def main():
                   f"{mid}: {full}", flush=True)
             continue
         instances.append(ModelInstance(full, mid, registry,
-                                       n_threads=args.threads))
+                                       n_threads=args.threads,
+                                       n_ctx=args.n_ctx))
     if not instances:
         print("[demo] ERROR: no model file found — nothing to serve",
               file=sys.stderr)
