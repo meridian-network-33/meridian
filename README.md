@@ -37,7 +37,16 @@ meridian/
 ├── router/server.py       verifies providers, routes, signs vouchers
 ├── router/voucher.py      Ed25519 vouchers + usage hash chain + ledger
 ├── router/providers.json  the registry: URLs + expected weights hashes
+├── demo/server.py         public demo backend (GET /v1/demo/health,
+│                          POST /v1/demo/chat) — the website's
+│                          "Try it live" panel talks to this
+├── demo/Dockerfile        CPU image; downloads the GGUFs at build
+│                          time and verifies their SHA-256
+├── demo/README.md         local / Docker / Hugging Face Spaces /
+│                          VPS deploy guide for the demo backend
 ├── tests/test_meridian.py unit tests (vouchers, verification, failover)
+├── tests/test_demo.py     demo backend tests (validation, rate limit,
+│                          CORS, verification-failure 503)
 ├── models/                GGUF files (git-ignored, downloaded below)
 └── README.md
 ```
@@ -99,6 +108,29 @@ curl -s http://127.0.0.1:7171/v1/chat/completions -H 'Content-Type: application/
 curl -s http://127.0.0.1:7171/v1/manifests | python3 -m json.tool
 curl -s http://127.0.0.1:7171/v1/ledger | python3 -m json.tool
 ```
+
+## Live demo backend
+
+`demo/server.py` is the server behind the website's **"Try it
+live"** panel. It loads the same two GGUFs, verifies them on every
+request (weights SHA-256, oath, canary fingerprint — see
+`demo/README.md`), and only then answers greedily. No canned
+answers, no mock, no external inference API. Rate-limited to 10
+requests/minute per IP; prompts are never logged or stored.
+
+```bash
+.venv/bin/python demo/server.py --port 8181
+curl -s localhost:8181/v1/demo/health
+curl -s localhost:8181/v1/demo/chat -H 'Content-Type: application/json' -d '{
+  "prompt": "What is the capital of France? Answer in one word.",
+  "model": "qwen2.5-0.5b", "max_tokens": 32}'
+```
+
+To put the panel live: deploy the backend (Docker image in
+`demo/Dockerfile`, or Hugging Face Spaces — see `demo/README.md`),
+then set `DEMO_API_URL` at the top of the website's script to the
+backend URL and redeploy the site. Until then the panel shows a
+"not connected yet" state and Run stays disabled.
 
 ## Verify no OpenRouter is involved
 

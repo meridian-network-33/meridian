@@ -315,6 +315,34 @@
   .oracle-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px}
   .oracle-status{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--ink-3)}
   .oracle-status.good{color:var(--ok);font-weight:600}
+  .oracle-status.bad{color:var(--terra);font-weight:600}
+
+  /* Live demo */
+  .demo .demo-intro{color:var(--ink-2);font-size:16.5px;margin:0 0 18px;max-width:52em}
+  .demo-label{font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);display:block;margin:0 0 7px}
+  .demo-label span{float:right;color:var(--bronze);text-transform:none;letter-spacing:0}
+  .demo textarea{
+    width:100%;box-sizing:border-box;resize:vertical;min-height:84px;
+    background:var(--bg);border:1px solid var(--line-strong);border-radius:10px;
+    color:var(--ink);font:inherit;font-size:16.5px;padding:13px 15px;
+  }
+  .demo textarea:focus,.demo select:focus{outline:2px solid var(--bronze);outline-offset:1px}
+  .demo textarea:disabled,.demo select:disabled{opacity:.55}
+  .demo-row{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:14px 0 18px}
+  .demo-row>div{flex:1;min-width:220px}
+  .demo select{
+    width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--line-strong);
+    border-radius:10px;color:var(--ink);font-family:"JetBrains Mono",monospace;font-size:14px;
+    padding:11px 12px;
+  }
+  .demo-answer{
+    margin-top:18px;background:var(--panel-2);border:1px solid var(--line);
+    border-left:3px solid var(--bronze);border-radius:10px;padding:16px 18px;
+  }
+  .demo-answer-text{margin:0;font-size:19px;font-style:italic;color:var(--ink);white-space:pre-wrap}
+  .demo-meta{margin:10px 0 0;font-family:"JetBrains Mono",monospace;font-size:12.5px;color:var(--ink-3)}
+  .checks li.fail{opacity:1}
+  .checks li.fail .mark{background:var(--panel-2);border-color:var(--terra);color:var(--terra)}
 
   /* Run it */
   .run-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:22px;align-items:start}
@@ -399,6 +427,7 @@
       <a href="#providers">Providers</a>
       <a href="#protocol">Protocol</a>
       <a href="#oracle">Oracle test</a>
+      <a href="#demo">Try it live</a>
       <a href="#run">Run it</a>
       <a href="#limits">Limits</a>
     </nav>
@@ -440,7 +469,7 @@
       <div class="stat" role="listitem"><b>2</b><span>Distinct local models (GGUF)</span></div>
       <div class="stat" role="listitem"><b>0</b><span>Upstream inference APIs</span></div>
       <div class="stat" role="listitem"><b>0<i>%</i></b><span>Protocol fee — there is no fee field</span></div>
-      <div class="stat" role="listitem"><b>11<i>/</i>11</b><span>Tests passing</span></div>
+      <div class="stat" role="listitem"><b>20<i>/</i>20</b><span>Tests passing</span></div>
       <div class="stat" role="listitem"><b>120<i>s</i></b><span>Re-verification interval</span></div>
     </div>
   </div>
@@ -635,6 +664,38 @@ issued=&lt;unix seconds&gt;</pre>
         <span class="oracle-status" id="oracleStatus">The four gates, in the router's own order — as implemented in router/server.py.</span>
       </div>
     </div>
+
+    <!-- Live demo -->
+    <div class="oracle demo" id="demo">
+      <p class="sec-label" style="margin-bottom:8px">Try it live</p>
+      <h3 style="margin-bottom:14px">Ask the Oracle, live</h3>
+      <p class="demo-intro">The panel above rehearses the four gates. This one runs them for real: your question travels to the public demo backend (<span class="mono">demo/server.py</span>), which verifies its model — weights hash, oath, canary fingerprint — and only then answers from the local weights on its CPU. No canned answers; the answer below is whatever the 0.5B mind actually says.</p>
+      <label class="demo-label" for="demoPrompt">Your question <span id="demoCount">0 / 500</span></label>
+      <textarea id="demoPrompt" rows="3" maxlength="500">What is the capital of France? Answer in one word.</textarea>
+      <div class="demo-row">
+        <div>
+          <label class="demo-label" for="demoModel">Shrine</label>
+          <select id="demoModel">
+            <option value="qwen2.5-0.5b">qwen2.5-0.5b — Qwen Shrine</option>
+            <option value="smollm2-360m">smollm2-360m — Smol Shrines</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" type="button" id="demoRun">Ask the Oracle</button>
+      </div>
+      <ol class="checks" id="demoChecks">
+        <li data-check><span class="mark">✓</span><div><b>Manifest fetched.</b> Weights SHA-256 matches the registry entry — <span class="mono" data-hash="weights">…</span></div></li>
+        <li data-check><span class="mark">✓</span><div><b>The oath holds.</b> <span class="mono">upstream: null</span> · <span class="mono">inference: local-llama.cpp-cpu</span> — no reseller passes this gate.</div></li>
+        <li data-check><span class="mark">✓</span><div><b>Fingerprint reproduced.</b> The live canary output hash — <span class="mono" data-hash="fingerprint">…</span> — equals the hash sworn in the manifest.</div></li>
+        <li data-check><span class="mark">✓</span><div><b>Road opened.</b> The answer below came from the verified weights, priced and counted like any other request.</div></li>
+      </ol>
+      <div class="demo-answer" id="demoAnswer" hidden>
+        <p class="demo-answer-text" id="demoAnswerText"></p>
+        <p class="demo-meta" id="demoMeta"></p>
+      </div>
+      <div class="oracle-foot">
+        <span class="oracle-status" id="demoStatus">Waking the shrines…</span>
+      </div>
+    </div>
   </section>
 
   <!-- RUN IT -->
@@ -698,7 +759,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
     </div>
 
     <div class="codeblock">
-      <div class="cb-head"><span class="dot"></span> the trial of the eleven tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
+      <div class="cb-head"><span class="dot"></span> the trial of the twenty tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
       <pre id="code-tests">voucher sign / verify roundtrip .................. <span class="g">ok</span>
 voucher tamper detection ......................... <span class="g">ok</span>
 usage chain binds every record ................... <span class="g">ok</span>
@@ -710,8 +771,17 @@ rejects fingerprint mismatch ..................... <span class="g">ok</span>
 rejects a provider declaring an upstream ......... <span class="g">ok</span>
 rejects non-local inference ...................... <span class="g">ok</span>
 failover: first shrine falls, second answers ...... <span class="g">ok</span>
+demo health shape + CORS headers ................... <span class="g">ok</span>
+demo chat answers verified ......................... <span class="g">ok</span>
+demo prompt validation (empty / long / wrong type) .. <span class="g">ok</span>
+demo max_tokens clamped to 64 ...................... <span class="g">ok</span>
+demo unknown model rejected ........................ <span class="g">ok</span>
+demo failed verification → 503, no answer .......... <span class="g">ok</span>
+demo rate limit → 429 after the limit .............. <span class="g">ok</span>
+demo CORS preflight (OPTIONS) ...................... <span class="g">ok</span>
+demo unknown route → 404 ........................... <span class="g">ok</span>
 
-<span class="g">11 / 11 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">20 / 20 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -771,13 +841,14 @@ failover: first shrine falls, second answers ...... <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: three providers, one router, eleven tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: three providers, one router, one demo backend, twenty tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
         <a href="#pantheon">Pantheon</a>
         <a href="#providers">Providers</a>
         <a href="#protocol">Protocol</a>
+        <a href="#demo">Try it live</a>
         <a href="#run">Run it</a>
         <a href="#limits">Limits</a>
         <a href="#top">Back to the summit ↑</a>
@@ -789,6 +860,14 @@ failover: first shrine falls, second answers ...... <span class="g">ok</span>
 <script>
 (function(){
   "use strict";
+
+  /* ---------- Live demo backend ----------
+     Fill this in with the deployed demo backend URL (demo/server.py),
+     e.g. "https://<user>-meridian-demo.hf.space". No trailing slash.
+     Leave it empty and the "Try it live" panel shows a not-connected
+     state and its Run button stays disabled. Everything else on the
+     page works either way. */
+  const DEMO_API_URL = "";
 
   /* ---------- Copy buttons ---------- */
   var texts = {
@@ -944,6 +1023,124 @@ failover: first shrine falls, second answers ...... <span class="g">ok</span>
       setTimeout(next, 620);
     }
     setTimeout(next, 250);
+  });
+
+  /* ---------- Live demo ("Try it live") ----------
+     Calls the demo backend (see DEMO_API_URL above). The four gates
+     light up from what the backend itself reports — a gate only
+     passes if the backend says it passed. */
+  var demoRun = document.getElementById("demoRun");
+  var demoPrompt = document.getElementById("demoPrompt");
+  var demoModel = document.getElementById("demoModel");
+  var demoStatus = document.getElementById("demoStatus");
+  var demoAnswer = document.getElementById("demoAnswer");
+  var demoAnswerText = document.getElementById("demoAnswerText");
+  var demoMeta = document.getElementById("demoMeta");
+  var demoCount = document.getElementById("demoCount");
+  var demoChecks = Array.prototype.slice.call(document.querySelectorAll("#demoChecks [data-check]"));
+  var demoBusy = false;
+
+  function demoSetStatus(text, good){
+    demoStatus.className = "oracle-status" + (good ? " good" : "");
+    demoStatus.textContent = text;
+  }
+  function demoSetGate(i, state){ /* state: "on" | "pass" | "fail" | "" */
+    var li = demoChecks[i];
+    if (!li) return;
+    li.classList.remove("on", "pass", "fail");
+    if (state) li.classList.add(state);
+  }
+  function demoResetGates(){
+    demoChecks.forEach(function(li){ li.classList.remove("on", "pass", "fail"); });
+  }
+  function demoSetEnabled(on){
+    demoRun.disabled = !on;
+    demoPrompt.disabled = !on;
+    demoModel.disabled = !on;
+    demoRun.style.opacity = on ? "" : ".55";
+  }
+  function demoUpdateCount(){
+    demoCount.textContent = demoPrompt.value.length + " / 500";
+  }
+  demoPrompt.addEventListener("input", demoUpdateCount);
+  demoUpdateCount();
+
+  if (!DEMO_API_URL){
+    demoSetEnabled(false);
+    demoSetStatus("The live demo backend is not connected yet — this panel wakes up once DEMO_API_URL (top of this page's script) points at a deployed demo server. Everything else on this page already works.");
+  } else {
+    demoSetStatus("Waking the shrines…");
+    fetch(DEMO_API_URL + "/v1/demo/health").then(function(r){ return r.json(); }).then(function(h){
+      if (h && h.ok){
+        demoSetEnabled(true);
+        demoSetStatus("✓ Connected to the live demo backend — " + h.models.map(function(m){ return m.model_id; }).join(" · ") + " verified on local CPU. 10 questions a minute per visitor.", true);
+      } else {
+        demoSetEnabled(false);
+        demoSetStatus("The demo backend answered, but no model is verified right now. Try again shortly.");
+      }
+    }).catch(function(){
+      demoSetEnabled(false);
+      demoSetStatus("Could not reach the demo backend at " + DEMO_API_URL + ". It may be starting up (model load takes ~30–60s) — try again in a minute.");
+    });
+  }
+
+  demoRun.addEventListener("click", function(){
+    if (demoBusy || !DEMO_API_URL) return;
+    var prompt = demoPrompt.value.trim();
+    if (!prompt){ demoSetStatus("Ask something first — the box is empty."); return; }
+    demoBusy = true;
+    demoSetEnabled(false);
+    demoAnswer.hidden = true;
+    demoResetGates();
+    demoSetStatus("Hermes is carrying your question to the shrine…");
+    demoChecks.forEach(function(li, i){
+      setTimeout(function(){
+        /* only light "on" if the gate hasn't already been decided */
+        if (!li.classList.contains("pass") && !li.classList.contains("fail")){
+          demoSetGate(i, "on");
+        }
+      }, 200 + i * 180);
+    });
+    fetch(DEMO_API_URL + "/v1/demo/chat", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({prompt: prompt, model: demoModel.value, max_tokens: 32})
+    }).then(function(r){
+      return r.json().then(function(j){ return {status: r.status, body: j}; });
+    }).then(function(res){
+      var b = res.body;
+      if (res.status === 200 && b.verified){
+        var gates = b.gates || {};
+        var states = [gates.weights_sha256_match, gates.oath_ok, gates.fingerprint_match, gates.verified];
+        states.forEach(function(ok, i){
+          setTimeout(function(){ demoSetGate(i, ok ? "pass" : "fail"); }, 150 + i * 160);
+        });
+        var wEl = document.querySelector('#demoChecks [data-hash="weights"]');
+        if (wEl) wEl.textContent = b.weights_sha256 + "…";
+        var fEl = document.querySelector('#demoChecks [data-hash="fingerprint"]');
+        if (fEl) fEl.textContent = b.fingerprint + "…";
+        demoAnswerText.textContent = b.answer;
+        demoMeta.textContent = b.model + " · " + b.prompt_tokens + " in / " + b.completion_tokens + " out · " + b.cost_micro_usd + " µ$ · " + b.latency_ms + " ms · greedy, temperature 0";
+        demoAnswer.hidden = false;
+        demoSetStatus("✓ Verified — answered by the real weights on the demo backend's CPU.", true);
+      } else if (res.status === 503){
+        demoSetStatus("The Oracle refused — the backend's model failed verification, so no answer was served. That is the system working, not failing.");
+        demoStatus.className = "oracle-status bad";
+      } else if (res.status === 429){
+        demoSetStatus("Too many questions — the demo allows 10 per minute per visitor. Wait a moment and ask again.");
+        demoStatus.className = "oracle-status bad";
+      } else {
+        demoSetStatus("The demo backend answered with an error" + (b.error && b.error.message ? ": " + b.error.message : ".") + " Try again.");
+        demoStatus.className = "oracle-status bad";
+      }
+    }).catch(function(){
+      demoSetStatus("Could not reach the demo backend. It may be restarting — try again in a minute.");
+      demoStatus.className = "oracle-status bad";
+    }).finally(function(){
+      demoBusy = false;
+      demoSetEnabled(true);
+      demoRun.textContent = "Ask again";
+    });
   });
 })();
 </script>
