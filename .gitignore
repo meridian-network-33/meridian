@@ -4,3 +4,5 @@ __pycache__/
 models/*.gguf
 router/ledger.jsonl
 ledger.jsonl
+
+.coverage
