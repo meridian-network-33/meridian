@@ -806,14 +806,16 @@
     </div>
     <script>
     /* ---------- Live pulse — shrine heartbeat ----------
-       Polls the demo backend health endpoint (DEMO_API_URL is defined
-       in the page's main script, which runs before DOMContentLoaded,
-       so polling starts from there) every 20s and renders a one-line
-       strip: awake/asleep, requests served, models verified, and —
-       when the backend reports them — uptime and last answer time.
-       Tolerates missing fields; never throws; pauses while the tab
-       is hidden. Never shows prompt contents (the backend doesn't
-       log them and neither does this page). */
+       Polls the demo backend health endpoint (the main script at the
+       end of this page exposes the backend address as
+       window.MERIDIAN_DEMO_API_URL before DOMContentLoaded, and this
+       block reads it lazily on every poll, so polling starts from
+       there) every 20s and renders a one-line strip: awake/asleep,
+       requests served, models verified, and — when the backend
+       reports them — uptime and last answer time. Tolerates missing
+       fields; never throws; pauses while the tab is hidden. Never
+       shows prompt contents (the backend doesn't log them and
+       neither does this page). */
     (function(){
       "use strict";
       var POLL_MS = 20000;
@@ -828,6 +830,15 @@
       if(!strip || !stateEl) return;
       var timer = null;
       var inFlight = false;
+
+      /* The backend address is exposed by the main script (end of
+         page) as window.MERIDIAN_DEMO_API_URL. This block is parsed
+         before that script runs, so the address must be read lazily
+         here — never captured once at the top. */
+      function apiUrl(){
+        if(typeof window !== "undefined" && window.MERIDIAN_DEMO_API_URL) return window.MERIDIAN_DEMO_API_URL;
+        return null;
+      }
 
       function pad(n){ return (n < 10 ? "0" : "") + n; }
       function fmtClock(d){ return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
@@ -893,9 +904,10 @@
       }
       function poll(){
         if(inFlight) return;
-        if(typeof DEMO_API_URL === "undefined" || !DEMO_API_URL) return;
+        var url = apiUrl();
+        if(!url) return;
         inFlight = true;
-        fetch(DEMO_API_URL + "/v1/demo/health").then(function(r){
+        fetch(url + "/v1/demo/health").then(function(r){
           if(!r.ok) throw new Error("health " + r.status);
           return r.json();
         }).then(function(h){
@@ -919,7 +931,7 @@
         else start();
       });
       function boot(){
-        if(typeof DEMO_API_URL === "undefined" || !DEMO_API_URL){
+        if(!apiUrl()){
           stateEl.textContent = "Live pulse not connected";
           return;
         }
@@ -1094,11 +1106,16 @@
     return null;
   }
   /* Fingerprints verified by running the registered weights locally
-     (greedy, temperature 0, max 8 tokens). Used only when the demo
-     backend doesn't publish one — e.g. qwen2.5-0.5b, which the demo
-     doesn't serve. The live health endpoint stays the primary source. */
+     (greedy, temperature 0, max 8 tokens) — except SmolLM2's, which
+     is the hash the live backend publishes at /v1/demo/health (the
+     canary output is build-sensitive: this machine's build and the
+     Render build produce different completions from the same weights,
+     so the live value is the authority for the live model). Used only
+     when the demo backend doesn't publish one — e.g. qwen2.5-0.5b,
+     which the demo doesn't serve. The live health endpoint stays the
+     primary source. */
   var KNOWN_CANARY_HASHES = {
-    "smollm2-360m": "aa3de67db008c4e1cff7f847b6b22bd1232ec6539de63ea0959a17ae497a1fe7",
+    "smollm2-360m": "612b0f64883eca3bfe62f3a52010eb36e7441567f5317b00711731a347336f6b",
     "qwen2.5-0.5b": "c0aac67567b3a516522399e7142d3202c3baa6abca6b63a35e98dc60daecb894"
   };
   var expectedSource = "live"; /* "live" (health endpoint) or "registry" (known hash above) */
@@ -1332,12 +1349,12 @@
 (function(){
   "use strict";
   var ROUNDS = [
-    { q: "What is the capital of Italy? Answer in one word.", cached: "Rome", fake: "Milan",
-      note: "Milan is Italy's fashion capital, not its capital — confident, specific, and wrong." },
-    { q: "What is the capital of Canada? Answer in one word.", cached: "Ottawa", fake: "Toronto",
-      note: "Toronto is Canada's largest city, not its capital — the most common wrong answer there is." },
-    { q: "How many days are in a leap year? Answer with a number only.", cached: "366", fake: "365",
-      note: "365 is a common year. A leap year adds one day — the reseller just gave you the ordinary answer." }
+    { q: "What is the capital of France? Answer in one word.", cached: "Paris", fake: "London",
+      note: "London is the capital of England, not France — confident, specific, and wrong." },
+    { q: "What is the capital of Japan? Answer in one word.", cached: "Tokyo", fake: "Kyoto",
+      note: "Kyoto was Japan's capital centuries ago — the reseller gave you history instead of the present." },
+    { q: "What color is the sky on a clear day? Answer in one word.", cached: "Blue", fake: "Green",
+      note: "Green is the grass, not the sky — plausible until you look up." }
   ];
   var WEIGHTS_SHORT = "48ab3034d0dd401f";
   var score = 0, roundIdx = 0, realSide = "left", picked = false, busy = false;
@@ -1676,13 +1693,13 @@
           <li>Price in <b>100 µ$ / 1M tok</b></li>
           <li>Price out <b>250 µ$ / 1M tok</b></li>
           <li>SHA-256 <b class="hash">48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201</b></li>
-          <li>Canary output <b class="hash">aa3de67db008c4e1cff7f847b6b22bd1232ec6539de63ea0959a17ae497a1fe7</b></li>
+          <li>Canary output <b class="hash">612b0f64883eca3bfe62f3a52010eb36e7441567f5317b00711731a347336f6b</b></li>
         </ul>
         <p class="reg-canary"><span>The canary · greedy · temperature 0 · max 8 tokens</span>&ldquo;The capital of France is Paris. The capital of Japan is Tokyo. The capital of Australia is&rdquo;</p>
       </article>
     </div>
 
-    <p class="reg-note">The canary output hashes above were produced by running the registered weights locally (greedy, temperature 0, max 8 tokens). The live backend&rsquo;s <a href="https://meridian-demo-3z7h.onrender.com/v1/demo/health">/v1/demo/health</a> endpoint publishes the same hash for the model it serves, so you can cross-check. Compare it against the manifest before trusting any badge.</p>
+    <p class="reg-note">SmolLM2&rsquo;s canary hash above is the one the live backend publishes at its <a href="https://meridian-demo-3z7h.onrender.com/v1/demo/health">/v1/demo/health</a> endpoint — cross-check it there. Qwen&rsquo;s hash was produced by running the same backend code locally (greedy, temperature 0, max 8 tokens), since the live demo serves SmolLM2 only. Compare either against the manifest before trusting any badge.</p>
 
     <p class="badge-preview"><a class="live-badge" href="https://meridian-alpha-jet.vercel.app/#registry"><svg xmlns="http://www.w3.org/2000/svg" width="312" height="30" viewBox="0 0 312 30" role="img" aria-label="Meridian Verified — weights 48ab3034d0dd401f"><rect x="0.5" y="0.5" width="311" height="29" rx="6" fill="#171210" stroke="#d4a437"/><circle cx="15" cy="15" r="4" fill="#d4a437"/><text x="26" y="19" font-family="monospace" font-size="12" fill="#e3b959">MERIDIAN VERIFIED</text><text x="158" y="19" font-family="monospace" font-size="12" fill="#c9bda1">· weights 48ab3034…</text></svg></a></p>
 
@@ -1971,6 +1988,7 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
      state and its Run button stays disabled. Everything else on the
      page works either way. */
   const DEMO_API_URL = "https://meridian-demo-3z7h.onrender.com";
+  window.MERIDIAN_DEMO_API_URL = DEMO_API_URL;
 
   /* ---------- Copy buttons ---------- */
   var texts = {
