@@ -249,6 +249,26 @@
   .calc-row .tag{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.05em;color:#171106;background:#c9a24d;border-radius:999px;padding:3px 9px;font-weight:600;white-space:nowrap}
   .calc-foot{grid-column:1/-1;font-size:14px;color:#9a8a6d;font-style:italic;margin:0}
 
+  /* Registry + Render deploy (Features 1 & 5) */
+  .registry-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+  .reg-canary{margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:15px;font-style:italic;color:var(--ink-2)}
+  .reg-canary span{display:block;font-family:"JetBrains Mono",monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);font-style:normal;margin-bottom:6px}
+  .reg-note{margin:22px 0 0;color:var(--ink-2);font-size:16.5px;max-width:52em}
+  .reg-note .mono{font-size:13px}
+  .badge-preview{margin:26px 0 0}
+  .badge-preview .live-badge{display:inline-block;line-height:0}
+  .badge-copy-btn{margin-left:auto;background:transparent;border:1px solid rgba(255,255,255,.22);color:var(--code-ink);font-family:"JetBrains Mono",monospace;font-size:12px;padding:6px 12px;border-radius:8px;cursor:pointer}
+  .badge-copy-btn:hover{border-color:var(--code-gold);color:var(--code-gold)}
+  .badge-note{font-size:14.5px;color:var(--ink-3);font-style:italic;margin:14px 0 0}
+  .mini-card.live-demo{margin-top:22px}
+  .mini-card.live-demo p{margin:0 0 12px}
+  .mini-card.live-demo p:last-child{margin-bottom:0}
+  .mini-card.deploy-card{margin-top:22px}
+  .mini-card.deploy-card p{margin:0 0 12px}
+  .mini-card.deploy-card .btn{margin:2px 0 14px}
+  .mini-card.deploy-card .deploy-fine{font-size:14.5px;color:var(--ink-3);margin-bottom:0}
+  @media (max-width:860px){.registry-grid{grid-template-columns:1fr}}
+
   /* Protocol steps */
   .steps{display:grid;gap:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--panel)}
   .step{display:grid;grid-template-columns:86px minmax(0,1fr);border-top:1px solid var(--line)}
@@ -475,6 +495,57 @@
     .watch-stage:not(.is-3d) .watch-steps li{animation:none;opacity:1}
   }
 
+  /* Reseller detector + Oracle's Trial */
+  .detector-panel .canary{margin-bottom:18px}
+  .detector-form{display:grid;gap:14px}
+  .detector-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+  .detector-grid .full{grid-column:1/-1}
+  .det-field label{font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);display:block;margin:0 0 7px}
+  .det-field input,.det-field select{
+    width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--line-strong);
+    border-radius:10px;color:var(--ink);font-family:"JetBrains Mono",monospace;font-size:14px;padding:11px 12px;
+  }
+  .det-field input:focus,.det-field select:focus{outline:2px solid var(--gold);outline-offset:1px}
+  .det-field input::placeholder{color:var(--ink-3)}
+  .det-note{font-size:14.5px;color:var(--ink-3);font-style:italic;margin:14px 0 0}
+  .det-note strong{color:var(--ink-2);font-style:normal}
+  .det-honest{font-size:15px;color:var(--ink-2);margin:16px 0 0}
+  .det-honest strong{color:var(--ink)}
+  .det-run-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+  .verdict{margin-top:18px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:10px;padding:18px 20px;background:var(--panel-2)}
+  .verdict.good{border-color:var(--ok);border-left-color:var(--ok)}
+  .verdict.bad{border-color:var(--terra);border-left-color:var(--terra)}
+  .verdict.unknown{border-color:var(--gold);border-left-color:var(--gold)}
+  .verdict h3{margin-bottom:6px}
+  .verdict p{margin:0 0 10px;color:var(--ink-2);font-size:16px}
+  .verdict p:last-child{margin-bottom:0}
+  .verdict .mono{font-size:12.5px;word-break:break-all;color:var(--ink)}
+  .verdict dl{margin:12px 0 0;display:grid;gap:8px}
+  .verdict dl div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;font-size:14.5px}
+  .verdict dt{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em}
+  .verdict dd{margin:0;color:var(--ink-2);word-break:break-word}
+  .verdict dd.mono{font-size:12.5px}
+  /* Trial */
+  .trial-score{font-size:13px;color:var(--gold);letter-spacing:.04em}
+  .trial-q{font-size:19px;font-style:italic;color:var(--ink);background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+  .trial-answers{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  .answer-card{
+    background:var(--bg);border:1px solid var(--line-strong);border-radius:10px;padding:20px;cursor:pointer;
+    color:var(--ink);font-family:"Spectral",Georgia,serif;font-size:19px;text-align:left;min-height:96px;
+  }
+  .answer-card:hover:not(:disabled){border-color:var(--gold)}
+  .answer-card:disabled{cursor:default;opacity:.85}
+  .answer-card .pick{display:block;font-family:"JetBrains Mono",monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-bottom:8px}
+  .answer-card.correct{border-color:var(--ok);background:var(--ok-bg)}
+  .answer-card.wrong{border-color:var(--terra)}
+  .answer-card.correct .pick{color:var(--ok)}
+  .answer-card.wrong .pick{color:var(--terra)}
+  .trial-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+  @media (max-width:640px){
+    .detector-grid{grid-template-columns:1fr}
+    .trial-answers{grid-template-columns:1fr}
+    .verdict dl div{grid-template-columns:1fr;gap:2px}
+  }
   /* Responsive */
   @media (max-width:1020px){
     .stat-band{grid-template-columns:repeat(3,1fr)}
@@ -601,6 +672,9 @@
       <a href="#demo">Try it live</a>
       <a href="#pantheon">Pantheon</a>
       <a href="#providers">Providers</a>
+      <a href="#registry">Registry</a>
+      <a href="#detector">Detector</a>
+      <a href="#trial">Trial</a>
       <a href="#protocol">Protocol</a>
       <a href="#oracle">Oracle test</a>
       <a href="#run">Run it</a>
@@ -707,7 +781,733 @@
         <span class="oracle-status" id="demoStatus">Waking the shrines…</span>
       </div>
     </div>
+
+    <!-- Live pulse: shrine heartbeat, polled every 20s (see script below) -->
+    <style>
+      .pulse{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin-top:14px;padding:10px 16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-family:"JetBrains Mono",monospace;font-size:12.5px;color:var(--ink-2)}
+      .pulse-dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--gold);animation:pulseGlow 2.4s ease-in-out infinite}
+      .pulse.asleep .pulse-dot{background:var(--wine);animation:none}
+      .pulse-state{color:var(--ink);font-weight:600}
+      .pulse.asleep .pulse-state{color:var(--wine)}
+      .pulse-note{color:var(--ink-3)}
+      .pulse-checked{margin-left:auto;color:var(--ink-3)}
+      @keyframes pulseGlow{0%{box-shadow:0 0 0 0 rgba(212,164,55,.45)}70%{box-shadow:0 0 0 7px rgba(212,164,55,0)}100%{box-shadow:0 0 0 0 rgba(212,164,55,0)}}
+      @media (prefers-reduced-motion: reduce){.pulse-dot{animation:none}}
+    </style>
+    <div class="pulse" id="pulse">
+      <span class="pulse-dot" aria-hidden="true"></span>
+      <span class="pulse-state" id="pulseState">Checking the shrine…</span>
+      <span class="pulse-item" id="pulseServed" hidden></span>
+      <span class="pulse-item" id="pulseModels" hidden></span>
+      <span class="pulse-item" id="pulseUptime" hidden></span>
+      <span class="pulse-item" id="pulseLast" hidden></span>
+      <span class="pulse-note" id="pulseNote" hidden>free tier sleeps after 15 min idle</span>
+      <span class="pulse-checked" id="pulseChecked"></span>
+    </div>
+    <script>
+    /* ---------- Live pulse — shrine heartbeat ----------
+       Polls the demo backend health endpoint (DEMO_API_URL is defined
+       in the page's main script, which runs before DOMContentLoaded,
+       so polling starts from there) every 20s and renders a one-line
+       strip: awake/asleep, requests served, models verified, and —
+       when the backend reports them — uptime and last answer time.
+       Tolerates missing fields; never throws; pauses while the tab
+       is hidden. Never shows prompt contents (the backend doesn't
+       log them and neither does this page). */
+    (function(){
+      "use strict";
+      var POLL_MS = 20000;
+      var strip = document.getElementById("pulse");
+      var stateEl = document.getElementById("pulseState");
+      var servedEl = document.getElementById("pulseServed");
+      var modelsEl = document.getElementById("pulseModels");
+      var uptimeEl = document.getElementById("pulseUptime");
+      var lastEl = document.getElementById("pulseLast");
+      var noteEl = document.getElementById("pulseNote");
+      var checkedEl = document.getElementById("pulseChecked");
+      if(!strip || !stateEl) return;
+      var timer = null;
+      var inFlight = false;
+
+      function pad(n){ return (n < 10 ? "0" : "") + n; }
+      function fmtClock(d){ return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+      function fmtClockSecs(d){ return fmtClock(d) + ":" + pad(d.getSeconds()); }
+      function fmtUptime(secs){
+        secs = Math.floor(secs);
+        if(secs < 60) return "up " + secs + "s";
+        var m = Math.floor(secs / 60);
+        if(m < 60) return "up " + m + "m";
+        var h = Math.floor(m / 60);
+        return "up " + h + "h " + pad(m % 60) + "m";
+      }
+      function parseTime(v){
+        if(v == null) return null;
+        var d = null;
+        if(typeof v === "number" && isFinite(v)){
+          d = new Date(v > 1e12 ? v : v * 1000);
+        }else if(typeof v === "string"){
+          var t = Date.parse(v);
+          if(!isNaN(t)) d = new Date(t);
+        }
+        return (d && !isNaN(d.getTime())) ? d : null;
+      }
+      function setItem(el, text){
+        if(!el) return;
+        if(text){ el.textContent = text; el.hidden = false; }
+        else { el.textContent = ""; el.hidden = true; }
+      }
+      function render(data, awake){
+        var now = new Date();
+        if(checkedEl) checkedEl.textContent = "checked " + fmtClockSecs(now);
+        if(!awake){
+          strip.classList.add("asleep");
+          stateEl.textContent = "Asleep — waking on next question";
+          setItem(servedEl, null);
+          setItem(modelsEl, null);
+          setItem(uptimeEl, null);
+          setItem(lastEl, null);
+          setItem(noteEl, "free tier sleeps after 15 min idle");
+          return;
+        }
+        strip.classList.remove("asleep");
+        stateEl.textContent = "Awake";
+        setItem(noteEl, null);
+        var served = (data && typeof data.requests_served === "number") ? data.requests_served : null;
+        setItem(servedEl, served == null ? null :
+          served.toLocaleString("en-US") + (served === 1 ? " answer served" : " answers served"));
+        var models = (data && Array.isArray(data.models)) ? data.models : null;
+        var verified = null;
+        if(models){
+          verified = 0;
+          for(var i = 0; i < models.length; i++){
+            if(models[i] && models[i].verified) verified++;
+          }
+        }
+        setItem(modelsEl, verified == null ? null :
+          verified + (verified === 1 ? " model verified" : " models verified"));
+        var up = (data && typeof data.uptime_seconds === "number" && isFinite(data.uptime_seconds) && data.uptime_seconds >= 0)
+          ? fmtUptime(data.uptime_seconds) : null;
+        setItem(uptimeEl, up);
+        var last = parseTime(data ? data.last_request_at : null);
+        setItem(lastEl, last ? ("last answer " + fmtClock(last)) : null);
+      }
+      function poll(){
+        if(inFlight) return;
+        if(typeof DEMO_API_URL === "undefined" || !DEMO_API_URL) return;
+        inFlight = true;
+        fetch(DEMO_API_URL + "/v1/demo/health").then(function(r){
+          if(!r.ok) throw new Error("health " + r.status);
+          return r.json();
+        }).then(function(h){
+          render(h, !!(h && h.ok));
+        }).catch(function(){
+          render(null, false);
+        }).finally(function(){
+          inFlight = false;
+        });
+      }
+      function start(){
+        if(timer) return;
+        poll();
+        timer = setInterval(poll, POLL_MS);
+      }
+      function stop(){
+        if(timer){ clearInterval(timer); timer = null; }
+      }
+      document.addEventListener("visibilitychange", function(){
+        if(document.visibilityState === "hidden") stop();
+        else start();
+      });
+      function boot(){
+        if(typeof DEMO_API_URL === "undefined" || !DEMO_API_URL){
+          stateEl.textContent = "Live pulse not connected";
+          return;
+        }
+        start();
+      }
+      if(document.readyState === "loading"){
+        document.addEventListener("DOMContentLoaded", boot);
+      }else{
+        boot();
+      }
+    })();
+    </script>
   </section>
+
+  <!-- RESELLER DETECTOR -->
+  <section id="detector" class="wrap" aria-labelledby="detector-title">
+    <div class="sec-head">
+      <p class="sec-label">The Reseller Detector</p>
+      <h2 id="detector-title">Catch a reseller in one prompt.</h2>
+      <p>Paste any OpenAI-compatible endpoint below. Meridian asks it one fixed question — the canary — and checks whether the answer could only have come from the weights it claims to run.</p>
+    </div>
+    <div class="oracle detector-panel">
+      <p class="canary"><span>Canary prompt — fixed · greedy · 8 tokens</span>&ldquo;The capital of France is Paris. The capital of Japan is Tokyo. The capital of Australia is&rdquo;</p>
+      <form id="detectorForm" class="detector-form" novalidate>
+        <div class="detector-grid">
+          <div class="det-field full">
+            <label for="detBase">Endpoint base URL</label>
+            <input id="detBase" name="base" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://api.example.com" required />
+          </div>
+          <div class="det-field">
+            <label for="detModel">Model it claims to run</label>
+            <select id="detModel" name="model">
+              <option value="smollm2-360m">smollm2-360m</option>
+              <option value="qwen2.5-0.5b">qwen2.5-0.5b</option>
+              <option value="__other">Another model&hellip;</option>
+            </select>
+          </div>
+          <div class="det-field" id="detOtherWrap" hidden>
+            <label for="detModelOther">Other model name</label>
+            <input id="detModelOther" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. llama-3-8b" />
+          </div>
+          <div class="det-field">
+            <label for="detKey">API key <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+            <input id="detKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-&hellip; (only if the endpoint needs one)" />
+          </div>
+        </div>
+        <p class="det-note"><strong>Your key never leaves this browser.</strong> The check runs entirely client-side, straight from this page to the endpoint you pasted. Nothing about the target endpoint — not its address, not your key, not its answer — is sent to Meridian&rsquo;s backend. The only call Meridian&rsquo;s backend gets is the one that fetches the expected canary hash, so the verdict has something honest to compare against.</p>
+        <div class="det-run-row">
+          <button class="btn btn-primary" type="submit" id="detRun">Run the check</button>
+          <span class="oracle-status" id="detStatus" role="status">One prompt. One hash. No trust required.</span>
+        </div>
+      </form>
+      <div class="verdict" id="detVerdict" hidden>
+        <h3 id="detVerdictTitle"></h3>
+        <p id="detVerdictBody"></p>
+        <dl>
+          <div><dt>It answered</dt><dd id="detCompletion"></dd></div>
+          <div><dt>Answer hash</dt><dd class="mono" id="detHash"></dd></div>
+          <div><dt>Expected hash</dt><dd class="mono" id="detExpected"></dd></div>
+          <div><dt>Compared as</dt><dd id="detCompared"></dd></div>
+        </dl>
+      </div>
+      <p class="det-honest"><strong>What this proves — and what it doesn&rsquo;t.</strong> A matching hash proves the endpoint ran the claimed weights for this one canary prompt. A mismatch proves it did <em>not</em> run those exact weights for this prompt — or that it post-processed the output before returning it. It does not prove the endpoint is honest about anything else, and a match on one prompt is not a full audit. Known fingerprints: smollm2-360m weights <span class="mono">48ab3034d0dd401f&hellip;</span> · qwen2.5-0.5b weights <span class="mono">74a4da8c9fdbcd15b&hellip;</span></p>
+    </div>
+  </section>
+<script>
+/* ---------- Reseller detector ----------
+   The demo backend origin is declared exactly once, in the page's
+   first script block. These blocks cannot see that block's local
+   constant, so the origin is read from that block's own source text
+   at runtime below — the address is never typed twice in this file.
+   The check itself runs entirely in the visitor's browser: this page
+   POSTs the fixed canary to the endpoint the visitor pasted, hashes
+   the answer with SHA-256 here, and compares it with the expected
+   canary hash fetched from the demo backend's health endpoint. */
+(function(){
+  "use strict";
+  var CANARY = "The capital of France is Paris. The capital of Japan is Tokyo. The capital of Australia is";
+  var KNOWN_MODELS = ["smollm2-360m", "qwen2.5-0.5b"];
+  var form = document.getElementById("detectorForm");
+  var baseInput = document.getElementById("detBase");
+  var modelSelect = document.getElementById("detModel");
+  var otherWrap = document.getElementById("detOtherWrap");
+  var otherInput = document.getElementById("detModelOther");
+  var keyInput = document.getElementById("detKey");
+  var runBtn = document.getElementById("detRun");
+  var statusEl = document.getElementById("detStatus");
+  var verdictEl = document.getElementById("detVerdict");
+  var verdictTitle = document.getElementById("detVerdictTitle");
+  var verdictBody = document.getElementById("detVerdictBody");
+  var completionEl = document.getElementById("detCompletion");
+  var hashEl = document.getElementById("detHash");
+  var expectedEl = document.getElementById("detExpected");
+  var comparedEl = document.getElementById("detCompared");
+  var busy = false;
+
+  function demoBackendUrl(){
+    var scripts = document.querySelectorAll("script");
+    for (var i = 0; i < scripts.length; i++){
+      var m = /https:\/\/[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.onrender\.com/.exec(scripts[i].textContent || "");
+      if (m) return m[0];
+    }
+    return "";
+  }
+  function withTimeout(ms){
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, ms);
+    return { signal: ctrl.signal, done: function(){ clearTimeout(timer); } };
+  }
+  function setStatus(text, tone){
+    statusEl.className = "oracle-status" + (tone === "good" ? " good" : tone === "bad" ? " bad" : "");
+    statusEl.textContent = text;
+  }
+  function sha256Hex(text){
+    if (!window.crypto || !crypto.subtle || !crypto.subtle.digest){
+      return Promise.reject(new Error("no-subtle"));
+    }
+    var data = new TextEncoder().encode(text);
+    return crypto.subtle.digest("SHA-256", data).then(function(buf){
+      var bytes = new Uint8Array(buf), out = "";
+      for (var i = 0; i < bytes.length; i++){
+        var h = bytes[i].toString(16);
+        out += h.length === 1 ? "0" + h : h;
+      }
+      return out;
+    });
+  }
+  function showVerdict(tone, title, body, completion, hash, expected, compared){
+    verdictEl.className = "verdict " + tone;
+    verdictTitle.textContent = title;
+    verdictBody.textContent = body;
+    completionEl.textContent = completion === null ? "—" : "\u201C" + completion + "\u201D";
+    hashEl.textContent = hash || "—";
+    expectedEl.textContent = expected || "Not published by the demo backend";
+    comparedEl.textContent = compared || "—";
+    verdictEl.hidden = false;
+  }
+  function pickHash(health, model){
+    var keys = ["canary_expected_output_sha256", "expected_output_sha256", "canary_output_sha256", "expected_canary_sha256"];
+    var lists = [];
+    if (Array.isArray(health.models)) lists.push(health.models);
+    if (Array.isArray(health.served_models)) lists.push(health.served_models);
+    for (var li = 0; li < lists.length; li++){
+      var arr = lists[li];
+      for (var i = 0; i < arr.length; i++){
+        var m = arr[i] || {};
+        var id = m.model_id || m.model || m.name || m.id || "";
+        if (id === model){
+          for (var k = 0; k < keys.length; k++){
+            if (typeof m[keys[k]] === "string" && m[keys[k]]) return m[keys[k]].toLowerCase();
+          }
+          if (m.canary && typeof m.canary === "object"){
+            for (var k2 = 0; k2 < keys.length; k2++){
+              if (typeof m.canary[keys[k2]] === "string" && m.canary[keys[k2]]) return m.canary[keys[k2]].toLowerCase();
+            }
+            if (typeof m.canary.sha256 === "string" && m.canary.sha256) return m.canary.sha256.toLowerCase();
+          }
+          if (typeof m.fingerprint === "string" && m.fingerprint) return m.fingerprint.toLowerCase();
+          return null;
+        }
+      }
+    }
+    /* Single-model health payloads sometimes carry the hash at the top level. */
+    if (model === "smollm2-360m"){
+      for (var k3 = 0; k3 < keys.length; k3++){
+        if (typeof health[keys[k3]] === "string" && health[keys[k3]]) return health[keys[k3]].toLowerCase();
+      }
+      if (health.canary && typeof health.canary === "object" && typeof health.canary.expected_output_sha256 === "string"){
+        return health.canary.expected_output_sha256.toLowerCase();
+      }
+    }
+    return null;
+  }
+  /* Fingerprints verified by running the registered weights locally
+     (greedy, temperature 0, max 8 tokens). Used only when the demo
+     backend doesn't publish one — e.g. qwen2.5-0.5b, which the demo
+     doesn't serve. The live health endpoint stays the primary source. */
+  var KNOWN_CANARY_HASHES = {
+    "smollm2-360m": "aa3de67db008c4e1cff7f847b6b22bd1232ec6539de63ea0959a17ae497a1fe7",
+    "qwen2.5-0.5b": "c0aac67567b3a516522399e7142d3202c3baa6abca6b63a35e98dc60daecb894"
+  };
+  var expectedSource = "live"; /* "live" (health endpoint) or "registry" (known hash above) */
+  function fetchExpectedHash(model){
+    var url = demoBackendUrl();
+    if (!url) return Promise.resolve(KNOWN_CANARY_HASHES[model] || null);
+    var to = withTimeout(70000);
+    return fetch(url + "/v1/demo/health", { signal: to.signal }).then(function(r){
+      to.done();
+      return r.json();
+    }, function(){
+      to.done();
+      expectedSource = "registry";
+      return KNOWN_CANARY_HASHES[model] || null;
+    }).then(function(h){
+      if (!h || typeof h !== "object"){
+        expectedSource = "registry";
+        return KNOWN_CANARY_HASHES[model] || null;
+      }
+      var live = pickHash(h, model);
+      if (live){ expectedSource = "live"; return live; }
+      expectedSource = "registry";
+      return KNOWN_CANARY_HASHES[model] || null;
+    }, function(){ return null; });
+  }
+  function extractCompletion(body){
+    if (!body) return null;
+    var ch = body.choices && body.choices[0];
+    if (!ch) return null;
+    if (ch.message && typeof ch.message.content === "string") return ch.message.content;
+    if (typeof ch.text === "string") return ch.text;
+    return null;
+  }
+  function runTargetCheck(base, model, key){
+    var to = withTimeout(60000);
+    var headers = { "Content-Type": "application/json" };
+    if (key) headers["Authorization"] = "Bearer " + key;
+    return fetch(base + "/v1/chat/completions", {
+      method: "POST",
+      headers: headers,
+      signal: to.signal,
+      body: JSON.stringify({ model: model, messages: [{ role: "user", content: CANARY }], temperature: 0, max_tokens: 8 })
+    }).then(function(r){
+      to.done();
+      return r.json().then(function(j){ return { status: r.status, body: j }; }, function(){ return { status: r.status, body: null }; });
+    }, function(err){
+      to.done();
+      throw {
+        kind: "network",
+        message: err && err.name === "AbortError"
+          ? "The endpoint did not answer within 60 seconds."
+          : "The request failed before any answer came back."
+      };
+    }).then(function(res){
+      if (res.status !== 200){
+        var msg = res.body && res.body.error && res.body.error.message
+          ? res.body.error.message : ("HTTP " + res.status);
+        throw { kind: "http", message: "The endpoint answered with an error (" + msg + ")." };
+      }
+      var text = extractCompletion(res.body);
+      if (text === null){
+        throw { kind: "badshape", message: "The endpoint answered, but not in the chat-completions shape this check understands." };
+      }
+      return text;
+    });
+  }
+
+  modelSelect.addEventListener("change", function(){
+    var other = modelSelect.value === "__other";
+    otherWrap.hidden = !other;
+    if (other) otherInput.focus();
+  });
+
+  form.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    if (busy) return;
+    var base = baseInput.value.trim().replace(/\/+$/, "");
+    var model = modelSelect.value === "__other" ? otherInput.value.trim() : modelSelect.value;
+    var key = keyInput.value;
+    if (!/^https?:\/\//i.test(base)){
+      setStatus("Add https:// at the front of the endpoint URL, e.g. https://api.example.com", "bad");
+      baseInput.focus();
+      return;
+    }
+    if (!model){
+      setStatus("Name the model the endpoint claims to run.", "bad");
+      otherInput.focus();
+      return;
+    }
+    busy = true;
+    runBtn.disabled = true;
+    runBtn.style.opacity = ".55";
+    verdictEl.hidden = true;
+    setStatus("Asking the endpoint for the canary\u2026");
+    var targetP = runTargetCheck(base, model, key).then(
+      function(text){ return { ok: true, text: text }; },
+      function(err){ return { ok: false, kind: err.kind, message: err.message }; }
+    );
+    Promise.all([targetP, fetchExpectedHash(model)]).then(function(results){
+      var target = results[0];
+      var expected = results[1];
+      busy = false;
+      runBtn.disabled = false;
+      runBtn.style.opacity = "";
+      if (!target.ok){
+        if (target.kind === "network"){
+          setStatus("Couldn't reach it.", "bad");
+          showVerdict("unknown", "Couldn't reach it",
+            target.message + " Many APIs block browser requests via CORS, so the browser never even gets to ask — that blocks this check, but it is not proof of anything about the endpoint. It is not evidence the endpoint is fake, and not evidence it is real.",
+            null, null, null, "No answer was returned, so nothing could be hashed.");
+        } else if (target.kind === "http"){
+          setStatus("The endpoint answered with an error.", "bad");
+          showVerdict("unknown", "Couldn't reach it",
+            target.message + " That is the endpoint's own error, not a verdict on its weights. A wrong key (401) or an unknown model name (404) are the usual causes — fix those and run it again.",
+            null, null, null, "No answer was returned, so nothing could be hashed.");
+        } else {
+          setStatus("The endpoint's answer couldn't be read.", "bad");
+          showVerdict("unknown", "Couldn't reach it", target.message,
+            null, null, null, "No usable completion was returned, so nothing could be hashed.");
+        }
+        return;
+      }
+      sha256Hex(target.text).then(function(rawHash){
+        var trimmed = target.text.trim();
+        if (trimmed === target.text){
+          decide(rawHash, null, expected, target.text, model);
+        } else {
+          sha256Hex(trimmed).then(function(trimHash){
+            decide(rawHash, trimHash, expected, target.text, model);
+          }, function(){ decide(rawHash, null, expected, target.text, model); });
+        }
+      }, function(){
+        setStatus("This browser couldn't compute the hash.", "bad");
+        showVerdict("unknown", "Couldn't run the check here",
+          "Hashing the answer needs SHA-256 in the browser (crypto.subtle), which this browser or page context didn't provide. Nothing was sent anywhere — try a modern browser over https.",
+          target.text, null, expected, "No hash could be computed.");
+      });
+      function decide(rawHash, trimHash, expectedHash, text, mdl){
+        var shownHash = rawHash;
+        var compared = "Raw output, exactly as returned";
+        var matched = false;
+        if (expectedHash && rawHash === expectedHash) matched = true;
+        if (expectedHash && !matched && trimHash && trimHash === expectedHash){
+          matched = true;
+          shownHash = trimHash;
+          compared = "Trimmed whitespace — the raw output had extra leading or trailing space, so the match is on the trimmed answer";
+        }
+        if (KNOWN_MODELS.indexOf(mdl) === -1){
+          setStatus("Can't verify this model.", "bad");
+          showVerdict("unknown", "Can't verify this model",
+            "There is no published fingerprint for \u201C" + mdl + "\u201D, so its weights can't be fingerprint-checked. Only smollm2-360m and qwen2.5-0.5b have known canary hashes. The answer's hash is shown below so you can compare it yourself if a fingerprint is ever published.",
+            text, rawHash, expectedHash, compared + " (no expected hash exists for this model)");
+          return;
+        }
+        if (!expectedHash){
+          setStatus("Can't verify this model.", "bad");
+          showVerdict("unknown", "Can't verify this model", "No expected canary hash could be found for this model — neither the demo backend nor the Registry publishes one — so there is nothing honest to compare against, and this page will not invent one. The answer's hash is shown below for the record.",
+            text, rawHash, null, "No comparison was possible");
+          return;
+        }
+        if (matched){
+          setStatus("\u2713 Verified real.", "good");
+          showVerdict("good", "Verified real",
+            "The answer's SHA-256 matches the fingerprint " + (expectedSource === "live" ? "the demo backend published for " : "published in the Registry for ") + mdl + ". For this one canary prompt, the endpoint ran the claimed weights. That is what this check proves — one prompt, not a full audit.",
+            text, shownHash, expectedHash, compared);
+        } else {
+          setStatus("Not the claimed weights.", "bad");
+          showVerdict("bad", "Not the claimed weights",
+            "The answer's hash doesn't match the fingerprint for " + mdl + ". For this prompt it did not run those exact weights — or it post-processed the output before returning it. The trimmed answer was checked too, and still didn't match.",
+            text, rawHash, expectedHash, compared + "; trimmed output also checked, still no match");
+        }
+      }
+    });
+  });
+})();
+</script>
+
+  <!-- ORACLE'S TRIAL -->
+  <section id="trial" class="wrap" aria-labelledby="trial-title">
+    <div class="sec-head">
+      <p class="sec-label">Oracle&rsquo;s Trial</p>
+      <h2 id="trial-title">Spot the real model. Three rounds.</h2>
+      <p>Each round, one answer comes live from the verified model on the demo backend. The other was written for this game. Pick the real one — the fingerprint decides whether you&rsquo;re right.</p>
+    </div>
+    <div class="oracle trial-panel">
+      <p class="trial-score mono" id="trialScore">Score: 0 / 3 &middot; Round 1 of 3</p>
+      <div id="trialIntro">
+        <p class="demo-intro">Three short questions, two answers each. No tricks in the questions — the trick is that a confident wrong answer looks exactly like a right one until you check the weights.</p>
+        <button class="btn btn-primary" type="button" id="trialStart">Begin the trial</button>
+      </div>
+      <div id="trialRound" hidden>
+        <p class="trial-q" id="trialQuestion"></p>
+        <p class="oracle-status" id="trialStatus" role="status"></p>
+        <div class="trial-answers" id="trialAnswers" hidden>
+          <button type="button" class="answer-card" id="trialA"><span class="pick">Answer A</span><span id="trialAText"></span></button>
+          <button type="button" class="answer-card" id="trialB"><span class="pick">Answer B</span><span id="trialBText"></span></button>
+        </div>
+        <div class="trial-actions" id="trialFallback" hidden>
+          <button class="btn btn-ghost" type="button" id="trialRetry">Try the live shrine again</button>
+          <button class="btn btn-primary" type="button" id="trialCached">Play with a cached verified answer</button>
+        </div>
+        <div class="verdict" id="trialReveal" hidden>
+          <h3 id="trialRevealTitle"></h3>
+          <p id="trialRevealBody"></p>
+          <p id="trialRevealNote"></p>
+        </div>
+        <div class="trial-actions">
+          <button class="btn btn-primary" type="button" id="trialNext" hidden>Next round</button>
+        </div>
+      </div>
+      <div id="trialFinal" hidden>
+        <div class="verdict good">
+          <h3 id="trialFinalTitle"></h3>
+          <p id="trialFinalBody"></p>
+        </div>
+        <div class="trial-actions">
+          <button class="btn btn-primary" type="button" id="trialAgain">Play again</button>
+        </div>
+      </div>
+    </div>
+  </section>
+<script>
+/* ---------- Oracle's Trial ----------
+   Three fixed rounds. One side is the live answer from the verified
+   demo model; the other side is a simulated reseller answer written
+   into this page as data — it is labelled as simulated only after
+   the visitor picks, never before, and it was never sent by a real
+   third-party endpoint. The demo backend origin is read from the
+   page's first script block at runtime (see the detector note above),
+   so the address is never typed twice in this file. */
+(function(){
+  "use strict";
+  var ROUNDS = [
+    { q: "What is the capital of Italy? Answer in one word.", cached: "Rome", fake: "Milan",
+      note: "Milan is Italy's fashion capital, not its capital — confident, specific, and wrong." },
+    { q: "What is the capital of Canada? Answer in one word.", cached: "Ottawa", fake: "Toronto",
+      note: "Toronto is Canada's largest city, not its capital — the most common wrong answer there is." },
+    { q: "How many days are in a leap year? Answer with a number only.", cached: "366", fake: "365",
+      note: "365 is a common year. A leap year adds one day — the reseller just gave you the ordinary answer." }
+  ];
+  var WEIGHTS_SHORT = "48ab3034d0dd401f";
+  var score = 0, roundIdx = 0, realSide = "left", picked = false, busy = false;
+  var liveAnswer = "", usingCached = false;
+  var introEl = document.getElementById("trialIntro");
+  var roundEl = document.getElementById("trialRound");
+  var finalEl = document.getElementById("trialFinal");
+  var scoreEl = document.getElementById("trialScore");
+  var questionEl = document.getElementById("trialQuestion");
+  var statusEl = document.getElementById("trialStatus");
+  var answersEl = document.getElementById("trialAnswers");
+  var cardA = document.getElementById("trialA");
+  var cardB = document.getElementById("trialB");
+  var textA = document.getElementById("trialAText");
+  var textB = document.getElementById("trialBText");
+  var fallbackEl = document.getElementById("trialFallback");
+  var revealEl = document.getElementById("trialReveal");
+  var revealTitle = document.getElementById("trialRevealTitle");
+  var revealBody = document.getElementById("trialRevealBody");
+  var revealNote = document.getElementById("trialRevealNote");
+  var nextBtn = document.getElementById("trialNext");
+
+  function demoBackendUrl(){
+    var scripts = document.querySelectorAll("script");
+    for (var i = 0; i < scripts.length; i++){
+      var m = /https:\/\/[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.onrender\.com/.exec(scripts[i].textContent || "");
+      if (m) return m[0];
+    }
+    return "";
+  }
+  function setStatus(text, tone){
+    statusEl.className = "oracle-status" + (tone === "good" ? " good" : tone === "bad" ? " bad" : "");
+    statusEl.textContent = text;
+  }
+  function updateScore(){
+    scoreEl.textContent = "Score: " + score + " / 3 \u00B7 Round " + Math.min(roundIdx + 1, 3) + " of 3";
+  }
+  function startTrial(){
+    score = 0;
+    roundIdx = 0;
+    introEl.hidden = true;
+    finalEl.hidden = true;
+    roundEl.hidden = false;
+    updateScore();
+    loadRound();
+  }
+  function loadRound(){
+    picked = false;
+    usingCached = false;
+    liveAnswer = "";
+    revealEl.hidden = true;
+    nextBtn.hidden = true;
+    fallbackEl.hidden = true;
+    answersEl.hidden = true;
+    questionEl.textContent = ROUNDS[roundIdx].q;
+    setStatus("Waking the shrine\u2026 this can take ~50s on the free tier.");
+    fetchLive(ROUNDS[roundIdx].q);
+  }
+  function showFallback(msg){
+    setStatus(msg, "bad");
+    fallbackEl.hidden = false;
+  }
+  function fetchLive(prompt){
+    busy = true;
+    var url = demoBackendUrl();
+    if (!url){
+      busy = false;
+      showFallback("The demo backend address isn't on this page, so the live shrine can't be reached. You can still play with a cached verified answer.");
+      return;
+    }
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, 65000);
+    fetch(url + "/v1/demo/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: ctrl.signal,
+      body: JSON.stringify({ prompt: prompt, model: "smollm2-360m", max_tokens: 16 })
+    }).then(function(r){
+      clearTimeout(timer);
+      return r.json().then(function(j){ return { status: r.status, body: j }; }, function(){ return { status: r.status, body: null }; });
+    }).then(function(res){
+      busy = false;
+      var b = res.body || {};
+      var ans = (res.status === 200 && typeof b.answer === "string") ? b.answer.trim() : "";
+      if (!ans){
+        showFallback(res.status === 429
+          ? "The demo allows 10 questions a minute per visitor — the shrine is rate-limited right now. Wait a moment, or play with a cached verified answer."
+          : "The shrine answered, but with no usable answer. Try again, or play with a cached verified answer.");
+        return;
+      }
+      liveAnswer = ans;
+      usingCached = false;
+      showAnswers();
+    }, function(err){
+      clearTimeout(timer);
+      busy = false;
+      showFallback(err && err.name === "AbortError"
+        ? "The shrine didn't answer within ~65s — it may still be waking up. Try again, or play with a cached verified answer."
+        : "Could not reach the demo backend. It may be asleep or restarting. Try again, or play with a cached verified answer.");
+    });
+  }
+  function showAnswers(){
+    setStatus(usingCached
+      ? "Playing with a cached verified answer — clearly labelled, not a live check."
+      : "Live answer in. Which one is real?", usingCached ? "" : "good");
+    realSide = Math.random() < 0.5 ? "left" : "right";
+    var realText = usingCached ? ROUNDS[roundIdx].cached : liveAnswer;
+    var fakeText = ROUNDS[roundIdx].fake;
+    textA.textContent = realSide === "left" ? realText : fakeText;
+    textB.textContent = realSide === "left" ? fakeText : realText;
+    cardA.classList.remove("correct", "wrong");
+    cardB.classList.remove("correct", "wrong");
+    cardA.disabled = false;
+    cardB.disabled = false;
+    answersEl.hidden = false;
+  }
+  function pick(side){
+    if (picked || answersEl.hidden) return;
+    picked = true;
+    var correct = side === realSide;
+    if (correct) score++;
+    updateScore();
+    cardA.disabled = true;
+    cardB.disabled = true;
+    var realCard = realSide === "left" ? cardA : cardB;
+    var fakeCard = realSide === "left" ? cardB : cardA;
+    realCard.classList.add("correct");
+    fakeCard.classList.add("wrong");
+    var r = ROUNDS[roundIdx];
+    var realText = usingCached ? r.cached : liveAnswer;
+    revealEl.className = "verdict " + (correct ? "good" : "bad");
+    revealTitle.textContent = correct ? "Right — that was the real model." : "Not this time — the other one was real.";
+    revealBody.textContent = "Answer " + (realSide === "left" ? "A" : "B") + " (\u201C" + realText + "\u201D) came from the verified smollm2-360m"
+      + (usingCached ? " — a cached verified answer from an earlier verified run, not a live check this time" : " — live from the demo backend")
+      + " — weights " + WEIGHTS_SHORT + "\u2026. The other answer (\u201C" + r.fake + "\u201D) was written for this game as a simulated reseller answer: " + r.note;
+    revealNote.textContent = "That simulated answer was labelled only after you picked — before that, both sides were just Answer A and Answer B. It was never sent by a real third-party endpoint.";
+    revealEl.hidden = false;
+    nextBtn.textContent = roundIdx === ROUNDS.length - 1 ? "See your score" : "Next round";
+    nextBtn.hidden = false;
+    setStatus(correct ? "The fingerprint agrees with you." : "The fingerprint says otherwise.", correct ? "good" : "bad");
+  }
+  function showFinal(){
+    roundEl.hidden = true;
+    finalEl.hidden = false;
+    document.getElementById("trialFinalTitle").textContent = "You spotted the real model " + score + " / 3.";
+    document.getElementById("trialFinalBody").textContent = score === 3
+      ? "Clean sweep. A reseller's confidence is the trap — the weights are the tell."
+      : score === 2
+        ? "Two out of three. The one that slipped past is the one a reseller counts on."
+        : "The reseller won this round. Play again — now you know the wrong answers are the confident ones.";
+  }
+  document.getElementById("trialStart").addEventListener("click", startTrial);
+  document.getElementById("trialAgain").addEventListener("click", startTrial);
+  document.getElementById("trialRetry").addEventListener("click", function(){ if (!busy) loadRound(); });
+  document.getElementById("trialCached").addEventListener("click", function(){
+    if (busy) return;
+    usingCached = true;
+    liveAnswer = ROUNDS[roundIdx].cached;
+    fallbackEl.hidden = true;
+    showAnswers();
+  });
+  cardA.addEventListener("click", function(){ pick("left"); });
+  cardB.addEventListener("click", function(){ pick("right"); });
+  nextBtn.addEventListener("click", function(){
+    roundIdx++;
+    if (roundIdx >= ROUNDS.length){ showFinal(); }
+    else { updateScore(); loadRound(); }
+  });
+})();
+</script>
 
   <div class="meander" aria-hidden="true"></div>
 
@@ -829,7 +1629,96 @@
       <div class="calc-results" id="calcResults" aria-live="polite"></div>
       <p class="calc-foot">Prices are micro-USD per million tokens, exactly as published in each provider's manifest. Cost = ⌈(in × price-in + out × price-out) / 1M⌉, at least 1 µ$.</p>
     </div>
+
+    <!-- Live on the public demo -->
+    <div class="mini-card live-demo">
+      <h3>Live on the public demo</h3>
+      <p>One provider is running in public right now: <b>smollm2-360m</b>, served from the demo backend at <a class="mono" href="https://meridian-demo-3z7h.onrender.com">meridian-demo-3z7h.onrender.com</a>. Check it yourself — its <a href="https://meridian-demo-3z7h.onrender.com/v1/demo/health">health endpoint</a> publishes the live manifest and fingerprint status.</p>
+      <p>It runs on Render&rsquo;s free tier, so it sleeps after 15 minutes idle; the first request after a pause can take ~50 seconds to wake.</p>
+      <p>Want your provider listed here? There is no auto-discovery yet — for now, open an issue or a PR on <a href="https://github.com/meridian-dev-33/meridian-demo">github.com/meridian-dev-33/meridian-demo</a> and the registry will be updated by hand.</p>
+    </div>
   </section>
+
+  <!-- REGISTRY -->
+  <section id="registry" class="wrap">
+    <div class="sec-head">
+      <p class="sec-label">The Registry — what is verified</p>
+      <h2>The Registry</h2>
+      <p>Two models, two weights hashes, one fixed canary. A provider is verified only when the weights on its disk hash to one of the entries below <em>and</em> the canary reproduces. Anything not listed here is not verified — no matter what it calls itself.</p>
+    </div>
+
+    <div class="registry-grid">
+      <article class="provider">
+        <div class="p-top"><span class="port">Qwen2.5-0.5B-Instruct</span><span class="badge">Verified</span></div>
+        <h3>Qwen Shrine</h3>
+        <p class="model-id">qwen2.5-0.5b</p>
+        <ul class="spec">
+          <li>Weights <b>Q4_K_M GGUF</b></li>
+          <li>Channel <b>chan-qwen-001</b></li>
+          <li>Price in <b>200 µ$ / 1M tok</b></li>
+          <li>Price out <b>500 µ$ / 1M tok</b></li>
+          <li>SHA-256 <b class="hash">74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db</b></li>
+          <li>Canary output <b class="hash">c0aac67567b3a516522399e7142d3202c3baa6abca6b63a35e98dc60daecb894</b></li>
+        </ul>
+        <p class="reg-canary"><span>The canary · greedy · temperature 0 · max 8 tokens</span>&ldquo;The capital of France is Paris. The capital of Japan is Tokyo. The capital of Australia is&rdquo;</p>
+      </article>
+
+      <article class="provider">
+        <div class="p-top"><span class="port">SmolLM2-360M-Instruct</span><span class="badge">Verified</span></div>
+        <h3>Smol Shrines</h3>
+        <p class="model-id">smollm2-360m</p>
+        <ul class="spec">
+          <li>Weights <b>Q8_0 GGUF</b></li>
+          <li>Channel <b>chan-smollm-001</b></li>
+          <li>Price in <b>120 µ$ / 1M tok</b></li>
+          <li>Price out <b>300 µ$ / 1M tok</b></li>
+          <li>Channel <b>chan-smollm-002</b></li>
+          <li>Price in <b>100 µ$ / 1M tok</b></li>
+          <li>Price out <b>250 µ$ / 1M tok</b></li>
+          <li>SHA-256 <b class="hash">48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201</b></li>
+          <li>Canary output <b class="hash">aa3de67db008c4e1cff7f847b6b22bd1232ec6539de63ea0959a17ae497a1fe7</b></li>
+        </ul>
+        <p class="reg-canary"><span>The canary · greedy · temperature 0 · max 8 tokens</span>&ldquo;The capital of France is Paris. The capital of Japan is Tokyo. The capital of Australia is&rdquo;</p>
+      </article>
+    </div>
+
+    <p class="reg-note">The canary output hashes above were produced by running the registered weights locally (greedy, temperature 0, max 8 tokens). The live backend&rsquo;s <a href="https://meridian-demo-3z7h.onrender.com/v1/demo/health">/v1/demo/health</a> endpoint publishes the same hash for the model it serves, so you can cross-check. Compare it against the manifest before trusting any badge.</p>
+
+    <p class="badge-preview"><a class="live-badge" href="https://meridian-alpha-jet.vercel.app/#registry"><svg xmlns="http://www.w3.org/2000/svg" width="312" height="30" viewBox="0 0 312 30" role="img" aria-label="Meridian Verified — weights 48ab3034d0dd401f"><rect x="0.5" y="0.5" width="311" height="29" rx="6" fill="#171210" stroke="#d4a437"/><circle cx="15" cy="15" r="4" fill="#d4a437"/><text x="26" y="19" font-family="monospace" font-size="12" fill="#e3b959">MERIDIAN VERIFIED</text><text x="158" y="19" font-family="monospace" font-size="12" fill="#c9bda1">· weights 48ab3034…</text></svg></a></p>
+
+    <div class="codeblock">
+      <div class="cb-head"><span class="dot"></span> meridian verified badge — paste this where the weights live<button class="badge-copy-btn" type="button" id="badgeCopy">Copy</button></div>
+      <pre><code id="badge-snippet">&lt;a href="https://meridian-alpha-jet.vercel.app/#registry"&gt;&lt;svg xmlns="http://www.w3.org/2000/svg" width="312" height="30" viewBox="0 0 312 30" role="img" aria-label="Meridian Verified — weights 48ab3034d0dd401f"&gt;&lt;rect x="0.5" y="0.5" width="311" height="29" rx="6" fill="#171210" stroke="#d4a437"/&gt;&lt;circle cx="15" cy="15" r="4" fill="#d4a437"/&gt;&lt;text x="26" y="19" font-family="monospace" font-size="12" fill="#e3b959"&gt;MERIDIAN VERIFIED&lt;/text&gt;&lt;text x="158" y="19" font-family="monospace" font-size="12" fill="#c9bda1"&gt;· weights 48ab3034…&lt;/text&gt;&lt;/svg&gt;&lt;/a&gt;</code></pre>
+    </div>
+    <p class="badge-note">This badge asserts one thing only: the weights hash above matches the registry entry. It says nothing about who runs the model, its uptime, or anything else.</p>
+  </section>
+  <script>
+  /* Registry badge copy — standalone block; kept separate from the page's main scripts so merges stay clean. */
+  (function(){
+    var btn = document.getElementById("badgeCopy");
+    var code = document.getElementById("badge-snippet");
+    if(!btn || !code) return;
+    btn.addEventListener("click", function(){
+      var text = code.textContent;
+      function done(){
+        var old = btn.textContent;
+        btn.textContent = "Copied \u2713";
+        setTimeout(function(){ btn.textContent = old; }, 1600);
+      }
+      function fallback(){
+        var ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); }
+        catch(e){ btn.textContent = "Copy failed"; }
+        document.body.removeChild(ta);
+      }
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else { fallback(); }
+    });
+  })();
+  </script>
 
   <!-- PROTOCOL -->
   <section id="protocol" class="wrap">
@@ -962,6 +1851,14 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
 <span class="c"># → "match": true</span></pre>
         </div>
       </div>
+    </div>
+
+    <!-- Deploy the demo to Render -->
+    <div class="mini-card deploy-card">
+      <h3>Or skip the setup — deploy the demo to Render</h3>
+      <p>One click deploys the public demo repo (<span class="mono">meridian-dev-33/meridian-demo</span>) as a Render Blueprint: the demo server, Docker build, free plan, health check on <span class="mono">/v1/demo/health</span>. You&rsquo;ll need a Render account.</p>
+      <a class="btn btn-primary" href="https://render.com/deploy?repo=https://github.com/meridian-dev-33/meridian-demo">Deploy to Render &#8599;</a>
+      <p class="deploy-fine">Free tier, honestly: 512&nbsp;MB RAM, 0.1 CPU, and the service sleeps after 15 minutes idle — the first request after a pause can take ~50 seconds to wake. Render requires a card on file even for a free service: a $1 temporary authorization, not a charge.</p>
     </div>
 
     <div class="codeblock">

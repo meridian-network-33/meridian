@@ -7,6 +7,10 @@ curl check of demo/server.py (see demo/README.md).
 
 Covered:
   * health endpoint shape + CORS headers
+  * health new fields: uptime_seconds, last_request_at (null until
+    the first served chat), full canary hash + prompt per model
+  * last_request_at is set only by a successfully served chat,
+    never by a rejected request
   * chat happy path (verified answer, cost, latency, gates)
   * prompt validation (empty, whitespace, too long, missing, wrong type)
   * max_tokens clamped to 64
@@ -56,6 +60,8 @@ class FakeBackend:
     def info(self):
         return [{"model_id": m, "verified": True,
                  "weights_sha256": "ab" * 8,
+                 "canary_expected_output_sha256": "cd" * 32,
+                 "canary_prompt": demo_server.CANARY_PROMPT,
                  "price_in": 200, "price_out": 500}
                 for m in self.model_ids()]
 
@@ -91,6 +97,7 @@ class TestDemoBackend(unittest.TestCase):
         demo_server.BACKEND = self.backend
         demo_server.RATE_LIMITER = demo_server.RateLimiter(limit=10)
         demo_server.REQUEST_COUNT = 0
+        demo_server.LAST_REQUEST_AT = None
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0),
                                        demo_server.Handler)
         self.port = self.srv.server_address[1]
@@ -129,6 +136,44 @@ class TestDemoBackend(unittest.TestCase):
         self.assertTrue(all(m["verified"] for m in body["models"]))
         self.assertIsInstance(body["requests_served"], int)
         self.assertEqual(headers.get("Access-Control-Allow-Origin"), "*")
+
+    def test_health_new_fields(self):
+        status, body, _ = self._call("GET", "/v1/demo/health")
+        self.assertEqual(status, 200)
+        # uptime: seconds since process start, non-negative int.
+        self.assertIsInstance(body["uptime_seconds"], int)
+        self.assertGreaterEqual(body["uptime_seconds"], 0)
+        # No chat served yet: timestamp is null.
+        self.assertIsNone(body["last_request_at"])
+        # Each model carries the full canary fingerprint + prompt;
+        # the truncated weights hash is unchanged.
+        for m in body["models"]:
+            self.assertEqual(len(m["canary_expected_output_sha256"]), 64)
+            self.assertRegex(m["canary_expected_output_sha256"],
+                             r"^[0-9a-f]{64}$")
+            self.assertEqual(m["canary_prompt"],
+                             demo_server.CANARY_PROMPT)
+            self.assertEqual(len(m["weights_sha256"]), 16)
+
+    def test_last_request_at_set_after_chat_only(self):
+        import datetime
+        _, before, _ = self._call("GET", "/v1/demo/health")
+        self.assertIsNone(before["last_request_at"])
+        # A rejected request (empty prompt) must NOT set it.
+        status, _, _ = self._chat(prompt="")
+        self.assertEqual(status, 400)
+        _, still_before, _ = self._call("GET", "/v1/demo/health")
+        self.assertIsNone(still_before["last_request_at"])
+        # A successfully served chat sets it to a parseable UTC time.
+        status, _, _ = self._chat()
+        self.assertEqual(status, 200)
+        _, after, _ = self._call("GET", "/v1/demo/health")
+        self.assertEqual(after["requests_served"], 1)
+        self.assertIsInstance(after["last_request_at"], str)
+        parsed = datetime.datetime.fromisoformat(
+            after["last_request_at"])
+        self.assertIsNotNone(parsed.tzinfo)
+        self.assertGreaterEqual(after["uptime_seconds"], 0)
 
     def test_chat_happy_path(self):
         status, body, _ = self._chat()
