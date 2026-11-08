@@ -269,6 +269,28 @@
   .mini-card.deploy-card .deploy-fine{font-size:14.5px;color:var(--ink-3);margin-bottom:0}
   @media (max-width:860px){.registry-grid{grid-template-columns:1fr}}
 
+  /* Seals of the Temple */
+  .seals{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .seal{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:24px;display:flex;flex-direction:column;gap:12px;
+  }
+  .seal h3{margin:0}
+  .seal h3 span{display:block;font-family:"JetBrains Mono",monospace;font-size:12px;font-weight:400;letter-spacing:.02em;color:var(--ink-3);margin-top:3px}
+  .seal .seal-img{line-height:0}
+  .seal .seal-img img{display:block;max-width:100%;height:auto}
+  .seal p{margin:0;color:var(--ink-2);font-size:15.5px}
+  .seal .seal-chip{
+    font-family:"JetBrains Mono",monospace;font-size:15px;font-weight:600;letter-spacing:.04em;
+    color:var(--gold-bright);border:1px solid var(--gold);border-radius:8px;padding:10px 14px;
+    display:inline-block;text-decoration:none;width:max-content;max-width:100%;
+  }
+  .seal .seal-chip:hover{color:var(--gold-bright);border-color:var(--gold-bright)}
+  .seal.plaque{border-color:var(--gold)}
+  .seal.plaque .glyph{font-family:"Cinzel",serif;font-size:26px;color:var(--gold);line-height:1}
+  .seal-note{font-size:14.5px;color:var(--ink-3);font-style:italic;margin:22px 0 0;max-width:52em}
+  @media (max-width:860px){.seals{grid-template-columns:1fr}}
+
   /* Protocol steps */
   .steps{display:grid;gap:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--panel)}
   .step{display:grid;grid-template-columns:86px minmax(0,1fr);border-top:1px solid var(--line)}
@@ -1736,6 +1758,58 @@
     });
   })();
   </script>
+
+  <div class="meander" aria-hidden="true"></div>
+
+  <!-- SEALS OF THE TEMPLE -->
+  <section id="stamps" class="wrap" aria-labelledby="stamps-title">
+    <div class="sec-head">
+      <p class="sec-label">Seals of the Temple — earned, not claimed</p>
+      <h2 id="stamps-title">Seals of the Temple</h2>
+      <p>What outside eyes can check right now: the site stays up, the headers hold, the tests pass, the release is cut, and the builder stands in the guild that makes the chips. Every seal below links to its own proof.</p>
+    </div>
+
+    <div class="seals">
+      <article class="seal">
+        <h3>The site stands<span>Uptime · checked every 5 minutes</span></h3>
+        <p class="seal-img"><a href="https://stats.uptimerobot.com/dEZB2soJmL"><img src="https://img.shields.io/uptimerobot/ratio/m804595962-a623cef2fa35109ac1a3db89.svg" alt="Uptime of the Meridian site"></a></p>
+        <p>The public site, watched around the clock. The seal links to the live status page.</p>
+      </article>
+
+      <article class="seal">
+        <h3>The demo breathes<span>Health · checked every 5 minutes</span></h3>
+        <p class="seal-img"><a href="https://stats.uptimerobot.com/dEZB2soJmL"><img src="https://img.shields.io/uptimerobot/ratio/m804596094-4c032ce800b1d5fc9880c938.svg" alt="Uptime of the Meridian demo backend"></a></p>
+        <p>The demo backend&rsquo;s health, watched the same way. The seal links to the live status page.</p>
+      </article>
+
+      <article class="seal">
+        <h3>The tests pass<span>CI · every push and pull request</span></h3>
+        <p class="seal-img"><a href="https://github.com/meridian-dev-33/meridian-demo/actions"><img src="https://github.com/meridian-dev-33/meridian-demo/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
+        <p>Twenty-two tests — vouchers, verification, failover, demo — run on every push.</p>
+      </article>
+
+      <article class="seal">
+        <h3>The headers hold<span>Mozilla Observatory</span></h3>
+        <p><a class="seal-chip" href="https://developer.mozilla.org/en-US/observatory/analyze?host=meridian-alpha-jet.vercel.app">B+ &middot; 80/100</a></p>
+        <p>Security headers, graded by Mozilla&rsquo;s scanner. The only miss is inline scripts, which a single-file site can&rsquo;t split apart.</p>
+      </article>
+
+      <article class="seal">
+        <h3>The first release<span>GitHub · versioned</span></h3>
+        <p><a class="seal-chip" href="https://github.com/meridian-dev-33/meridian-demo/releases/tag/v0.1.0">v0.1.0</a></p>
+        <p>The first versioned release, with notes — local inference, verified routing, vouchers, and the honest limits.</p>
+      </article>
+
+      <article class="seal plaque">
+        <h3>The guild<span>NVIDIA Developer Program</span></h3>
+        <p><span class="glyph" aria-hidden="true">&#10022;</span></p>
+        <p><a class="seal-chip" href="https://developer.nvidia.com/developer-program">Member &mdash; NVIDIA Developer Program</a></p>
+        <p>The builder of Meridian is a member of the NVIDIA Developer Program — SDKs, NGC, and training for the road to real GPUs.</p>
+      </article>
+    </div>
+
+    <p class="seal-note">Live, independently checkable signals — uptime, headers, tests, a release — not a security audit. Click any seal to verify it yourself.</p>
+  </section>
 
   <!-- PROTOCOL -->
   <section id="protocol" class="wrap">
