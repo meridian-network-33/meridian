@@ -3,6 +3,15 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-11-17 — Day 2 of the daily build
+- **Priced in SOL + USDC** (`website/index.html` #calc): the scales of Themis
+  now show the Meridian pick's cost in lamports and SOL at the live SOL price
+  (CoinGecko, $73.03 at build time, refreshed live in the browser with the
+  stamped price as fallback), plus USDC — beside the µ$ figure, per request
+  and per million tokens. A request at the 1 µ$ floor costs ≈ 13.7 lamports;
+  1 SOL buys ≈ 73,030,000 of them. OpenRouter rows show their SOL cost too.
+  Queue item 1 done; next is item 2, vouchers on-chain.
+
 ## 2026-11-17 — Day 1 of the daily build
 - **The Arena opens** (`website/index.html` #arena): Meridian vs Orrery, Kuzco,
   Nosana and OpenRouter — status, who runs the model, proof, reseller risk,
@@ -15,30 +24,51 @@ shipped, verified change — no roadmaps, no promises.
 - Footer corrected: twenty-two tests, not twenty.
 
 ## Queue — one item per day, in order (reorder freely, skip nothing silently)
-1. Live Arena prices: fetch OpenRouter list at build time, stamp the date on
+
+Crypto-friendly first — Jeronimo's direction, 2026-11-17: build with crypto
+people in mind. The Arena already speaks their language (tokens, fees,
+Solana); the next days lean into it.
+1. Prices in SOL + USDC: the calculator shows the Meridian pick's cost in SOL
+   (live SOL price) and USDC per 1M tokens and per request, beside the µ$
+   figure — crypto people think in SOL.
+2. Vouchers, on-chain: a section showing exactly how a Meridian voucher maps
+   to a Solana settlement — the voucher format, the Ed25519 key, the program
+   design that would accept it unchanged. Honest: the program does not exist
+   yet; the format is built so it can.
+3. Meridian vouchers vs x402: same idea (pay per request), different rails —
+   a short honest comparison with Coinbase's HTTP-402 payment protocol.
+4. "No token, on purpose": the case for a network that needs no token — no
+   emissions, no unlocks, no rent-seeking — with the numbers, aimed at
+   people burned by token-gated networks.
+5. Wallet-gated demo channel: connect a Solana wallet (read-only, no
+   transaction signing) to open a personal voucher channel on the demo
+   backend — real wallet UX, still free.
+6. Provider earnings in USDC: leaderboard showing what each shrine has
+   earned in micro-USD and USDC, live from the ledger.
+7. Live Arena prices: fetch OpenRouter list at build time, stamp the date on
    the table, so the prices never go stale without saying so.
-2. "Prove any provider": one-click copy of the curl + sha256sum check that
+8. "Prove any provider": one-click copy of the curl + sha256sum check that
    verifies a provider's weights and canary from your own terminal.
-3. Provider leaderboard: uptime and answers served, read live from the demo
+9. Provider leaderboard: uptime and answers served, read live from the demo
    backend's health endpoint (honest numbers, even when they are small).
-4. Third model in the registry: a ~1B GGUF model, downloaded, hashed,
+10. Third model in the registry: a ~1B GGUF model, downloaded, hashed,
    canary-tested and listed (bigger day — model fetch + tests).
-5. Oracle's Trial, harder: more questions, streak tracking, a score to beat.
-6. The Ledger: a public page of the voucher ledger's real entries (redacted
+11. Oracle's Trial, harder: more questions, streak tracking, a score to beat.
+12. The Ledger: a public page of the voucher ledger's real entries (redacted
    channel ids), proving micropayments happen.
-7. Mobile polish: the Arena table and calculator on a phone screen.
-8. Arena grows: Akash and io.net join the table with the same honest columns.
-9. Reseller detector v2: flag OpenRouter-style model ids and test the
+13. Mobile polish: the Arena table and calculator on a phone screen.
+14. Arena grows: Akash and io.net join the table with the same honest columns.
+15. Reseller detector v2: flag OpenRouter-style model ids and test the
    detector against a known reseller endpoint.
-10. Deploy-to-Render now verifies: after a one-click deploy, the button
+16. Deploy-to-Render now verifies: after a one-click deploy, the button
     checks the new backend's health and reports the fingerprint.
-11. "Run your own shrine" wizard: copy-paste setup commands, generated from
+17. "Run your own shrine" wizard: copy-paste setup commands, generated from
     the repo's real scripts, in one place.
-12. Split the inline scripts (CSP `unsafe-inline` fix) — the Observatory
+18. Split the inline scripts (CSP `unsafe-inline` fix) — the Observatory
     miss. Bigger rework; the single file becomes a small bundle.
-13. Scorecard fixes PR (prepped in `~/workspace/meridian-scorecard-fixes.md`) —
+19. Scorecard fixes PR (prepped in `~/workspace/meridian-scorecard-fixes.md`) —
     needs Jeronimo's go-ahead first; never push without it.
-14. A second live provider: the Qwen shrine on a second Render free service,
+20. A second live provider: the Qwen shrine on a second Render free service,
     so the demo backend is not the only public proof.
 
 ## Standing rules for the daily build

@@ -432,6 +432,10 @@
   .arena-note b{color:var(--ink)}
   .calc-elsewhere{margin-top:14px;border-top:1px dashed var(--line-strong);padding-top:12px}
   .calc-elsewhere .calc-row{opacity:.88}
+  .calc-sol{margin-top:14px;border:1px solid var(--line-strong);border-radius:var(--radius);padding:12px 14px;background:rgba(201,162,77,.07)}
+  .calc-sol p{margin:0;color:var(--ink-2);font-size:15px;line-height:1.55}
+  .calc-sol p + p{margin-top:6px;font-size:13.5px;color:var(--ink-3)}
+  .calc-sol b{color:var(--ink)}
   .devlog{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
   .devlog li{border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;background:var(--panel);color:var(--ink-2);font-size:16px}
   .devlog time{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--gold-bright);letter-spacing:.04em;display:block;margin-bottom:4px}
@@ -1668,7 +1672,7 @@
     <div class="calc" aria-label="Route and cost calculator">
       <div>
         <h3>Ask the scales of Themis</h3>
-        <p>Slide a workload and pick a route. The scales weigh it against each shrine's published prices — the same ceiling arithmetic the router runs, minimum 1 µ$ per answered request.</p>
+        <p>Slide a workload and pick a route. The scales weigh it against each shrine's published prices — the same ceiling arithmetic the router runs, minimum 1 µ$ per answered request — now also priced in SOL and USDC, because crypto people think in SOL.</p>
         <label for="tokIn">Input tokens <output id="tokInOut" for="tokIn">24</output></label>
         <input type="range" id="tokIn" min="1" max="2000" value="24" step="1" />
         <label for="tokOut">Output tokens <output id="tokOutOut" for="tokOut">8</output></label>
@@ -1685,7 +1689,7 @@
         </div>
       </div>
       <div class="calc-results" id="calcResults" aria-live="polite"></div>
-      <p class="calc-foot">Prices are micro-USD per million tokens, exactly as published in each provider's manifest. Cost = ⌈(in × price-in + out × price-out) / 1M⌉, at least 1 µ$.</p>
+      <p class="calc-foot">Prices are micro-USD per million tokens, exactly as published in each provider's manifest. Cost = ⌈(in × price-in + out × price-out) / 1M⌉, at least 1 µ$. The same cost is shown in lamports and USDC at the SOL price below — a request here costs lamports, not dollars.</p>
     </div>
 
     <!-- Live on the public demo -->
@@ -2152,6 +2156,10 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     </div>
     <ol class="devlog">
       <li>
+        <time datetime="2026-11-17">Nov 17, 2026 — Day 2 of the daily build</time>
+        <b>Priced in SOL.</b> The scales of Themis now show the Meridian pick&rsquo;s cost in lamports and SOL at the live SOL price (CoinGecko, $73.03 at build time, refreshed live in your browser), plus USDC — beside the µ$ figure, per request and per million tokens. A request at the 1 µ$ floor costs ≈ 13.7 lamports; 1 SOL buys ≈ 73 million of them. The OpenRouter rows show their SOL cost too, so the multiple is visible in the currency crypto people actually think in.
+      </li>
+      <li>
         <time datetime="2026-11-17">Nov 17, 2026 — Day 1 of the daily build</time>
         <b>The Arena opens.</b> Meridian, Orrery, Kuzco, Nosana and OpenRouter side by side — status, proof, reseller risk, token, fee, biggest mind, price per million tokens — with sources and an honest paragraph on where Meridian loses. The scales of Themis now price the same request at OpenRouter&rsquo;s list beside the Meridian pick, so the multiple is visible on every slide.
       </li>
@@ -2250,6 +2258,31 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     if (micro < 1000) return micro + " µ$";
     return "$" + (micro / 1000000).toFixed(6).replace(/0+$/,"").replace(/\.$/,".0");
   }
+  /* ---------- Prices in SOL + USDC (Day 2) ----------
+     SOL/USD baked in at build time from CoinGecko (Nov 17, 2026: $73.03),
+     refreshed live in the browser when CoinGecko answers; the baked-in
+     price is the fallback, so the scales never go blank. USDC is 1:1 USD.
+     A request here costs lamports, not dollars — 1 SOL = 1e9 lamports. */
+  var SOL_USD = 73.03;
+  var SOL_STAMP = "Nov 17, 2026";
+  var solLive = false;
+  function fmtSOL(usd){
+    var s = usd / SOL_USD;
+    if (s >= 0.01) return s.toFixed(2) + " SOL";
+    if (s >= 0.001) return s.toFixed(4) + " SOL";
+    return s.toExponential(1) + " SOL";
+  }
+  function fmtLamports(usd){
+    var l = usd / SOL_USD * 1000000000;
+    if (l >= 1000) return Math.round(l).toLocaleString() + " lamports";
+    if (l >= 1) return (Math.round(l * 10) / 10).toString() + " lamports";
+    return l.toExponential(1) + " lamports";
+  }
+  function fmtUSDC(usd){
+    if (usd >= 1) return usd.toFixed(2) + " USDC";
+    if (usd >= 0.001) return usd.toFixed(4) + " USDC";
+    return usd.toFixed(6).replace(/0+$/,"").replace(/\.$/,"") + " USDC";
+  }
   function renderCalc(){
     var tin = parseInt(tokIn.value, 10), tout = parseInt(tokOut.value, 10);
     tokInOut.textContent = tin.toLocaleString() + " tok";
@@ -2286,7 +2319,7 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
       }
       var cost = document.createElement("div"); cost.className = "cost";
       var cb = document.createElement("b"); cb.textContent = fmtUSD(r.cost);
-      var cs = document.createElement("span"); cs.textContent = "per request";
+      var cs = document.createElement("span"); cs.textContent = "per request · ≈ " + fmtLamports(r.cost / 1000000);
       cost.appendChild(cb); cost.appendChild(cs);
       div.appendChild(cost);
       results.appendChild(div);
@@ -2313,12 +2346,30 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
       var cb = document.createElement("b"); cb.textContent = fmtUSD(c);
       var cs = document.createElement("span");
       var mult = Math.max(1, Math.round(c / Math.max(pick.cost, 1)));
-      cs.textContent = "per request · ≈ " + mult.toLocaleString() + "× the Meridian pick";
+      cs.textContent = "per request · ≈ " + mult.toLocaleString() + "× the Meridian pick · ≈ " + fmtSOL(c / 1000000);
       cost.appendChild(cb); cost.appendChild(cs);
       div.appendChild(cost);
       wrap.appendChild(div);
     });
     results.appendChild(wrap);
+    /* Priced in SOL + USDC: the pick's cost per request and per 1M tokens,
+       in the currency crypto people actually think in. */
+    var strip = document.createElement("div");
+    strip.className = "calc-sol";
+    var usdReq = pick.cost / 1000000;
+    var perSol = Math.floor(SOL_USD / usdReq);
+    var p1 = document.createElement("p");
+    var b1 = document.createElement("b");
+    b1.textContent = "This request: ≈ " + fmtLamports(usdReq) + " (" + fmtSOL(usdReq) + ") · " + fmtUSDC(usdReq) + ".";
+    p1.appendChild(b1);
+    var s1 = document.createElement("span");
+    s1.textContent = " 1 SOL buys ≈ " + perSol.toLocaleString() + " requests like this one.";
+    p1.appendChild(s1);
+    strip.appendChild(p1);
+    var p2 = document.createElement("p");
+    p2.textContent = "Per 1M tokens on the pick: " + pick.p.pin + " µ$ in ≈ " + fmtLamports(pick.p.pin / 1000000) + " · " + pick.p.pout + " µ$ out ≈ " + fmtLamports(pick.p.pout / 1000000) + " (" + fmtUSDC(pick.p.pin / 1000000) + " / " + fmtUSDC(pick.p.pout / 1000000) + "). SOL $" + SOL_USD.toFixed(2) + (solLive ? " — live from CoinGecko." : " — CoinGecko, " + SOL_STAMP + "; refreshes live when CoinGecko answers.");
+    strip.appendChild(p2);
+    results.appendChild(strip);
   }
   function setRoute(r){
     route = r;
@@ -2340,6 +2391,18 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
   btnSmol.addEventListener("click", function(){ setModel("smollm2-360m"); });
   tokIn.addEventListener("input", renderCalc);
   tokOut.addEventListener("input", renderCalc);
+  /* Live SOL price: CoinGecko's public endpoint, no key. On failure the
+     stamped build-time price above stands — the scales never go blank. */
+  if (window.fetch){
+    fetch("https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd")
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j && j.solana && typeof j.solana.usd === "number" && j.solana.usd > 0){
+          SOL_USD = j.solana.usd; solLive = true; renderCalc();
+        }
+      })
+      .catch(function(){ /* keep the stamped price */ });
+  }
   renderCalc();
 
   /* ---------- Oracle demo ---------- */
