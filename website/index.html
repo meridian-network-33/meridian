@@ -721,6 +721,7 @@
       <a href="#detector">Detector</a>
       <a href="#trial">Trial</a>
       <a href="#protocol">Protocol</a>
+      <a href="#settlement">Settlement</a>
       <a href="#oracle">Oracle test</a>
       <a href="#run">Run it</a>
       <a href="#limits">Limits</a>
@@ -2001,6 +2002,112 @@ issued=&lt;unix seconds&gt;</pre>
 
   </section>
 
+  <div class="meander" aria-hidden="true"></div>
+
+  <!-- SETTLEMENT -->
+  <section id="settlement" class="wrap" aria-labelledby="settlement-title">
+    <div class="sec-head">
+      <p class="sec-label">The Settlement — vouchers, on chain</p>
+      <h2 id="settlement-title">From a signed line to settled USDC</h2>
+      <p>A Meridian voucher is already chain-shaped: a canonical text message, an Ed25519 signature, a running total in integer micro-USD. This is the exact map from that voucher to a Solana settlement — and the honest line first: <b>the program does not exist yet.</b> No program ID, nothing deployed, nothing to audit. The voucher format was built so that when a program does ship, nothing about the voucher has to change.</p>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="numeral" aria-hidden="true">I</div>
+        <div class="body">
+          <h3>Open the channel — the deposit</h3>
+          <p>The router opens a channel by depositing USDC into a program-owned channel account and recording the session public key. The deposit is the cap: a provider can never be paid more than what sits in the channel, however large a voucher it presents. No token, no bond in a governance coin — the collateral is the same USDC the provider is paid in.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="numeral" aria-hidden="true">II</div>
+        <div class="body">
+          <h3>Answer, sign, repeat — off chain</h3>
+          <p>Every answered request advances the voucher — a new total, a new usage-chain head, a fresh signature — and nothing touches the chain. A thousand answers cost one signature each and zero transactions, until someone settles. The usage chain is the receipt: the voucher commits to every request it pays for.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="numeral" aria-hidden="true">III</div>
+        <div class="body">
+          <h3>Settle once — the program pays</h3>
+          <p>Whenever the provider wants its money, it presents the latest voucher and signature. The program verifies the Ed25519 signature against the recorded session key, checks the total does not exceed the deposit, pays the provider the total, and the rest of the deposit goes back to the router. One transaction closes any number of answers. Solana verifies Ed25519 natively, so the program needs no new cryptography — the check is the one the router already runs in Python.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <article class="mini-card">
+        <h3>A real voucher, verbatim</h3>
+        <p>The first voucher the local network ever signed, copied word for word from <span class="mono">router/ledger.jsonl</span> — the message, the 64-byte signature, the session public key. Check it yourself with the code below.</p>
+        <div class="codeblock" style="margin-top:16px">
+          <div class="cb-head"><span class="dot"></span> a real signed voucher<button class="copy-btn" type="button" data-copy="realvoucher">Copy</button></div>
+          <pre id="code-realvoucher">meridian-voucher/1
+channel=chan-qwen-001
+total_micro_usd=1
+usage=1a62497ee4e9c94fb71a50d2d3c9afc6302c1d7a07b95451a01e6f19819101f0
+issued=1794043877
+
+signature (hex, 64 bytes)
+8947259b2fc0e34a232e2314e787dd62b16fd0748fc90f039cbd5bd702c9bcffe36b1da20e148e179defb9eeffc4c3ed6a88b74be05df393868f3e61e1074d0a
+
+session public key (hex, 32 bytes)
+265df3ab8423d6985a60c6ce1317b0cd3d59fa6ca89ef26a08f2b6f65cabf158</pre>
+        </div>
+        <div class="codeblock">
+          <div class="cb-head"><span class="dot"></span> terminal — verify it yourself<button class="copy-btn" type="button" data-copy="verifyvoucher">Copy</button></div>
+          <pre id="code-verifyvoucher"><span class="c"># from the repo root; reads the first ledger entry and checks it</span>
+.venv/bin/python3 - &lt;&lt;<span class="s">'EOF'</span>
+import json, sys
+sys.path.insert(0, <span class="s">"router"</span>)
+from voucher import SessionKey, canonical_message
+e = json.loads(open(<span class="s">"router/ledger.jsonl"</span>).readline())
+msg = canonical_message(e[<span class="s">"channel"</span>], e[<span class="s">"cumulative_micro_usd"</span>], e[<span class="s">"usage_head"</span>], e[<span class="s">"issued"</span>])
+assert msg.decode() == e[<span class="s">"voucher_message"</span>]
+print(SessionKey.verify(e[<span class="s">"session_public_key_hex"</span>], msg, bytes.fromhex(e[<span class="s">"voucher_signature_hex"</span>])))
+EOF
+<span class="c"># → True</span></pre>
+        </div>
+      </article>
+      <article class="mini-card">
+        <h3>The money maps 1:1</h3>
+        <p>USDC has 6 decimals: 1 USDC = 1,000,000 base units. A voucher counts in micro-USD: 1 micro-USD = 1 USDC base unit. The total on a voucher <i>is</i> the number of base units the program pays — no conversion, no rounding, no exchange rate anywhere in the path. The 1 µ$ floor on a request is a single base unit: 0.000001 USDC.</p>
+        <div class="formula">1 micro-USD = 1 USDC base unit</div>
+        <div class="formula">total_micro_usd = base units the program pays</div>
+        <p style="margin-top:16px">The mint is Circle&rsquo;s native USDC on Solana mainnet, an SPL token with 6 decimals:</p>
+        <p class="mono" style="word-break:break-all">EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v</p>
+        <p style="margin-top:16px">Nothing else is needed to settle: no wrapped token, no bridge, no Meridian token in the middle. The voucher is denominated in the money it settles in.</p>
+      </article>
+    </div>
+
+    <div class="arena-wrap" style="margin-top:28px">
+      <table class="arena">
+        <thead>
+          <tr><th scope="col">Instruction</th><th scope="col">What it does</th><th scope="col">The program checks</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">open_channel</th>
+            <td>Router deposits USDC into a program-owned channel account; records the session key, the provider, and the deposit.</td>
+            <td>Mint is the USDC mint; deposit &gt; 0; channel id unused.</td>
+          </tr>
+          <tr>
+            <th scope="row">settle</th>
+            <td>Provider submits the latest voucher + signature; the program pays the voucher total from the deposit.</td>
+            <td><span class="mono">ed25519_verify(session_key, message, signature)</span>; total &le; deposit; total &gt; already paid.</td>
+          </tr>
+          <tr>
+            <th scope="row">close_channel</th>
+            <td>After settle (or timeout), the channel closes and the unspent deposit returns to the router.</td>
+            <td>Caller is the router; no further settle after close.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="arena-note"><b>What is still missing, stated plainly:</b> there is no program to call — no program ID, no deployment, no audit, and no date. The session key is generated fresh every time the router starts, so a real on-chain channel needs a persistent session key the router stores and the channel records at open; today a restart would orphan every open channel. And settlement today is a local file, <span class="mono">router/ledger.jsonl</span> — the record is real, the chain is not. Orrery&rsquo;s program is live and settles USDC today; Meridian&rsquo;s voucher is ready for a program that does not exist yet. That is the gap, and it is the next thing to close.</p>
+  </section>
+
   <!-- RUN IT -->
   <section id="run" class="wrap">
     <div class="sec-head">
@@ -2156,6 +2263,10 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     </div>
     <ol class="devlog">
       <li>
+        <time datetime="2026-11-18">Nov 18, 2026 — Day 3 of the daily build</time>
+        <b>Vouchers, on chain.</b> A new section maps the Meridian voucher to a Solana settlement, exactly: the deposit-capped channel, the off-chain answers, the one-transaction settle — and the program instructions with their checks. The first real voucher from the ledger is printed verbatim, with a one-liner to verify it yourself. The money maps 1:1: 1 micro-USD is 1 USDC base unit, so the voucher total is the amount the program pays. Honest negative kept in: the program does not exist yet, and the session key is still generated fresh at startup, so a real channel needs a persistent key.
+      </li>
+      <li>
         <time datetime="2026-11-17">Nov 17, 2026 — Day 2 of the daily build</time>
         <b>Priced in SOL.</b> The scales of Themis now show the Meridian pick&rsquo;s cost in lamports and SOL at the live SOL price (CoinGecko, $73.03 at build time, refreshed live in your browser), plus USDC — beside the µ$ figure, per request and per million tokens. A request at the 1 µ$ floor costs ≈ 13.7 lamports; 1 SOL buys ≈ 73 million of them. The OpenRouter rows show their SOL cost too, so the multiple is visible in the currency crypto people actually think in.
       </li>
@@ -2178,6 +2289,7 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
         <a href="#pantheon">Pantheon</a>
         <a href="#providers">Providers</a>
         <a href="#protocol">Protocol</a>
+        <a href="#settlement">Settlement</a>
         <a href="#demo">Try it live</a>
         <a href="#run">Run it</a>
         <a href="#limits">Limits</a>
@@ -2205,6 +2317,8 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     voucher: "meridian-voucher/1\nchannel=<channel id>\ntotal_micro_usd=<cumulative integer>\nusage=<sha256 hex of the usage chain head>\nissued=<unix seconds>",
     start: "./start.sh\n\ncurl -s http://127.0.0.1:7171/v1/chat/completions \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\": \"qwen2.5-0.5b\", \"messages\": [{\"role\": \"user\", \"content\": \"What is the capital of France? Answer in one word.\"}], \"max_tokens\": 32, \"temperature\": 0}'\n\n./stop.sh",
     verify: "grep -ri \"openrouter\" provider/ router/ tests/\nsha256sum models/*.gguf\ncurl -s http://127.0.0.1:8101/v1/manifest | python3 -m json.tool\ncurl -s -X POST http://127.0.0.1:8101/v1/fingerprint | python3 -m json.tool",
+    realvoucher: "meridian-voucher/1\nchannel=chan-qwen-001\ntotal_micro_usd=1\nusage=1a62497ee4e9c94fb71a50d2d3c9afc6302c1d7a07b95451a01e6f19819101f0\nissued=1794043877\n\nsignature (hex, 64 bytes)\n8947259b2fc0e34a232e2314e787dd62b16fd0748fc90f039cbd5bd702c9bcffe36b1da20e148e179defb9eeffc4c3ed6a88b74be05df393868f3e61e1074d0a\n\nsession public key (hex, 32 bytes)\n265df3ab8423d6985a60c6ce1317b0cd3d59fa6ca89ef26a08f2b6f65cabf158",
+    verifyvoucher: ".venv/bin/python3 - <<'EOF'\nimport json, sys\nsys.path.insert(0, \"router\")\nfrom voucher import SessionKey, canonical_message\ne = json.loads(open(\"router/ledger.jsonl\").readline())\nmsg = canonical_message(e[\"channel\"], e[\"cumulative_micro_usd\"], e[\"usage_head\"], e[\"issued\"])\nassert msg.decode() == e[\"voucher_message\"]\nprint(SessionKey.verify(e[\"session_public_key_hex\"], msg, bytes.fromhex(e[\"voucher_signature_hex\"])))\nEOF\n# → True",
     tests: "python -m unittest discover -s tests -v"
   };
   function flash(btn, label){

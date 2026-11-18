@@ -3,6 +3,19 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-11-18 — Day 3 of the daily build
+- **Vouchers, on chain** (`website/index.html` #settlement): the exact map from a
+  Meridian voucher to a Solana settlement — deposit-capped channel, off-chain
+  answers, one-transaction settle — with the program instructions
+  (open_channel / settle / close_channel) and their checks. The first real
+  voucher from `router/ledger.jsonl` is printed verbatim, with a working
+  one-liner to verify it (`True`, checked). The money maps 1:1: 1 micro-USD =
+  1 USDC base unit (USDC mint EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v,
+  6 decimals), so the voucher total is the amount the program pays. Honest
+  negative kept in: the program does not exist yet, and the session key is
+  still generated fresh at startup, so a real channel needs a persistent key.
+  Queue item 2 done; next is item 3, vouchers vs x402.
+
 ## 2026-11-17 — Day 2 of the daily build
 - **Priced in SOL + USDC** (`website/index.html` #calc): the scales of Themis
   now show the Meridian pick's cost in lamports and SOL at the live SOL price
