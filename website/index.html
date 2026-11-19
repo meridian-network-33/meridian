@@ -722,6 +722,7 @@
       <a href="#trial">Trial</a>
       <a href="#protocol">Protocol</a>
       <a href="#settlement">Settlement</a>
+      <a href="#x402">Vouchers vs x402</a>
       <a href="#oracle">Oracle test</a>
       <a href="#run">Run it</a>
       <a href="#limits">Limits</a>
@@ -2108,6 +2109,201 @@ EOF
     <p class="arena-note"><b>What is still missing, stated plainly:</b> there is no program to call — no program ID, no deployment, no audit, and no date. The session key is generated fresh every time the router starts, so a real on-chain channel needs a persistent session key the router stores and the channel records at open; today a restart would orphan every open channel. And settlement today is a local file, <span class="mono">router/ledger.jsonl</span> — the record is real, the chain is not. Orrery&rsquo;s program is live and settles USDC today; Meridian&rsquo;s voucher is ready for a program that does not exist yet. That is the gap, and it is the next thing to close.</p>
   </section>
 
+  <!-- VOUCHERS VS X402 -->
+  <section id="x402" class="wrap" aria-labelledby="x402-title">
+    <div class="sec-head">
+      <p class="sec-label">The other rail — Meridian vouchers vs x402</p>
+      <h2 id="x402-title">Same idea, different rails</h2>
+      <p>Pay per request, no account, no API key, no card on file. That is the whole idea — and two different rails now run it. <b>x402</b> is the open standard: born at Coinbase in 2025, now stewarded by the x402 Foundation under the Linux Foundation, with Cloudflare, Stripe, AWS, Google, Visa, Circle and Mastercard behind it. A Meridian voucher is the same idea rebuilt for one job — paying a local model a thousandth of a cent at a time — and it is not a standard at all. Here is the honest comparison.</p>
+    </div>
+
+    <div class="two-col">
+      <article class="mini-card">
+        <h3>x402 — pay for one request</h3>
+        <p>Four beats, and the chain moves on every one of them.</p>
+        <div class="steps" style="margin-top:16px">
+          <div class="step">
+            <div class="numeral" aria-hidden="true">I</div>
+            <div class="body">
+              <h3>Ask</h3>
+              <p>You call the API without paying, like any ordinary request.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="numeral" aria-hidden="true">II</div>
+            <div class="body">
+              <h3>402</h3>
+              <p>The server answers <span class="mono">402 Payment Required</span> with the price, the chain, the asset, the recipient, a nonce and an expiry — a machine-readable bill.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="numeral" aria-hidden="true">III</div>
+            <div class="body">
+              <h3>Sign</h3>
+              <p>You sign an EIP-3009 <span class="mono">transferWithAuthorization</span> — a gasless USDC authorisation. No transaction from you; the signature <i>is</i> the payment.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="numeral" aria-hidden="true">IV</div>
+            <div class="body">
+              <h3>Retry</h3>
+              <p>You resend the request with the signature in a header (<span class="mono">X-PAYMENT</span> in v1, <span class="mono">PAYMENT-SIGNATURE</span> in v2). A facilitator verifies it, settles it on chain, and the server returns the answer with the settlement hash.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+      <article class="mini-card">
+        <h3>Meridian — pay for a thousand answers</h3>
+        <p>Four beats, and the chain moves on exactly one of them.</p>
+        <div class="steps" style="margin-top:16px">
+          <div class="step">
+            <div class="numeral" aria-hidden="true">I</div>
+            <div class="body">
+              <h3>Open the channel</h3>
+              <p>The router deposits USDC. The deposit is the cap: a provider can never be paid more than what sits in the channel.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="numeral" aria-hidden="true">II</div>
+            <div class="body">
+              <h3>Answer</h3>
+              <p>Each request is answered off chain — and only then does the voucher&rsquo;s running total advance. The work comes before the money, not after it.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="numeral" aria-hidden="true">III</div>
+            <div class="body">
+              <h3>Sign</h3>
+              <p>The router signs a new total that commits to every request through the usage chain — a receipt of work done, not just a payment.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="numeral" aria-hidden="true">IV</div>
+            <div class="body">
+              <h3>Settle once</h3>
+              <p>Whenever the provider wants its money, it presents the latest voucher. One transaction pays for every answer in the channel — the rest of the deposit goes home.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <div class="arena-wrap" style="margin-top:28px">
+      <table class="arena">
+        <thead>
+          <tr><th scope="col"></th><th scope="col">x402</th><th scope="col">Meridian voucher</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">What one payment buys</th>
+            <td>One HTTP request</td>
+            <td>Any number of answers in an open channel</td>
+          </tr>
+          <tr>
+            <th scope="row">When the chain moves</th>
+            <td>Every request — one on-chain settlement per answer, in the standard flow</td>
+            <td>Once, when the provider settles — one transaction closes any number of answers</td>
+          </tr>
+          <tr>
+            <th scope="row">Who moves first</th>
+            <td>You pay, then the server answers</td>
+            <td>The provider answers, then the voucher grows</td>
+          </tr>
+          <tr>
+            <th scope="row">What the signature proves</th>
+            <td>You authorised a fixed USDC payment</td>
+            <td>You authorised a running total that commits to every request — the usage chain is the receipt</td>
+          </tr>
+          <tr>
+            <th scope="row">Proof the work happened</th>
+            <td><b class="lose">None.</b> x402 proves payment, not computation</td>
+            <td>Usage chain + weights SHA-256 + greedy canary, re-checked every 120 s</td>
+          </tr>
+          <tr>
+            <th scope="row">Smallest practical price</th>
+            <td>No protocol minimum — but each request pays its own settlement. Brave Search sells x402 requests at $0.005 each</td>
+            <td><b class="win">1 µ$ per request</b> — 0.000001 USDC, a single USDC base unit</td>
+          </tr>
+          <tr>
+            <th scope="row">Who verifies the payment</th>
+            <td>A facilitator — Coinbase&rsquo;s CDP facilitator or a third party — which verifies the signature and submits the transaction</td>
+            <td>The settlement program itself: <span class="mono">ed25519_verify</span>, no facilitator in the path</td>
+          </tr>
+          <tr>
+            <th scope="row">Who you trust</th>
+            <td>The facilitator to settle honestly, and the server to answer after payment</td>
+            <td>The router to settle the deposit — capped by the deposit itself — and the usage chain as the receipt</td>
+          </tr>
+          <tr>
+            <th scope="row">Chain</th>
+            <td>Any — Base most common, also Solana, Polygon, Arbitrum, Stellar</td>
+            <td>Solana by design — Ed25519 verification is native there</td>
+          </tr>
+          <tr>
+            <th scope="row">Standard or bespoke</th>
+            <td><b class="win">Open standard.</b> SDKs, ~40 member organisations, live deployments</td>
+            <td><b class="lose">Bespoke.</b> One format, one network, no SDK, no ecosystem</td>
+          </tr>
+          <tr>
+            <th scope="row">What your wallet is asked for</th>
+            <td>A signature per request — gasless for you, but a signature every time</td>
+            <td>Nothing per request. The session key signs; no transaction signature until settle</td>
+          </tr>
+          <tr>
+            <th scope="row">Live today</th>
+            <td><b class="win">Yes.</b> Brave Search, Cloudflare&rsquo;s gateway beta, live facilitators</td>
+            <td><b class="lose">The voucher is live locally; the settlement program does not exist yet</b></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="calc" style="margin-top:28px" aria-label="Thousand-answer test">
+      <div>
+        <h3>The thousand-answer test</h3>
+        <p>Slide the workload. Meridian prices every answer at its 1 µ$ floor; x402 is priced at Brave Search&rsquo;s real live price, $0.005 per request — the cheapest production x402 price we could verify. The gap is the cost of settling every request on chain instead of once.</p>
+        <label for="ansCount">Answers <output id="ansCountOut" for="ansCount">1,000</output></label>
+        <input type="range" id="ansCount" min="10" max="100000" value="1000" step="10" />
+      </div>
+      <div class="calc-results" id="x402Results" aria-live="polite"></div>
+      <p class="calc-foot">Meridian total = answers &times; 1 µ$ (0.000001 USDC each), settled in one transaction. x402 total = answers &times; $0.005, one settlement per answer. A real Meridian provider could price above the floor — the floor is what the demo charges, and it is the point: a channel makes a price this small worth collecting at all.</p>
+    </div>
+
+    <script>
+    /* Thousand-answer test — standalone block; kept separate from the page's main scripts so merges stay clean. */
+    (function(){
+      "use strict";
+      var slider = document.getElementById("ansCount");
+      var out = document.getElementById("ansCountOut");
+      var res = document.getElementById("x402Results");
+      if(!slider || !out || !res) return;
+      function fmt(n, maxDp){
+        return n.toLocaleString("en-US", {minimumFractionDigits: 0, maximumFractionDigits: maxDp});
+      }
+      function render(){
+        var n = parseInt(slider.value, 10) || 0;
+        out.textContent = n.toLocaleString("en-US");
+        var mer = n * 0.000001; /* USDC at the 1 micro-USD floor */
+        var x = n * 0.005;      /* Brave Search's live x402 price per request */
+        var mult = x / mer;     /* 5,000x at any workload */
+        res.innerHTML =
+          '<div class="calc-row winner"><div class="who"><b>Meridian voucher</b><span>' + fmt(n, 0) + ' answers at the 1 µ$ floor</span></div>' +
+          '<div class="cost"><b>' + fmt(mer, 6) + ' USDC</b><span>1 on-chain settlement</span></div>' +
+          '<span class="tag">1 settle</span></div>' +
+          '<div class="calc-row"><div class="who"><b>x402 at Brave&rsquo;s price</b><span>' + fmt(n, 0) + ' requests at $0.005 each</span></div>' +
+          '<div class="cost"><b>$' + fmt(x, 2) + '</b><span>' + fmt(n, 0) + ' on-chain settlements</span></div></div>' +
+          '<div class="calc-row"><div class="who"><b>The gap</b><span>what settling per request costs here</span></div>' +
+          '<div class="cost"><b>' + fmt(mult, 0) + '&times; more</b><span>' + fmt(n - 1, 0) + ' extra settlements</span></div></div>';
+      }
+      slider.addEventListener("input", render);
+      render();
+    })();
+    </script>
+
+    <p class="arena-note"><b>When to take which rail, stated plainly:</b> one-off call to an API you will never use again — take x402. It is a standard, it is live, the SDKs exist, and the facilitator does the chain work for you. A thousand small answers from a model you want proof of — take the voucher: the price can fall to a single USDC base unit precisely because the chain only moves once, and the receipt proves the work happened. What Meridian cannot do today is settle at all — the program is still a design in the previous section, not a deployment — and what x402 cannot do, by design, is prove the answer came from the model it claims. That is the trade, and it is the whole point of building both halves.</p>
+    <p class="arena-note">Sources, checked Nov 19, 2026: <a href="https://atlas.merces.ai/p/x402/">x402 protocol explained</a> (Foundation stewardship, V1/V2 headers, facilitator role, Brave $0.005, Cloudflare beta) · <a href="https://eco.com/support/en/articles/14730451-x402-http-native-agent-payments">x402: HTTP-native agent payments</a> (402 handshake, EIP-3009, Base settlement). Meridian figures are the demo&rsquo;s own: 1 µ$ floor, USDC 6 decimals.</p>
+  </section>
+
   <!-- RUN IT -->
   <section id="run" class="wrap">
     <div class="sec-head">
@@ -2263,6 +2459,10 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     </div>
     <ol class="devlog">
       <li>
+        <time datetime="2026-11-19">Nov 19, 2026 — Day 4 of the daily build</time>
+        <b>Vouchers vs x402.</b> A new section puts the Meridian voucher side by side with Coinbase&rsquo;s x402 — the same pay-per-request idea on two different rails: the 402 handshake, EIP-3009 signature and facilitator settle against the deposit-capped channel, off-chain answers and one-transaction settle. A twelve-row table covers who moves first, what the signature proves, smallest practical price, who verifies, and who you trust — and a live thousand-answer test prices both at real numbers: 1,000 answers cost 0.001 USDC in vouchers against $5.00 at Brave Search&rsquo;s live x402 price, one settlement against a thousand. Honest negatives kept in: x402 is a live open standard with SDKs and Meridian&rsquo;s settlement program still does not exist; the voucher proves the work, x402 proves only the payment.
+      </li>
+      <li>
         <time datetime="2026-11-18">Nov 18, 2026 — Day 3 of the daily build</time>
         <b>Vouchers, on chain.</b> A new section maps the Meridian voucher to a Solana settlement, exactly: the deposit-capped channel, the off-chain answers, the one-transaction settle — and the program instructions with their checks. The first real voucher from the ledger is printed verbatim, with a one-liner to verify it yourself. The money maps 1:1: 1 micro-USD is 1 USDC base unit, so the voucher total is the amount the program pays. Honest negative kept in: the program does not exist yet, and the session key is still generated fresh at startup, so a real channel needs a persistent key.
       </li>
@@ -2290,6 +2490,7 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
         <a href="#providers">Providers</a>
         <a href="#protocol">Protocol</a>
         <a href="#settlement">Settlement</a>
+        <a href="#x402">Vouchers vs x402</a>
         <a href="#demo">Try it live</a>
         <a href="#run">Run it</a>
         <a href="#limits">Limits</a>

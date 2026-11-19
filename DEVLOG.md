@@ -3,6 +3,22 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-11-19 — Day 4 of the daily build
+- **Vouchers vs x402** (`website/index.html` #x402): the Meridian voucher
+  side by side with Coinbase's x402 — the same pay-per-request idea on two
+  different rails. Both flows in four beats (402 handshake + EIP-3009 +
+  facilitator settle vs deposit-capped channel + off-chain answers +
+  one-transaction settle), a twelve-row table (who moves first, what the
+  signature proves, smallest practical price, who verifies, who you trust,
+  standard vs bespoke, live today), and a live thousand-answer test:
+  1,000 answers cost 0.001 USDC in vouchers against $5.00 at Brave Search's
+  live x402 price ($0.005/request), one settlement against a thousand.
+  Honest negatives kept in: x402 is a live open standard with SDKs and
+  ~40 member orgs while Meridian's settlement program still does not exist;
+  the voucher proves the work, x402 proves only the payment. Sources
+  checked Nov 19, 2026 and cited on the page. Queue item 3 done; next is
+  item 4, "No token, on purpose".
+
 ## 2026-11-18 — Day 3 of the daily build
 - **Vouchers, on chain** (`website/index.html` #settlement): the exact map from a
   Meridian voucher to a Solana settlement — deposit-capped channel, off-chain
