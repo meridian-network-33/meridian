@@ -723,6 +723,7 @@
       <a href="#protocol">Protocol</a>
       <a href="#settlement">Settlement</a>
       <a href="#x402">Vouchers vs x402</a>
+      <a href="#notoken">No token</a>
       <a href="#oracle">Oracle test</a>
       <a href="#run">Run it</a>
       <a href="#limits">Limits</a>
@@ -2304,6 +2305,145 @@ EOF
     <p class="arena-note">Sources, checked Nov 19, 2026: <a href="https://atlas.merces.ai/p/x402/">x402 protocol explained</a> (Foundation stewardship, V1/V2 headers, facilitator role, Brave $0.005, Cloudflare beta) · <a href="https://eco.com/support/en/articles/14730451-x402-http-native-agent-payments">x402: HTTP-native agent payments</a> (402 handshake, EIP-3009, Base settlement). Meridian figures are the demo&rsquo;s own: 1 µ$ floor, USDC 6 decimals.</p>
   </section>
 
+  <!-- NO TOKEN -->
+  <section id="notoken" class="wrap" aria-labelledby="notoken-title">
+    <div class="sec-head">
+      <p class="sec-label">The case against the token</p>
+      <h2 id="notoken-title">No token, on purpose.</h2>
+      <p>Every inference network before Meridian sells you a token before it sells you an answer. The pitch is always the same — alignment, governance, discounts for holders. The reality is a second bill, priced in a currency that falls while you use the network, plus a gate to get in and a rent to stay. Meridian has no token because the network does not need one: the money is the answer, priced in USDC, and all of it reaches the provider. Here is what the token actually costs, in numbers checked today.</p>
+    </div>
+
+    <div class="steps" style="margin-top:28px">
+      <div class="step">
+        <div class="numeral" aria-hidden="true">I</div>
+        <div class="body">
+          <h3>The gate</h3>
+          <p>Before your first answer, you buy the token. Orrery&rsquo;s providers must bond $OREY to serve, and holders get discounts — the discount is the bait, the bond is the gate. Nosana&rsquo;s hosts are paid in NOS, and card or USDC top-ups are converted into NOS behind the scenes, so the token sits in the middle of every payment whether you asked for it or not. On Meridian there is nothing to buy first: the channel opens with USDC, and the first answer costs a single USDC base unit.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="numeral" aria-hidden="true">II</div>
+        <div class="body">
+          <h3>The bleed</h3>
+          <p>A token is a second price you pay, and it moves against you. $OREY is down 8.7% in the last 24 hours and 21.7% in the last hour, on a $26,115 market cap with $51,849 of volume — nearly twice the whole market cap changing hands in a day. $NOS traded at $7.83 in March 2024; today it is $0.346, down 95.6%. Anyone who bought $100 of NOS at the top to use the network holds $4.42 of it now — before buying a single answer. USDC, the currency Meridian charges in, is worth $1.00 today, as it was yesterday.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="numeral" aria-hidden="true">III</div>
+        <div class="body">
+          <h3>The rent</h3>
+          <p>A token also needs feeding. Emissions dilute holders, unlocks cliff-drop the price on a schedule you do not control, and a slice of every payment goes to the protocol in its own token. Orrery&rsquo;s roadmap promises buyback-and-burn, but its program takes 0% — there is no revenue to buy anything back with, so the promise has no funding source. One wallet holds roughly 27&ndash;31% of all $OREY. Meridian takes 0% too — and because there is no token, there is nothing to dilute, unlock, or buy back. The provider keeps 100% of the micro-payment.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="arena-wrap" style="margin-top:28px">
+      <table class="arena">
+        <thead>
+          <tr><th scope="col"></th><th scope="col">Meridian</th><th scope="col">Orrery</th><th scope="col">Nosana</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Token</th>
+            <td><b class="win">None.</b> There is no Meridian token</td>
+            <td>$OREY</td>
+            <td>$NOS</td>
+          </tr>
+          <tr>
+            <th scope="row">What the token is for</th>
+            <td>Nothing to buy, hold or stake</td>
+            <td>Holder discounts, provider bonds</td>
+            <td>Payment, staking, governance</td>
+          </tr>
+          <tr>
+            <th scope="row">What you pay with</th>
+            <td>USDC — 1 µ$ floor per answer</td>
+            <td>USDC per answer; $OREY bond to provide</td>
+            <td>Card, USDC or NOS — converted to NOS behind the scenes</td>
+          </tr>
+          <tr>
+            <th scope="row">Protocol fee</th>
+            <td><b class="win">0%</b></td>
+            <td>0% (program)</td>
+            <td>10%</td>
+          </tr>
+          <tr>
+            <th scope="row">Who keeps your payment</th>
+            <td>The provider, 100%</td>
+            <td>The provider, via USDC channels</td>
+            <td>The host, paid in NOS</td>
+          </tr>
+          <tr>
+            <th scope="row">What $100 of the token is worth now</th>
+            <td><b class="win">Nothing to lose</b> — no token to hold</td>
+            <td><b class="lose">$91.28</b> — bought 24 hours ago</td>
+            <td><b class="lose">$4.42</b> — bought at the March 2024 top</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="calc" style="margin-top:28px" aria-label="The token tax">
+      <div>
+        <h3>The token tax</h3>
+        <p>Slide your month&rsquo;s workload. The Meridian bill is priced at the 1 µ$ floor; the token loss is fixed — $100 of NOS bought at the March 2024 top, $95.58 gone before the first answer. The tax does not shrink when you use the network more. It is the price of the token, not of the answers.</p>
+        <label for="taxAnswers">Answers per month <output id="taxAnswersOut" for="taxAnswers">10,000</output></label>
+        <input type="range" id="taxAnswers" min="1000" max="1000000" value="10000" step="1000" />
+      </div>
+      <div class="calc-results" id="taxResults" aria-live="polite"></div>
+      <p class="calc-foot">Meridian total = answers &times; 1 µ$ (0.000001 USDC each). NOS figures from CoinGecko, checked Nov 20, 2026: $7.83 top (Mar 6, 2024), $0.345892 today. And $OREY, for the impatient: $100 bought yesterday is $91.28 today — the token moves every day; the answer price does not.</p>
+    </div>
+
+    <script>
+    /* The token tax — standalone block; kept separate from the page's main scripts so merges stay clean. */
+    (function(){
+      "use strict";
+      var slider = document.getElementById("taxAnswers");
+      var out = document.getElementById("taxAnswersOut");
+      var res = document.getElementById("taxResults");
+      if(!slider || !out || !res) return;
+      function fmt(n, maxDp){
+        return n.toLocaleString("en-US", {minimumFractionDigits: 0, maximumFractionDigits: maxDp});
+      }
+      function render(){
+        var n = parseInt(slider.value, 10) || 0;
+        out.textContent = n.toLocaleString("en-US");
+        var bill = n * 0.000001; /* USDC at the 1 micro-USD floor */
+        var loss = 95.58;        /* $100 of NOS at the Mar 2024 top -> $4.42 today */
+        var mult = loss / bill;
+        res.innerHTML =
+          '<div class="calc-row winner"><div class="who"><b>Meridian &mdash; your month&rsquo;s answers</b><span>' + fmt(n, 0) + ' answers at the 1 µ$ floor</span></div>' +
+          '<div class="cost"><b>' + fmt(bill, 6) + ' USDC</b><span>tokens you must hold: 0</span></div>' +
+          '<span class="tag">no token</span></div>' +
+          '<div class="calc-row"><div class="who"><b>$100 of NOS, bought at the top</b><span>Mar 6, 2024: $7.83 &rarr; today: $0.345892</span></div>' +
+          '<div class="cost"><b>$4.42 left</b><span>you lost $95.58 before your first answer</span></div></div>' +
+          '<div class="calc-row"><div class="who"><b>The token tax</b><span>what the token cost, against your whole month&rsquo;s bill</span></div>' +
+          '<div class="cost"><b>' + fmt(mult, 0) + '&times; your bill</b><span>$95.58 lost vs $' + fmt(bill, 6) + ' of answers</span></div></div>';
+      }
+      slider.addEventListener("input", render);
+      render();
+    })();
+    </script>
+
+    <div class="codeblock" style="margin-top:28px">
+      <div class="cb-head"><span class="dot"></span> terminal — prove there is no token<button class="copy-btn" type="button" data-copy="notoken">Copy</button></div>
+      <pre id="code-notoken"><span class="c"># no mint, no program, no token dependency anywhere in the code</span>
+grep -riE <span class="s">"spl.token|token-2022|mint authority|pump.fun"</span> provider/ router/ tests/ demo/
+<span class="c"># → no matches</span>
+
+<span class="c"># the only "solana" in the repo is a docstring about a future program</span>
+grep -rni --exclude-dir=__pycache__ <span class="s">"solana"</span> provider/ router/ tests/ demo/
+<span class="c"># → router/voucher.py:27 — "replace the local ledger with a Solana program…"</span>
+
+<span class="c"># and the code says it in plain text</span>
+grep -n <span class="s">"no token"</span> router/voucher.py
+<span class="c"># → 24: * There is no token, no protocol fee, no admin key.</span></pre>
+    </div>
+
+    <p class="arena-note"><b>What no token costs Meridian, stated plainly:</b> no speculative upside for early believers — there is nothing to buy before the network works, and nothing to sell if it does. No token treasury to fund development, no airdrop to bootstrap providers; growth has to be earned answer by answer, and it will be slower for it. And the promise is only as strong as the code: there is no mint and no admin key in the repo, so no one can create a token by fiat — but nothing stops a fork from adding one, and &ldquo;no token&rdquo; is a social promise, not a cryptographic one. If Meridian ever needs staking to hold providers accountable for bad answers, it will have to say so and change this section — today the usage chain and the fingerprint do that job instead.</p>
+    <p class="arena-note">Sources, checked Nov 20, 2026: <a href="https://dexscreener.com/solana/8xfvaj1zcsnpnpyhxz8fkpv8xo4zh45p6uwk1rdjjzbc">$OREY on DexScreener</a> (Meteora pair, $26,115 market cap, &minus;8.7% in 24h, &minus;21.7% in 1h, $51,849 volume) · <a href="https://www.coingecko.com/en/coins/nosana">$NOS on CoinGecko</a> ($0.345892, ATH $7.83 on Mar 6, 2024, &minus;95.6%) · <a href="https://solanacompass.com/projects/nosana">Nosana on Solana Compass</a> (hosts paid in NOS, card/USDC converted to NOS, 10% fee) · Orrery token facts verified Nov 7, 2026 (bond and discount utility, no buyback funding, top holder ~27&ndash;31%). Meridian figures are the demo&rsquo;s own: 1 µ$ floor, 0% fee.</p>
+  </section>
+
   <!-- RUN IT -->
   <section id="run" class="wrap">
     <div class="sec-head">
@@ -2395,7 +2535,7 @@ demo rate limit → 429 after the limit .............. <span class="g">ok</span>
 demo CORS preflight (OPTIONS) ...................... <span class="g">ok</span>
 demo unknown route → 404 ........................... <span class="g">ok</span>
 
-<span class="g">20 / 20 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">22 / 22 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -2459,6 +2599,10 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     </div>
     <ol class="devlog">
       <li>
+        <time datetime="2026-11-20">Nov 20, 2026 — Day 5 of the daily build</time>
+        <b>No token, on purpose.</b> A new section makes the case for a network with no token — the gate, the bleed and the rent — with numbers checked today: $OREY down 8.7% in 24 hours on a $26K market cap, $NOS down 95.6% from its March 2024 top, so $100 of NOS bought at the top is $4.42 now. A live token-tax test prices your month&rsquo;s answers against that loss: at 10,000 answers the Meridian bill is $0.01 and the token loss is 9,558&times; the bill. The repo itself is the proof — no mint, no program, no token dependency anywhere in the code, and the code says so in plain text. Honest negatives kept in: no token means no upside, no treasury and no airdrop, and the promise is social, not cryptographic. Also fixed: the run-it terminal block now reads 22 / 22 passing, as the repo has run since Day 1&rsquo;s footer fix.
+      </li>
+      <li>
         <time datetime="2026-11-19">Nov 19, 2026 — Day 4 of the daily build</time>
         <b>Vouchers vs x402.</b> A new section puts the Meridian voucher side by side with Coinbase&rsquo;s x402 — the same pay-per-request idea on two different rails: the 402 handshake, EIP-3009 signature and facilitator settle against the deposit-capped channel, off-chain answers and one-transaction settle. A twelve-row table covers who moves first, what the signature proves, smallest practical price, who verifies, and who you trust — and a live thousand-answer test prices both at real numbers: 1,000 answers cost 0.001 USDC in vouchers against $5.00 at Brave Search&rsquo;s live x402 price, one settlement against a thousand. Honest negatives kept in: x402 is a live open standard with SDKs and Meridian&rsquo;s settlement program still does not exist; the voucher proves the work, x402 proves only the payment.
       </li>
@@ -2491,6 +2635,7 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
         <a href="#protocol">Protocol</a>
         <a href="#settlement">Settlement</a>
         <a href="#x402">Vouchers vs x402</a>
+        <a href="#notoken">No token</a>
         <a href="#demo">Try it live</a>
         <a href="#run">Run it</a>
         <a href="#limits">Limits</a>
@@ -2520,6 +2665,7 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     verify: "grep -ri \"openrouter\" provider/ router/ tests/\nsha256sum models/*.gguf\ncurl -s http://127.0.0.1:8101/v1/manifest | python3 -m json.tool\ncurl -s -X POST http://127.0.0.1:8101/v1/fingerprint | python3 -m json.tool",
     realvoucher: "meridian-voucher/1\nchannel=chan-qwen-001\ntotal_micro_usd=1\nusage=1a62497ee4e9c94fb71a50d2d3c9afc6302c1d7a07b95451a01e6f19819101f0\nissued=1794043877\n\nsignature (hex, 64 bytes)\n8947259b2fc0e34a232e2314e787dd62b16fd0748fc90f039cbd5bd702c9bcffe36b1da20e148e179defb9eeffc4c3ed6a88b74be05df393868f3e61e1074d0a\n\nsession public key (hex, 32 bytes)\n265df3ab8423d6985a60c6ce1317b0cd3d59fa6ca89ef26a08f2b6f65cabf158",
     verifyvoucher: ".venv/bin/python3 - <<'EOF'\nimport json, sys\nsys.path.insert(0, \"router\")\nfrom voucher import SessionKey, canonical_message\ne = json.loads(open(\"router/ledger.jsonl\").readline())\nmsg = canonical_message(e[\"channel\"], e[\"cumulative_micro_usd\"], e[\"usage_head\"], e[\"issued\"])\nassert msg.decode() == e[\"voucher_message\"]\nprint(SessionKey.verify(e[\"session_public_key_hex\"], msg, bytes.fromhex(e[\"voucher_signature_hex\"])))\nEOF\n# → True",
+    notoken: "grep -riE \"spl.token|token-2022|mint authority|pump.fun\" provider/ router/ tests/ demo/\n# → no matches\n\ngrep -rni --exclude-dir=__pycache__ \"solana\" provider/ router/ tests/ demo/\n# → router/voucher.py:27 — \"replace the local ledger with a Solana program…\"\n\ngrep -n \"no token\" router/voucher.py\n# → 24: * There is no token, no protocol fee, no admin key.",
     tests: "python -m unittest discover -s tests -v"
   };
   function flash(btn, label){

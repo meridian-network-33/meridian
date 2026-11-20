@@ -3,6 +3,24 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-11-20 — Day 5 of the daily build
+- **No token, on purpose** (`website/index.html` #notoken): the case for a
+  network that needs no token — the gate, the bleed, the rent — with
+  numbers checked the same morning. $OREY (DexScreener, Nov 20): down
+  8.7% in 24h and 21.7% in the last hour, $26,115 market cap, $51,849 of
+  24h volume — nearly twice the whole market cap changing hands in a day.
+  $NOS (CoinGecko, Nov 20): $0.345892 vs $7.83 ATH (Mar 6, 2024), down
+  95.6% — $100 bought at the top is $4.42 now. A live token-tax test
+  prices your month's answers against that $95.58 loss: at 10,000
+  answers the Meridian bill is $0.01 USDC and the loss is 9,558x the
+  bill; at 1M answers it is still 96x. The repo is the proof: no mint,
+  no program, no token dependency anywhere in the code (grep-verified),
+  and `router/voucher.py:24` says it in plain text. Honest negatives
+  kept in: no token means no upside, no treasury, no airdrop, and the
+  promise is social, not cryptographic. Also fixed: the run-it terminal
+  block now reads 22 / 22 passing (flagged Day 4). Queue item 4 done;
+  next is item 5, "Wallet-gated demo channel".
+
 ## 2026-11-19 — Day 4 of the daily build
 - **Vouchers vs x402** (`website/index.html` #x402): the Meridian voucher
   side by side with Coinbase's x402 — the same pay-per-request idea on two
