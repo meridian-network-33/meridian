@@ -3,6 +3,9 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-11-21 — Day 6 of the daily build
+- **Wallet-gated demo channel** (`website/index.html` #wallet): connect a Solana wallet — Phantom, Solflare or Backpack — and it opens a personal voucher channel: a running tab of your demo answers, priced in µ$ / USDC / lamports, with the channel id derived from the public key and the usage chain computed exactly as `router/voucher.py` does it. Cross-checked in node against Python's hashlib before shipping: SHA-256, the usage genesis, the first ledger entry's usage head (`1a62497e…`) and the channel id all match. `connect()` is account access only — no signature, no transaction, no spend — and the tab lives in your browser's localStorage, resumable on reconnect. The demo panel tallies each verified answer onto the open channel and shows the channel in the answer line. Honest negatives kept in: the demo backend does not enforce the channel (it stays free and open to everyone), the tab is a record not a bill, and the settlement program still does not exist. Queue item 5 done; next is item 6, "Provider earnings in USDC". Also queued (item 21): channel issuance on the demo backend — server-signed channel records — which needs a Render redeploy, noted, not shipped.
+
 ## 2026-11-20 — Day 5 of the daily build
 - **No token, on purpose** (`website/index.html` #notoken): the case for a
   network that needs no token — the gate, the bleed, the rent — with
@@ -117,6 +120,11 @@ Solana); the next days lean into it.
     needs Jeronimo's go-ahead first; never push without it.
 20. A second live provider: the Qwen shrine on a second Render free service,
     so the demo backend is not the only public proof.
+21. Channel issuance on the demo backend: POST /v1/demo/channel returns a
+    server-signed channel record bound to a wallet pubkey, so the tab the
+    site keeps in your browser becomes a tab the backend recognises.
+    Needs a Render redeploy of demo/server.py (which deploys from GitHub
+    — not done without Jeronimo's word).
 
 ## Standing rules for the daily build
 - Every change is verified before it ships: tests 22/22, `node --check` on
