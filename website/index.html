@@ -1866,14 +1866,15 @@
             <td>~1.5&times; OpenRouter list on the same model</td>
             <td>n/a</td>
             <td>By the GPU-hour, not the token — ~$0.03–$1.36/hr</td>
-            <td>$0.05 / $0.10 (Gemma 3 4B) to $0.71 / $0.71 (Llama 3.3 70B)</td>
+            <td id="arenaOpenRouterPrice">$0.04 / $0.05 (Gemma 3 4B) to $0.71 / $0.71 (Llama 3.3 70B)</td>
           </tr>
         </tbody>
       </table>
     </div>
 
+    <p class="arena-note" id="arenaPriceStamp">OpenRouter list prices checked <b>Nov 23, 2026</b> — fetched at build time by <span class="mono">scripts/fetch_arena_prices.py</span> from <a href="https://openrouter.ai/api/v1/models">openrouter.ai/api/v1/models</a>, and the table and the calculator below both read that file. The list already moved once: Gemma 3 4B was $0.05 / $0.10 on Nov 17 and $0.04 / $0.05 on Nov 23, while Llama 3.3 70B held at $0.71 / $0.71. If it moves again, this stamp says so instead of quietly going stale.</p>
     <p class="arena-note"><b>Where Meridian loses, stated plainly:</b> the smallest models on the table, one public provider against Nosana&rsquo;s hundreds of nodes, no GPU path yet, and settlement is still a local file rather than a chain. Meridian wins on proof and on price for small answers — if you need a 70B mind, take OpenRouter and pay for it; if you need to <i>prove</i> a small answer came from the weights it claims, nothing else on this table can do that.</p>
-    <p class="arena-note">Sources, checked Nov 17, 2026: <a href="https://orrerynode.com">Orrery</a> (seed-provider config, markup and single-provider facts from its own repo, verified Nov 7) · <a href="https://solanacompass.com/projects/inference">Kuzco / Inference.net</a> (devnet redirects, no token, pivot to centralised training) · <a href="https://solanacompass.com/projects/nosana">Nosana</a> (mainnet Jan 2025, ~600 daily nodes, 10% fee, hourly rates) · <a href="https://openrouter.ai/models">OpenRouter list prices</a> (fetched Nov 17, 2026). Prices move; the proof column does not.</p>
+    <p class="arena-note">Sources, checked Nov 23, 2026: <a href="https://orrerynode.com">Orrery</a> (seed-provider config, markup and single-provider facts from its own repo, verified Nov 7) · <a href="https://solanacompass.com/projects/inference">Kuzco / Inference.net</a> (devnet redirects, no token, pivot to centralised training) · <a href="https://solanacompass.com/projects/nosana">Nosana</a> (mainnet Jan 2025, ~600 daily nodes, 10% fee, hourly rates) · <a href="https://openrouter.ai/models">OpenRouter list prices</a> (fetched at build time, Nov 23, 2026 — the date is stamped on the table above). Prices move; the proof column does not.</p>
   </section>
 
   <div class="meander" aria-hidden="true"></div>
@@ -3106,7 +3107,7 @@ demo rate limit → 429 after the limit .............. <span class="g">ok</span>
 demo CORS preflight (OPTIONS) ...................... <span class="g">ok</span>
 demo unknown route → 404 ........................... <span class="g">ok</span>
 
-<span class="g">25 / 25 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">30 / 30 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -3170,6 +3171,10 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     </div>
     <ol class="devlog">
       <li>
+        <time datetime="2026-11-23">Nov 23, 2026 — Day 8 of the daily build</time>
+        <b>Live Arena prices.</b> The Arena&rsquo;s OpenRouter prices are no longer a hand-copied number from Nov 17: a new script (<span class="mono">scripts/fetch_arena_prices.py</span>) fetches OpenRouter&rsquo;s public model list at build time and writes <span class="mono">assets/arena-prices.json</span>, and the table and the calculator both read it — with the same prices printed in the HTML as fallback rows, so the page never goes blank. The date is stamped on the table, and the stamp already has something to say: Gemma 3 4B moved since Nov 17, from $0.05 / $0.10 to $0.04 / $0.05 per million tokens, while Llama 3.3 70B held at $0.71 / $0.71. Five new tests cover the fetch, including one that fails if the page&rsquo;s fallback ever disagrees with the file (30 / 30 passing now). Honest negatives kept in: the stamp only moves when a build runs — a price change between builds still waits for the next morning — and the rest of the table (Orrery&rsquo;s markup, Nosana&rsquo;s node count, Kuzco&rsquo;s death) is still checked by hand, not by a script.
+      </li>
+      <li>
         <time datetime="2026-11-22">Nov 22, 2026 — Day 7 of the daily build</time>
         <b>Provider earnings in USDC.</b> A new section adds up every voucher the router ever signed and shows what each shrine earned: the Qwen shrine 4 answers for 4 &micro;$ (0.000004 USDC), the SmolLM shrine 3 for 3 &micro;$ — a whole-network total of $0.000007. The table is rendered live from a JSON snapshot generated from the real ledger by a new script (<span class="mono">scripts/aggregate_earnings.py</span>), with the same numbers printed as fallback rows, and a live line asks the demo backend how many free requests it has served since it last woke. At the 1 &micro;$ floor a million answers is exactly $1.00 of provider revenue, kept in full at 0% fee. Three new tests cover the aggregation (25 / 25 passing now). Honest negatives kept in: the whole pot is seven micro-dollars of local test traffic from November 7, nothing has actually been paid to anyone, and the demo answers are free — the leaderboard is small because the network is small, and showing it is the point.
       </li>
@@ -3205,7 +3210,7 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: three providers, one router, one demo backend, twenty-five tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: three providers, one router, one demo backend, thirty tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
@@ -3325,6 +3330,15 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     if (usd >= 0.001) return usd.toFixed(4) + " USDC";
     return usd.toFixed(6).replace(/0+$/,"").replace(/\.$/,"") + " USDC";
   }
+  /* ---------- Live Arena prices (Day 8) ----------
+     OpenRouter's list, fetched at build time by
+     scripts/fetch_arena_prices.py into assets/arena-prices.json.
+     These stamped rows are the fallback; the fetch below replaces
+     them with the file's numbers when it answers. */
+  var elsewherePrices = [
+    { name: "OpenRouter · Gemma 3 4B", note: "list, $0.04 / $0.05 per 1M — checked Nov 23, 2026", pin: 40000, pout: 50000 },
+    { name: "OpenRouter · Llama 3.3 70B", note: "list, $0.71 / $0.71 per 1M — checked Nov 23, 2026", pin: 710000, pout: 710000 }
+  ];
   function renderCalc(){
     var tin = parseInt(tokIn.value, 10), tout = parseInt(tokOut.value, 10);
     tokInOut.textContent = tin.toLocaleString() + " tok";
@@ -3366,13 +3380,14 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
       div.appendChild(cost);
       results.appendChild(div);
     });
-    /* Elsewhere: the same request priced at OpenRouter's list (fetched Nov 17, 2026).
+    /* Elsewhere: the same request priced at OpenRouter's list — fetched
+       at build time (Nov 23, 2026) into assets/arena-prices.json by
+       scripts/fetch_arena_prices.py, and refreshed live in your browser
+       from that file when it answers; elsewherePrices below is the same
+       list, stamped, so the rows never go blank.
        Meridian's minds are 0.36–0.5B on CPU; these are 4B and 70B on GPUs.
        Different minds, different prices — the point is the proof, not the size. */
-    var elsewhere = [
-      { name: "OpenRouter · Gemma 3 4B", note: "list, $0.05 / $0.10 per 1M", pin: 50000, pout: 100000 },
-      { name: "OpenRouter · Llama 3.3 70B", note: "list, $0.71 / $0.71 per 1M", pin: 710000, pout: 710000 }
-    ];
+    var elsewhere = elsewherePrices;
     var wrap = document.createElement("div");
     wrap.className = "calc-elsewhere";
     elsewhere.forEach(function(x){
@@ -3444,6 +3459,35 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
         }
       })
       .catch(function(){ /* keep the stamped price */ });
+    /* Live Arena prices: the build-time snapshot from
+       assets/arena-prices.json. When it answers, the calculator's
+       "elsewhere" rows and the Arena table's OpenRouter cell use those
+       numbers, and the stamp on the table takes the file's date. On
+       failure the stamped rows stay — same prices, same date. */
+    fetch("assets/arena-prices.json")
+      .then(function(r){
+        if (!r.ok) throw new Error("arena-prices.json " + r.status);
+        return r.json();
+      })
+      .then(function(j){
+        if (j && Array.isArray(j.models) && j.models.length){
+          elsewherePrices = j.models.map(function(m){
+            return { name: "OpenRouter · " + m.name,
+              note: "list, $" + m.prompt_usd_per_1m.toFixed(2) + " / $" + m.completion_usd_per_1m.toFixed(2) + " per 1M — checked " + (j.fetched_date || ""),
+              pin: Math.round(m.prompt_usd_per_1m * 1000000),
+              pout: Math.round(m.completion_usd_per_1m * 1000000) };
+          });
+          var cell = document.getElementById("arenaOpenRouterPrice");
+          if (cell && j.arena_cell) cell.textContent = j.arena_cell;
+          var stamp = document.getElementById("arenaPriceStamp");
+          if (stamp && j.fetched_date){
+            var b = stamp.getElementsByTagName("b")[0];
+            if (b) b.textContent = j.fetched_date;
+          }
+          renderCalc();
+        }
+      })
+      .catch(function(){ /* keep the stamped prices */ });
   }
   renderCalc();
 

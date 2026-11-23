@@ -3,6 +3,30 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-11-23 — Day 8 of the daily build
+- **Live Arena prices** (`website/index.html` #arena + #calc): the Arena's
+  OpenRouter prices are no longer a hand-copied number from Nov 17. New
+  `scripts/fetch_arena_prices.py` fetches OpenRouter's public model list
+  at build time (no key) and writes `website/assets/arena-prices.json`
+  with per-1M prices, a fetch date, and the exact cell text; the Arena
+  table and the calculator's "elsewhere" rows both read that file in the
+  browser, with the same prices printed in the HTML as stamped fallback
+  rows, so the page never goes blank if the fetch fails. The date is
+  stamped on the table — and the stamp already has something to say:
+  Gemma 3 4B moved since Nov 17, $0.05/$0.10 → $0.04/$0.05 per 1M
+  tokens; Llama 3.3 70B held at $0.71/$0.71. The fetch skips the $0
+  free variant (`google/gemma-3-4b-it:free`) by exact-id match. Five new
+  tests cover the fetch, including one that fails if the page's fallback
+  ever disagrees with the file — suite is 30/30 now, and the run-it
+  block and footer say so. The new fetch block was also run in node
+  against stubbed DOM + the real JSON: mapping, cell, stamp date and
+  the re-render all check out. Honest negatives kept in: the stamp
+  only moves when a build runs — a price change between builds still
+  waits for the next morning — and the rest of the table (Orrery's
+  markup, Nosana's node count, Kuzco's death) is still checked by hand,
+  not by a script. Queue item 7 done; next is item 8, "Prove any
+  provider".
+
 ## 2026-11-22 — Day 7 of the daily build
 - **Provider earnings in USDC** (`website/index.html` #earnings): a leaderboard adding up every voucher the router ever signed — Qwen shrine 4 answers / 187 tokens / 4 µ$ (0.000004 USDC), SmolLM shrine 3 / 143 / 3 µ$ (0.000003 USDC), whole-network total 7 answers, 330 tokens, 7 µ$ = 0.000007 USDC. New `scripts/aggregate_earnings.py` generates `website/assets/earnings.json` from `router/ledger.jsonl` (sums cost per voucher, so a channel restart never double-counts); the page renders the table live from that JSON with the same numbers as stamped fallback rows, and a live line asks the demo backend how many free requests it has served since it last woke. At the 1 µ$ floor, a million answers is exactly $1.00 of provider revenue, kept in full at 0% fee. Three new tests cover the aggregation — suite is 25/25 now, and the run-it block and footer say so. Honest negatives kept in: the whole pot is $0.000007 of local test traffic from the Nov 7 build sessions, nothing has actually been paid to anyone, demo answers are free — the leaderboard is small because the network is small, and showing it is the point. Queue item 6 done; next is item 7, "Live Arena prices". Note: the demo backend took >60s to answer a health probe this morning (free tier waking) — slow, not an outage; the earnings section degrades to its "could not be reached" line if the fetch fails.
 

@@ -1,0 +1,20 @@
+{
+  "fetched_utc": "2026-11-23T15:39:40Z",
+  "fetched_date": "Nov 23, 2026",
+  "source": "https://openrouter.ai/api/v1/models",
+  "models": [
+    {
+      "id": "google/gemma-3-4b-it",
+      "name": "Gemma 3 4B",
+      "prompt_usd_per_1m": 0.04,
+      "completion_usd_per_1m": 0.05
+    },
+    {
+      "id": "meta-llama/llama-3.3-70b-instruct",
+      "name": "Llama 3.3 70B",
+      "prompt_usd_per_1m": 0.71,
+      "completion_usd_per_1m": 0.71
+    }
+  ],
+  "arena_cell": "$0.04 / $0.05 (Gemma 3 4B) to $0.71 / $0.71 (Llama 3.3 70B)"
+}
