@@ -269,6 +269,14 @@
   .mini-card.deploy-card .deploy-fine{font-size:14.5px;color:var(--ink-3);margin-bottom:0}
   @media (max-width:860px){.registry-grid{grid-template-columns:1fr}}
 
+  /* Prove any provider */
+  .prove-pickers{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+  .prove-pickers label{font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);display:block;margin:0 0 7px}
+  #prove h3{font-family:"Cinzel",serif;font-size:22px;color:var(--ink);margin:28px 0 0}
+  .prove-lede{color:var(--ink-2);font-size:16.5px;margin:10px 0 0;max-width:52em}
+  .prove-note{color:var(--ink-2);font-size:16px;margin:16px 0 0;max-width:52em;border-left:3px solid var(--gold);padding-left:14px}
+  @media (max-width:860px){.prove-pickers{grid-template-columns:1fr}}
+
   /* Seals of the Temple */
   .seals{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
   .seal{
@@ -1790,6 +1798,155 @@
 
   <div class="meander" aria-hidden="true"></div>
 
+  <!-- PROVE ANY PROVIDER -->
+  <section id="prove" class="wrap" aria-labelledby="prove-title">
+    <div class="sec-head">
+      <p class="sec-label">The Proof — from your own terminal</p>
+      <h2 id="prove-title">Prove any provider.</h2>
+      <p>The badge in the Registry is a claim. These two checks are the proof — run them from your own terminal, against any provider, with nothing to install beyond <span class="mono">curl</span>, <span class="mono">sha256sum</span> and <span class="mono">python3</span>. No account, no key, no trust. Pick a model, pick a target, copy the block.</p>
+    </div>
+
+    <div class="prove-pickers">
+      <div>
+        <label>Model</label>
+        <div class="route-toggle" role="group" aria-label="Model to prove">
+          <button type="button" id="proveModelSmol" aria-pressed="true">smollm2-360m</button>
+          <button type="button" id="proveModelQwen" aria-pressed="false">qwen2.5-0.5b</button>
+        </div>
+      </div>
+      <div>
+        <label>Target</label>
+        <div class="route-toggle" role="group" aria-label="Provider to check">
+          <button type="button" id="proveTargetDemo" aria-pressed="true">the public demo</button>
+          <button type="button" id="proveTargetOwn" aria-pressed="false">your own provider</button>
+        </div>
+      </div>
+    </div>
+
+    <h3>Check 1 — the weights file</h3>
+    <p class="prove-lede">Download the GGUF from Hugging Face, hash it, compare it to the Registry. This check is exact and build-independent: the file either hashes to the published value or it does not.</p>
+    <div class="codeblock">
+      <div class="cb-head"><span class="dot"></span> terminal — check the weights<button class="badge-copy-btn" type="button" id="proveWeightsCopy">Copy</button></div>
+      <pre><code id="proveWeightsCode"># the weights file — download it, hash it, compare it to the Registry
+curl -sL -o smollm2-360m-instruct-q8_0.gguf "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/main/smollm2-360m-instruct-q8_0.gguf?download=true"
+echo "48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201  smollm2-360m-instruct-q8_0.gguf" | sha256sum -c -
+# → smollm2-360m-instruct-q8_0.gguf: OK</code></pre>
+    </div>
+
+    <h3>Check 2 — the live canary</h3>
+    <p class="prove-lede">Ask the provider to reproduce the canary, live, and hash the answer yourself. The demo&rsquo;s health endpoint re-runs all four gates on every read; your own provider answers <span class="mono">POST /v1/fingerprint</span> directly.</p>
+    <p class="prove-note" id="proveDemoNote" hidden>The public demo serves smollm2-360m only — the block below checks Qwen against your own provider instead. Start one with <span class="mono">./start.sh</span>, then run it.</p>
+    <div class="codeblock">
+      <div class="cb-head"><span class="dot"></span> terminal — check the live canary<button class="badge-copy-btn" type="button" id="proveCanaryCopy">Copy</button></div>
+      <pre><code id="proveCanaryCode"># the public demo — its health endpoint re-runs all four gates on every read
+curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "import json,sys; d=json.load(sys.stdin); m=[x for x in d['models'] if x['model_id']=='smollm2-360m'][0]; print('verified:', m['verified']); print('canary matches Registry:', m['canary_expected_output_sha256']=='612b0f64883eca3bfe62f3a52010eb36e7441567f5317b00711731a347336f6b')"
+# → verified: True
+# → canary matches Registry: True</code></pre>
+    </div>
+
+    <p class="det-honest"><strong>What a pass proves — and what it doesn&rsquo;t.</strong> Check 1 passing proves the file you downloaded is the registered file. Check 2 passing against the provider&rsquo;s <em>own manifest</em> proves the endpoint reproduced the canary from the weights it claims, just now, for this one prompt. The Registry comparison is build-sensitive: the same weights on a different llama.cpp build can answer the canary differently. Seen this morning, Nov 24, 2026: SmolLM2 on this machine&rsquo;s build answers &ldquo; Canberra. &mdash; blank line &mdash; Which city is the&rdquo; (aa3de67db008c4e1cff7f847b6b22bd1232ec6539de63ea0959a17ae497a1fe7), while the Render build behind the demo answers the Registry hash (612b0f64&hellip;), and Qwen reproduced the Registry hash on this machine&rsquo;s build. So live equals manifest but not Registry means &ldquo;weights proven, build differs&rdquo; — not &ldquo;reseller&rdquo;. Live not equalling its own manifest means the provider is not running the weights it claims. And the demo check is the weaker of the two: the backend reports its own verification, so you trust its word that the gates ran — the fingerprint endpoint makes the provider hand you the output and lets you hash it yourself. One prompt is not an audit; neither check proves the provider is honest about anything else.</p>
+  </section>
+  <script>
+  /* Prove any provider — standalone block; the two terminal checks,
+     re-rendered from one data table per model so the hashes, file
+     names, download URLs and ports can never drift apart. */
+  (function(){
+    "use strict";
+    var DEMO_URL = "https://meridian-demo-3z7h.onrender.com";
+    var PROVE = {
+      "smollm2-360m": {
+        file: "smollm2-360m-instruct-q8_0.gguf",
+        hf: "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/main/smollm2-360m-instruct-q8_0.gguf?download=true",
+        weights: "48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201",
+        canary: "612b0f64883eca3bfe62f3a52010eb36e7441567f5317b00711731a347336f6b",
+        port: 8102
+      },
+      "qwen2.5-0.5b": {
+        file: "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+        hf: "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+        weights: "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+        canary: "c0aac67567b3a516522399e7142d3202c3baa6abca6b63a35e98dc60daecb894",
+        port: 8101
+      }
+    };
+    var model = "smollm2-360m";
+    var target = "demo";
+    var btnSmol = document.getElementById("proveModelSmol");
+    var btnQwen = document.getElementById("proveModelQwen");
+    var btnDemo = document.getElementById("proveTargetDemo");
+    var btnOwn = document.getElementById("proveTargetOwn");
+    var weightsCode = document.getElementById("proveWeightsCode");
+    var canaryCode = document.getElementById("proveCanaryCode");
+    var demoNote = document.getElementById("proveDemoNote");
+    var btnWeightsCopy = document.getElementById("proveWeightsCopy");
+    var btnCanaryCopy = document.getElementById("proveCanaryCopy");
+    if(!btnSmol || !btnQwen || !btnDemo || !btnOwn || !weightsCode ||
+       !canaryCode || !demoNote || !btnWeightsCopy || !btnCanaryCopy) return;
+
+    function weightsText(m){
+      var p = PROVE[m];
+      return "# the weights file — download it, hash it, compare it to the Registry\n" +
+        "curl -sL -o " + p.file + " \"" + p.hf + "\"\n" +
+        "echo \"" + p.weights + "  " + p.file + "\" | sha256sum -c -\n" +
+        "# → " + p.file + ": OK";
+    }
+    function canaryDemoText(m){
+      var p = PROVE[m];
+      return "# the public demo — its health endpoint re-runs all four gates on every read\n" +
+        "curl -s " + DEMO_URL + "/v1/demo/health | python3 -c \"import json,sys; d=json.load(sys.stdin); m=[x for x in d['models'] if x['model_id']=='" + m + "'][0]; print('verified:', m['verified']); print('canary matches Registry:', m['canary_expected_output_sha256']=='" + p.canary + "')\"\n" +
+        "# → verified: True\n" +
+        "# → canary matches Registry: True";
+    }
+    function canaryOwnText(m){
+      var p = PROVE[m];
+      return "# your own provider — it must hand you the canary output to hash, live\n" +
+        "curl -s -X POST http://127.0.0.1:" + p.port + "/v1/fingerprint -H 'Content-Type: application/json' -d '{}' | python3 -c \"import json,sys; d=json.load(sys.stdin); print('live hash:                ', d['output_sha256']); print('matches its own manifest:', d['output_sha256']==d['expected_output_sha256']); print('matches the Registry:     ', d['output_sha256']=='" + p.canary + "')\"\n" +
+        "# → live hash:                 " + p.canary + "\n" +
+        "# → matches its own manifest: True\n" +
+        "# → matches the Registry:      True";
+    }
+    function render(){
+      btnSmol.setAttribute("aria-pressed", model === "smollm2-360m" ? "true" : "false");
+      btnQwen.setAttribute("aria-pressed", model === "qwen2.5-0.5b" ? "true" : "false");
+      btnDemo.setAttribute("aria-pressed", target === "demo" ? "true" : "false");
+      btnOwn.setAttribute("aria-pressed", target === "own" ? "true" : "false");
+      weightsCode.textContent = weightsText(model);
+      var demoAvailable = !(model === "qwen2.5-0.5b" && target === "demo");
+      demoNote.hidden = demoAvailable;
+      canaryCode.textContent = (target === "demo" && demoAvailable) ? canaryDemoText(model) : canaryOwnText(model);
+    }
+    function flash(btn){
+      var old = btn.textContent;
+      btn.textContent = "Copied ✓";
+      setTimeout(function(){ btn.textContent = old; }, 1600);
+    }
+    function copyText(btn, el){
+      var text = el.textContent;
+      function done(){ flash(btn); }
+      function fallback(){
+        var ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); }
+        catch(e){ btn.textContent = "Copy failed"; }
+        document.body.removeChild(ta);
+      }
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else { fallback(); }
+    }
+    btnSmol.addEventListener("click", function(){ model = "smollm2-360m"; render(); });
+    btnQwen.addEventListener("click", function(){ model = "qwen2.5-0.5b"; render(); });
+    btnDemo.addEventListener("click", function(){ target = "demo"; render(); });
+    btnOwn.addEventListener("click", function(){ target = "own"; render(); });
+    btnWeightsCopy.addEventListener("click", function(){ copyText(this, weightsCode); });
+    btnCanaryCopy.addEventListener("click", function(){ copyText(this, canaryCode); });
+    render();
+  })();
+  </script>
+
+  <div class="meander" aria-hidden="true"></div>
+
   <!-- THE ARENA -->
   <section id="arena" class="wrap" aria-labelledby="arena-title">
     <div class="sec-head">
@@ -1903,7 +2060,7 @@
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-dev-33/meridian-demo/actions"><img src="https://github.com/meridian-dev-33/meridian-demo/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>Twenty-two tests — vouchers, verification, failover, demo — run on every push.</p>
+        <p>Thirty-six tests — vouchers, verification, failover, demo, prices, earnings and proof — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -3107,7 +3264,7 @@ demo rate limit → 429 after the limit .............. <span class="g">ok</span>
 demo CORS preflight (OPTIONS) ...................... <span class="g">ok</span>
 demo unknown route → 404 ........................... <span class="g">ok</span>
 
-<span class="g">30 / 30 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">36 / 36 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -3171,6 +3328,10 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     </div>
     <ol class="devlog">
       <li>
+        <time datetime="2026-11-24">Nov 24, 2026 — Day 9 of the daily build</time>
+        <b>Prove any provider.</b> A new section hands you the two terminal checks — download the GGUF and <span class="mono">sha256sum</span> it against the Registry, then ask a provider to reproduce the canary live and hash the answer yourself — with a model picker and a target picker (the public demo or your own provider) and one-click copy on each block. The checks were run for real before shipping: both weights files hash OK, Qwen reproduces the Registry canary on this machine&rsquo;s build, and the demo&rsquo;s health endpoint reports verified with the Registry hash. Six new tests keep the page&rsquo;s hashes, URLs and ports tied to the registry, the README and <span class="mono">start.sh</span> (36 / 36 passing now). Honest negatives kept in: the fingerprint is build-sensitive — SmolLM2 on this machine&rsquo;s build answers the canary differently (aa3de67d&hellip;) than the Render build behind the demo, so live-equals-manifest but not Registry means &ldquo;weights proven, build differs&rdquo;, not &ldquo;reseller&rdquo;; and the demo health check is the weaker of the two, because the backend reports its own verification.
+      </li>
+      <li>
         <time datetime="2026-11-23">Nov 23, 2026 — Day 8 of the daily build</time>
         <b>Live Arena prices.</b> The Arena&rsquo;s OpenRouter prices are no longer a hand-copied number from Nov 17: a new script (<span class="mono">scripts/fetch_arena_prices.py</span>) fetches OpenRouter&rsquo;s public model list at build time and writes <span class="mono">assets/arena-prices.json</span>, and the table and the calculator both read it — with the same prices printed in the HTML as fallback rows, so the page never goes blank. The date is stamped on the table, and the stamp already has something to say: Gemma 3 4B moved since Nov 17, from $0.05 / $0.10 to $0.04 / $0.05 per million tokens, while Llama 3.3 70B held at $0.71 / $0.71. Five new tests cover the fetch, including one that fails if the page&rsquo;s fallback ever disagrees with the file (30 / 30 passing now). Honest negatives kept in: the stamp only moves when a build runs — a price change between builds still waits for the next morning — and the rest of the table (Orrery&rsquo;s markup, Nosana&rsquo;s node count, Kuzco&rsquo;s death) is still checked by hand, not by a script.
       </li>
@@ -3210,7 +3371,7 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: three providers, one router, one demo backend, thirty tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: three providers, one router, one demo backend, thirty-six tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">

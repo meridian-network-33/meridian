@@ -3,6 +3,40 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-11-24 — Day 9 of the daily build
+- **Prove any provider** (`website/index.html` #prove): two terminal
+  checks, copyable, with a model picker (smollm2-360m / qwen2.5-0.5b)
+  and a target picker (the public demo / your own provider). Check 1
+  downloads the GGUF from Hugging Face and `sha256sum -c`s it against
+  the Registry; check 2 asks the provider to reproduce the canary
+  live — the demo's `/v1/demo/health` or your own provider's
+  `POST /v1/fingerprint` — and hashes the answer with a python3
+  one-liner, comparing it to the provider's own manifest *and* to the
+  Registry hash. Both blocks re-render from one `PROVE` data table so
+  hashes, file names, URLs and ports can't drift apart; the static
+  fallback shows the SmolLM2 + demo checks. Verified for real before
+  shipping: both local GGUFs hash OK; Qwen on this machine's build
+  reproduces the Registry canary exactly (`c0aac675…`, " Canberra. The
+  capital of New Zealand is"); the live demo's health endpoint reports
+  `verified: true` with the Registry hash `612b0f64…` (read 09:39 CST,
+  uptime ~11.9h, 0 requests served since waking). Six new tests in
+  `tests/test_prove.py` tie the page's hashes to `providers.json` and
+  the Registry section, its URLs to the README, its ports to
+  `start.sh`, and its fallback blocks to the script data — suite is
+  36/36 now, and the run-it block, Seals card and footer say so (the
+  Seals card was still saying twenty-two — fixed). The prove script
+  block was also run in node against stubbed DOM: all four picker
+  states render the right hashes, ports and URLs, and Qwen + demo
+  falls back to the own-provider block with the note shown. Honest
+  negatives kept in: the fingerprint is build-sensitive, observed live
+  this morning — SmolLM2 on this machine's build answers " Canberra.
+  [blank line] Which city is the" (`aa3de67d…`) while the Render build
+  behind the demo answers the Registry hash, so live = manifest but ≠
+  Registry means "weights proven, build differs", not "reseller" —
+  and the demo health check is the weaker of the two, because the
+  backend reports its own verification. Queue item 8 done; next is
+  item 9, "Provider leaderboard".
+
 ## 2026-11-23 — Day 8 of the daily build
 - **Live Arena prices** (`website/index.html` #arena + #calc): the Arena's
   OpenRouter prices are no longer a hand-copied number from Nov 17. New
@@ -154,8 +188,8 @@ Solana); the next days lean into it.
     — not done without Jeronimo's word).
 
 ## Standing rules for the daily build
-- Every change is verified before it ships: tests 22/22, `node --check` on
-  every script block, and an anonymous live read of the deployed site.
+- Every change is verified before it ships: tests 36/36, `node --check`
+  on every script block, and an anonymous live read of the deployed site.
 - Honest negatives stay on the page. A comparison that only flatters is a
   brochure. Low scores stay off the site until they are worth showing.
 - Nothing is pushed to GitHub without Jeronimo's word where he has asked for
