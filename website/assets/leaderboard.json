@@ -1,0 +1,42 @@
+{
+  "generated_utc": "2026-11-25T14:38:04Z",
+  "ledger_entries": 7,
+  "rows": [
+    {
+      "channel": "chan-qwen-001",
+      "model": "qwen2.5-0.5b",
+      "shrine": "Qwen shrine",
+      "where": "local",
+      "answers": 4,
+      "tokens": 187,
+      "earned_micro_usd": 4,
+      "rank": 1
+    },
+    {
+      "channel": "chan-smollm-002",
+      "model": "smollm2-360m",
+      "shrine": "SmolLM shrine",
+      "where": "local",
+      "answers": 2,
+      "tokens": 102,
+      "earned_micro_usd": 2,
+      "rank": 2
+    },
+    {
+      "channel": "chan-smollm-001",
+      "model": "smollm2-360m",
+      "shrine": "SmolLM shrine",
+      "where": "local",
+      "answers": 1,
+      "tokens": 41,
+      "earned_micro_usd": 1,
+      "rank": 3
+    }
+  ],
+  "total": {
+    "answers": 7,
+    "tokens": 330,
+    "earned_micro_usd": 7,
+    "earned_usdc": 7e-06
+  }
+}

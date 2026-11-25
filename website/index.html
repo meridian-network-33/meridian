@@ -2060,7 +2060,7 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-dev-33/meridian-demo/actions"><img src="https://github.com/meridian-dev-33/meridian-demo/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>Thirty-six tests — vouchers, verification, failover, demo, prices, earnings and proof — run on every push.</p>
+        <p>Forty-one tests — vouchers, verification, failover, demo, prices, earnings, proof and leaderboard — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -3173,6 +3173,165 @@ issued=&hellip;</pre>
   })();
   </script>
 
+  <!-- PROVIDER LEADERBOARD -->
+  <section id="leaderboard" class="wrap" aria-labelledby="leaderboard-title">
+    <div class="sec-head">
+      <p class="sec-label">The leaderboard — uptime and answers served, live</p>
+      <h2 id="leaderboard-title">The standing.</h2>
+      <p>Three shrines are registered, ranked by the answers the router actually served them — every one signed into <span class="mono">router/ledger.jsonl</span>. The table below is rendered live in your browser from <span class="mono">assets/leaderboard.json</span>, generated from the ledger by <span class="mono">scripts/build_leaderboard.py</span>; the rows printed here are the same numbers, stamped, so the section reads even if that fetch fails. The last row is different: it is the public demo backend, the only provider anyone outside this repo can reach — and its uptime and answers are read live from its <span class="mono">/v1/demo/health</span> endpoint every time this page loads, with the stamped values below as the fallback.</p>
+    </div>
+
+    <div class="arena-wrap">
+      <table class="arena">
+        <thead>
+          <tr><th scope="col">Rank</th><th scope="col">Shrine</th><th scope="col">Model</th><th scope="col">Where</th><th scope="col">Verified</th><th scope="col">Uptime</th><th scope="col">Answers served</th></tr>
+        </thead>
+        <tbody id="leaderboardBody">
+          <tr>
+            <th scope="row">1</th>
+            <td>Qwen shrine <span class="mono">chan-qwen-001</span></td>
+            <td><span class="mono">qwen2.5-0.5b</span></td>
+            <td>Local only</td>
+            <td>Verified</td>
+            <td>&mdash;</td>
+            <td>4</td>
+          </tr>
+          <tr>
+            <th scope="row">2</th>
+            <td>SmolLM shrine <span class="mono">chan-smollm-002</span></td>
+            <td><span class="mono">smollm2-360m</span></td>
+            <td>Local only</td>
+            <td>Verified</td>
+            <td>&mdash;</td>
+            <td>2</td>
+          </tr>
+          <tr>
+            <th scope="row">3</th>
+            <td>SmolLM shrine <span class="mono">chan-smollm-001</span></td>
+            <td><span class="mono">smollm2-360m</span></td>
+            <td>Local only</td>
+            <td>Verified</td>
+            <td>&mdash;</td>
+            <td>1</td>
+          </tr>
+        </tbody>
+        <tbody id="leaderboardDemoBody">
+          <tr>
+            <th scope="row">&mdash;</th>
+            <td>Public demo <span class="mono">meridian-demo-3z7h.onrender.com</span></td>
+            <td><span class="mono">smollm2-360m</span></td>
+            <td>Render &mdash; live</td>
+            <td id="lbDemoVerified">Verified</td>
+            <td id="lbDemoUptime">up 34h 51m</td>
+            <td id="lbDemoAnswers">0 since wake</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="mono" id="leaderboardStamp" style="margin-top:10px">Ledger: 7 vouchers · generated 2026-11-25 (UTC)</p>
+    <p class="arena-note" id="leaderboardLive">Live, read Nov 25, 2026 at 08:35 CST: the demo has been up 34h 51m and served 0 requests since it last woke &mdash; nobody has asked it a question since it started (about 9:44 PM CST, Nov 23). Last answer: never.</p>
+    <p class="arena-note"><b>Two different counters, read them honestly:</b> the ranked rows count answers all time, from the signed ledger; the demo row counts only since the backend last woke, because its counter resets when the free tier sleeps. The demo&rsquo;s answers are free and never touch the ledger, so they earn nothing and are not in the totals above.</p>
+    <p class="arena-note"><b>What this is not, stated plainly:</b> the live half of this table is a zero &mdash; 0 requests in about 35 hours. The leaderboard&rsquo;s top row is a shrine nobody outside this repo can reach, and the only provider the public can reach has answered nothing. And the uptime is not demand: the free tier sleeps after 15 minutes idle, so 34h 51m awake means the UptimeRobot monitor has been pinging <span class="mono">/v1/demo/health</span> every 5 minutes &mdash; the backend stays awake because something keeps asking it if it is awake. The local shrines&rsquo; uptime is &ldquo;&mdash;&rdquo; for the same reason: they have no public endpoint, so nobody outside can probe it. The demo is a separate deployment, not <span class="mono">chan-smollm-002</span> &mdash; same model, same cheapest price, different machine. And the demo&rsquo;s health check is self-reported: the backend reports its own verification, the weaker check, same as the Prove section says.</p>
+    <p class="arena-note">Sources, checked Nov 25, 2026: <span class="mono">router/providers.json</span> (3 channels) · <span class="mono">router/ledger.jsonl</span> (7 vouchers) · <span class="mono">scripts/build_leaderboard.py</span> generates <span class="mono">website/assets/leaderboard.json</span>; the ranked rows are rendered from that file in your browser. Live demo row: <a href="https://meridian-demo-3z7h.onrender.com/v1/demo/health">https://meridian-demo-3z7h.onrender.com/v1/demo/health</a>, read Nov 25, 2026 at 08:35 CST &mdash; <span class="mono">ok: true</span>, <span class="mono">smollm2-360m</span> verified, <span class="mono">uptime_seconds: 125477</span>, <span class="mono">requests_served: 0</span>, <span class="mono">last_request_at: null</span>. UptimeRobot pings that endpoint every 5 minutes (<span class="mono">uptimerobot-setup.md</span>).</p>
+  </section>
+
+  <script>
+  /* ---------- Provider leaderboard (Day 10) ----------
+     Renders the ranked rows from website/assets/leaderboard.json —
+     the snapshot scripts/build_leaderboard.py generates from the
+     registered channels + the real voucher ledger — and fills the
+     public demo row live from the demo backend's health endpoint:
+     verified, uptime, requests since wake, last answer. Both fetches
+     are best-effort: the static rows in the HTML are the same
+     numbers, stamped, so the section is complete even if either
+     fetch fails. The demo is a separate deployment, not a ledger
+     channel, so its live counts never fold into the ranked totals. */
+  (function(){
+    "use strict";
+    function pad(n){ return (n < 10 ? "0" : "") + n; }
+    function fmtClock(d){ return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+    function fmtClockSecs(d){ return fmtClock(d) + ":" + pad(d.getSeconds()); }
+    function fmtUptime(secs){
+      secs = Math.floor(secs);
+      if(secs < 60) return "up " + secs + "s";
+      var m = Math.floor(secs / 60);
+      if(m < 60) return "up " + m + "m";
+      var h = Math.floor(m / 60);
+      return "up " + h + "h " + pad(m % 60) + "m";
+    }
+    function parseTime(v){
+      if(v == null) return null;
+      var d = null;
+      if(typeof v === "number" && isFinite(v)){
+        d = new Date(v > 1e12 ? v : v * 1000);
+      }else if(typeof v === "string"){
+        var t = Date.parse(v);
+        if(!isNaN(t)) d = new Date(t);
+      }
+      return (d && !isNaN(d.getTime())) ? d : null;
+    }
+    fetch("assets/leaderboard.json").then(function(r){
+      if (!r.ok) throw new Error("leaderboard.json " + r.status);
+      return r.json();
+    }).then(function(data){
+      var body = document.getElementById("leaderboardBody");
+      var stamp = document.getElementById("leaderboardStamp");
+      if (!body || !data || !data.rows) return;
+      var html = "";
+      data.rows.forEach(function(row){
+        html += "<tr><th scope=\"row\">" + row.rank + "</th>"
+          + "<td>" + row.shrine + " <span class=\"mono\">" + row.channel + "</span></td>"
+          + "<td><span class=\"mono\">" + row.model + "</span></td>"
+          + "<td>Local only</td>"
+          + "<td>Verified</td>"
+          + "<td>&mdash;</td>"
+          + "<td>" + row.answers + "</td></tr>";
+      });
+      body.innerHTML = html;
+      if (stamp){
+        stamp.textContent = "Ledger: " + data.ledger_entries + " vouchers · generated "
+          + (data.generated_utc || "").slice(0, 10) + " (UTC)";
+      }
+    }).catch(function(){ /* static rows stay; they are the same numbers */ });
+    var live = document.getElementById("leaderboardLive");
+    var verifiedEl = document.getElementById("lbDemoVerified");
+    var uptimeEl = document.getElementById("lbDemoUptime");
+    var answersEl = document.getElementById("lbDemoAnswers");
+    var api = window.MERIDIAN_DEMO_API_URL;
+    if (!live) return;
+    if (!api){
+      live.textContent = "The demo backend is not connected on this page, so there is no live row — the ranked table above is unaffected.";
+      return;
+    }
+    fetch(api + "/v1/demo/health").then(function(r){
+      if (!r.ok) throw new Error("health " + r.status);
+      return r.json();
+    }).then(function(data){
+      var now = new Date();
+      var models = (data && Array.isArray(data.models)) ? data.models : [];
+      var demo = null;
+      for (var i = 0; i < models.length; i++){
+        if (models[i] && models[i].model_id === "smollm2-360m"){ demo = models[i]; break; }
+      }
+      var verified = !!(data && data.ok && demo && demo.verified);
+      if (verifiedEl) verifiedEl.textContent = verified ? "Verified" : "Not verified";
+      var up = (data && typeof data.uptime_seconds === "number" && isFinite(data.uptime_seconds) && data.uptime_seconds >= 0)
+        ? fmtUptime(data.uptime_seconds) : null;
+      if (uptimeEl && up) uptimeEl.textContent = up;
+      var n = (data && typeof data.requests_served === "number") ? data.requests_served : null;
+      if (answersEl && n !== null) answersEl.textContent = n + " since wake";
+      var last = parseTime(data ? data.last_request_at : null);
+      live.textContent = "Live, checked " + fmtClockSecs(now) + ": the demo has been "
+        + (up ? up : "up an unknown time")
+        + " and served " + (n === null ? "an unknown number of" : n)
+        + " request" + (n === 1 ? "" : "s") + " since it last woke. Last answer: "
+        + (last ? fmtClock(last) : "never") + ".";
+    }).catch(function(){
+      live.textContent = "The demo backend could not be reached right now — the free tier sleeps after 15 min idle. The stamped demo row above is from Nov 25, 2026 at 08:35 CST; the ranked table is unaffected.";
+    });
+  })();
+  </script>
+
   <!-- RUN IT -->
   <section id="run" class="wrap">
     <div class="sec-head">
@@ -3263,8 +3422,13 @@ demo failed verification → 503, no answer .......... <span class="g">ok</span>
 demo rate limit → 429 after the limit .............. <span class="g">ok</span>
 demo CORS preflight (OPTIONS) ...................... <span class="g">ok</span>
 demo unknown route → 404 ........................... <span class="g">ok</span>
+leaderboard ranks channels by ledger answers ....... <span class="g">ok</span>
+leaderboard includes zero-answer channels .......... <span class="g">ok</span>
+leaderboard JSON matches providers + ledger ........ <span class="g">ok</span>
+page fallback rows match leaderboard.json .......... <span class="g">ok</span>
+demo row stamped from the live health read ......... <span class="g">ok</span>
 
-<span class="g">36 / 36 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">41 / 41 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -3371,7 +3535,7 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: three providers, one router, one demo backend, thirty-six tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: three providers, one router, one demo backend, forty-one tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
@@ -3383,6 +3547,7 @@ demo unknown route → 404 ........................... <span class="g">ok</span>
         <a href="#notoken">No token</a>
         <a href="#wallet">Wallet</a>
         <a href="#earnings">Earnings</a>
+        <a href="#leaderboard">Leaderboard</a>
         <a href="#demo">Try it live</a>
         <a href="#run">Run it</a>
         <a href="#limits">Limits</a>
