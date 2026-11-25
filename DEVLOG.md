@@ -3,6 +3,39 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-11-25 — Day 10 of the daily build
+- **Provider leaderboard** (`website/index.html` #leaderboard): the three
+  registered channels ranked by answers served, all time, from the
+  signed voucher ledger — Qwen shrine chan-qwen-001: 4, SmolLM shrine
+  chan-smollm-002: 2, SmolLM shrine chan-smollm-001: 1 (7 answers, 330
+  tokens, 7 µ$ total). New `scripts/build_leaderboard.py` generates
+  `website/assets/leaderboard.json` from `router/providers.json` +
+  `router/ledger.jsonl`; the page renders from that file with the same
+  numbers as stamped fallback rows. The public demo backend gets its
+  own live row, read from `/v1/demo/health` in the browser: verified,
+  up 34h 51m, 0 requests since wake, last answer never — stamped from
+  this morning's read (Nov 25, 08:35 CST: `ok: true`, `uptime_seconds:
+  125477`, `requests_served: 0`, `last_request_at: null`). Five new
+  tests in `tests/test_leaderboard.py` tie the JSON to the providers +
+  ledger, the fallback rows to the JSON, and the demo row to that
+  morning's read — suite is 41/41 now, and the run-it block, Seals
+  card and footer say so. The new script block was also run in node
+  against stubbed DOM + the real JSON: ranked rows render, the demo
+  row fills live, and a failed health fetch degrades to the
+  "could not be reached" line with the stamped row untouched. Honest
+  negatives kept in: the live half of the table is a zero — 0 requests
+  in ~35 hours; the 34h 51m uptime is the UptimeRobot monitor pinging
+  every 5 minutes, not demand; local shrines have no public endpoint
+  so their uptime is unknowable, not zero; the demo is a separate
+  deployment, not chan-smollm-002 (same model, same cheapest price,
+  different machine); and the health check is self-reported, the
+  weaker check. Deploy note: the pre-deploy live check found
+  `/assets/earnings.json` and `/assets/arena-prices.json` both 404 —
+  Day 8/9's flat two-file deploys had lost the assets Day 7 fixed via
+  the ZIP route — so this deploy rebuilt `website-deploy.zip` with all
+  three JSONs under `assets/`, and all three now return 200 live.
+  Queue item 9 done; next is item 10, "Third model in the registry".
+
 ## 2026-11-24 — Day 9 of the daily build
 - **Prove any provider** (`website/index.html` #prove): two terminal
   checks, copyable, with a model picker (smollm2-360m / qwen2.5-0.5b)
@@ -188,7 +221,7 @@ Solana); the next days lean into it.
     — not done without Jeronimo's word).
 
 ## Standing rules for the daily build
-- Every change is verified before it ships: tests 36/36, `node --check`
+- Every change is verified before it ships: tests 41/41, `node --check`
   on every script block, and an anonymous live read of the deployed site.
 - Honest negatives stay on the page. A comparison that only flatters is a
   brochure. Low scores stay off the site until they are worth showing.
