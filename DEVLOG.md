@@ -3,6 +3,54 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-11-26 — Day 11 of the daily build
+- **Third model in the registry** (`website/index.html` #registry +
+  #providers + #prove + #calc, `router/providers.json`): Qwen2.5-1.5B-
+  Instruct (Q4_K_M GGUF, 1,117,320,736 bytes) joins as the fourth shrine —
+  chan-qwen15-001 on :8104, 400 µ$ in / 1000 µ$ out per 1M tokens.
+  Downloaded from Hugging Face (`Qwen/Qwen2.5-1.5B-Instruct-GGUF`),
+  hashed on disk (`6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970
+  e434e9407e`), and canary-tested live: it answers " Canberra. The
+  capital of Canada is Ottawa" (`1f05f4149f14be4745dbfb131679743aa8a375f
+  233efae1a16ddb190206ad858`), reproduced identically by its manifest and
+  by a live `POST /v1/fingerprint` call, and it answers a real question
+  ("Paris", 41 prompt / 1 completion tokens) from its own CPU. Full
+  stack verified before shipping: `./start.sh` brings up all four
+  providers, the router verifies all four at startup, `/v1/manifests`
+  shows qwen2.5-1.5b verified: true with the Registry hash — and the
+  ledger is untouched (still 7 vouchers), because no router chat was
+  sent. Registry, Shrines, calculator, Prove checks and reseller
+  detector all carry the new model; the leaderboard regenerates to four
+  channels and ranks it fourth at 0 answers; the Arena's biggest mind
+  is 1.5B now. Seven new tests in `tests/test_registry.py` tie the
+  Registry cards to `providers.json`, the on-disk file hashes to the
+  Registry, the calculator rows to the channels by port, the detector's
+  known models/hashes to the Registry, `start.sh` to every channel,
+  and the page's three test-count mentions to the real suite size —
+  suite is 48/48 now, `node --check` clean on all 12 script blocks,
+  and the Prove block was run in node against stubbed DOM: all six
+  model × target states render the right file, hash, port and
+  demo/own variant (17/17 checks). The Prove script's own render
+  check caught nothing; the harness regex first matched a CSS comment
+  with the same prefix and was fixed, not the page. Honest negatives
+  kept in: the new shrine has served 0 answers and the page says so;
+  the Arena keeps its losing mark — 1.5B is still the smallest mind in
+  the field; the public demo still serves SmolLM2 only, so the new
+  shrine is local for now and the Registry note says so. Deploy note:
+  `website-deploy.zip` rebuilt with the ZIP route only (index.html,
+  vercel.json, the three JSONs) — a first rebuild that zipped the whole
+  `assets/` dir pulled in ~4 MB of unreferenced god-art files and was
+  redone before committing. Deployed the same morning via Vercel Drop
+  (project meridian, team SLM; emailed identity code fetched from
+  Gmail and entered) and verified live anonymously at
+  meridian-alpha-jet.vercel.app — Registry shows all three models, the
+  new shrine card, and the devlog shows Day 11; assets/leaderboard.json
+  returns the regenerated four-channel file. Lint note: local ruff flags 3 pre-existing
+  errors in `tests/test_earnings.py` (F401) and `tests/test_leaderboard
+  .py` (UP031 ×2) that are in HEAD untouched by this change — likely
+  local ruff version drift, not touched here. Queue item 10 done; next
+  is item 11, "Oracle's Trial, harder".
+
 ## 2026-11-25 — Day 10 of the daily build
 - **Provider leaderboard** (`website/index.html` #leaderboard): the three
   registered channels ranked by answers served, all time, from the
