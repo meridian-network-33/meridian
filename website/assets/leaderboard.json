@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-11-25T14:38:04Z",
+  "generated_utc": "2026-11-26T14:43:53Z",
   "ledger_entries": 7,
   "rows": [
     {
@@ -31,6 +31,16 @@
       "tokens": 41,
       "earned_micro_usd": 1,
       "rank": 3
+    },
+    {
+      "channel": "chan-qwen15-001",
+      "model": "qwen2.5-1.5b",
+      "shrine": "Qwen 1.5B shrine",
+      "where": "local",
+      "answers": 0,
+      "tokens": 0,
+      "earned_micro_usd": 0,
+      "rank": 4
     }
   ],
   "total": {

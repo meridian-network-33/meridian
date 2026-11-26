@@ -77,23 +77,26 @@ format is already chain-ready.
 # 1. environment (Python 3.12)
 python3 -m venv .venv && .venv/bin/pip install llama-cpp-python cryptography
 
-# 2. models (small, CPU-friendly; ~880 MB total)
+# 2. models (small, CPU-friendly; ~2.0 GB total)
 cd models
 curl -LO https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
+curl -LO https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
 curl -LO "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/main/smollm2-360m-instruct-q8_0.gguf?download=true"
 cd ..
 
-# 3. three providers (two models; SmolLM2 runs twice at different
+# 3. four providers (three models; SmolLM2 runs twice at different
 #    prices so :cheap routing and failover are both real)
 .venv/bin/python provider/server.py --model models/qwen2.5-0.5b-instruct-q4_k_m.gguf \
     --model-id qwen2.5-0.5b --port 8101 --price-in 200 --price-out 500 &
+.venv/bin/python provider/server.py --model models/qwen2.5-1.5b-instruct-q4_k_m.gguf \
+    --model-id qwen2.5-1.5b --port 8104 --price-in 400 --price-out 1000 &
 .venv/bin/python provider/server.py --model models/smollm2-360m-instruct-q8_0.gguf \
     --model-id smollm2-360m --port 8102 --price-in 120 --price-out 300 &
 .venv/bin/python provider/server.py --model models/smollm2-360m-instruct-q8_0.gguf \
     --model-id smollm2-360m --port 8103 --price-in 100 --price-out 250 &
-# (or just run ./start.sh — it starts all three providers + router)
+# (or just run ./start.sh — it starts all four providers + router)
 
-# 4. router (verifies both providers at startup)
+# 4. router (verifies all four providers at startup)
 .venv/bin/python router/server.py --port 7171 --providers router/providers.json
 
 # 5. ask it something (in another terminal)

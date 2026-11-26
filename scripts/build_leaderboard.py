@@ -30,6 +30,7 @@ OUT = os.path.join(_REPO, "website", "assets", "leaderboard.json")
 # fall back to their id, so a new channel never breaks the build.
 SHRINE_NAMES = {
     "qwen2.5-0.5b": "Qwen shrine",
+    "qwen2.5-1.5b": "Qwen 1.5B shrine",
     "smollm2-360m": "SmolLM shrine",
 }
 

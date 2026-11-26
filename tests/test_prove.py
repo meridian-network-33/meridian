@@ -35,7 +35,7 @@ def _read(relpath):
 def _prove_table(html):
     """The PROVE data table from the section's script block."""
     table = {}
-    for model in ("smollm2-360m", "qwen2.5-0.5b"):
+    for model in ("smollm2-360m", "qwen2.5-0.5b", "qwen2.5-1.5b"):
         m = re.search(
             r'"' + re.escape(model) + r'": \{\s*'
             r'file: "([^"]+)",\s*'
