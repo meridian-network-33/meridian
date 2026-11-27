@@ -3,6 +3,27 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-11-27 — Day 12 of the daily build
+- **Oracle's Trial, harder** (`website/index.html` #trial): the trial is
+  six rounds now, not three — three new questions (Canada's capital, the
+  largest planet, gold's symbol), each cached answer verified live from
+  the demo backend this morning (Ottawa, Jupiter, Au — all answered with
+  the Registry fingerprint `612b0f64…`, gates all true, temperature 0,
+  exactly as the trial asks). A right pick in a row builds your streak
+  and a wrong one breaks it; your best streak is kept in this browser's
+  localStorage, and the score to beat is the Oracle's mark: 5 of 6. Six
+  new tests in `tests/test_trial.py` tie the rounds, the cached answers,
+  the score line, the streak bookkeeping and the mark to the page —
+  suite is 54/54 now, `node --check` clean on all 12 script blocks,
+  and the trial script was run in node against stubbed DOM + fetch:
+  three full games (5/6 beats the mark with best streak 3 persisted,
+  0/6 keeps a seeded best of 4, 4/6 gets the "one short" line) pass
+  11/11 checks. The run-it block, Seals card and footer all say 54 now.
+  Honest negatives kept in: the best streak lives only in your browser
+  — clear it and the mark is gone; the cached answers are a fallback,
+  not a live check, and the page says so when you play on one. Queue
+  item 11 done; next is item 12, "The Ledger".
+
 ## 2026-11-26 — Day 11 of the daily build
 - **Third model in the registry** (`website/index.html` #registry +
   #providers + #prove + #calc, `router/providers.json`): Qwen2.5-1.5B-
@@ -269,7 +290,7 @@ Solana); the next days lean into it.
     — not done without Jeronimo's word).
 
 ## Standing rules for the daily build
-- Every change is verified before it ships: tests 41/41, `node --check`
+- Every change is verified before it ships: tests 54/54, `node --check`
   on every script block, and an anonymous live read of the deployed site.
 - Honest negatives stay on the page. A comparison that only flatters is a
   brochure. Low scores stay off the site until they are worth showing.

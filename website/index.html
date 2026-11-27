@@ -1358,13 +1358,13 @@
   <section id="trial" class="wrap" aria-labelledby="trial-title">
     <div class="sec-head">
       <p class="sec-label">Oracle&rsquo;s Trial</p>
-      <h2 id="trial-title">Spot the real model. Three rounds.</h2>
-      <p>Each round, one answer comes live from the verified model on the demo backend. The other was written for this game. Pick the real one — the fingerprint decides whether you&rsquo;re right.</p>
+      <h2 id="trial-title">Spot the real model. Six rounds.</h2>
+      <p>Each round, one answer comes live from the verified model on the demo backend. The other was written for this game. Pick the real one — the fingerprint decides whether you&rsquo;re right. Six rounds, and the Oracle&rsquo;s mark to beat is 5 of 6: get there and the trial is yours.</p>
     </div>
     <div class="oracle trial-panel">
-      <p class="trial-score mono" id="trialScore">Score: 0 / 3 &middot; Round 1 of 3</p>
+      <p class="trial-score mono" id="trialScore">Score: 0 / 6 &middot; Streak: 0 &middot; Best: 0 &middot; Round 1 of 6</p>
       <div id="trialIntro">
-        <p class="demo-intro">Three short questions, two answers each. No tricks in the questions — the trick is that a confident wrong answer looks exactly like a right one until you check the weights.</p>
+        <p class="demo-intro">Six short questions, two answers each. No tricks in the questions — the trick is that a confident wrong answer looks exactly like a right one until you check the weights. A right pick in a row builds your streak; a wrong one breaks it. Your best streak is remembered in this browser, so the next visit starts with a mark to beat.</p>
         <button class="btn btn-primary" type="button" id="trialStart">Begin the trial</button>
       </div>
       <div id="trialRound" hidden>
@@ -1400,13 +1400,16 @@
   </section>
 <script>
 /* ---------- Oracle's Trial ----------
-   Three fixed rounds. One side is the live answer from the verified
+   Six fixed rounds. One side is the live answer from the verified
    demo model; the other side is a simulated reseller answer written
    into this page as data — it is labelled as simulated only after
    the visitor picks, never before, and it was never sent by a real
-   third-party endpoint. The demo backend origin is read from the
-   page's first script block at runtime (see the detector note above),
-   so the address is never typed twice in this file. */
+   third-party endpoint. Right picks in a row build a streak; a wrong
+   pick breaks it. The best streak is kept in this browser's
+   localStorage, and the score to beat is the Oracle's mark: 5 of 6.
+   The demo backend origin is read from the page's first script block
+   at runtime (see the detector note above), so the address is never
+   typed twice in this file. */
 (function(){
   "use strict";
   var ROUNDS = [
@@ -1415,10 +1418,20 @@
     { q: "What is the capital of Japan? Answer in one word.", cached: "Tokyo", fake: "Kyoto",
       note: "Kyoto was Japan's capital centuries ago — the reseller gave you history instead of the present." },
     { q: "What color is the sky on a clear day? Answer in one word.", cached: "Blue", fake: "Green",
-      note: "Green is the grass, not the sky — plausible until you look up." }
+      note: "Green is the grass, not the sky — plausible until you look up." },
+    { q: "What is the capital of Canada? Answer in one word.", cached: "Ottawa", fake: "Toronto",
+      note: "Toronto is Canada's biggest city, not its capital — the reseller gave you the famous answer, not the right one." },
+    { q: "What is the largest planet in our solar system? Answer in one word.", cached: "Jupiter", fake: "Saturn",
+      note: "Saturn is second — big, ringed, and wrong. The reseller picked the prettiest planet." },
+    { q: "What is the chemical symbol for gold? Answer in one word.", cached: "Au", fake: "Ag",
+      note: "Ag is silver's symbol — the reseller confused the two metals that sit next to each other in every jeweller's drawer." }
   ];
+  var TOTAL_ROUNDS = ROUNDS.length;
+  var ORACLE_MARK = 5; /* the score to beat: 5 of 6 */
+  var BEST_KEY = "meridian-trial-best-streak";
   var WEIGHTS_SHORT = "48ab3034d0dd401f";
   var score = 0, roundIdx = 0, realSide = "left", picked = false, busy = false;
+  var streak = 0, bestStreak = 0;
   var liveAnswer = "", usingCached = false;
   var introEl = document.getElementById("trialIntro");
   var roundEl = document.getElementById("trialRound");
@@ -1438,6 +1451,17 @@
   var revealNote = document.getElementById("trialRevealNote");
   var nextBtn = document.getElementById("trialNext");
 
+  function loadBest(){
+    try {
+      var v = window.localStorage ? window.localStorage.getItem(BEST_KEY) : null;
+      bestStreak = v === null ? 0 : parseInt(v, 10) || 0;
+    } catch (e) { bestStreak = 0; }
+  }
+  function saveBest(){
+    try { if (window.localStorage) window.localStorage.setItem(BEST_KEY, String(bestStreak)); } catch (e) {}
+  }
+  loadBest();
+
   function demoBackendUrl(){
     var scripts = document.querySelectorAll("script");
     for (var i = 0; i < scripts.length; i++){
@@ -1451,10 +1475,11 @@
     statusEl.textContent = text;
   }
   function updateScore(){
-    scoreEl.textContent = "Score: " + score + " / 3 \u00B7 Round " + Math.min(roundIdx + 1, 3) + " of 3";
+    scoreEl.textContent = "Score: " + score + " / " + TOTAL_ROUNDS + " \u00B7 Streak: " + streak + " \u00B7 Best: " + bestStreak + " \u00B7 Round " + Math.min(roundIdx + 1, TOTAL_ROUNDS) + " of " + TOTAL_ROUNDS;
   }
   function startTrial(){
     score = 0;
+    streak = 0;
     roundIdx = 0;
     introEl.hidden = true;
     finalEl.hidden = true;
@@ -1536,7 +1561,13 @@
     if (picked || answersEl.hidden) return;
     picked = true;
     var correct = side === realSide;
-    if (correct) score++;
+    if (correct) {
+      score++;
+      streak++;
+      if (streak > bestStreak){ bestStreak = streak; saveBest(); }
+    } else {
+      streak = 0;
+    }
     updateScore();
     cardA.disabled = true;
     cardB.disabled = true;
@@ -1560,12 +1591,12 @@
   function showFinal(){
     roundEl.hidden = true;
     finalEl.hidden = false;
-    document.getElementById("trialFinalTitle").textContent = "You spotted the real model " + score + " / 3.";
-    document.getElementById("trialFinalBody").textContent = score === 3
-      ? "Clean sweep. A reseller's confidence is the trap — the weights are the tell."
-      : score === 2
-        ? "Two out of three. The one that slipped past is the one a reseller counts on."
-        : "The reseller won this round. Play again — now you know the wrong answers are the confident ones.";
+    document.getElementById("trialFinalTitle").textContent = "You spotted the real model " + score + " / " + TOTAL_ROUNDS + ".";
+    document.getElementById("trialFinalBody").textContent = score >= ORACLE_MARK
+      ? "You beat the Oracle's mark of " + ORACLE_MARK + " / " + TOTAL_ROUNDS + " — the trial is yours. Best streak: " + bestStreak + ", kept in this browser for next time."
+      : score === ORACLE_MARK - 1
+        ? "One short of the Oracle's mark of " + ORACLE_MARK + " / " + TOTAL_ROUNDS + ". The one that slipped past is the one a reseller counts on. Best streak: " + bestStreak + ", kept in this browser for next time."
+        : "The Oracle's mark is " + ORACLE_MARK + " / " + TOTAL_ROUNDS + ", and the reseller won this round. Play again — now you know the wrong answers are the confident ones. Best streak: " + bestStreak + ", kept in this browser for next time.";
   }
   document.getElementById("trialStart").addEventListener("click", startTrial);
   document.getElementById("trialAgain").addEventListener("click", startTrial);
@@ -2104,7 +2135,7 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-dev-33/meridian-demo/actions"><img src="https://github.com/meridian-dev-33/meridian-demo/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>Forty-eight tests — vouchers, verification, failover, demo, prices, earnings, proof, leaderboard and registry — run on every push.</p>
+        <p>Fifty-four tests — vouchers, verification, failover, demo, prices, earnings, proof, leaderboard, registry and the trial — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -3480,8 +3511,14 @@ leaderboard includes zero-answer channels .......... <span class="g">ok</span>
 leaderboard JSON matches providers + ledger ........ <span class="g">ok</span>
 page fallback rows match leaderboard.json .......... <span class="g">ok</span>
 demo row stamped from the live health read ......... <span class="g">ok</span>
+trial: six rounds, cached ≠ fake, notes ............ <span class="g">ok</span>
+trial cached answers match the live demo ........... <span class="g">ok</span>
+trial score line: streak, best, Oracle's mark ...... <span class="g">ok</span>
+trial best streak kept in localStorage ............. <span class="g">ok</span>
+trial final beats the mark at 5 of 6 ............... <span class="g">ok</span>
+trial heading names six rounds + the mark .......... <span class="g">ok</span>
 
-<span class="g">48 / 48 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">54 / 54 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -3545,6 +3582,10 @@ demo row stamped from the live health read ......... <span class="g">ok</span>
     </div>
     <ol class="devlog">
       <li>
+        <time datetime="2026-11-27">Nov 27, 2026 — Day 12 of the daily build</time>
+        <b>Oracle&rsquo;s Trial, harder.</b> The trial is six rounds now, not three — three new questions (Canada&rsquo;s capital, the largest planet, gold&rsquo;s symbol), each cached answer verified live from the demo backend this morning (Ottawa, Jupiter, Au — all answered with the Registry fingerprint, 612b0f64&hellip;). A right pick in a row builds your streak and a wrong one breaks it; your best streak is kept in this browser, and the score to beat is the Oracle&rsquo;s mark: 5 of 6. Six new tests keep the rounds, the cached answers, the streak and the mark tied to the page (54 / 54 passing now). Honest negatives kept in: the best streak lives only in your browser — clear it and the mark is gone; the cached answers are a fallback, not a live check, and the page says so when you play on one.
+      </li>
+      <li>
         <time datetime="2026-11-26">Nov 26, 2026 — Day 11 of the daily build</time>
         <b>Third model in the registry.</b> Qwen2.5-1.5B-Instruct (Q4_K_M GGUF, 1.1 GB) joins as the fourth shrine — chan-qwen15-001 on :8104, 400 µ$ in / 1000 µ$ out per 1M tokens. Downloaded from Hugging Face, hashed on disk (<span class="mono">6a1a2eb6&hellip;</span>), and canary-tested live: it answers &ldquo; Canberra. The capital of Canada is Ottawa&rdquo; (<span class="mono">1f05f414&hellip;</span>), reproduced identically by its manifest and by a live <span class="mono">POST /v1/fingerprint</span> call, and it answers a real question (&ldquo;Paris&rdquo;) from its own CPU. The Registry, the Shrines, the calculator, the Prove checks and the reseller detector all know it now; the leaderboard ranks it fourth with 0 answers served — because none have been, and the page says so. The Arena&rsquo;s biggest mind is 1.5B now — still the smallest in the field, and the page keeps the losing mark. The public demo still serves SmolLM2 only; the new shrine is local for now.
       </li>
@@ -3596,7 +3637,7 @@ demo row stamped from the live health read ......... <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, forty-eight tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, fifty-four tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
