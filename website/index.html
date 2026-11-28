@@ -2135,7 +2135,7 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-dev-33/meridian-demo/actions"><img src="https://github.com/meridian-dev-33/meridian-demo/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>Fifty-four tests — vouchers, verification, failover, demo, prices, earnings, proof, leaderboard, registry and the trial — run on every push.</p>
+        <p>Sixty-one tests — vouchers, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -3416,6 +3416,188 @@ issued=&hellip;</pre>
   })();
   </script>
 
+  <!-- THE LEDGER -->
+  <section id="ledger" class="wrap" aria-labelledby="ledger-title">
+    <div class="sec-head">
+      <p class="sec-label">The Ledger — every voucher, in public</p>
+      <h2 id="ledger-title">The ledger, open.</h2>
+      <p>Every voucher the router ever signed — all seven of them — published here, each one verified twice before it is printed: the Ed25519 signature against the session public key, and the usage chain, rebuilt from the genesis hash through the entry&rsquo;s own record. The table below is rendered live in your browser from <span class="mono">assets/ledger.json</span>, generated from the real ledger by <span class="mono">scripts/export_ledger.py</span>; the rows printed here are the same entries, stamped, so the section reads even if that fetch fails. Channel ids are masked in this table and the long values are truncated — the proof of a row is its signature and its usage head, not its channel name — and the rows are keyed by sequence and usage head. The full values live in <span class="mono">router/ledger.jsonl</span> in the repo, and the first voucher is printed there in full, in <a href="#settlement">the Settlement</a>.</p>
+    </div>
+
+    <div class="arena-wrap">
+      <table class="arena">
+        <thead>
+          <tr><th scope="col">#</th><th scope="col">Signed (UTC)</th><th scope="col">Channel</th><th scope="col">Model</th><th scope="col">Tokens</th><th scope="col">Cost</th><th scope="col">Running total</th><th scope="col">Usage head</th><th scope="col">Signature</th><th scope="col">Checks</th></tr>
+        </thead>
+        <tbody id="ledgerBody">
+          <tr>
+            <th scope="row">1</th>
+            <td>Nov 7, 09:31 UTC</td>
+            <td><span class="mono">chan-&hellip;-001</span></td>
+            <td><span class="mono">qwen2.5-0.5b</span></td>
+            <td>42</td>
+            <td>1 &micro;$</td>
+            <td>1 &micro;$</td>
+            <td><span class="mono">1a62497e&hellip;819101f0</span></td>
+            <td><span class="mono">8947259b2fc0e34a&hellip;868f3e61e1074d0a</span></td>
+            <td>&#10003; sig &middot; &#10003; chain</td>
+          </tr>
+          <tr>
+            <th scope="row">2</th>
+            <td>Nov 7, 09:31 UTC</td>
+            <td><span class="mono">chan-&hellip;-001</span></td>
+            <td><span class="mono">smollm2-360m</span></td>
+            <td>41</td>
+            <td>1 &micro;$</td>
+            <td>1 &micro;$</td>
+            <td><span class="mono">b8afb4db&hellip;e76c3295</span></td>
+            <td><span class="mono">d3f9a41e76d29e49&hellip;d56a5b576cd1ce0d</span></td>
+            <td>&#10003; sig &middot; &#10003; chain</td>
+          </tr>
+          <tr>
+            <th scope="row">3</th>
+            <td>Nov 7, 09:31 UTC</td>
+            <td><span class="mono">chan-&hellip;-001</span></td>
+            <td><span class="mono">qwen2.5-0.5b</span></td>
+            <td>60</td>
+            <td>1 &micro;$</td>
+            <td>2 &micro;$</td>
+            <td><span class="mono">aa7d2ca7&hellip;40bd8295</span></td>
+            <td><span class="mono">85fcd538e9d942f2&hellip;02b49ae30302fe0c</span></td>
+            <td>&#10003; sig &middot; &#10003; chain</td>
+          </tr>
+          <tr>
+            <th scope="row">4</th>
+            <td>Nov 7, 09:35 UTC</td>
+            <td><span class="mono">chan-&hellip;-002</span></td>
+            <td><span class="mono">smollm2-360m</span></td>
+            <td>51</td>
+            <td>1 &micro;$</td>
+            <td>1 &micro;$</td>
+            <td><span class="mono">c0004164&hellip;3538856f</span></td>
+            <td><span class="mono">b8fc626d82e2a523&hellip;be8707b7a25b3a00</span></td>
+            <td>&#10003; sig &middot; &#10003; chain</td>
+          </tr>
+          <tr>
+            <th scope="row">5</th>
+            <td>Nov 7, 09:35 UTC</td>
+            <td><span class="mono">chan-&hellip;-002</span></td>
+            <td><span class="mono">smollm2-360m</span></td>
+            <td>51</td>
+            <td>1 &micro;$</td>
+            <td>2 &micro;$</td>
+            <td><span class="mono">0db0f3d1&hellip;6c556c76</span></td>
+            <td><span class="mono">00ac34b6c23cd750&hellip;f6498fc521362507</span></td>
+            <td>&#10003; sig &middot; &#10003; chain</td>
+          </tr>
+          <tr>
+            <th scope="row">6</th>
+            <td>Nov 7, 09:36 UTC</td>
+            <td><span class="mono">chan-&hellip;-001</span></td>
+            <td><span class="mono">qwen2.5-0.5b</span></td>
+            <td>43</td>
+            <td>1 &micro;$</td>
+            <td>1 &micro;$</td>
+            <td><span class="mono">f87e1393&hellip;4dd9930c</span></td>
+            <td><span class="mono">2398252521e46b5d&hellip;3c492a997204af0d</span></td>
+            <td>&#10003; sig &middot; &#10003; chain</td>
+          </tr>
+          <tr>
+            <th scope="row">7</th>
+            <td>Nov 7, 09:37 UTC</td>
+            <td><span class="mono">chan-&hellip;-001</span></td>
+            <td><span class="mono">qwen2.5-0.5b</span></td>
+            <td>42</td>
+            <td>1 &micro;$</td>
+            <td>2 &micro;$</td>
+            <td><span class="mono">afdb406b&hellip;a1625704</span></td>
+            <td><span class="mono">682131c45beeecc6&hellip;c483dbc1ad22760c</span></td>
+            <td>&#10003; sig &middot; &#10003; chain</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="mono" id="ledgerStamp" style="margin-top:10px">Ledger: 7 vouchers &middot; 330 tokens &middot; 7 &micro;$ = 0.000007 USDC &middot; all 7 verified (signature + usage chain) &middot; generated 2026-11-28 (UTC)</p>
+    <div class="codeblock">
+      <div class="cb-head"><span class="dot"></span> terminal — verify all seven yourself<button class="copy-btn" type="button" data-copy="verifyledger">Copy</button></div>
+      <pre id="code-verifyledger"><span class="c"># from the repo root; checks every ledger entry's message, signature and usage chain</span>
+.venv/bin/python3 - &lt;&lt;<span class="s">'EOF'</span>
+import json, sys
+sys.path.insert(0, <span class="s">"router"</span>)
+from voucher import SessionKey, canonical_message, usage_genesis, usage_next
+ok = True
+chains = {}
+for line in open(<span class="s">"router/ledger.jsonl"</span>):
+    e = json.loads(line)
+    msg = canonical_message(e[<span class="s">"channel"</span>], e[<span class="s">"cumulative_micro_usd"</span>], e[<span class="s">"usage_head"</span>], e[<span class="s">"issued"</span>])
+    ok &amp;= msg.decode() == e[<span class="s">"voucher_message"</span>]
+    ok &amp;= SessionKey.verify(e[<span class="s">"session_public_key_hex"</span>], msg, bytes.fromhex(e[<span class="s">"voucher_signature_hex"</span>]))
+    key = (e[<span class="s">"channel"</span>], e[<span class="s">"session_public_key_hex"</span>])
+    rec = f<span class="s">'{e["channel"]}|{e["model"]}|{e["prompt_tokens"]}|{e["completion_tokens"]}|{e["cost_micro_usd"]}'</span>
+    prev = chains.get(key)
+    head = usage_next(usage_genesis(), rec) if prev is None else usage_next(prev, rec)
+    ok &amp;= head.hex() == e[<span class="s">"usage_head"</span>]
+    chains[key] = head
+print(<span class="s">"all 7 vouchers verify:"</span>, ok)
+EOF
+<span class="c"># &rarr; all 7 vouchers verify: True</span></pre>
+    </div>
+    <p class="arena-note"><b>What this is not, stated plainly:</b> all seven vouchers were signed in six minutes on Nov 7, 2026, during the build sessions — and nothing since. The ledger has not grown in three weeks, and the whole pot is 0.000007 USDC. Nothing here has been settled on chain, because there is no program to settle with, and nothing has been paid to anyone. The demo backend&rsquo;s free answers never touch the ledger, so the only provider the public can reach has earned nothing in this table either. Entry 6&rsquo;s running total resets to 1 &micro;$: the router restarted, a new session key was born, and the usage chain restarts at genesis with it — the reset is printed, not smoothed over. And the channel ids are masked here even though the leaderboard names the shrines: the ledger is the payment record, and a payment record should prove the payments, not advertise the routing handles.</p>
+    <p class="arena-note">Sources, checked Nov 28, 2026: <span class="mono">router/ledger.jsonl</span> (7 vouchers, 330 tokens, 7 &micro;$) · <span class="mono">scripts/export_ledger.py</span> verifies each entry&rsquo;s signature and usage chain and generates <span class="mono">website/assets/ledger.json</span>; the rows are rendered from that file in your browser. The first voucher is printed in full in <a href="#settlement">the Settlement</a>, with the one-liner that verifies it alone.</p>
+  </section>
+
+  <script>
+  /* ---------- The Ledger (Day 13) ----------
+     Renders every voucher from website/assets/ledger.json — the
+     snapshot scripts/export_ledger.py generates from the real
+     router/ledger.jsonl after verifying each entry's Ed25519
+     signature and usage chain. Best-effort: the static rows in
+     the HTML are the same entries, stamped, so the section is
+     complete even if the fetch fails. */
+  (function(){
+    "use strict";
+    fetch("assets/ledger.json").then(function(r){
+      if (!r.ok) throw new Error("ledger.json " + r.status);
+      return r.json();
+    }).then(function(data){
+      var body = document.getElementById("ledgerBody");
+      var stamp = document.getElementById("ledgerStamp");
+      if (!body || !data || !data.entries) return;
+      var html = "";
+      data.entries.forEach(function(e){
+        var d = new Date(e.issued_utc);
+        var months = ["Jan","Feb","Mar","Apr","May","Jun",
+          "Jul","Aug","Sep","Oct","Nov","Dec"];
+        var when = months[d.getUTCMonth()] + " " + d.getUTCDate()
+          + ", " + ("0" + d.getUTCHours()).slice(-2)
+          + ":" + ("0" + d.getUTCMinutes()).slice(-2) + " UTC";
+        var checks = (e.signature_valid && e.usage_chain_valid)
+          ? "&#10003; sig &middot; &#10003; chain" : "not verified";
+        html += "<tr><th scope=\"row\">" + e.seq + "</th>"
+          + "<td>" + when + "</td>"
+          + "<td><span class=\"mono\">" + e.channel + "</span></td>"
+          + "<td><span class=\"mono\">" + e.model + "</span></td>"
+          + "<td>" + e.tokens + "</td>"
+          + "<td>" + e.cost_micro_usd + " &micro;$</td>"
+          + "<td>" + e.cumulative_micro_usd + " &micro;$</td>"
+          + "<td><span class=\"mono\">" + e.usage_head + "</span></td>"
+          + "<td><span class=\"mono\">" + e.signature + "</span></td>"
+          + "<td>" + checks + "</td></tr>";
+      });
+      body.innerHTML = html;
+      if (stamp && data.total){
+        stamp.textContent = "Ledger: " + data.ledger_entries
+          + " vouchers · " + data.total.tokens + " tokens · "
+          + data.total.earned_micro_usd + " µ$ = "
+          + data.total.earned_usdc + " USDC · all "
+          + data.ledger_entries
+          + " verified (signature + usage chain) · generated "
+          + (data.generated_utc || "").slice(0, 10) + " (UTC)";
+      }
+    }).catch(function(){ /* static rows stay; they are the same entries */ });
+  })();
+  </script>
+
   <!-- RUN IT -->
   <section id="run" class="wrap">
     <div class="sec-head">
@@ -3485,7 +3667,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
     </div>
 
     <div class="codeblock">
-      <div class="cb-head"><span class="dot"></span> the trial of the twenty tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
+      <div class="cb-head"><span class="dot"></span> the trial of the sixty-one tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
       <pre id="code-tests">voucher sign / verify roundtrip .................. <span class="g">ok</span>
 voucher tamper detection ......................... <span class="g">ok</span>
 usage chain binds every record ................... <span class="g">ok</span>
@@ -3517,8 +3699,15 @@ trial score line: streak, best, Oracle's mark ...... <span class="g">ok</span>
 trial best streak kept in localStorage ............. <span class="g">ok</span>
 trial final beats the mark at 5 of 6 ............... <span class="g">ok</span>
 trial heading names six rounds + the mark .......... <span class="g">ok</span>
+ledger verifies signature + chain, then redacts ..... <span class="g">ok</span>
+ledger tampered signature stops the build ............ <span class="g">ok</span>
+ledger JSON matches the real ledger file ............. <span class="g">ok</span>
+ledger redaction hides every full identifier ........ <span class="g">ok</span>
+ledger page rows match the JSON ...................... <span class="g">ok</span>
+ledger verify block, copy text + script .............. <span class="g">ok</span>
+ledger honest negatives stated ....................... <span class="g">ok</span>
 
-<span class="g">54 / 54 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">61 / 61 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -3582,6 +3771,10 @@ trial heading names six rounds + the mark .......... <span class="g">ok</span>
     </div>
     <ol class="devlog">
       <li>
+        <time datetime="2026-11-28">Nov 28, 2026 — Day 13 of the daily build</time>
+        <b>The Ledger.</b> Every voucher the router ever signed is published now — all seven, each verified twice before it is printed: the Ed25519 signature against the session public key, and the usage chain rebuilt from the genesis hash through the entry&rsquo;s own record. A new script (<span class="mono">scripts/export_ledger.py</span>) does the verifying and generates <span class="mono">assets/ledger.json</span>; the table renders live from that file with the same entries printed as fallback rows, and a copyable block verifies all seven from your own terminal (<span class="mono">all 7 vouchers verify: True</span>, checked this morning). Channel ids are masked in the table and the long values truncated — the proof of a row is its signature and usage head, not its channel name. Seven new tests keep the export, the redaction, the fallback rows and the verify block tied to the real ledger file (sixty-one tests passing now). Honest negatives kept in: all seven vouchers were signed in six minutes on Nov 7 and nothing since — the ledger has not grown in three weeks; the whole pot is 0.000007 USDC, nothing has settled on chain because there is no program, and nothing has been paid to anyone; the demo&rsquo;s free answers never touch the ledger; and entry 6&rsquo;s running total resets to 1 &micro;$ because the router restarted — the reset is printed, not smoothed over.
+      </li>
+      <li>
         <time datetime="2026-11-27">Nov 27, 2026 — Day 12 of the daily build</time>
         <b>Oracle&rsquo;s Trial, harder.</b> The trial is six rounds now, not three — three new questions (Canada&rsquo;s capital, the largest planet, gold&rsquo;s symbol), each cached answer verified live from the demo backend this morning (Ottawa, Jupiter, Au — all answered with the Registry fingerprint, 612b0f64&hellip;). A right pick in a row builds your streak and a wrong one breaks it; your best streak is kept in this browser, and the score to beat is the Oracle&rsquo;s mark: 5 of 6. Six new tests keep the rounds, the cached answers, the streak and the mark tied to the page (54 / 54 passing now). Honest negatives kept in: the best streak lives only in your browser — clear it and the mark is gone; the cached answers are a fallback, not a live check, and the page says so when you play on one.
       </li>
@@ -3637,7 +3830,7 @@ trial heading names six rounds + the mark .......... <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, fifty-four tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, sixty-one tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
@@ -3650,6 +3843,7 @@ trial heading names six rounds + the mark .......... <span class="g">ok</span>
         <a href="#wallet">Wallet</a>
         <a href="#earnings">Earnings</a>
         <a href="#leaderboard">Leaderboard</a>
+        <a href="#ledger">Ledger</a>
         <a href="#demo">Try it live</a>
         <a href="#run">Run it</a>
         <a href="#limits">Limits</a>
@@ -3679,6 +3873,7 @@ trial heading names six rounds + the mark .......... <span class="g">ok</span>
     verify: "grep -ri \"openrouter\" provider/ router/ tests/\nsha256sum models/*.gguf\ncurl -s http://127.0.0.1:8101/v1/manifest | python3 -m json.tool\ncurl -s -X POST http://127.0.0.1:8101/v1/fingerprint | python3 -m json.tool",
     realvoucher: "meridian-voucher/1\nchannel=chan-qwen-001\ntotal_micro_usd=1\nusage=1a62497ee4e9c94fb71a50d2d3c9afc6302c1d7a07b95451a01e6f19819101f0\nissued=1794043877\n\nsignature (hex, 64 bytes)\n8947259b2fc0e34a232e2314e787dd62b16fd0748fc90f039cbd5bd702c9bcffe36b1da20e148e179defb9eeffc4c3ed6a88b74be05df393868f3e61e1074d0a\n\nsession public key (hex, 32 bytes)\n265df3ab8423d6985a60c6ce1317b0cd3d59fa6ca89ef26a08f2b6f65cabf158",
     verifyvoucher: ".venv/bin/python3 - <<'EOF'\nimport json, sys\nsys.path.insert(0, \"router\")\nfrom voucher import SessionKey, canonical_message\ne = json.loads(open(\"router/ledger.jsonl\").readline())\nmsg = canonical_message(e[\"channel\"], e[\"cumulative_micro_usd\"], e[\"usage_head\"], e[\"issued\"])\nassert msg.decode() == e[\"voucher_message\"]\nprint(SessionKey.verify(e[\"session_public_key_hex\"], msg, bytes.fromhex(e[\"voucher_signature_hex\"])))\nEOF\n# → True",
+    verifyledger: ".venv/bin/python3 - <<'EOF'\nimport json, sys\nsys.path.insert(0, \"router\")\nfrom voucher import SessionKey, canonical_message, usage_genesis, usage_next\nok = True\nchains = {}\nfor line in open(\"router/ledger.jsonl\"):\n    e = json.loads(line)\n    msg = canonical_message(e[\"channel\"], e[\"cumulative_micro_usd\"], e[\"usage_head\"], e[\"issued\"])\n    ok &= msg.decode() == e[\"voucher_message\"]\n    ok &= SessionKey.verify(e[\"session_public_key_hex\"], msg, bytes.fromhex(e[\"voucher_signature_hex\"]))\n    key = (e[\"channel\"], e[\"session_public_key_hex\"])\n    rec = f'{e[\"channel\"]}|{e[\"model\"]}|{e[\"prompt_tokens\"]}|{e[\"completion_tokens\"]}|{e[\"cost_micro_usd\"]}'\n    prev = chains.get(key)\n    head = usage_next(usage_genesis(), rec) if prev is None else usage_next(prev, rec)\n    ok &= head.hex() == e[\"usage_head\"]\n    chains[key] = head\nprint(\"all 7 vouchers verify:\", ok)\nEOF\n# → all 7 vouchers verify: True",
     notoken: "grep -riE \"spl.token|token-2022|mint authority|pump.fun\" provider/ router/ tests/ demo/\n# → no matches\n\ngrep -rni --exclude-dir=__pycache__ \"solana\" provider/ router/ tests/ demo/\n# → router/voucher.py:27 — \"replace the local ledger with a Solana program…\"\n\ngrep -n \"no token\" router/voucher.py\n# → 24: * There is no token, no protocol fee, no admin key.",
     tests: "python -m unittest discover -s tests -v"
   };

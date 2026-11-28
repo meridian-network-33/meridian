@@ -3,6 +3,41 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-11-28 — Day 13 of the daily build
+- **The Ledger** (`website/index.html` #ledger): every voucher the
+  router ever signed, published — all seven, each verified twice
+  before it is printed. New `scripts/export_ledger.py` reads
+  `router/ledger.jsonl`, checks each entry's Ed25519 signature
+  against its session public key and rebuilds its usage chain from
+  the genesis hash through the entry's own record, and refuses to
+  build on the first failure (a tampered-signature test proves the
+  refusal). It writes `website/assets/ledger.json`; the page renders
+  the table live from that file with the same entries as stamped
+  fallback rows, and a copyable block verifies all seven from your
+  own terminal (`all 7 vouchers verify: True`, run this morning).
+  Channel ids are masked in the table (`chan-…-001`) and the usage
+  head, signature and session key truncated — the proof of a row is
+  its signature and usage head, not its channel name; the voucher
+  message is not published here at all (it carries the full channel
+  id) and the first voucher stays printed in full in #settlement.
+  Seven new tests in `tests/test_ledger.py` tie the export, the
+  redaction, the fallback rows and the verify block to the real
+  ledger — suite is 61/61 now, `node --check` clean on all 13 script
+  blocks, and the ledger script was run in node against stubbed DOM
+  + the real JSON: 7 rows render, dates, totals, checks and the
+  stamp all check out (9/9), and a failed fetch leaves the static
+  rows untouched. Ruff clean on the new files (fixed 3 new findings:
+  an unused import, an unused variable, a %-format). The run-it
+  block, Seals card and footer all say 61 now. Honest negatives kept
+  in: all seven vouchers were signed in six minutes on Nov 7, 2026
+  and nothing since — the ledger has not grown in three weeks; the
+  whole pot is 0.000007 USDC, nothing has settled on chain because
+  there is no program, and nothing has been paid to anyone; the
+  demo's free answers never touch the ledger; entry 6's running total
+  resets to 1 µ$ because the router restarted, and the reset is
+  printed, not smoothed over. Queue item 12 done; next is item 13,
+  "Mobile polish".
+
 ## 2026-11-27 — Day 12 of the daily build
 - **Oracle's Trial, harder** (`website/index.html` #trial): the trial is
   six rounds now, not three — three new questions (Canada's capital, the
@@ -290,7 +325,7 @@ Solana); the next days lean into it.
     — not done without Jeronimo's word).
 
 ## Standing rules for the daily build
-- Every change is verified before it ships: tests 54/54, `node --check`
+- Every change is verified before it ships: tests 61/61, `node --check`
   on every script block, and an anonymous live read of the deployed site.
 - Honest negatives stay on the page. A comparison that only flatters is a
   brochure. Low scores stay off the site until they are worth showing.
