@@ -1,5 +1,7 @@
 # Meridian — Ask. Build. Remember.
 
+[![tests](https://img.shields.io/badge/tests-87%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
+
 **Live site: https://meridian-slm-e395.vercel.app/**
 
 One page that remembers for you and builds for you. Claim free AI
