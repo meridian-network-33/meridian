@@ -710,6 +710,17 @@
   /* Scroll reveals (class added by JS only, so no-JS still shows content) */
   .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
   .reveal.in{opacity:1;transform:none}
+
+   /* Brain + Team on Meridian (Day 14) + mobile polish (queue 13) */
+   .lane-tag{font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+   .lane-flow{font-family:"JetBrains Mono",monospace;font-size:13.5px;line-height:1.8;overflow-x:auto;white-space:nowrap;padding:14px 18px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);margin-top:18px}
+   @media (max-width:640px){
+     .arena-wrap{-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+     table.arena{min-width:640px;font-size:14px}
+     .calc{padding:20px 16px}
+     .nav-links{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;white-space:nowrap}
+     .lane-flow{white-space:normal;word-break:break-word}
+   }
 </style>
 </head>
 <body>
@@ -735,6 +746,7 @@
       <a href="#wallet">Wallet</a>
       <a href="#earnings">Earnings</a>
       <a href="#oracle">Oracle test</a>
+      <a href="#brainteam">Brain + Team</a>
       <a href="#run">Run it</a>
       <a href="#limits">Limits</a>
     </nav>
@@ -2135,7 +2147,7 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-dev-33/meridian-demo/actions"><img src="https://github.com/meridian-dev-33/meridian-demo/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>Sixty-one tests — vouchers, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
+        <p>Sixty-seven tests — vouchers, brain + team, mobile,, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -3598,6 +3610,35 @@ EOF
   })();
   </script>
 
+
+  <!-- BRAIN + TEAM ON MERIDIAN -->
+  <section id="brainteam" class="wrap" aria-labelledby="brainteam-title">
+    <div class="sec-head">
+      <p class="sec-label">One product, three lanes — Brain, Team, Meridian</p>
+      <h2 id="brainteam-title">The Brain and the Team run on Meridian.</h2>
+      <p>Meridian is no longer just the payment rail. The Second Brain (chat and a wiki that answers from your own notes) and the Coding Team (a six-seat build loop) now sit on top of it as one product — and every answer can travel one of three lanes, chosen per request, priced in the open.</p>
+    </div>
+    <div class="seals">
+      <article class="seal">
+        <p class="lane-tag">Lane 1 · Local, free, offline</p>
+        <h3>The Brain, at home</h3>
+        <p>A local Ollama model (Qwen2.5-1.5B) answers chat and queries the wiki vault — notes in, cited answers out, ingest and lint included. Nothing leaves the machine and nothing is billed. The honest limit: a 1.5B mind is small and slow, and it garbles nuance a bigger model would not.</p>
+      </article>
+      <article class="seal">
+        <p class="lane-tag">Lane 2 · Free keys, claimed by you</p>
+        <h3>The Brain, bigger</h3>
+        <p>Claim your own free cloud keys — Malibu (1M tokens/day) and Inferway (up to 2M/day) — and paste them into the Studio; keys are held in the tab only, never stored on a server. The honest limit: those quotas are third-party free tiers, not Meridian's to promise, and they can shrink or vanish.</p>
+      </article>
+      <article class="seal">
+        <p class="lane-tag">Lane 3 · Meridian vouchers, SOL / USDC</p>
+        <h3>The Team, pay per answer</h3>
+        <p>The Coding Team runs six seats — plan, code, tune, research, words, merge/review — each job in its own worktree. On the Meridian lane every seat's inference is a signed voucher: deposit-capped channel, off-chain answers, one settlement, priced in SOL and USDC, no token. The honest limit: the settlement program still does not exist, so vouchers are proven records, not yet on-chain payments — and nothing has been paid to anyone.</p>
+      </article>
+    </div>
+    <p class="lane-flow">ask &rarr; Brain (wiki + chat) &rarr; Team (plan &rarr; code &rarr; tune &rarr; research &rarr; words &rarr; merge) &rarr; lane: local Ollama $0 &middot; your free key $0 &middot; Meridian voucher &micro;$ in SOL/USDC</p>
+    <p style="margin-top:16px">Same rule in every lane: no token, no signature asked of your wallet to read, and the numbers on this page — including the small ones — are the real ones.</p>
+  </section>
+
   <!-- RUN IT -->
   <section id="run" class="wrap">
     <div class="sec-head">
@@ -3667,7 +3708,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
     </div>
 
     <div class="codeblock">
-      <div class="cb-head"><span class="dot"></span> the trial of the sixty-one tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
+      <div class="cb-head"><span class="dot"></span> the trial of the sixty-seven tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
       <pre id="code-tests">voucher sign / verify roundtrip .................. <span class="g">ok</span>
 voucher tamper detection ......................... <span class="g">ok</span>
 usage chain binds every record ................... <span class="g">ok</span>
@@ -3707,7 +3748,14 @@ ledger page rows match the JSON ...................... <span class="g">ok</span>
 ledger verify block, copy text + script .............. <span class="g">ok</span>
 ledger honest negatives stated ....................... <span class="g">ok</span>
 
-<span class="g">61 / 61 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+brain + team lanes priced side by side ............. <span class="g">ok</span>
+coding team six seats, in order .................... <span class="g">ok</span>
+free-key claim numbers stated ...................... <span class="g">ok</span>
+brainteam honest negatives stated .................. <span class="g">ok</span>
+mobile polish rules present ........................ <span class="g">ok</span>
+no owner personal info on the page ................. <span class="g">ok</span>
+
+<span class="g">67 / 67 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -3771,6 +3819,10 @@ ledger honest negatives stated ....................... <span class="g">ok</span>
     </div>
     <ol class="devlog">
       <li>
+        <time datetime="2026-12-17">Dec 17, 2026 — Day 14 of the daily build</time>
+        <b>The Brain and the Team move in.</b> After a pause since Day 13, the daily build resumes with the merge: the Second Brain (chat plus a wiki that answers from your own notes, local Ollama lane and claim-your-own free keys — Malibu 1M/day, Inferway up to 2M/day, keys held in the tab only) and the Coding Team (six seats: plan, code, tune, research, words, merge/review, each job in its own worktree) are now one product on Meridian, with a new <span class="mono">#brainteam</span> section pricing the three lanes side by side — local $0, your free key $0, Meridian voucher in SOL/USDC, no token. Queue item 13 (mobile polish) ships with it: the Arena table scrolls smoothly with a narrower floor on phones, the calculator tightens, and the nav scrolls instead of wrapping. Six new tests tie the lanes, the seat loop, the free-key numbers, the honest negatives and the mobile rules to the page (sixty-seven tests passing now). Honest negatives kept in: the settlement program still does not exist, so Team vouchers are proven records, not on-chain payments, and nothing has been paid to anyone; the local Brain model is 1.5B — small, slow, and it garbles nuance; the free-key quotas are third-party tiers Meridian cannot promise; and the ledger still holds the same seven vouchers from Nov 7.
+      </li>
+      <li>
         <time datetime="2026-11-28">Nov 28, 2026 — Day 13 of the daily build</time>
         <b>The Ledger.</b> Every voucher the router ever signed is published now — all seven, each verified twice before it is printed: the Ed25519 signature against the session public key, and the usage chain rebuilt from the genesis hash through the entry&rsquo;s own record. A new script (<span class="mono">scripts/export_ledger.py</span>) does the verifying and generates <span class="mono">assets/ledger.json</span>; the table renders live from that file with the same entries printed as fallback rows, and a copyable block verifies all seven from your own terminal (<span class="mono">all 7 vouchers verify: True</span>, checked this morning). Channel ids are masked in the table and the long values truncated — the proof of a row is its signature and usage head, not its channel name. Seven new tests keep the export, the redaction, the fallback rows and the verify block tied to the real ledger file (sixty-one tests passing now). Honest negatives kept in: all seven vouchers were signed in six minutes on Nov 7 and nothing since — the ledger has not grown in three weeks; the whole pot is 0.000007 USDC, nothing has settled on chain because there is no program, and nothing has been paid to anyone; the demo&rsquo;s free answers never touch the ledger; and entry 6&rsquo;s running total resets to 1 &micro;$ because the router restarted — the reset is printed, not smoothed over.
       </li>
@@ -3830,7 +3882,7 @@ ledger honest negatives stated ....................... <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, sixty-one tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, sixty-seven tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
@@ -3844,6 +3896,7 @@ ledger honest negatives stated ....................... <span class="g">ok</span>
         <a href="#earnings">Earnings</a>
         <a href="#leaderboard">Leaderboard</a>
         <a href="#ledger">Ledger</a>
+        <a href="#brainteam">Brain + Team</a>
         <a href="#demo">Try it live</a>
         <a href="#run">Run it</a>
         <a href="#limits">Limits</a>

@@ -3,6 +3,33 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-17 — Day 14 of the daily build (reopened)
+- **The Brain and the Team move in** (`website/index.html` #brainteam):
+  daily build reopened at Jeronimo's word — merge Second Brain + Coding
+  Team into Meridian seamlessly, build endlessly each day. New section
+  prices the three lanes side by side: local Ollama Brain (Qwen2.5-1.5B
+  chat + wiki, $0, offline), claim-your-own free keys (Malibu 1M/day,
+  Inferway up to 2M/day, keys in-tab only), and the Coding Team's six
+  seats (plan → code → tune → research → words → merge/review, own
+  worktree per job) on Meridian vouchers in SOL/USDC, no token. Queue
+  item 13 (mobile polish) ships with it: Arena table smooth-scroll with
+  640px floor on phones, calculator padding tightened, nav scrolls
+  instead of wrapping. Six new tests in `tests/test_brainteam.py` —
+  suite 67/67 (venv python; system python lacks `cryptography`),
+  `node --check` clean on all 13 script blocks, no missing anchors,
+  no owner personal info on the page. Demo backend checked live this
+  morning: ok, verified, fingerprint `612b0f64…`, 0 requests since
+  wake. Honest negatives kept in: settlement program still does not
+  exist (vouchers are records, not on-chain payments; nothing paid to
+  anyone), local Brain is 1.5B/small/slow, free-key quotas are
+  third-party tiers, ledger still the same seven Nov 7 vouchers.
+  Deploy note: `website-deploy.zip` rebuilt (index, vercel.json, four
+  asset JSONs) but NOT deployed this run — the Vercel connector is not
+  connected and this worker has no live-browser Drop route; live site
+  still serves Day 13 until Jeronimo connects Vercel or a browser run
+  drops the zip. Queue item 13 done; next is item 14, "Arena grows:
+  Akash and io.net".
+
 ## 2026-11-28 — Day 13 of the daily build
 - **The Ledger** (`website/index.html` #ledger): every voucher the
   router ever signed, published — all seven, each verified twice
@@ -325,7 +352,7 @@ Solana); the next days lean into it.
     — not done without Jeronimo's word).
 
 ## Standing rules for the daily build
-- Every change is verified before it ships: tests 61/61, `node --check`
+- Every change is verified before it ships: tests 67/67, `node --check`
   on every script block, and an anonymous live read of the deployed site.
 - Honest negatives stay on the page. A comparison that only flatters is a
   brochure. Low scores stay off the site until they are worth showing.
@@ -334,3 +361,12 @@ Solana); the next days lean into it.
   standing "keep devving it" instruction.
 - If a day's item cannot ship (blocked, broken, needs his input), say so in
   the log and move to the next shippable item — never silently skip a day.
+
+## Queue additions 2026-12-17 (Jeronimo: use saved 50 repos, implement somehow)
+- MarkItDown/Docling ingest pipeline for Brain wiki
+- Mem0/Graphiti memory layer evaluation for Brain
+- Repomix repo-pack input for Coding Team seats
+- Context7/GitMCP fresh-docs for Research seat
+- Promptfoo seat prompt tests + Langfuse tracing in daily checks
+- Serena semantic edits; Spec Kit/Superpowers Plan methodology
+- Firecrawl/Crawl4AI research reading; shadcn/ui components
