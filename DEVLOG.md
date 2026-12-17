@@ -3,6 +3,32 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-17 — Day 15 of the daily build
+- **The Arena grows** (`website/index.html` #arena): queue item 14 —
+  Akash and io.net join the table with the same honest columns, seven
+  ways to buy an answer now. Facts checked Dec 17, 2026 against their
+  own docs: Akash is a reverse auction (providers bid, lease pays per
+  block from ACT escrow; ACT is a USD-pegged, non-transferable credit
+  minted by burning AKT, AKT also pays gas; H100 median ~$2.56/hr on
+  the Nov 10, 2026 check). io.net rents suppliers' GPUs on Solana and
+  sells hosted open models via IO Intelligence; suppliers stake at
+  least 200 IO per GPU and are paid in IO; H100 $2.10-$3.50/hr in its
+  own guide; card top-ups cost extra, USDC/IO top-ups free. Neither
+  proves the weights that answered — Meridian's proof column now
+  stands against two real GPU fleets, not just resellers. Arena table
+  floor widened to 1080px (still scrolls on phones). Five new tests
+  in `tests/test_arena_grows.py` — suite 92/92, `node --check` clean
+  on all 13 repo script blocks and all 3 live-page blocks, no missing
+  anchors on either page. Honest negatives kept in: smallest mind,
+  one public provider against their fleets, settlement still a local
+  file. Deploy note: the live site is now the simplified merged page
+  (brain-team source, byte-identical to what alpha-jet/e395 served
+  this morning), so this run did NOT drop the repo's 2 MB page over
+  it — the same comparison shipped to the live page in plain words
+  as section 06, "Why not just rent a GPU?", via the Vercel
+  connector (project meridian), and was verified anonymously.
+  Queue item 14 done; next is item 15, "Reseller detector v2".
+
 ## 2026-12-17 — Day 14 of the daily build (reopened)
 - **The Brain and the Team move in** (`website/index.html` #brainteam):
   daily build reopened at the owner's word — merge Second Brain + Coding
@@ -352,7 +378,7 @@ Solana); the next days lean into it.
     — not done without the owner's word).
 
 ## Standing rules for the daily build
-- Every change is verified before it ships: tests 67/67, `node --check`
+- Every change is verified before it ships: tests 92/92, `node --check`
   on every script block, and an anonymous live read of the deployed site.
 - Honest negatives stay on the page. A comparison that only flatters is a
   brochure. Low scores stay off the site until they are worth showing.

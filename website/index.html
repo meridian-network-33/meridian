@@ -427,7 +427,7 @@
   .vs-card ul{margin:12px 0 0;padding:0 0 0 20px;color:var(--ink-2);font-size:16.5px;display:grid;gap:8px}
   .vs-card h3 .sub{display:block;font-family:"JetBrains Mono",monospace;font-weight:400;font-size:12px;color:var(--ink-3);margin-top:4px;letter-spacing:.03em}
   .arena-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
-  table.arena{width:100%;border-collapse:collapse;min-width:780px;font-size:15px}
+  table.arena{width:100%;border-collapse:collapse;min-width:1080px;font-size:15px}
   .arena th,.arena td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
   .arena thead th{font-family:"Cinzel",serif;font-size:13px;letter-spacing:.08em;color:var(--gold-bright);border-bottom:1px solid var(--line-strong)}
   .arena tbody th{color:var(--ink);font-weight:600;white-space:nowrap}
@@ -2039,13 +2039,13 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
     <div class="sec-head">
       <p class="sec-label">The Arena — Meridian against the field</p>
       <h2 id="arena-title">The Arena</h2>
-      <p>Five ways to buy an answer, side by side. Every cell below is checkable — the links are the proof — and the last paragraph says where Meridian loses, because a comparison that only flatters is a brochure.</p>
+      <p>Seven ways to buy an answer, side by side. Every cell below is checkable — the links are the proof — and the last paragraph says where Meridian loses, because a comparison that only flatters is a brochure.</p>
     </div>
 
     <div class="arena-wrap">
       <table class="arena">
         <thead>
-          <tr><th scope="col"></th><th scope="col">Meridian</th><th scope="col">Orrery</th><th scope="col">Kuzco</th><th scope="col">Nosana</th><th scope="col">OpenRouter</th></tr>
+          <tr><th scope="col"></th><th scope="col">Meridian</th><th scope="col">Orrery</th><th scope="col">Kuzco</th><th scope="col">Nosana</th><th scope="col">Akash</th><th scope="col">io.net</th><th scope="col">OpenRouter</th></tr>
         </thead>
         <tbody>
           <tr>
@@ -2054,6 +2054,8 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
             <td><b>Live.</b> 1 provider — its own seed node on Render</td>
             <td><b class="lose">Dead.</b> Network inactive since Oct 2026; the company now sells centralised training</td>
             <td><b class="win">Live.</b> Mainnet since Jan 2025; ~600 daily active nodes</td>
+            <td><b class="win">Live.</b> Reverse-auction cloud: providers bid, the lease pays per block</td>
+            <td><b class="win">Live.</b> GPU cloud plus IO Intelligence, its hosted model API, on Solana</td>
             <td><b class="win">Live.</b> The largest model aggregator</td>
           </tr>
           <tr>
@@ -2062,6 +2064,8 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
             <td>Their seed node — which forwards each request to OpenRouter</td>
             <td><i>Was</i> community GPUs serving Llama 3</td>
             <td>Hosts&rsquo; GPUs, running containers you ship</td>
+            <td>The provider you lease — you ship the container, they run it on their cluster</td>
+            <td>Suppliers&rsquo; GPUs you rent — or io.net&rsquo;s hosted models via IO Intelligence</td>
             <td>The labs themselves — Anthropic, OpenAI, Google, DeepSeek</td>
           </tr>
           <tr>
@@ -2070,6 +2074,8 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
             <td><b class="lose">None.</b> Its models are renames of OpenRouter&rsquo;s catalogue</td>
             <td>Points for work done; no weight proof</td>
             <td>Job receipts; no weight proof</td>
+            <td>Lease receipts; no weight proof</td>
+            <td>Job and API receipts; no weight proof</td>
             <td>None needed — you buy the lab&rsquo;s own API</td>
           </tr>
           <tr>
@@ -2078,6 +2084,8 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
             <td><b class="lose">It is the product:</b> OpenRouter list at a 1.5&times; markup</td>
             <td>n/a — it shut down</td>
             <td>Low — you ship the container that runs</td>
+            <td>Low — you ship the container that runs</td>
+            <td>Low on IO Cloud (your container); IO Intelligence is a hosted API you take on trust</td>
             <td>n/a — it <i>is</i> the storefront</td>
           </tr>
           <tr>
@@ -2086,6 +2094,8 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
             <td>$OREY — bonds and holder discounts; buyback has no funding source</td>
             <td>KZO points — never became a token</td>
             <td>NOS, fixed 100M supply; hosts are paid in it</td>
+            <td>AKT + ACT: burn AKT to mint ACT, a USD-pegged, non-transferable compute credit; AKT also pays gas</td>
+            <td>IO (Solana): suppliers stake at least 200 IO per GPU — far more for big cards — and are paid in IO</td>
             <td>None — USD billing</td>
           </tr>
           <tr>
@@ -2094,6 +2104,8 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
             <td>0% today, but one admin key can upgrade the program</td>
             <td>n/a</td>
             <td>10% network fee on top of the hourly rate</td>
+            <td>Burn-mint, not a percentage: ACT is burned at settlement and AKT re-minted to the provider</td>
+            <td>A margin on top of the supplier price; card top-ups cost extra, USDC/IO top-ups are free</td>
             <td>It keeps the spread on every model</td>
           </tr>
           <tr>
@@ -2102,6 +2114,8 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
             <td>120B — via OpenRouter, resold</td>
             <td><i>Was</i> 8B Llama 3</td>
             <td>Whatever fits the GPU you rent</td>
+            <td>Whatever fits the GPU you lease — H100s are listed</td>
+            <td>Whatever fits the GPU you rent; hosted open models up to 70B class</td>
             <td><b>Frontier</b> — Claude, GPT, Gemini</td>
           </tr>
           <tr>
@@ -2110,6 +2124,8 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
             <td>~1.5&times; OpenRouter list on the same model</td>
             <td>n/a</td>
             <td>By the GPU-hour, not the token — ~$0.03–$1.36/hr</td>
+            <td>By the GPU-hour, won in a bid, not by the token — H100 median ~$2.56/hr (Nov 10, 2026 check)</td>
+            <td>By the GPU-hour — H100 $2.10&ndash;$3.50/hr in its own guide — or per token on IO Intelligence</td>
             <td id="arenaOpenRouterPrice">$0.04 / $0.05 (Gemma 3 4B) to $0.71 / $0.71 (Llama 3.3 70B)</td>
           </tr>
         </tbody>
@@ -2117,8 +2133,8 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
     </div>
 
     <p class="arena-note" id="arenaPriceStamp">OpenRouter list prices checked <b>Nov 23, 2026</b> — fetched at build time by <span class="mono">scripts/fetch_arena_prices.py</span> from <a href="https://openrouter.ai/api/v1/models">openrouter.ai/api/v1/models</a>, and the table and the calculator below both read that file. The list already moved once: Gemma 3 4B was $0.05 / $0.10 on Nov 17 and $0.04 / $0.05 on Nov 23, while Llama 3.3 70B held at $0.71 / $0.71. If it moves again, this stamp says so instead of quietly going stale.</p>
-    <p class="arena-note"><b>Where Meridian loses, stated plainly:</b> the smallest models on the table, one public provider against Nosana&rsquo;s hundreds of nodes, no GPU path yet, and settlement is still a local file rather than a chain. Meridian wins on proof and on price for small answers — if you need a 70B mind, take OpenRouter and pay for it; if you need to <i>prove</i> a small answer came from the weights it claims, nothing else on this table can do that.</p>
-    <p class="arena-note">Sources, checked Nov 23, 2026: <a href="https://orrerynode.com">Orrery</a> (seed-provider config, markup and single-provider facts from its own repo, verified Nov 7) · <a href="https://solanacompass.com/projects/inference">Kuzco / Inference.net</a> (devnet redirects, no token, pivot to centralised training) · <a href="https://solanacompass.com/projects/nosana">Nosana</a> (mainnet Jan 2025, ~600 daily nodes, 10% fee, hourly rates) · <a href="https://openrouter.ai/models">OpenRouter list prices</a> (fetched at build time, Nov 23, 2026 — the date is stamped on the table above). Prices move; the proof column does not.</p>
+    <p class="arena-note"><b>Where Meridian loses, stated plainly:</b> the smallest models on the table, one public provider against Nosana&rsquo;s hundreds of nodes and the real GPU fleets Akash and io.net rent by the hour, no GPU path yet, and settlement is still a local file rather than a chain. Meridian wins on proof and on price for small answers — if you need a 70B mind, take OpenRouter, Akash or io.net and pay for it; if you need to <i>prove</i> a small answer came from the weights it claims, nothing else on this table can do that.</p>
+    <p class="arena-note">Sources, checked Nov 23, 2026: <a href="https://orrerynode.com">Orrery</a> (seed-provider config, markup and single-provider facts from its own repo, verified Nov 7) · <a href="https://solanacompass.com/projects/inference">Kuzco / Inference.net</a> (devnet redirects, no token, pivot to centralised training) · <a href="https://solanacompass.com/projects/nosana">Nosana</a> (mainnet Jan 2025, ~600 daily nodes, 10% fee, hourly rates) · <a href="https://openrouter.ai/models">OpenRouter list prices</a> (fetched at build time, Nov 23, 2026 — the date is stamped on the table above). Akash and io.net checked Dec 17, 2026: <a href="https://akash.network/docs/learn/core-concepts/deployments/">Akash deployments</a> (bid, lease, ACT escrow paid per block) · <a href="https://akash.network/roadmap/aep-76/">Akash burn-mint</a> (ACT is USD-pegged and non-transferable, minted by burning AKT) · <a href="https://io.net/docs/guides/staking/io-staking">io.net staking</a> (200 IO minimum per GPU) · <a href="https://io.net/docs/guides/payment/io-intelligence-payments">IO Intelligence payments</a> · <a href="https://solanacompass.com/projects/ionet">io.net on Solana Compass</a> (card top-up fee, USDC/IO free). Prices move; the proof column does not.</p>
   </section>
 
   <div class="meander" aria-hidden="true"></div>
@@ -2147,7 +2163,7 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-network-33/meridian/actions"><img src="https://github.com/meridian-network-33/meridian/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>Eighty-seven tests — vouchers, brain + team, mobile,, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
+        <p>Ninety-two tests — vouchers, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -3708,7 +3724,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
     </div>
 
     <div class="codeblock">
-      <div class="cb-head"><span class="dot"></span> the trial of the eighty-seven tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
+      <div class="cb-head"><span class="dot"></span> the trial of the ninety-two tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
       <pre id="code-tests">voucher sign / verify roundtrip .................. <span class="g">ok</span>
 voucher tamper detection ......................... <span class="g">ok</span>
 usage chain binds every record ................... <span class="g">ok</span>
@@ -3755,7 +3771,7 @@ brainteam honest negatives stated .................. <span class="g">ok</span>
 mobile polish rules present ........................ <span class="g">ok</span>
 no owner personal info on the page ................. <span class="g">ok</span>
 
-<span class="g">87 / 87 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">92 / 92 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -3818,6 +3834,10 @@ no owner personal info on the page ................. <span class="g">ok</span>
       <p>Meridian is built every day now, in public, newest first. No roadmaps, no promises — only what actually shipped.</p>
     </div>
     <ol class="devlog">
+      <li>
+        <time datetime="2026-12-17">Dec 17, 2026 — Day 15 of the daily build</time>
+        <b>The Arena grows.</b> Akash and io.net join the table with the same honest columns — seven ways to buy an answer now, not five. Akash is the reverse auction: providers bid on your container, the lease pays per block out of ACT escrow, and ACT itself is a USD-pegged, non-transferable credit you mint by burning AKT. io.net rents suppliers&rsquo; GPUs on Solana and sells hosted open models through IO Intelligence; its suppliers stake at least 200 IO per GPU and are paid in IO. Both rent real H100s by the hour (Akash median ~$2.56/hr on Nov 10; io.net lists $2.10&ndash;$3.50/hr) — and neither proves the weights that answered you. Five new tests keep the two new columns, the sources and the losing paragraph tied to the page (ninety-two tests passing now). Honest negatives kept in: Meridian still has the smallest mind and one public provider against their GPU fleets, and settlement is still a local file, not a chain. The live, simplified Meridian page gets the same comparison in plain words as its new section 06.
+      </li>
       <li>
         <time datetime="2026-12-17">Dec 17, 2026 — Day 14 of the daily build</time>
         <b>The Brain and the Team move in.</b> After a pause since Day 13, the daily build resumes with the merge: the Second Brain (chat plus a wiki that answers from your own notes, local Ollama lane and claim-your-own free keys — Malibu 1M/day, Inferway up to 2M/day, keys held in the tab only) and the Coding Team (six seats: plan, code, tune, research, words, merge/review, each job in its own worktree) are now one product on Meridian, with a new <span class="mono">#brainteam</span> section pricing the three lanes side by side — local $0, your free key $0, Meridian voucher in SOL/USDC, no token. Queue item 13 (mobile polish) ships with it: the Arena table scrolls smoothly with a narrower floor on phones, the calculator tightens, and the nav scrolls instead of wrapping. Six new tests tie the lanes, the seat loop, the free-key numbers, the honest negatives and the mobile rules to the page (eighty-seven tests passing now). Honest negatives kept in: the settlement program still does not exist, so Team vouchers are proven records, not on-chain payments, and nothing has been paid to anyone; the local Brain model is 1.5B — small, slow, and it garbles nuance; the free-key quotas are third-party tiers Meridian cannot promise; and the ledger still holds the same seven vouchers from Nov 7.
@@ -3882,7 +3902,7 @@ no owner personal info on the page ................. <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, eighty-seven tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, ninety-two tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
