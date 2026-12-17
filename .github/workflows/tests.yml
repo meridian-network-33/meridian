@@ -32,6 +32,6 @@ jobs:
       - name: Upload coverage to Codecov
         # Public repo: tokenless upload works via the GitHub OIDC token.
         # If the upload ever fails, add a CODECOV_TOKEN repository secret
-        # (from https://app.codecov.io/gh/meridian-dev-33/meridian-demo/settings)
+        # (from https://app.codecov.io/gh/meridian-network-33/meridian/settings)
         # and set `token: ${{ secrets.CODECOV_TOKEN }}` here.
         uses: codecov/codecov-action@v5

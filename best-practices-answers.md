@@ -7,7 +7,7 @@ criteria: Basics 13, Change Control 9, Reporting 8, Quality 13,
 Security 16, Analysis 8).
 
 **Scope note:** "Public repo" below means
-`github.com/meridian-dev-33/meridian-demo`, re-verified via the GitHub API on
+`github.com/meridian-network-33/meridian`, re-verified via the GitHub API on
 2026-11-08 ~11:00 CST: LICENSE, SECURITY.md, CONTRIBUTING.md, README,
 `.github/workflows/{scorecard,tests}.yml`, `tests/{test_demo,
 test_meridian}.py` all present; release **v0.1.0 published** (not
@@ -52,7 +52,7 @@ source/test files — listed at the bottom).
 
 | Criterion | Verdict | Evidence / gap |
 |---|---|---|
-| `repo_public` (MUST) | Met | Public repo: github.com/meridian-dev-33/meridian-demo. |
+| `repo_public` (MUST) | Met | Public repo: github.com/meridian-network-33/meridian. |
 | `repo_track` (MUST) | Met | Git history tracks what/who/when for every change. |
 | `repo_interim` (MUST) | Met | Commits between scaffold and now — interim versions, not only final releases. |
 | `repo_distributed` (SUGGESTED) | Met | Git. |

@@ -3,8 +3,8 @@
 ## Reporting a vulnerability
 
 **Use GitHub's private vulnerability reporting only:** open the
-[Security tab](https://github.com/meridian-dev-33/meridian-demo/security/advisories/new)
-of the `meridian-dev-33/meridian-demo` repository and choose **"Report a
+[Security tab](https://github.com/meridian-network-33/meridian/security/advisories/new)
+of the `meridian-network-33/meridian` repository and choose **"Report a
 vulnerability"**. Reports stay private until a fix is ready — please do
 not open a public issue, pull request, or discussion about a
 vulnerability.
