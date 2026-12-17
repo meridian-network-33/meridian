@@ -1,20 +1,34 @@
-# Meridian — peer-to-peer AI inference that actually runs locally
+# Meridian — Ask. Build. Remember.
 
-A local OpenAI-compatible router that sends each request to a provider
-machine running a **real model on its own CPU** — and pays per answer
-with signed running-total vouchers. No external inference API, no
-API keys, no token, no admin, no protocol fee.
+**Live site: https://meridian-slm-e395.vercel.app/**
 
-This project was built as a direct answer to
-[Orrery](https://orrerynode.com) (orrerynode.com). Orrery's *design*
-— local router, payment channels, ed25519 vouchers, 0% fee — is good.
-Its *deployment* is not: its only live provider is the team's own
-seed node on Render, which is just an OpenRouter reseller. Every
-request it "serves" is forwarded to `openrouter.ai` with the dev's
-API key, at a 1.5× markup (2.7× on gpt-oss-120b). The other providers
-on its homepage are fictional rehearsal characters. Meridian fixes
-that, point by point.
+One page that remembers for you and builds for you. Claim free AI
+tokens, paste one key, and you get a **Brain** (chat + notes that
+become a wiki) and a **six-seat Coding Team** (plan, code, tune,
+research, words, review — each seat reads the last one's work).
+Or run it on your own machine with a local model. Or, soon, pay
+per answer with vouchers in SOL/USDC.
 
+Plain-words version: no subscription, no account wall, your key
+stays in your browser tab.
+
+## The hard parts (built, tested, in this repo)
+
+- **Voucher tab settlement** (`meridian/tab.py`) — prepaid tabs,
+  Ed25519-signed receipts in a hash chain, replay-safe settle and
+  refund. Honest scope: off-chain core; the on-chain settlement
+  program is **not deployed yet**.
+- **Provider routing + evals** (`meridian/routing.py`,
+  `meridian/evals.py`, `evals/`) — each seat routed by measured
+  quality/cost/latency; quality comes from an offline eval harness,
+  not vibes. Reviewer is never the coder's model.
+- **Memory that checks itself** (`meridian/memory.py`) — wiki
+  claims extracted into a graph; pages that contradict each other
+  get flagged with citations.
+
+87 tests: `.venv/bin/python -m unittest discover -s tests`
+
+---
 ## How Meridian differs from Orrery
 
 | Orrery's flaw | Meridian's fix |

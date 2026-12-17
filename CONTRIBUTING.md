@@ -85,3 +85,15 @@ the Render build. So:
 - No external inference APIs, no tokens, no admin keys. If a change needs
   trust, it needs a verification mechanism, not a promise.
 - Update the README's comparison table when a documented limitation changes.
+
+## Good first issues
+
+Labelled `good first issue` on GitHub. Small, scoped, each with a
+test to write first. The three hard cores (`meridian/tab.py`,
+`meridian/routing.py` + `evals.py`, `meridian/memory.py`) are the
+best places to make a real mark — settlement, routing quality, and
+memory correctness are where this project lives or dies.
+
+Rules that never bend: honest negatives stay in the docs, no
+claiming on-chain settlement exists until it does, no personal
+info in code or commits, tests green before merge.
