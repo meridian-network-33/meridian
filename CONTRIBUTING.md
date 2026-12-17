@@ -1,11 +1,9 @@
 # Contributing to Meridian
 
-Meridian was prompted into existence by one person directing AI,
-then improved one verified change a day. Daily builds got it here;
-developers can take it further. If you see a place where the code is
-naive, the tests are thin, or a claim outruns its proof, that is
-exactly the contribution this project wants — improve the project
-started, and keep the honest negatives honest.
+Meridian improves one verified change a day. If you see a place
+where the code is naive, the tests are thin, or a claim outruns its
+proof, that is exactly the contribution this project wants — and keep
+the honest negatives honest.
 
 You do not need to believe in the pitch to contribute. Pick a
 `good first issue`, break something in a test, or make a hard core
@@ -79,7 +77,7 @@ can give different greedy completions on different builds/CPUs** —
 the canary fingerprint was observed to differ between a local build and
 the Render build. So:
 
-- Any change to model loading, prompting, decoding, or build flags
+- Any change to model loading, prompt handling, decoding, or build flags
   (llama.cpp version, compiler flags, thread count, context size)
   **must re-verify the canary** against the live backend's published
   hash (`GET /v1/demo/health` → each model's `fingerprint`) before
