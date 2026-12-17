@@ -39,7 +39,7 @@ _ONES = ["", "one", "two", "three", "four", "five", "six", "seven",
 def _words(n):
     """Forty-eight style: the number as the page spells it."""
     tens, ones = divmod(n, 10)
-    word = {4: "forty", 5: "fifty", 6: "sixty"}[tens]
+    word = {4: "forty", 5: "fifty", 6: "sixty", 7: "seventy", 8: "eighty", 9: "ninety"}[tens]
     return word + ("-" + _ONES[ones] if ones else "")
 
 

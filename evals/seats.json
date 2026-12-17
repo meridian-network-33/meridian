@@ -1,0 +1,8 @@
+[
+ {"id":"plan-1","seat":"plan","prompt":"Split 'add login' into steps","assertions":[{"type":"contains","value":"step"},{"type":"max_chars","value":2000}]},
+ {"id":"code-1","seat":"code","prompt":"Write a python add function","assertions":[{"type":"contains","value":"def "},{"type":"not_contains","value":"TODO"}]},
+ {"id":"review-1","seat":"review","prompt":"Review this diff, return JSON","assertions":[{"type":"json_keys","value":["verdict","issues"]}]},
+ {"id":"words-1","seat":"words","prompt":"One-line summary","assertions":[{"type":"max_chars","value":280}]},
+ {"id":"research-1","seat":"research","prompt":"What does the doc say? Cite it","assertions":[{"type":"regex","value":"\\[.+\\]"}]},
+ {"id":"tune-1","seat":"tune","prompt":"Find the slow part","assertions":[{"type":"contains","value":"ms"}]}
+]
