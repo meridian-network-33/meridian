@@ -28,6 +28,26 @@ stays in your browser tab.
 
 87 tests: `.venv/bin/python -m unittest discover -s tests`
 
+## About this project
+
+Meridian was prompted into existence. One person directed the whole
+build in plain language — what to make, what to cut, what had to be
+proven — and AI wrote the code, tests, and docs under that direction.
+Then it kept going: one verified improvement a day, logged in public.
+
+That is not a disclaimer. It is the point. Meridian is a Brain that
+remembers and a six-seat Coding Team that builds, so the project is
+itself a working example of the loop it sells: prompt, build, check,
+remember, repeat. The direction log is in
+[`DEVLOG.md`](DEVLOG.md); the day-by-day build record is in
+[`DEVLOG.md`](DEVLOG.md).
+
+It is a work in progress. The honest limits below
+are real — settlement is not on-chain yet, the local models are
+small, the network is tiny — and closing those gaps is where human
+developers come in. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+
 ---
 ## How Meridian differs from Orrery
 

@@ -1,5 +1,16 @@
 # Contributing to Meridian
 
+Meridian was prompted into existence by one person directing AI,
+then improved one verified change a day. Daily builds got it here;
+developers can take it further. If you see a place where the code is
+naive, the tests are thin, or a claim outruns its proof, that is
+exactly the contribution this project wants — improve the project
+started, and keep the honest negatives honest.
+
+You do not need to believe in the pitch to contribute. Pick a
+`good first issue`, break something in a test, or make a hard core
+harder. Small, verified, and plainly explained beats big and vague.
+
 ## Running it
 
 ```bash
@@ -33,9 +44,10 @@ source .venv/bin/activate
 python -m unittest discover -s tests -v
 ```
 
-22 tests (11 in `tests/test_meridian.py`, 11 in `tests/test_demo.py`),
-covering vouchers, provider verification, router failover, and the demo
-backend (validation, rate limiting, CORS, verification-failure 503).
+87 tests, covering vouchers and tab settlement, provider verification,
+routing and evals, memory contradiction detection, router failover, and
+the demo backend (validation, rate limiting, CORS,
+verification-failure 503).
 Tests must pass before a pull request, and major new functionality must
 come with tests for it.
 

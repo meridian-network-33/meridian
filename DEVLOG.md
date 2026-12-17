@@ -5,7 +5,7 @@ shipped, verified change — no roadmaps, no promises.
 
 ## 2026-12-17 — Day 14 of the daily build (reopened)
 - **The Brain and the Team move in** (`website/index.html` #brainteam):
-  daily build reopened at Jeronimo's word — merge Second Brain + Coding
+  daily build reopened at the owner's word — merge Second Brain + Coding
   Team into Meridian seamlessly, build endlessly each day. New section
   prices the three lanes side by side: local Ollama Brain (Qwen2.5-1.5B
   chat + wiki, $0, offline), claim-your-own free keys (Malibu 1M/day,
@@ -26,7 +26,7 @@ shipped, verified change — no roadmaps, no promises.
   Deploy note: `website-deploy.zip` rebuilt (index, vercel.json, four
   asset JSONs) but NOT deployed this run — the Vercel connector is not
   connected and this worker has no live-browser Drop route; live site
-  still serves Day 13 until Jeronimo connects Vercel or a browser run
+  still serves Day 13 until the owner connects Vercel or a browser run
   drops the zip. Queue item 13 done; next is item 14, "Arena grows:
   Akash and io.net".
 
@@ -300,7 +300,7 @@ shipped, verified change — no roadmaps, no promises.
 
 ## Queue — one item per day, in order (reorder freely, skip nothing silently)
 
-Crypto-friendly first — Jeronimo's direction, 2026-11-17: build with crypto
+Crypto-friendly first — the owner's direction, 2026-11-17: build with crypto
 people in mind. The Arena already speaks their language (tokens, fees,
 Solana); the next days lean into it.
 1. Prices in SOL + USDC: the calculator shows the Meridian pick's cost in SOL
@@ -342,27 +342,27 @@ Solana); the next days lean into it.
 18. Split the inline scripts (CSP `unsafe-inline` fix) — the Observatory
     miss. Bigger rework; the single file becomes a small bundle.
 19. Scorecard fixes PR (prepped in `~/workspace/meridian-scorecard-fixes.md`) —
-    needs Jeronimo's go-ahead first; never push without it.
+    needs the owner's go-ahead first; never push without it.
 20. A second live provider: the Qwen shrine on a second Render free service,
     so the demo backend is not the only public proof.
 21. Channel issuance on the demo backend: POST /v1/demo/channel returns a
     server-signed channel record bound to a wallet pubkey, so the tab the
     site keeps in your browser becomes a tab the backend recognises.
     Needs a Render redeploy of demo/server.py (which deploys from GitHub
-    — not done without Jeronimo's word).
+    — not done without the owner's word).
 
 ## Standing rules for the daily build
 - Every change is verified before it ships: tests 67/67, `node --check`
   on every script block, and an anonymous live read of the deployed site.
 - Honest negatives stay on the page. A comparison that only flatters is a
   brochure. Low scores stay off the site until they are worth showing.
-- Nothing is pushed to GitHub without Jeronimo's word where he has asked for
+- Nothing is pushed to GitHub without the owner's word where he has asked for
   it (Scorecard PR, domain purchase). The site deploys are covered by his
   standing "keep devving it" instruction.
 - If a day's item cannot ship (blocked, broken, needs his input), say so in
   the log and move to the next shippable item — never silently skip a day.
 
-## Queue additions 2026-12-17 (Jeronimo: use saved 50 repos, implement somehow)
+## Queue additions 2026-12-17 (owner direction: use saved 50 repos, implement somehow)
 - MarkItDown/Docling ingest pipeline for Brain wiki
 - Mem0/Graphiti memory layer evaluation for Brain
 - Repomix repo-pack input for Coding Team seats
