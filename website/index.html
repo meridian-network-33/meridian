@@ -1022,7 +1022,7 @@
     <div class="sec-head">
       <p class="sec-label">The Reseller Detector</p>
       <h2 id="detector-title">Catch a reseller in one prompt.</h2>
-      <p>Paste any OpenAI-compatible endpoint below. Meridian asks it one fixed question — the canary — and checks whether the answer could only have come from the weights it claims to run, on the same build and runtime.</p>
+      <p>Paste any OpenAI-compatible endpoint below. First the detector reads the name it gives itself — a catalog id like <span class="mono">google/gemma-3-4b-it</span> is a reseller's shelf label, flagged before any prompt is sent. Then Meridian asks it one fixed question — the canary — and checks whether the answer could only have come from the weights it claims to run, on the same build and runtime.</p>
     </div>
     <div class="oracle detector-panel">
       <p class="canary"><span>Canary prompt — fixed · greedy · 8 tokens</span>&ldquo;The capital of France is Paris. The capital of Japan is Tokyo. The capital of Australia is&rdquo;</p>
@@ -1055,6 +1055,7 @@
           <button class="btn btn-primary" type="submit" id="detRun">Run the check</button>
           <span class="oracle-status" id="detStatus" role="status">One prompt. One hash. No trust required.</span>
         </div>
+        <p class="det-note" id="detFlags" hidden></p>
       </form>
       <div class="verdict" id="detVerdict" hidden>
         <h3 id="detVerdictTitle"></h3>
@@ -1066,7 +1067,7 @@
           <div><dt>Compared as</dt><dd id="detCompared"></dd></div>
         </dl>
       </div>
-      <p class="det-honest"><strong>What this proves — and what it doesn&rsquo;t.</strong> A matching hash proves the endpoint ran the claimed weights for this one canary prompt. A mismatch proves it did <em>not</em> run those exact weights on the same build and runtime for this prompt — or that it post-processed the output before returning it. It does not prove the endpoint is honest about anything else, and a match on one prompt is not a full audit. Known fingerprints: smollm2-360m weights <span class="mono">48ab3034d0dd401f&hellip;</span> · qwen2.5-0.5b weights <span class="mono">74a4da8c9fdbcd15b&hellip;</span></p>
+      <p class="det-honest"><strong>What this proves — and what it doesn&rsquo;t.</strong> A matching hash proves the endpoint ran the claimed weights for this one canary prompt. A mismatch proves it did <em>not</em> run those exact weights on the same build and runtime for this prompt — or that it post-processed the output before returning it. It does not prove the endpoint is honest about anything else, and a match on one prompt is not a full audit. A catalog-id flag is a warning, not a verdict: OpenRouter is an upfront reseller (all 472 model ids in its public catalog on Dec 18, 2026 were vendor/model slugs), and an honest self-hoster can borrow the same naming. The flag means &ldquo;someone's catalog named this — ask who actually runs it&rdquo;; the canary hash is the proof. Known fingerprints: smollm2-360m weights <span class="mono">48ab3034d0dd401f&hellip;</span> · qwen2.5-0.5b weights <span class="mono">74a4da8c9fdbcd15b&hellip;</span></p>
     </div>
   </section>
 <script>
@@ -1098,7 +1099,35 @@
   var hashEl = document.getElementById("detHash");
   var expectedEl = document.getElementById("detExpected");
   var comparedEl = document.getElementById("detCompared");
+  var flagsEl = document.getElementById("detFlags");
   var busy = false;
+  /* Detector v2: read the name before the answer. Reseller catalogs
+     (OpenRouter checked live Dec 18, 2026: 472 models, every id a
+     vendor/model slug, some with :free/:batch/:tee routing suffixes)
+     name models by shelf label, not by weights on a machine. A bare
+     registry id (smollm2-360m) raises no flag; a slug does. The flag
+     is a warning, not proof — the canary hash below is the proof. */
+  function resellerFlags(base, model){
+    var flags = [];
+    var host = "";
+    try { host = new URL(base).hostname.toLowerCase(); } catch(e) { host = ""; }
+    if (host === "openrouter.ai" || /\.openrouter\.ai$/.test(host)){
+      flags.push("Endpoint is openrouter.ai \u2014 a reseller catalog. It routes your prompt to someone else's machine; it does not run the weights itself.");
+    }
+    var m = /^([a-z0-9][a-z0-9._-]*)\/([a-z0-9][a-z0-9._-]*?)(?::(free|nitro|floor|batch|tee|exacto))?$/i.exec(model || "");
+    if (m){
+      flags.push("Catalog model id \u201C" + model + "\u201D: vendor/model slug (vendor \u201C" + m[1] + "\u201D), the naming reseller catalogs use. A machine running its own weights names the model, not the shelf it sits on.");
+      if (m[3]){
+        flags.push("Routing suffix \u201C:" + m[3].toLowerCase() + "\u201D: the catalog picks how this request is routed/priced \u2014 that choice is the middleman's, not the weights'.");
+      }
+    }
+    return flags;
+  }
+  function showFlags(flags){
+    if (!flags.length){ flagsEl.hidden = true; flagsEl.textContent = ""; return; }
+    flagsEl.hidden = false;
+    flagsEl.textContent = "\u26a0 Reseller flags: " + flags.join(" ");
+  }
 
   function demoBackendUrl(){
     var scripts = document.querySelectorAll("script");
@@ -1256,6 +1285,13 @@
     });
   }
 
+  function refreshFlags(){
+    var model = modelSelect.value === "__other" ? otherInput.value.trim() : modelSelect.value;
+    showFlags(resellerFlags(baseInput.value.trim(), model));
+  }
+  baseInput.addEventListener("input", refreshFlags);
+  otherInput.addEventListener("input", refreshFlags);
+  modelSelect.addEventListener("change", refreshFlags);
   modelSelect.addEventListener("change", function(){
     var other = modelSelect.value === "__other";
     otherWrap.hidden = !other;
@@ -1278,6 +1314,8 @@
       otherInput.focus();
       return;
     }
+    var flags = resellerFlags(base, model);
+    showFlags(flags);
     busy = true;
     runBtn.disabled = true;
     runBtn.style.opacity = ".55";
@@ -1337,9 +1375,10 @@
           compared = "Trimmed whitespace — the raw output had extra leading or trailing space, so the match is on the trimmed answer";
         }
         if (KNOWN_MODELS.indexOf(mdl) === -1){
-          setStatus("Can't verify this model.", "bad");
-          showVerdict("unknown", "Can't verify this model",
-            "There is no published fingerprint for \u201C" + mdl + "\u201D, so its weights can't be fingerprint-checked. Only smollm2-360m, qwen2.5-0.5b and qwen2.5-1.5b have known canary hashes. The answer's hash is shown below so you can compare it yourself if a fingerprint is ever published.",
+          var flagged = resellerFlags(base, mdl);
+          setStatus(flagged.length ? "\u26a0 Catalog id \u2014 reseller naming." : "Can't verify this model.", "bad");
+          showVerdict(flagged.length ? "bad" : "unknown", flagged.length ? "Catalog id \u2014 that's a reseller's shelf label" : "Can't verify this model",
+            (flagged.length ? flagged.join(" ") + " " : "") + "There is no published fingerprint for \u201C" + mdl + "\u201D, so its weights can't be fingerprint-checked. Only smollm2-360m, qwen2.5-0.5b and qwen2.5-1.5b have known canary hashes. The answer's hash is shown below so you can compare it yourself if a fingerprint is ever published.",
             text, rawHash, expectedHash, compared + " (no expected hash exists for this model)");
           return;
         }
@@ -2163,7 +2202,7 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-network-33/meridian/actions"><img src="https://github.com/meridian-network-33/meridian/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>Ninety-two tests — vouchers, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
+        <p>Ninety-eight tests — vouchers, detector v2, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -3724,7 +3763,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
     </div>
 
     <div class="codeblock">
-      <div class="cb-head"><span class="dot"></span> the trial of the ninety-two tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
+      <div class="cb-head"><span class="dot"></span> the trial of the ninety-eight tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
       <pre id="code-tests">voucher sign / verify roundtrip .................. <span class="g">ok</span>
 voucher tamper detection ......................... <span class="g">ok</span>
 usage chain binds every record ................... <span class="g">ok</span>
@@ -3771,7 +3810,7 @@ brainteam honest negatives stated .................. <span class="g">ok</span>
 mobile polish rules present ........................ <span class="g">ok</span>
 no owner personal info on the page ................. <span class="g">ok</span>
 
-<span class="g">92 / 92 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">98 / 98 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -3834,6 +3873,10 @@ no owner personal info on the page ................. <span class="g">ok</span>
       <p>Meridian is built every day now, in public, newest first. No roadmaps, no promises — only what actually shipped.</p>
     </div>
     <ol class="devlog">
+      <li>
+        <time datetime="2026-12-18">Dec 18, 2026 — Day 16 of the daily build</time>
+        <b>Reseller detector v2.</b> The detector reads the name before the answer now: a catalog id like <span class="mono">google/gemma-3-4b-it</span> — vendor/model slug, sometimes with a <span class="mono">:free</span> or <span class="mono">:batch</span> routing suffix — is flagged live as you type, before any canary is sent, and the openrouter.ai host is flagged on sight. Tested against the known reseller for real: OpenRouter&rsquo;s public catalog, read live today, lists 472 models and every id is a vendor/model slug; its chat endpoint without a key answers 401, so the canary cannot run against it without buying in — the name check needs no key, which is the point. Six new tests run the page&rsquo;s own flagging code against real catalog ids (98 / 98 passing now). Honest negative kept in: a flag is a warning, not a verdict — OpenRouter is an upfront reseller, an honest self-hoster can borrow the naming, and the canary hash is still the proof.
+      </li>
       <li>
         <time datetime="2026-12-17">Dec 17, 2026 — Day 15 of the daily build</time>
         <b>The Arena grows.</b> Akash and io.net join the table with the same honest columns — seven ways to buy an answer now, not five. Akash is the reverse auction: providers bid on your container, the lease pays per block out of ACT escrow, and ACT itself is a USD-pegged, non-transferable credit you mint by burning AKT. io.net rents suppliers&rsquo; GPUs on Solana and sells hosted open models through IO Intelligence; its suppliers stake at least 200 IO per GPU and are paid in IO. Both rent real H100s by the hour (Akash median ~$2.56/hr on Nov 10; io.net lists $2.10&ndash;$3.50/hr) — and neither proves the weights that answered you. Five new tests keep the two new columns, the sources and the losing paragraph tied to the page (ninety-two tests passing now). Honest negatives kept in: Meridian still has the smallest mind and one public provider against their GPU fleets, and settlement is still a local file, not a chain. The live, simplified Meridian page gets the same comparison in plain words as its new section 06.
@@ -3902,7 +3945,7 @@ no owner personal info on the page ................. <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, ninety-two tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, ninety-eight tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">

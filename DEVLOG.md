@@ -3,6 +3,34 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-18 — Day 16 of the daily build
+- **Reseller detector v2** (`website/index.html` #detector): queue item
+  15 — the detector now reads the name before the answer. OpenRouter-
+  style catalog ids (vendor/model slugs, optional :free/:nitro/:floor/
+  :batch/:tee/:exacto routing suffix) and the openrouter.ai host are
+  flagged live as you type, before any canary is sent, and an unknown
+  catalog id gets a "reseller's shelf label" verdict instead of a bare
+  "can't verify". Tested against the known reseller for real: OpenRouter's
+  public catalog read live Dec 18, 2026 listed 472 models and every id
+  was a vendor/model slug (suffixes seen: :batch x88, :tee x14, :free
+  x13); its chat endpoint without a key answered 401, so no canary could
+  be run against it without buying in — the name check needs no key,
+  which is the point. Six new tests in `tests/test_detector_v2.py` run
+  the page's own `resellerFlags` in node against real catalog ids
+  (google/gemma-3-4b-it, meta-llama/llama-3.3-70b-instruct,
+  scaledown/toolcall-fast:free, deepseek/deepseek-v4.1-flash-1214:batch)
+  and bare registry ids (no flag) — suite 98/98, `node --check` clean on
+  all 13 repo script blocks and all 4 live-page blocks, no missing
+  anchors on the live page. Honest negatives kept in: a catalog flag is
+  a warning, not a verdict — OpenRouter is an upfront reseller and an
+  honest self-hoster can borrow the naming; the canary hash is the
+  proof, and models outside the registry still cannot be fingerprint-
+  checked. Deploy note: same as Day 15 — the live site is the simplified
+  merged page, so the plain-words version shipped there as section 07,
+  "Is it really running that model?", with a working name checker, via
+  the Vercel connector (project meridian), verified anonymously.
+  Queue item 15 done; next is item 16, "Deploy-to-Render now verifies".
+
 ## 2026-12-17 — Day 15 of the daily build
 - **The Arena grows** (`website/index.html` #arena): queue item 14 —
   Akash and io.net join the table with the same honest columns, seven
@@ -378,7 +406,7 @@ Solana); the next days lean into it.
     — not done without the owner's word).
 
 ## Standing rules for the daily build
-- Every change is verified before it ships: tests 92/92, `node --check`
+- Every change is verified before it ships: tests 98/98, `node --check`
   on every script block, and an anonymous live read of the deployed site.
 - Honest negatives stay on the page. A comparison that only flatters is a
   brochure. Low scores stay off the site until they are worth showing.
