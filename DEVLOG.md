@@ -3,6 +3,35 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-19 — Day 17 of the daily build
+- **Deploy-to-Render now verifies** (`website/index.html` #run deploy
+  card): queue item 16 — the deploy card no longer ends at the button.
+  Paste your new Render URL and the page asks its `/v1/demo/health`,
+  then checks every reported model: verified by its own gates, and its
+  canary fingerprint equal to the Registry hash (smollm2-360m
+  `612b0f64…`, qwen2.5-0.5b `c0aac675…`, qwen2.5-1.5b `1f05f414…`).
+  URL input is forgiving (bare host, trailing slash, full health URL
+  all normalize); the public demo is prefilled so a pass is one click.
+  Checked against the real thing this morning: the public demo's
+  health read live Dec 19, 2026 answered ok, smollm2-360m verified,
+  canary matching the Registry, 0 requests served. Six new tests in
+  `tests/test_deploy_verify.py` run the page's own `deployVerdict` in
+  node against that real health shape, an unverified model, a canary
+  mismatch, an unregistered model and the URL normalization — suite
+  104/104, `node --check` clean on all 14 repo script blocks and all
+  5 live-page blocks, no missing anchors on the live page. Honest
+  negatives kept in: health is the backend reporting on itself (the
+  #prove fingerprint endpoint is the stronger check), a canary
+  mismatch can mean a different llama.cpp build rather than a
+  reseller and the verdict says which, and a sleeping free service
+  can take ~50s to answer — slow is not down, 90s timeout. Deploy
+  note: same as Days 15–16 — the live site is the simplified merged
+  page, so the plain-words version shipped there as section 08,
+  "Run your own, then prove it", with the one-click Render deploy
+  link and a working checker, via the Vercel connector (project
+  meridian), verified anonymously. Queue item 16 done; next is item
+  17, "Run your own shrine wizard".
+
 ## 2026-12-18 — Day 16 of the daily build
 - **Reseller detector v2** (`website/index.html` #detector): queue item
   15 — the detector now reads the name before the answer. OpenRouter-
@@ -406,7 +435,7 @@ Solana); the next days lean into it.
     — not done without the owner's word).
 
 ## Standing rules for the daily build
-- Every change is verified before it ships: tests 98/98, `node --check`
+- Every change is verified before it ships: tests 104/104, `node --check`
   on every script block, and an anonymous live read of the deployed site.
 - Honest negatives stay on the page. A comparison that only flatters is a
   brochure. Low scores stay off the site until they are worth showing.

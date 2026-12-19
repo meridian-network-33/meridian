@@ -267,6 +267,10 @@
   .mini-card.deploy-card p{margin:0 0 12px}
   .mini-card.deploy-card .btn{margin:2px 0 14px}
   .mini-card.deploy-card .deploy-fine{font-size:14.5px;color:var(--ink-3);margin-bottom:0}
+  .deploy-verify{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 12px}
+  .deploy-verify input{flex:1;min-width:240px;padding:11px 14px;border-radius:10px;border:1px solid var(--line-2,rgba(255,255,255,.25));background:transparent;color:var(--ink);font:inherit}
+  .deploy-out{font-size:15px;white-space:pre-line}
+  .deploy-out .ok{color:var(--gold)}
   @media (max-width:860px){.registry-grid{grid-template-columns:1fr}}
 
   /* Prove any provider */
@@ -2202,7 +2206,7 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-network-33/meridian/actions"><img src="https://github.com/meridian-network-33/meridian/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>Ninety-eight tests — vouchers, detector v2, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
+        <p>One hundred four tests — vouchers, detector v2, deploy verification, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -3759,11 +3763,18 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
       <h3>Or skip the setup — deploy the demo to Render</h3>
       <p>One click deploys the public demo repo (<span class="mono">meridian-network-33/meridian</span>) as a Render Blueprint: the demo server, Docker build, free plan, health check on <span class="mono">/v1/demo/health</span>. You&rsquo;ll need a Render account.</p>
       <a class="btn btn-primary" href="https://render.com/deploy?repo=https://github.com/meridian-network-33/meridian">Deploy to Render &#8599;</a>
+      <p><b>Then prove your deploy is really Meridian.</b> Paste your new Render URL — the button asks its <span class="mono">/v1/demo/health</span> and checks every model it reports: verified, and its canary fingerprint equal to the Registry hash printed on this page. A deploy that cannot pass does not get to call itself verified. The public demo is filled in so you can see a pass first.</p>
+      <div class="deploy-verify">
+        <input id="deployUrlIn" type="url" autocomplete="off" spellcheck="false" value="https://meridian-demo-3z7h.onrender.com" aria-label="Your deployed backend URL">
+        <button class="btn" type="button" id="deployVerifyBtn">Verify this deploy</button>
+      </div>
+      <p class="deploy-out" id="deployOut" role="status"></p>
+      <p class="deploy-fine">Honest limits: health is the backend reporting on itself — the stronger check is the fingerprint endpoint in <span class="mono">#prove</span>, where you hash the answer yourself. A canary mismatch can also mean a different llama.cpp build, not a reseller; the verdict says which. And a sleeping free service can take ~50 seconds to answer the first check — slow is not down.</p>
       <p class="deploy-fine">Free tier, honestly: 512&nbsp;MB RAM, 0.1 CPU, and the service sleeps after 15 minutes idle — the first request after a pause can take ~50 seconds to wake. Render requires a card on file even for a free service: a $1 temporary authorization, not a charge.</p>
     </div>
 
     <div class="codeblock">
-      <div class="cb-head"><span class="dot"></span> the trial of the ninety-eight tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
+      <div class="cb-head"><span class="dot"></span> the trial of the one hundred four tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
       <pre id="code-tests">voucher sign / verify roundtrip .................. <span class="g">ok</span>
 voucher tamper detection ......................... <span class="g">ok</span>
 usage chain binds every record ................... <span class="g">ok</span>
@@ -3810,7 +3821,7 @@ brainteam honest negatives stated .................. <span class="g">ok</span>
 mobile polish rules present ........................ <span class="g">ok</span>
 no owner personal info on the page ................. <span class="g">ok</span>
 
-<span class="g">98 / 98 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">104 / 104 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -3873,6 +3884,10 @@ no owner personal info on the page ................. <span class="g">ok</span>
       <p>Meridian is built every day now, in public, newest first. No roadmaps, no promises — only what actually shipped.</p>
     </div>
     <ol class="devlog">
+      <li>
+        <time datetime="2026-12-19">Dec 19, 2026 — Day 17 of the daily build</time>
+        <b>Deploy-to-Render now verifies.</b> The deploy card no longer ends at the button: paste your new Render URL and the page asks its <span class="mono">/v1/demo/health</span>, then checks every reported model — verified by its own gates, and its canary fingerprint equal to the Registry hash printed on this page. Checked against the public demo this morning: ok, <span class="mono">smollm2-360m</span> verified, fingerprint <span class="mono">612b0f64&hellip;</span> matching the Registry. Six new tests run the page&rsquo;s own verdict code against that real health shape, an unverified model, a canary mismatch and an unregistered model (104 / 104 passing now). Honest negatives kept in: health is the backend reporting on itself — the stronger check stays the fingerprint endpoint in <span class="mono">#prove</span>; a canary mismatch can mean a different llama.cpp build, not a reseller, and the verdict says so; a sleeping free service can take ~50 seconds to answer. The live, simplified Meridian page gets the same check in plain words as its new section 08.
+      </li>
       <li>
         <time datetime="2026-12-18">Dec 18, 2026 — Day 16 of the daily build</time>
         <b>Reseller detector v2.</b> The detector reads the name before the answer now: a catalog id like <span class="mono">google/gemma-3-4b-it</span> — vendor/model slug, sometimes with a <span class="mono">:free</span> or <span class="mono">:batch</span> routing suffix — is flagged live as you type, before any canary is sent, and the openrouter.ai host is flagged on sight. Tested against the known reseller for real: OpenRouter&rsquo;s public catalog, read live today, lists 472 models and every id is a vendor/model slug; its chat endpoint without a key answers 401, so the canary cannot run against it without buying in — the name check needs no key, which is the point. Six new tests run the page&rsquo;s own flagging code against real catalog ids (98 / 98 passing now). Honest negative kept in: a flag is a warning, not a verdict — OpenRouter is an upfront reseller, an honest self-hoster can borrow the naming, and the canary hash is still the proof.
@@ -3945,7 +3960,7 @@ no owner personal info on the page ................. <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, ninety-eight tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, one hundred four tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
@@ -4652,5 +4667,58 @@ no owner personal info on the page ................. <span class="g">ok</span>
 })();
 </script>
 
+<script>
+(function(){
+  var REGISTRY_CANARY={
+    "smollm2-360m":"612b0f64883eca3bfe62f3a52010eb36e7441567f5317b00711731a347336f6b",
+    "qwen2.5-0.5b":"c0aac67567b3a516522399e7142d3202c3baa6abca6b63a35e98dc60daecb894",
+    "qwen2.5-1.5b":"1f05f4149f14be4745dbfb131679743aa8a375f233efae1a16ddb190206ad858"
+  };
+  function deployHealthUrl(raw){
+    var u=String(raw||"").trim().replace(/\/+$/,"");
+    if(!u)return "";
+    if(!/^https?:\/\//i.test(u))u="https://"+u;
+    u=u.replace(/\/v1\/demo\/health$/i,"");
+    return u+"/v1/demo/health";
+  }
+  function deployVerdict(health){
+    var lines=[],pass=true;
+    if(!health||typeof health!=="object")return {ok:false,lines:["No health answer — that URL is not a Meridian demo backend (or it is still waking)."]};
+    if(health.ok!==true){pass=false;lines.push("Backend reports ok: "+String(health.ok)+" — not healthy.");}
+    var models=Array.isArray(health.models)?health.models:[];
+    if(!models.length){pass=false;lines.push("No models reported — nothing to verify.");}
+    models.forEach(function(m){
+      var id=String(m.model_id||"?"),canary=String(m.canary_expected_output_sha256||"").toLowerCase();
+      if(m.verified!==true){pass=false;lines.push(id+": NOT verified by its own gates — do not trust its answers.");return;}
+      var want=REGISTRY_CANARY[id];
+      if(!want){pass=false;lines.push(id+": verified, but not in the Registry — its fingerprint "+canary.slice(0,16)+"\u2026 cannot be checked here.");return;}
+      if(canary!==want){pass=false;lines.push(id+": verified, but canary "+canary.slice(0,16)+"\u2026 does not match the Registry "+want.slice(0,16)+"\u2026 — different build or different weights; run the #prove check before trusting it.");return;}
+      lines.push(id+": verified, fingerprint "+canary.slice(0,16)+"\u2026 matches the Registry.");
+    });
+    lines.unshift(pass?"PASS — this deploy is running the registered weights.":"NOT VERIFIED — see below.");
+    return {ok:pass,lines:lines};
+  }
+  window.__deployVerify={deployHealthUrl:deployHealthUrl,deployVerdict:deployVerdict};
+  var btn=document.getElementById("deployVerifyBtn");
+  if(!btn)return;
+  btn.addEventListener("click",function(){
+    var out=document.getElementById("deployOut");
+    var url=deployHealthUrl(document.getElementById("deployUrlIn").value);
+    if(!url){out.textContent="Paste your Render URL first.";return;}
+    out.textContent="Asking "+url+" — a sleeping free service can take ~50 seconds to wake\u2026";
+    var c=new AbortController();var t=setTimeout(function(){c.abort();},90000);
+    fetch(url,{signal:c.signal}).then(function(r){
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      return r.json();
+    }).then(function(h){
+      clearTimeout(t);
+      out.textContent=deployVerdict(h).lines.join("\n");
+    }).catch(function(e){
+      clearTimeout(t);
+      out.textContent="Could not reach that backend ("+(e&&e.name==="AbortError"?"timed out after 90s — still waking, or down":e.message)+"). Slow is not down on a free tier; try once more before calling it broken.";
+    });
+  });
+})();
+</script>
 </body>
 </html>
