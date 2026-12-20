@@ -95,7 +95,7 @@ class TestDeployVerify(unittest.TestCase):
         self.assertIn("health is the backend reporting on itself",
                       PAGE)
         self.assertIn("Slow is not down", PAGE)
-        self.assertIn("104 / 104 passing", PAGE)
+        self.assertIn("110 / 110 passing", PAGE)
 
 
 if __name__ == "__main__":

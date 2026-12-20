@@ -3,6 +3,37 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-20 — Day 18 of the daily build
+- **Run your own shrine wizard** (`website/index.html` #run): queue item
+  17 — pick one of the three registered models, a port and a price
+  (micro-USD per million tokens, defaults are the registered shrines'
+  own from `start.sh`/`providers.json`), and the wizard writes the exact
+  copy-paste commands from the repo's real scripts: clone, venv + the two
+  dependencies, download only that model from the README's Hugging Face
+  URL, `sha256sum -c` it against the Registry weights hash, run
+  `provider/server.py`, then prove it (`/v1/manifest`,
+  `/v1/fingerprint`) before asking it anything. Bad inputs are clamped,
+  never interpolated — an unknown model falls back to SmolLM2, ports and
+  prices are bounded integers. Run for real this morning: the emitted
+  provider command on :8199 served a manifest with weights `48ab3034…`
+  matching the Registry, `/v1/fingerprint` returned `match: true`
+  (`aa3de67d…` on this machine's llama.cpp build vs the Registry's
+  `612b0f64…` from the Render build — the wizard says so), and it
+  answered "Paris" from its own CPU. Six new tests in
+  `tests/test_shrine_wizard.py` tie the generated commands to `start.sh`,
+  `providers.json` and the README URLs, prove-before-ask ordering, and
+  the clamping — suite 110/110, `node --check` clean on all 15 repo
+  script blocks and all 6 live-page blocks, no missing anchors on
+  either page. Honest negatives kept in: the shrine binds 127.0.0.1
+  only, so nobody else can reach it or pay it yet; the price is a
+  manifest label until a router routes to it and settlement still does
+  not exist; small model, your CPU, slow. Deploy note: same as Days
+  15–17 — the live site is the simplified merged page, so the
+  plain-words version shipped there as section 09, "Run your own, on
+  your own computer", with a working model picker and copy button, via
+  the Vercel connector (project meridian), verified anonymously.
+  Queue item 17 done; next is item 18, "Split the inline scripts".
+
 ## 2026-12-19 — Day 17 of the daily build
 - **Deploy-to-Render now verifies** (`website/index.html` #run deploy
   card): queue item 16 — the deploy card no longer ends at the button.
@@ -435,7 +466,7 @@ Solana); the next days lean into it.
     — not done without the owner's word).
 
 ## Standing rules for the daily build
-- Every change is verified before it ships: tests 104/104, `node --check`
+- Every change is verified before it ships: tests 110/110, `node --check`
   on every script block, and an anonymous live read of the deployed site.
 - Honest negatives stay on the page. A comparison that only flatters is a
   brochure. Low scores stay off the site until they are worth showing.

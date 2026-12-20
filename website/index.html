@@ -2206,7 +2206,7 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-network-33/meridian/actions"><img src="https://github.com/meridian-network-33/meridian/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>One hundred four tests — vouchers, detector v2, deploy verification, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
+        <p>One hundred ten tests — vouchers, shrine wizard, detector v2, deploy verification, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -3759,6 +3759,24 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
     </div>
 
     <!-- Deploy the demo to Render -->
+    <div class="mini-card" id="shrineWizard">
+      <h3>Run your own shrine — one model, your machine</h3>
+      <p>Pick a model and a price and the wizard writes the exact commands from this repo&rsquo;s real scripts: clone, install the two dependencies, download <em>only that model</em>, <span class="mono">sha256sum</span> it against the Registry, run <span class="mono">provider/server.py</span>, then prove it with <span class="mono">/v1/manifest</span> and <span class="mono">/v1/fingerprint</span> before you ask it anything. Prices are micro-USD per million tokens — the defaults are the registered shrines&rsquo; own.</p>
+      <div class="deploy-verify" style="flex-wrap:wrap">
+        <label>Model <select id="shrineModel">
+          <option value="smollm2-360m" selected>SmolLM2 360M — smallest, about 370 MB</option>
+          <option value="qwen2.5-0.5b">Qwen2.5 0.5B — about 470 MB</option>
+          <option value="qwen2.5-1.5b">Qwen2.5 1.5B — biggest here, about 1.1 GB</option>
+        </select></label>
+        <label>Port <input id="shrinePort" type="number" min="1024" max="65535" value="8103" style="width:90px"></label>
+        <label>Price in (µ$/1M) <input id="shrinePriceIn" type="number" min="1" value="100" style="width:90px"></label>
+        <label>Price out (µ$/1M) <input id="shrinePriceOut" type="number" min="1" value="250" style="width:90px"></label>
+        <button class="btn" type="button" id="shrineCopy">Copy commands</button>
+      </div>
+      <pre id="shrineOut" class="deploy-out" style="white-space:pre-wrap;text-align:left"></pre>
+      <p class="deploy-fine">Checked for real Dec 20, 2026: these exact commands&rsquo; provider ran on this machine on :8199 — manifest weights <span class="mono">48ab3034…</span> matching the Registry, fingerprint endpoint <span class="mono">match: true</span>, and it answered &ldquo;Paris&rdquo; from its own CPU. Honest limits: your fingerprint hash may differ from the Registry&rsquo;s on a different llama.cpp build (this machine&rsquo;s SmolLM2 gives <span class="mono">aa3de67d…</span>, the Render build <span class="mono">612b0f64…</span>) — weights hash matching plus fingerprint matching itself is the proof. The shrine binds <span class="mono">127.0.0.1</span> only, so nobody else can reach it or pay it yet; the price is a label in its manifest until a router routes to it, and settlement still does not exist. Small model, your CPU, slow — that is the trade for an answer nobody resold you.</p>
+    </div>
+
     <div class="mini-card deploy-card">
       <h3>Or skip the setup — deploy the demo to Render</h3>
       <p>One click deploys the public demo repo (<span class="mono">meridian-network-33/meridian</span>) as a Render Blueprint: the demo server, Docker build, free plan, health check on <span class="mono">/v1/demo/health</span>. You&rsquo;ll need a Render account.</p>
@@ -3774,7 +3792,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
     </div>
 
     <div class="codeblock">
-      <div class="cb-head"><span class="dot"></span> the trial of the one hundred four tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
+      <div class="cb-head"><span class="dot"></span> the trial of the one hundred ten tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
       <pre id="code-tests">voucher sign / verify roundtrip .................. <span class="g">ok</span>
 voucher tamper detection ......................... <span class="g">ok</span>
 usage chain binds every record ................... <span class="g">ok</span>
@@ -3821,7 +3839,7 @@ brainteam honest negatives stated .................. <span class="g">ok</span>
 mobile polish rules present ........................ <span class="g">ok</span>
 no owner personal info on the page ................. <span class="g">ok</span>
 
-<span class="g">104 / 104 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">110 / 110 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -3884,6 +3902,10 @@ no owner personal info on the page ................. <span class="g">ok</span>
       <p>Meridian is built every day now, in public, newest first. No roadmaps, no promises — only what actually shipped.</p>
     </div>
     <ol class="devlog">
+      <li>
+        <time datetime="2026-12-20">Dec 20, 2026 — Day 18 of the daily build</time>
+        <b>Run your own shrine.</b> The run section gets a wizard: pick one of the three registered models, a port and a price, and it writes the exact copy-paste commands from this repo&rsquo;s real scripts — clone, install, download only that model, <span class="mono">sha256sum</span> it against the Registry, run <span class="mono">provider/server.py</span>, then prove it with <span class="mono">/v1/manifest</span> and <span class="mono">/v1/fingerprint</span> before asking it anything. Run for real this morning on :8199: manifest weights <span class="mono">48ab3034…</span> matching the Registry, fingerprint <span class="mono">match: true</span>, answered &ldquo;Paris&rdquo; from its own CPU. Six new tests tie the generated commands to <span class="mono">start.sh</span>, <span class="mono">providers.json</span> and the README download URLs (110 / 110 passing now). Honest negatives kept in: a fingerprint hash can differ across llama.cpp builds (<span class="mono">aa3de67d…</span> here vs <span class="mono">612b0f64…</span> on Render), the shrine binds localhost only so nobody can pay it yet, and the price is a manifest label until a router routes to it. The live, simplified Meridian page gets the same wizard in plain words as its new section 09.
+      </li>
       <li>
         <time datetime="2026-12-19">Dec 19, 2026 — Day 17 of the daily build</time>
         <b>Deploy-to-Render now verifies.</b> The deploy card no longer ends at the button: paste your new Render URL and the page asks its <span class="mono">/v1/demo/health</span>, then checks every reported model — verified by its own gates, and its canary fingerprint equal to the Registry hash printed on this page. Checked against the public demo this morning: ok, <span class="mono">smollm2-360m</span> verified, fingerprint <span class="mono">612b0f64&hellip;</span> matching the Registry. Six new tests run the page&rsquo;s own verdict code against that real health shape, an unverified model, a canary mismatch and an unregistered model (104 / 104 passing now). Honest negatives kept in: health is the backend reporting on itself — the stronger check stays the fingerprint endpoint in <span class="mono">#prove</span>; a canary mismatch can mean a different llama.cpp build, not a reseller, and the verdict says so; a sleeping free service can take ~50 seconds to answer. The live, simplified Meridian page gets the same check in plain words as its new section 08.
@@ -3960,7 +3982,7 @@ no owner personal info on the page ................. <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, one hundred four tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, one hundred ten tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
@@ -4718,6 +4740,57 @@ no owner personal info on the page ................. <span class="g">ok</span>
       out.textContent="Could not reach that backend ("+(e&&e.name==="AbortError"?"timed out after 90s — still waking, or down":e.message)+"). Slow is not down on a free tier; try once more before calling it broken.";
     });
   });
+})();
+</script>
+<script>
+(function(){
+  var SHRINE_MODELS={
+    "smollm2-360m":{file:"smollm2-360m-instruct-q8_0.gguf",url:"https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/main/smollm2-360m-instruct-q8_0.gguf?download=true",weights:"48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201",port:8103,priceIn:100,priceOut:250,size:"about 370 MB"},
+    "qwen2.5-0.5b":{file:"qwen2.5-0.5b-instruct-q4_k_m.gguf",url:"https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",weights:"74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",port:8101,priceIn:200,priceOut:500,size:"about 470 MB"},
+    "qwen2.5-1.5b":{file:"qwen2.5-1.5b-instruct-q4_k_m.gguf",url:"https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",weights:"6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",port:8104,priceIn:400,priceOut:1000,size:"about 1.1 GB"}
+  };
+  function shrineClamp(v,lo,hi,fallback){var n=parseInt(v,10);if(!isFinite(n))return fallback;return Math.min(hi,Math.max(lo,n));}
+  function shrineCommands(modelId,port,priceIn,priceOut){
+    var id=SHRINE_MODELS[modelId]?modelId:"smollm2-360m";
+    var m=SHRINE_MODELS[id];
+    var p=shrineClamp(port,1024,65535,m.port);
+    var pin=shrineClamp(priceIn,1,100000,m.priceIn);
+    var pout=shrineClamp(priceOut,1,100000,m.priceOut);
+    return [
+      "# 1. get Meridian (Python 3.12; the model is "+m.size+")",
+      "git clone https://github.com/meridian-network-33/meridian.git",
+      "cd meridian",
+      "python3 -m venv .venv && .venv/bin/pip install llama-cpp-python cryptography",
+      "",
+      "# 2. download only this model, then prove the file is the registered one",
+      "mkdir -p models",
+      "curl -L \""+m.url+"\" -o models/"+m.file,
+      "echo \""+m.weights+"  models/"+m.file+"\" | sha256sum -c -",
+      "#    Mac instead: replace sha256sum -c - with shasum -a 256 -c -",
+      "",
+      "# 3. run your shrine (leave this terminal open; it binds 127.0.0.1 only)",
+      ".venv/bin/python provider/server.py --model models/"+m.file+" \\",
+      "    --model-id "+id+" --port "+p+" --price-in "+pin+" --price-out "+pout,
+      "",
+      "# 4. in a second terminal: prove it, then ask it",
+      "curl -s http://127.0.0.1:"+p+"/v1/manifest | python3 -m json.tool",
+      "curl -s -X POST http://127.0.0.1:"+p+"/v1/fingerprint | python3 -m json.tool",
+      "curl -s http://127.0.0.1:"+p+"/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\""+id+"\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the capital of France? Answer in one word.\"}],\"max_tokens\":16,\"temperature\":0}'"
+    ].join("\n");
+  }
+  window.__shrineWizard={shrineCommands:shrineCommands,SHRINE_MODELS:SHRINE_MODELS};
+  var sel=document.getElementById("shrineModel");
+  if(!sel)return;
+  var port=document.getElementById("shrinePort"),pin=document.getElementById("shrinePriceIn"),pout=document.getElementById("shrinePriceOut"),out=document.getElementById("shrineOut");
+  function render(){out.textContent=shrineCommands(sel.value,port.value,pin.value,pout.value);}
+  sel.addEventListener("change",function(){var m=SHRINE_MODELS[sel.value];port.value=m.port;pin.value=m.priceIn;pout.value=m.priceOut;render();});
+  [port,pin,pout].forEach(function(el){el.addEventListener("input",render);});
+  document.getElementById("shrineCopy").addEventListener("click",function(){
+    var btn=this;
+    function done(){var o=btn.textContent;btn.textContent="Copied";setTimeout(function(){btn.textContent=o;},1400);}
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(out.textContent).then(done,done);else done();
+  });
+  render();
 })();
 </script>
 </body>
