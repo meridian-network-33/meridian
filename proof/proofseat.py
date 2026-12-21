@@ -29,6 +29,14 @@ HERE = Path(__file__).resolve().parent
 ESCAPES = ("sorry", "axiom", "unsafe", "admit", "native_decide")
 
 
+def find_lean():
+    found = shutil.which("lean")
+    if found:
+        return found
+    candidate = Path.home() / ".elan" / "bin" / "lean"
+    return str(candidate) if candidate.exists() else None
+
+
 def audit_lean(paths):
     findings = []
     for p in paths:
@@ -40,7 +48,7 @@ def audit_lean(paths):
             for m in re.finditer(r"\b%s\b" % word, text):
                 findings.append({"file": str(p), "escape": word,
                                  "at": m.start()})
-    lean = shutil.which("lean")
+    lean = find_lean()
     kernel = {"toolchain": lean, "checked": False, "ok": None}
     if lean:
         for p in paths:
@@ -246,6 +254,13 @@ def main(argv=None):
     p.add_argument("file")
     p = sub.add_parser("price")
     p.add_argument("--sol-usd", type=float, default=0.0)
+    sub.add_parser("harness")
+    sub.add_parser("settlement")
+    p = sub.add_parser("tie")
+    p.add_argument("program_id")
+    p.add_argument("--expected", default=None)
+    p = sub.add_parser("inventory")
+    p.add_argument("program_id")
     a = ap.parse_args(argv)
     if a.cmd == "audit":
         out = audit_lean([HERE / "Vault.lean"])
@@ -255,6 +270,18 @@ def main(argv=None):
         out = paired_bench()
     elif a.cmd == "report":
         out = report_card()
+    elif a.cmd == "harness":
+        import harness
+        out = harness.harness_report()
+    elif a.cmd == "settlement":
+        import settlement
+        out = settlement.spec_properties()
+    elif a.cmd == "tie":
+        import chain
+        out = chain.tie(a.program_id, a.expected)
+    elif a.cmd == "inventory":
+        import chain
+        out = chain.quantum_inventory(a.program_id)
     elif a.cmd == "intake":
         out = intake(Path(a.file).read_text(encoding="utf-8"))
     else:

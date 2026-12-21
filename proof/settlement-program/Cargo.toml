@@ -1,0 +1,15 @@
+[package]
+name = "meridian-settlement"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Meridian voucher settlement program: deposit-capped channel, cumulative settle, close refunds remainder. Spec: ../Settlement.lean"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+solana-program = "2"
+
+[features]
+no-entrypoint = []

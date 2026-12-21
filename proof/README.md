@@ -26,9 +26,24 @@ price $0.25 in USDC or SOL equivalent (`proofseat.py price`).
 Settlement is not live yet, so nobody can pay it today — the price
 exists so the unit is defined before the rail is.
 
+Also shipped Dec 21 (Day 21): `harness.py` runs the vault rules
+in a local account harness with attack cases (a harness, not a
+validator — no BPF execution); `chain.py` ties a report card to
+deployed bytecode by program id (hash in, match/MISMATCH out)
+and inventories upgrade authority for quantum readiness;
+`settlement.py` + `settlement-program/` are the voucher
+settlement mirror and program source honouring `Settlement.lean`
+(not deployed, not compiled with the Solana toolchain yet,
+escrow transfer not wired); `quorum.py` tallies signed checker
+receipts by distinct keys with dissent printed; `bounty.py`
+releases a tab-funded bounty only on an accepted quorum bundle.
+CLI: `proofseat.py harness|settlement|tie <id>|inventory <id>`.
+
 Honest limits, current: the model covers accounting, not account
-ownership on chain; compiled bytecode is not yet tied to the model;
-the kernel check runs only where a Lean toolchain is installed
+ownership inside a real program's state; the harness does not
+execute bytecode; settlement holds no funds and moves none;
+distinct checker keys are not distinct operators; the kernel
+check runs only where a Lean toolchain is installed
 (`proofseat.py audit` says which).
 
 ## Solana use cases the seat is built for
@@ -56,7 +71,6 @@ the kernel check runs only where a Lean toolchain is installed
   labelled as such: timelines are targets, and no proof here says
   a scheme is safe — only that code matches a stated model.
 
-Also here: `Settlement.lean` (voucher channel invariants,
-published before any program), `checker.py` (a shrine-side
-checker returning a re-runnable receipt, plus the bounty escrow
-state machine — model only, no money moves).
+Also here: `Settlement.lean` (voucher channel invariants) and
+`checker.py` (a shrine-side checker returning a re-runnable
+receipt — model only, no money moves).

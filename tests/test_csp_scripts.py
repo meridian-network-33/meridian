@@ -59,9 +59,9 @@ class TestSplitInlineScripts(unittest.TestCase):
         # the honest remainder: inline styles are still allowed
         self.assertIn("style-src 'self' 'unsafe-inline'", csp)
 
-    def test_page_says_127_tests(self):
-        self.assertIn("127 / 127 passing", self.html)
-        self.assertIn("One hundred twenty-seven tests", self.html)
+    def test_page_says_142_tests(self):
+        self.assertIn("142 / 142 passing", self.html)
+        self.assertIn("One hundred forty-two tests", self.html)
 
     def test_devlog_names_the_split_and_the_remainder(self):
         self.assertIn("Split the inline scripts", self.html)

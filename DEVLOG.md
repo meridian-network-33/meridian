@@ -3,6 +3,41 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-21 — Day 21 of the daily build
+- **Proof seat tied to live bytes** (`proof/chain.py`,
+  `proof/harness.py`, `proof/settlement.py`,
+  `proof/settlement-program/`, `proof/quorum.py`,
+  `proof/bounty.py`): owner direction, build it all — queue
+  22–27 shipped as far as they honestly go. 22: vault rules run
+  in a local account harness (signer, derived-account, owner and
+  over-share checks; 2,000 generated sequences agree with the
+  model mirror; wrong-signer / substitute-account / over-share /
+  negative / foreign-owned attacks all refused, state unchanged)
+  — named a harness, not a validator: no BPF execution, no
+  validator binary on this machine, output says so. 23: bytecode
+  tie by program id — deployed bytes fetched in slices over
+  JSON-RPC, sha256 pinned, match / MISMATCH named; checked live
+  Dec 21 on an immutable program (74,800 bytes, sha256
+  f520eaf0…, no upgrade authority) and a large upgradeable one
+  (2,189,792 bytes, authority CvQZZ23q…, deployed slot
+  484256245). 24: quantum inventory from the same read —
+  upgrade authority, Ed25519 today, no post-quantum backup
+  registered, Feb 2027 target labelled target; fund-moving keys
+  inside program state stay unchecked and named. 25: settlement
+  program source (native, open/settle/close, account layout
+  documented, Lean statement names in comments) plus executable
+  mirror; properties hold on 2,000 generated channels, replay
+  pays 0, close refunds remainder. Not deployed, not compiled
+  with the Solana toolchain here, escrow token transfer not
+  wired — all stated in the source. 26: checker quorum — signed
+  receipts, majority of distinct keys, dissent and forged
+  receipts printed; distinct keys are not distinct operators,
+  named. 27: funded bounties on the voucher tab — release only
+  on an accepted quorum bundle naming the statement, expiry
+  refunds, signed hash-chained receipts; no real money moves.
+  Fifteen new tests in `tests/test_proof_chain.py`, suite
+  142/142. Live simplified page gets plain-words section 12.
+
 ## 2026-12-21 — Day 20 of the daily build
 - **The Proof seat** (`proof/`, `website/index.html` #proof): owner
   direction, build it all — the Coding Team gains a seventh chair
@@ -551,17 +586,23 @@ Solana); the next days lean into it.
 - Firecrawl/Crawl4AI research reading; shadcn/ui components
 
 ## Queue additions 2026-12-21 (owner direction: Proof seat, build it all)
-22. Proof seat on a real program: pick a small open-source Solana
-    vault/AMM, human-approved invariants, Lean model, second
-    reading against the program in a local validator harness.
-23. Bytecode tie: pin deployed program bytes to the model version
-    in the report card (hash in, hash out, mismatch named).
-24. Quantum-readiness inventory: given a program id, list upgrade
-    authority and fund-moving keys, scheme per key, backup-key
-    registration status; report card format, targets labelled.
-25. Settlement program from the spec: proof/Settlement.lean
-    shipped Day 20; next is the program itself honouring it.
-26. Checker shrines in production: proof/checker.py shipped
-    Day 20; next is provider wiring + quorum receipts.
-27. Proof bounties with real escrow: state machine shipped
-    Day 20; money path waits on settlement + checker network.
+22. DONE Day 21 (local account harness; validator/BPF run remains
+    — see 28).
+23. DONE Day 21 (bytecode tie by program id, mismatch named).
+24. DONE Day 21 (upgrade-authority quantum inventory; fund-moving
+    keys inside program state remain — see 29).
+25. PARTIAL Day 21 (program source + executable mirror; compile,
+    escrow transfer and deploy remain — see 30).
+26. PARTIAL Day 21 (quorum receipts; provider wiring / distinct
+    operators remain — see 31).
+27. PARTIAL Day 21 (bounty money path on voucher tab; real escrow
+    waits on settlement deploy — see 30).
+28. Validator run: execute a real program's bytecode in a local
+    validator harness and second-read it against its model.
+29. Fund-moving key inventory: per-program account layouts so
+    authority keys inside state join the quantum inventory.
+30. Settlement compile + escrow: build with the Solana toolchain,
+    wire token escrow transfer, test on a local validator; deploy
+    only on the owner's explicit word, no funds before then.
+31. Checker network: provider wiring so quorum keys are distinct
+    operators, with reproducible receipts.

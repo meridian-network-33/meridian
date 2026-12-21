@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from proofseat import audit_lean  # noqa: E402
+from proofseat import audit_lean, find_lean  # noqa: E402
 
 
 def _limits():
@@ -33,7 +33,7 @@ def check(source, timeout=30):
     if re.search(r"^\s*import\b", source, re.M):
         return {"statement_sha256": digest, "verdict": "rejected",
                 "why": "imports are not accepted by this checker yet"}
-    lean = shutil.which("lean")
+    lean = find_lean()
     if not lean:
         return {"statement_sha256": digest, "verdict": "unchecked",
                 "why": "no Lean toolchain on this shrine"}
