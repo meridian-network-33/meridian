@@ -1383,7 +1383,7 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-network-33/meridian/actions"><img src="https://github.com/meridian-network-33/meridian/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>One hundred sixteen tests — script split, vouchers, shrine wizard, detector v2, deploy verification, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
+        <p>One hundred twenty-seven tests — script split, vouchers, shrine wizard, detector v2, deploy verification, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -2336,7 +2336,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
     </div>
 
     <div class="codeblock">
-      <div class="cb-head"><span class="dot"></span> the trial of the one hundred sixteen tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
+      <div class="cb-head"><span class="dot"></span> the trial of the one hundred twenty-seven tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
       <pre id="code-tests">voucher sign / verify roundtrip .................. <span class="g">ok</span>
 voucher tamper detection ......................... <span class="g">ok</span>
 usage chain binds every record ................... <span class="g">ok</span>
@@ -2383,7 +2383,7 @@ brainteam honest negatives stated .................. <span class="g">ok</span>
 mobile polish rules present ........................ <span class="g">ok</span>
 no owner personal info on the page ................. <span class="g">ok</span>
 
-<span class="g">116 / 116 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">127 / 127 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -2439,6 +2439,25 @@ no owner personal info on the page ................. <span class="g">ok</span>
   </section>
 
   <!-- THE DAILY DEVOTION -->
+  <section id="proof" class="wrap" aria-labelledby="proof-title">
+    <div class="sec-head">
+      <p class="sec-label">The seventh chair — prove it before you trust it</p>
+      <h2 id="proof-title">The Proof seat reads Solana programs.</h2>
+      <p>The Coding Team gains a seat whose only job is checking. Paste a program, it drafts the money invariants that matter, a human approves them, the seat writes a small Lean model and proves the statements sorry-free, then gives the model a second reading against an independent implementation on generated inputs — because a proof about a model that drifts from the program proves nothing.</p>
+    </div>
+    <div class="seals">
+      <article class="seal"><p class="lane-tag">Proved</p><h3>Kernel-checked statements</h3><p>Worked example in the repo (<span class="mono">proof/Vault.lean</span>): deposit adds exactly the amount, other owners untouched, withdrawal over shares refused, pool never grows on withdrawal. Checked with Lean 4.37.1, no escapes, a non-vacuity witness so the model can actually hold funds.</p></article>
+      <article class="seal"><p class="lane-tag">Exercised</p><h3>The second reading</h3><p>Model versus an independent ledger on 4,000 generated operation sequences: agree. A disagreement would be shrunk to the smallest failing sequence and printed, not smoothed over.</p></article>
+      <article class="seal"><p class="lane-tag">Unchecked</p><h3>Named, not hidden</h3><p>Account ownership on chain, call-target pinning in any real program, compiled bytecode versus the model, quantum readiness of any real authority key. The report card always has this column. This is not an audit.</p></article>
+    </div>
+    <p style="margin-top:16px">Built for Solana work: vault conservation, pool invariants across swaps, liquidation only below maintenance margin, who can move funds and who can upgrade. Quantum readiness too: Solana signs with Ed25519 today, native post-quantum signatures are targeted for February 2027 and are not live at protocol level yet — so the seat inventories every classical key that can move funds or upgrade a program, checks for a registered post-quantum backup, and proves the small statements around rotation. Timelines are targets, labelled as such; no proof here says a scheme is safe, only that code matches a stated model.</p>
+    <p style="margin-top:12px">One check is one metered job on the voucher rail: test price 0.25 USDC, SOL equivalent at the live price beside the calculator. Settlement is not live yet, so nobody can pay it today.</p>
+    <label class="demo-label" for="proofSrc">Paste Anchor/Rust program source — drafts only</label>
+    <textarea id="proofSrc" rows="4" spellcheck="false" placeholder="checked_add, seeds = [...], token::transfer, has_one = authority"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn btn-primary" type="button" id="proofRun">Draft candidate invariants</button></div>
+    <pre class="mono" id="proofOut" hidden style="white-space:pre-wrap;margin-top:12px"></pre>
+  </section>
+
   <section id="devlog" class="wrap" aria-labelledby="devlog-title">
     <div class="sec-head">
       <p class="sec-label">The Daily Devotion — built in the open, one day at a time</p>
@@ -2447,8 +2466,12 @@ no owner personal info on the page ................. <span class="g">ok</span>
     </div>
     <ol class="devlog">
       <li>
+        <time datetime="2026-12-21">Dec 21, 2026 — Day 20 of the daily build</time>
+        <b>The Proof seat.</b> The Coding Team gains a seventh chair that only checks Solana programs: draft the money invariants, human approves, prove them in a small Lean model, then a second reading against an independent implementation so the model cannot drift from the program unnoticed. Report card always shows proved / exercised / unchecked, and it is not an audit. Worked vault example kernel-checked with Lean 4.37.1, second reading agreed on 4,000 generated sequences, one check test-priced at 0.25 USDC on the voucher rail. Quantum-readiness inventory included, February 2027 post-quantum target labelled a target. Honest negatives: accounting model only, bytecode not yet tied to it, settlement still does not exist. The live simplified page says it in plain words as section 11.
+      </li>
+      <li>
         <time datetime="2026-12-21">Dec 21, 2026 — Day 19 of the daily build</time>
-        <b>Split the inline scripts.</b> All fifteen inline script blocks moved into <span class="mono">website/assets/js/</span> as numbered files, same order, same points in the page — so the Content Security Policy no longer needs <span class="mono">script-src &rsquo;unsafe-inline&rsquo;</span> and now reads <span class="mono">script-src &rsquo;self&rsquo;</span>: your browser refuses to run any script this site did not itself serve, injected code included. No inline event handlers anywhere, and no <span class="mono">eval</span> to exempt. Six new tests pin the split, the order, the parsing and the header (116 / 116 passing now). Honest negative kept in: <span class="mono">style-src</span> still allows inline styles because the page uses style attributes — a styling risk, not a code-execution one, and it is next on the list, not hidden. The live, simplified Meridian page got the same split (its six blocks) and says so in plain words as its new section 10.
+        <b>Split the inline scripts.</b> All fifteen inline script blocks moved into <span class="mono">website/assets/js/</span> as numbered files, same order, same points in the page — so the Content Security Policy no longer needs <span class="mono">script-src &rsquo;unsafe-inline&rsquo;</span> and now reads <span class="mono">script-src &rsquo;self&rsquo;</span>: your browser refuses to run any script this site did not itself serve, injected code included. No inline event handlers anywhere, and no <span class="mono">eval</span> to exempt. Six new tests pin the split, the order, the parsing and the header (116 / 116 passing then). Honest negative kept in: <span class="mono">style-src</span> still allows inline styles because the page uses style attributes — a styling risk, not a code-execution one, and it is next on the list, not hidden. The live, simplified Meridian page got the same split (its six blocks) and says so in plain words as its new section 10.
       </li>
       <li>
         <time datetime="2026-12-20">Dec 20, 2026 — Day 18 of the daily build</time>
@@ -2530,7 +2553,7 @@ no owner personal info on the page ................. <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, one hundred sixteen tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, one hundred twenty-seven tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
@@ -2559,5 +2582,6 @@ no owner personal info on the page ................. <span class="g">ok</span>
 
 <script src="assets/js/14-deploy-verify.js"></script>
 <script src="assets/js/15-shrine-wizard.js"></script>
+<script src="assets/js/16-proof-seat.js"></script>
 </body>
 </html>

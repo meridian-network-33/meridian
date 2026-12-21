@@ -1,0 +1,267 @@
+"""Meridian Proof seat tooling — original to this repo.
+
+Three small jobs, one report card:
+  audit   scan Lean sources for sorry / axiom / unsafe escapes,
+          and run the kernel check when a Lean toolchain is present
+  diff    second reading: run the Python mirror of the Vault model
+          against an independent ledger implementation on generated
+          inputs; shrink any disagreement before reporting it
+  intake  read Anchor/Rust source text and draft candidate
+          invariants for a human to approve (never auto-claimed)
+  price   voucher price of one proof check, in USDC and SOL
+
+Nothing here is an audit. The report card says, in three columns,
+what is proved, what is only exercised, and what nobody checked.
+"""
+import argparse
+import json
+import random
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+# --- audit -------------------------------------------------------------
+
+ESCAPES = ("sorry", "axiom", "unsafe", "admit", "native_decide")
+
+
+def audit_lean(paths):
+    findings = []
+    for p in paths:
+        text = Path(p).read_text(encoding="utf-8")
+        # strip block and line comments so prose cannot false-positive
+        text = re.sub(r"/-.*?-/", "", text, flags=re.S)
+        text = re.sub(r"--.*", "", text)
+        for word in ESCAPES:
+            for m in re.finditer(r"\b%s\b" % word, text):
+                findings.append({"file": str(p), "escape": word,
+                                 "at": m.start()})
+    lean = shutil.which("lean")
+    kernel = {"toolchain": lean, "checked": False, "ok": None}
+    if lean:
+        for p in paths:
+            r = subprocess.run([lean, str(p)], capture_output=True,
+                               text=True, timeout=300)
+            kernel["checked"] = True
+            kernel["ok"] = r.returncode == 0
+            if r.returncode != 0:
+                kernel["stderr"] = r.stderr[-2000:]
+                break
+    return {"escapes": findings, "kernel": kernel}
+
+
+# --- second reading (differential leg) ---------------------------------
+# Mirror of proof/Vault.lean, transcribed from the definitions above.
+# The independent ledger below shares no code with it on purpose:
+# if the two disagree, the model — not the ledger — is suspect first.
+
+def model_run(ops):
+    pooled, shares = 0, {}
+    for kind, owner, amount in ops:
+        if kind == "deposit":
+            pooled += amount
+            shares[owner] = shares.get(owner, 0) + amount
+        elif amount <= shares.get(owner, 0) and amount <= pooled:
+            pooled -= amount
+            shares[owner] = shares.get(owner, 0) - amount
+    return pooled, {k: v for k, v in shares.items() if v}
+
+
+def ledger_run(ops):
+    balances = {}
+    for kind, owner, amount in ops:
+        if kind == "deposit":
+            balances[owner] = balances.get(owner, 0) + amount
+        elif balances.get(owner, 0) >= amount:
+            balances[owner] = balances.get(owner, 0) - amount
+    return sum(balances.values()), {k: v for k, v in balances.items() if v}
+
+
+def shrink(ops, disagree):
+    """Drop operations while the disagreement survives."""
+    ops = list(ops)
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(ops)):
+            trial = ops[:i] + ops[i + 1:]
+            if trial and disagree(trial):
+                ops, changed = trial, True
+                break
+    return ops
+
+
+def second_reading(rounds=4000, seed=20261221):
+    rng = random.Random(seed)
+    for r in range(rounds):
+        ops = [(rng.choice(["deposit", "withdraw"]), rng.randrange(4),
+                rng.randrange(0, 300)) for _ in range(rng.randrange(1, 25))]
+        if model_run(ops) != ledger_run(ops):
+            small = shrink(ops, lambda o: model_run(o) != ledger_run(o))
+            return {"rounds": r + 1, "agree": False,
+                    "counterexample": small,
+                    "model": model_run(small), "ledger": ledger_run(small)}
+    return {"rounds": rounds, "agree": True, "counterexample": None}
+
+
+
+# --- paired-input bench ---------------------------------------------------
+# Same generated operation sequences through both implementations,
+# timed, with account-change counts. Our own numbers only: this
+# measures the Python model, not on-chain compute units, and says so.
+
+def paired_bench(rounds=2000, seed=20261221):
+    import time
+    rng = random.Random(seed)
+    seqs = [[(rng.choice(["deposit", "withdraw"]), rng.randrange(4),
+              rng.randrange(0, 300)) for _ in range(rng.randrange(1, 25))]
+            for _ in range(rounds)]
+    out = {}
+    for name, fn in (("model", model_run), ("ledger", ledger_run)):
+        t0 = time.perf_counter()
+        changed = 0
+        for ops in seqs:
+            before = fn(ops[:0])
+            after = fn(ops)
+            changed += sum(1 for k in set(before[1]) | set(after[1])
+                           if before[1].get(k, 0) != after[1].get(k, 0))
+        out[name] = {"seconds": round(time.perf_counter() - t0, 4),
+                     "account_changes": changed}
+    out["rounds"] = rounds
+    out["agree"] = all(model_run(o) == ledger_run(o) for o in seqs)
+    out["note"] = ("paired inputs, same sequences both sides; "
+                   "measures this model in Python, not on-chain "
+                   "compute units")
+    return out
+
+# --- intake -------------------------------------------------------------
+# Draft-only heuristics over source text. Every candidate is labelled
+# a draft for human approval; pattern hits are not findings.
+
+SIGNALS = [
+    (r"checked_add|checked_sub|checked_mul", "arithmetic",
+     "amounts use checked arithmetic — candidate: no overflow path "
+     "changes a balance"),
+    (r"has_one\s*=\s*authority|signer|Signer<", "authority",
+     "an authority/signer constraint exists — candidate: only that "
+     "authority can move funds"),
+    (r"seeds\s*=", "pda",
+     "PDA seeds declared — candidate: the vault account is the one "
+     "derived from these seeds, no substitute account is accepted"),
+    (r"invoke|CpiContext|token::transfer", "cpi",
+     "a CPI/token transfer exists — candidate: the CPI target is "
+     "pinned, not caller-supplied"),
+    (r"reserve|liquidity|swap|invariant|\\bk\\b", "amm",
+     "pool/swap code present — candidate: the pool invariant never "
+     "decreases across a swap after fees"),
+    (r"margin|liquidat|funding_rate|open_interest", "perps",
+     "margin/liquidation code present — candidate: an account is "
+     "liquidatable only below maintenance margin, never above it"),
+    (r"ed25519|Ed25519|verify_signature", "quantum",
+     "classical Ed25519 authority present — candidate: list every "
+     "key that can move funds or upgrade the program, and whether "
+     "a post-quantum backup key is registered for each"),
+    (r"winternitz|falcon|ml_dsa|mldsa|slh_dsa|xmss|post_quantum|pq_",
+     "quantum",
+     "post-quantum signature code present — candidate: one-time "
+     "keys are never reused, and verification matches the named "
+     "scheme, not a classical fallback"),
+    (r"lamports|rent_exempt|minimum_balance", "lamports",
+     "lamport handling present — candidate: the account stays "
+     "rent-exempt after every withdrawal"),
+]
+
+
+def intake(source_text):
+    out = []
+    for pattern, kind, draft in SIGNALS:
+        hits = len(re.findall(pattern, source_text))
+        if hits:
+            out.append({"kind": kind, "hits": hits, "draft": draft,
+                        "status": "draft — needs human approval"})
+    return out
+
+
+# --- pricing -------------------------------------------------------------
+# One proof check = one metered job on the voucher rail. Test prices
+# only, same honesty as the answer calculator: settlement does not
+# exist yet, so nobody can actually pay this today.
+
+CHECK_MICRO_USD = 250_000  # $0.25 per check, test price
+
+
+def price_check(sol_usd):
+    usdc = CHECK_MICRO_USD / 1_000_000
+    return {"micro_usd": CHECK_MICRO_USD, "usdc": usdc,
+            "sol": (usdc / sol_usd) if sol_usd else None,
+            "note": "test price; voucher settlement not live yet"}
+
+
+# --- report card ----------------------------------------------------------
+
+def report_card():
+    audit = audit_lean([HERE / "Vault.lean"])
+    diff = second_reading()
+    kernel = audit["kernel"]
+    proved = ["deposit adds exactly the amount to the pool",
+              "deposit leaves other owners untouched",
+              "withdrawal over shares is refused",
+              "withdrawal never grows the pool",
+              "withdrawal leaves other owners untouched"]
+    if kernel["checked"] and kernel["ok"]:
+        proved_note = "kernel-checked with the local Lean toolchain"
+    elif kernel["checked"]:
+        proved_note = "kernel check FAILED — see audit output"
+    else:
+        proved_note = ("statements written sorry-free; kernel check "
+                       "pending a Lean toolchain on this machine")
+    return {
+        "proved": proved, "proved_note": proved_note,
+        "escapes_found": audit["escapes"],
+        "exercised": ["model vs independent ledger on %d generated "
+                      "operation sequences: %s"
+                      % (diff["rounds"],
+                         "agree" if diff["agree"] else "DISAGREE")],
+        "unchecked": ["account ownership / PDA derivation on chain",
+                      "CPI target pinning in any real program",
+                      "compiled bytecode vs this model",
+                      "anything about a program that is not this vault",
+                      "quantum readiness of any real authority key"],
+        "not_an_audit": True,
+    }
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="proofseat")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("audit")
+    sub.add_parser("diff")
+    sub.add_parser("bench")
+    sub.add_parser("report")
+    p = sub.add_parser("intake")
+    p.add_argument("file")
+    p = sub.add_parser("price")
+    p.add_argument("--sol-usd", type=float, default=0.0)
+    a = ap.parse_args(argv)
+    if a.cmd == "audit":
+        out = audit_lean([HERE / "Vault.lean"])
+    elif a.cmd == "diff":
+        out = second_reading()
+    elif a.cmd == "bench":
+        out = paired_bench()
+    elif a.cmd == "report":
+        out = report_card()
+    elif a.cmd == "intake":
+        out = intake(Path(a.file).read_text(encoding="utf-8"))
+    else:
+        out = price_check(a.sol_usd)
+    print(json.dumps(out, indent=2, default=str))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

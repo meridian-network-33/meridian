@@ -1,0 +1,62 @@
+# Proof seat
+
+The Coding Team's seventh chair. It reads a Solana program the way
+the rest of Meridian reads a model: prove it before you trust it.
+
+What it does, in order:
+
+1. **Intake** — paste program source; the seat drafts candidate
+   invariants (conservation, authority, account derivation, CPI
+   targets). Drafts only. A human approves which ones matter.
+2. **Model** — the approved invariants become a small Lean model of
+   the program's accounting, with statements proved sorry-free.
+3. **Second reading** — the model is run against an independent
+   implementation on generated inputs. If they disagree, the
+   disagreement is shrunk to the smallest failing sequence and
+   reported. A proof about a model that drifts from the program
+   proves nothing, so the drift check is not optional.
+4. **Report card** — three columns, always: proved, exercised,
+   unchecked. The unchecked column is the point. This is not an
+   audit and never claims to be one.
+
+Worked example: `Vault.lean` + `proofseat.py report`. `proofseat.py bench` runs paired inputs — the same generated sequences through model and ledger — and reports timing plus account-change counts. It measures this model, not on-chain compute units, and labels itself that way.
+
+Pricing: one check is one metered job on the voucher rail, test
+price $0.25 in USDC or SOL equivalent (`proofseat.py price`).
+Settlement is not live yet, so nobody can pay it today — the price
+exists so the unit is defined before the rail is.
+
+Honest limits, current: the model covers accounting, not account
+ownership on chain; compiled bytecode is not yet tied to the model;
+the kernel check runs only where a Lean toolchain is installed
+(`proofseat.py audit` says which).
+
+## Solana use cases the seat is built for
+
+- **Vaults** — conservation, refusal over shares, other owners
+  untouched (the worked example).
+- **AMMs** — pool invariant never decreases across a swap after
+  fees; LP shares mint/burn proportionally.
+- **Perps/margin** — liquidation only below maintenance margin;
+  funding cannot create money from nothing.
+- **Authority surface** — who can move funds, who can upgrade,
+  which PDA seeds pin which account, which CPI targets are fixed.
+- **Quantum readiness** — Solana signs with Ed25519 today, which a
+  large quantum computer could break; native post-quantum
+  signatures (starting ML-DSA-44) are targeted for February 2027,
+  not live at protocol level yet, with opt-in hash-based vaults
+  available now. The seat's job in that migration is inventory and
+  proof, not promises: list every classical key that can move
+  funds or upgrade a program, check whether a post-quantum backup
+  is registered, and prove the small statements around key
+  rotation (one-time keys never reused, no classical fallback
+  path). Lean is already used to prove post-quantum
+  implementations match their standards; the seat applies the
+  same report-card honesty to a program's migration. Speculation
+  labelled as such: timelines are targets, and no proof here says
+  a scheme is safe — only that code matches a stated model.
+
+Also here: `Settlement.lean` (voucher channel invariants,
+published before any program), `checker.py` (a shrine-side
+checker returning a re-runnable receipt, plus the bounty escrow
+state machine — model only, no money moves).

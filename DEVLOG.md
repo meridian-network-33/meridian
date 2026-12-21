@@ -3,6 +3,39 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-21 — Day 20 of the daily build
+- **The Proof seat** (`proof/`, `website/index.html` #proof): owner
+  direction, build it all — the Coding Team gains a seventh chair
+  that only checks Solana programs. Intake drafts candidate
+  invariants from Anchor/Rust source (arithmetic, authority, PDA
+  seeds, CPI targets, pool, margin, quantum readiness) labelled
+  draft-only for human approval; approved invariants become a
+  small Lean model; the model gets a second reading against an
+  independent implementation on generated inputs, disagreements
+  shrunk before reporting; output is a three-column report card —
+  proved / exercised / unchecked — and never an audit claim.
+  Worked example `proof/Vault.lean`: five statements (deposit
+  exactness, other owners untouched both ways, over-share refusal,
+  pool never grows) plus a non-vacuity witness, kernel-checked
+  with Lean 4.37.1 installed today, escape audit clean;
+  `proof/proofseat.py` runs audit / second reading (4,000
+  sequences, agree) / intake / report / price. One check priced
+  as one voucher job: test price 0.25 USDC, SOL equivalent.
+  Quantum angle, grounded: Solana signs Ed25519 today, native
+  post-quantum signatures targeted Feb 2027, not live at protocol
+  level; the seat inventories classical authority/upgrade keys,
+  backup-key registration, and rotation rules — targets labelled
+  targets. Eleven new tests in `tests/test_proof_seat.py` (suite 127/127).
+  Honest negatives: model covers accounting, not on-chain account
+  ownership; bytecode not yet tied to model; settlement still
+  does not exist, so checks cannot be paid for yet; intake is
+  pattern drafting, not analysis. Live simplified page gets
+  plain-words section 11. Settlement invariant spec (`proof/Settlement.lean`, kernel-
+  checked), checker shrine (`proof/checker.py`: core-only input,
+  timeout, resource limits, receipt with statement hash + escape
+  audit + verdict) and bounty escrow state machine also shipped
+  this run; queue additions below carry what remains.
+
 ## 2026-12-21 — Day 19 of the daily build
 - **Split the inline scripts** (`website/index.html` +
   `website/assets/js/`, `website/vercel.json`): queue item 18 — all
@@ -516,3 +549,19 @@ Solana); the next days lean into it.
 - Promptfoo seat prompt tests + Langfuse tracing in daily checks
 - Serena semantic edits; Spec Kit/Superpowers Plan methodology
 - Firecrawl/Crawl4AI research reading; shadcn/ui components
+
+## Queue additions 2026-12-21 (owner direction: Proof seat, build it all)
+22. Proof seat on a real program: pick a small open-source Solana
+    vault/AMM, human-approved invariants, Lean model, second
+    reading against the program in a local validator harness.
+23. Bytecode tie: pin deployed program bytes to the model version
+    in the report card (hash in, hash out, mismatch named).
+24. Quantum-readiness inventory: given a program id, list upgrade
+    authority and fund-moving keys, scheme per key, backup-key
+    registration status; report card format, targets labelled.
+25. Settlement program from the spec: proof/Settlement.lean
+    shipped Day 20; next is the program itself honouring it.
+26. Checker shrines in production: proof/checker.py shipped
+    Day 20; next is provider wiring + quorum receipts.
+27. Proof bounties with real escrow: state machine shipped
+    Day 20; money path waits on settlement + checker network.

@@ -33,14 +33,14 @@ class TestSplitInlineScripts(unittest.TestCase):
 
     def test_no_inline_script_blocks_or_handlers(self):
         tags = re.findall(r"<script[^>]*>", self.html)
-        self.assertEqual(len(tags), 15)
+        self.assertEqual(len(tags), 16)
         for tag in tags:
             self.assertIn('src="assets/js/', tag)
         self.assertNotRegex(self.html, r"\son[a-z]+=\"")
 
     def test_scripts_exist_in_order_and_parse(self):
         self.assertEqual([os.path.basename(s)[:2] for s in self.srcs],
-                         ["%02d" % n for n in range(1, 16)])
+                         ["%02d" % n for n in range(1, 17)])
         for src in self.srcs:
             path = os.path.join(_REPO, "website", src)
             self.assertTrue(os.path.getsize(path) > 0, src)
@@ -59,9 +59,9 @@ class TestSplitInlineScripts(unittest.TestCase):
         # the honest remainder: inline styles are still allowed
         self.assertIn("style-src 'self' 'unsafe-inline'", csp)
 
-    def test_page_says_116_tests(self):
-        self.assertIn("116 / 116 passing", self.html)
-        self.assertIn("One hundred sixteen tests", self.html)
+    def test_page_says_127_tests(self):
+        self.assertIn("127 / 127 passing", self.html)
+        self.assertIn("One hundred twenty-seven tests", self.html)
 
     def test_devlog_names_the_split_and_the_remainder(self):
         self.assertIn("Split the inline scripts", self.html)
@@ -72,7 +72,7 @@ class TestSplitInlineScripts(unittest.TestCase):
             self.skipTest("live page source not on this machine")
         live = _read(_LIVE)
         tags = re.findall(r"<script[^>]*>", live)
-        self.assertEqual(len(tags), 6)
+        self.assertEqual(len(tags), 7)
         for tag in tags:
             self.assertIn('src="assets/js/', tag)
         self.assertIn("This page can&rsquo;t run injected code", live)
