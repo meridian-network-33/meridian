@@ -3,6 +3,16 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-21 — Solana-first homepage
+- Owner direction: site keys on Solana. Hero, nav and first
+  sections now lead with Proof seat, invariants, differential
+  second reading, harness, bytecode tie, quantum/Q-Day readiness,
+  checker quorum/bounty, settlement and voucher checks, each
+  labelled live / partial / queued. Earlier Brain, Team and
+  inference sections demoted to a collapsed archive; code stays
+  in repo. Deployed plain-words page source added under
+  `website/live/` so git and live site stay in sync. Suite 158/158.
+
 ## 2026-12-21 — Day 22 of the daily build
 - **Quantum-migration readiness** (`proof/qday.py`,
   `proof/Qday.lean`): owner direction, build it all — the Proof

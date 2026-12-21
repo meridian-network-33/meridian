@@ -130,7 +130,7 @@ class TestProveSection(unittest.TestCase):
         # The own-provider variant in the script names the same
         # fingerprint endpoint the provider actually serves.
         script = re.search(
-            r'/\* Prove any provider.*?\*/(.*?)\n  </script>',
+            r'<script>\s*/\* Prove any provider.*?\*/(.*?)\n  </script>',
             self.html, re.S).group(1)
         self.assertIn("/v1/fingerprint", script)
         self.assertIn(str(smol["port"]), script)

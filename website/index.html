@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="description" content="Meridian — peer-to-peer AI inference that actually runs locally. An OpenAI-compatible router that verifies every provider is running the weights it claims, and pays per answer with signed vouchers. No upstream API, no token, no admin." />
 <link rel="icon" href="data:," />
-<title>Meridian — Inference on the line through Olympus</title>
+<title>Meridian — proof for Solana programs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -725,6 +725,15 @@
      .nav-links{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;white-space:nowrap}
      .lane-flow{white-space:normal;word-break:break-word}
    }
+
+  .status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .status-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .status-card p{color:var(--ink-2)}
+  .tag{display:inline-block;font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#171106;background:var(--gold-bright);border-radius:999px;padding:4px 10px;margin-bottom:12px}
+  .tag.queued{background:var(--terra)} .tag.partial{background:var(--wine);color:#fff}
+  .archive{margin:76px auto 0;max-width:1180px;padding:24px;border:1px solid var(--line);border-radius:var(--radius)}
+  .archive>summary{cursor:pointer;font-family:"Cinzel",serif;font-size:24px;font-weight:700}
+  .roadmap{list-style:none;padding:0;display:grid;gap:14px}.roadmap li{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}.roadmap p{color:var(--ink-2)}
 </style>
 </head>
 <body>
@@ -735,24 +744,13 @@
   <div class="wrap nav-in">
     <a class="wordmark" href="#top">MERIDIAN<span>.</span></a>
     <nav class="nav-links" aria-label="Sections">
-      <a href="#watch">Watch it work</a>
-      <a href="#demo">Try it live</a>
-      <a href="#pantheon">Pantheon</a>
-      <a href="#providers">Providers</a>
-      <a href="#registry">Registry</a>
-      <a href="#arena">The Arena</a>
-      <a href="#detector">Detector</a>
-      <a href="#trial">Trial</a>
-      <a href="#protocol">Protocol</a>
+      <a href="#solana">Solana</a>
+      <a href="#proof">Proof seat</a>
       <a href="#settlement">Settlement</a>
-      <a href="#x402">Vouchers vs x402</a>
-      <a href="#notoken">No token</a>
       <a href="#wallet">Wallet</a>
-      <a href="#earnings">Earnings</a>
-      <a href="#oracle">Oracle test</a>
-      <a href="#brainteam">Brain + Team</a>
-      <a href="#run">Run it</a>
-      <a href="#limits">Limits</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="#devlog">Devlog</a>
+      <a href="https://github.com/meridian-network-33/meridian">GitHub</a>
     </nav>
     <span class="nav-license">MIT · open source</span>
   </div>
@@ -760,6 +758,258 @@
 
 <main id="top">
 
+  <!-- HERO -->
+  <div class="hero wrap">
+    <p class="hero-kicker">Meridian · Solana proof build</p>
+    <h1>Prove it before <em>Solana</em> trusts it.</h1>
+    <p class="hero-sub">Meridian checks Solana programs: money invariants proved in Lean, models second-read against independent implementations, deployed bytecode tied to the report, and quantum readiness graded with unchecked parts named.</p>
+    <p class="hero-proof"><span class="ok">Live in repo</span><span class="mono">Proof seat · Vault/Settlement/Qday Lean models · differential second reading · bytecode tie · checker quorum</span></p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="#proof">Try the Proof seat ↓</a>
+      <a class="btn btn-ghost" href="#roadmap">What ships next</a>
+      <a class="btn btn-ghost" href="https://github.com/meridian-network-33/meridian/tree/main/proof">Read the code</a>
+    </div>
+  </div>
+
+  <section id="solana" class="wrap" aria-labelledby="solana-title">
+    <div class="sec-head"><p class="sec-label">Solana first</p><h2 id="solana-title">What Meridian does for Solana</h2><p>One job, done in the open: make Solana programs easier to trust before they hold funds. Every card labels live, partial or queued work. Nothing here is an audit.</p></div>
+    <div class="status-grid">
+      <article class="status-card"><span class="tag">Live in repo</span><h3>Invariant intake</h3><p>Draft candidate money rules from program source — conservation, authority, derived accounts, call targets, pool and margin rules. Human approval required.</p></article>
+      <article class="status-card"><span class="tag">Live in repo</span><h3>Lean models</h3><p>Kernel-checked vault, settlement and quantum-migration statements, with non-vacuity witnesses.</p></article>
+      <article class="status-card"><span class="tag">Live in repo</span><h3>Differential second reading</h3><p>Model versus independent implementation on generated cases; disagreements shrink to the smallest failing sequence.</p></article>
+      <article class="status-card"><span class="tag partial">Partial</span><h3>Account harness</h3><p>Attack cases refused locally. Honest label: harness, not a validator; bytecode execution queued.</p></article>
+      <article class="status-card"><span class="tag">Live read</span><h3>Bytecode tie</h3><p>Fetch deployed bytes by program id, fingerprint them, print match or MISMATCH.</p></article>
+      <article class="status-card"><span class="tag">Live read</span><h3>Quantum / Q-Day readiness</h3><p>Authority inventory, backup and recovery checks, transaction fit, witness pricing and finality — live, target and draft limits separated.</p></article>
+      <article class="status-card"><span class="tag partial">Partial</span><h3>Checker quorum + bounties</h3><p>Signed receipts, dissent printed, bounty release only on accepted quorum. Distinct operators queued.</p></article>
+      <article class="status-card"><span class="tag partial">Partial</span><h3>Settlement + voucher checks</h3><p>Test price 0.25 USDC or SOL equivalent. Spec, mirror and program source exist; deployment and escrow are not live.</p></article>
+    </div>
+  </section>
+
+  <section id="proof" class="wrap" aria-labelledby="proof-title">
+    <div class="sec-head">
+      <p class="sec-label">The seventh chair — prove it before you trust it</p>
+      <h2 id="proof-title">The Proof seat reads Solana programs.</h2>
+      <p>The Coding Team gains a seat whose only job is checking. Paste a program, it drafts the money invariants that matter, a human approves them, the seat writes a small Lean model and proves the statements sorry-free, then gives the model a second reading against an independent implementation on generated inputs — because a proof about a model that drifts from the program proves nothing.</p>
+    </div>
+    <div class="seals">
+      <article class="seal"><p class="lane-tag">Proved</p><h3>Kernel-checked statements</h3><p>Worked example in the repo (<span class="mono">proof/Vault.lean</span>): deposit adds exactly the amount, other owners untouched, withdrawal over shares refused, pool never grows on withdrawal. Checked with Lean 4.37.1, no escapes, a non-vacuity witness so the model can actually hold funds.</p></article>
+      <article class="seal"><p class="lane-tag">Exercised</p><h3>The second reading</h3><p>Model versus an independent ledger on 4,000 generated operation sequences: agree. A disagreement would be shrunk to the smallest failing sequence and printed, not smoothed over.</p></article>
+      <article class="seal"><p class="lane-tag">Unchecked</p><h3>Named, not hidden</h3><p>Account ownership inside a real program's own state, call-target pinning in any real program, BPF execution in a validator, fund-moving keys inside program state. Deployed bytecode is now hash-tied to the card and upgrade authority is inventoried live — see below. The report card always has this column. This is not an audit.</p></article>
+    </div>
+    <p style="margin-top:16px">Built for Solana work: vault conservation, pool invariants across swaps, liquidation only below maintenance margin, who can move funds and who can upgrade. Quantum readiness too: Solana signs with Ed25519 today, native post-quantum signatures are targeted for February 2027 and are not live at protocol level yet — so the seat inventories every classical key that can move funds or upgrade a program, checks for a registered post-quantum backup, and proves the small statements around rotation. Timelines are targets, labelled as such; no proof here says a scheme is safe, only that code matches a stated model.</p>
+    <p style="margin-top:12px">New Dec 21: the seat ties a report card to live bytes. Give it a program id and it fetches the deployed bytecode, hashes it, and prints match or MISMATCH against the hash the card names; it also inventories the upgrade authority key, its scheme today, and whether a post-quantum backup is registered. Checked live that day on an immutable program (74,800 bytes, no upgrade authority) and a large upgradeable one (2,189,792 bytes, one Ed25519 authority, no post-quantum backup registered). The vault rules also run in a local account harness — wrong signer, substitute account, over-share and foreign-owned attacks all refused — named honestly as a harness, not a validator. Checker receipts now tally by quorum of signed keys, bounties release only on a quorum bundle through the voucher tab, and the settlement program source honours the Lean spec. Honest negatives: settlement is not deployed or compiled with the Solana toolchain yet, no real money moves, and distinct checker keys are not distinct operators.</p>
+    <p style="margin-top:12px">Also Dec 21: quantum-migration readiness (<span class="mono">proof/qday.py</span>, <span class="mono">proof/Qday.lean</span> kernel-checked). Will your transaction still fit when its signers move to post-quantum keys? One such signer carries about 3,734 bytes of witness — it busts today's 1,232-byte cap outright, fits the 8,192-byte cap targeted for January 2027, and hash-based recovery witnesses near 8,062 bytes need a 12,288-byte cap that is only a draft. Every cap is labelled live, target, or draft; fitting a draft is not fitting today. The seat also prices witness bulk convexly — each extra signer costs more than the last, a repeated key counts once — checks a two-epoch finality bar (same signers over 60% in both epochs, a missing epoch breaks the run), and grades a program's readiness: upgrade authority, registered backup, recovery committed while classical keys were still trusted. Recovery registered after a cutover proves nothing, and the card says so. Honest negatives: native post-quantum signing is a February 2027 target, not live; the pricing is a model to prove properties about, not an adopted fee schedule; fund-moving keys inside program state remain unchecked.</p>
+    <p style="margin-top:12px">One check is one metered job on the voucher rail: test price 0.25 USDC, SOL equivalent at the live price beside the calculator. Settlement is not live yet, so nobody can pay it today.</p>
+    <label class="demo-label" for="proofSrc">Paste Anchor/Rust program source — drafts only</label>
+    <textarea id="proofSrc" rows="4" spellcheck="false" placeholder="checked_add, seeds = [...], token::transfer, has_one = authority"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn btn-primary" type="button" id="proofRun">Draft candidate invariants</button></div>
+    <pre class="mono" id="proofOut" hidden style="white-space:pre-wrap;margin-top:12px"></pre>
+  </section>
+
+  <section id="roadmap" class="wrap" aria-labelledby="roadmap-title">
+    <div class="sec-head"><p class="sec-label">Building next</p><h2 id="roadmap-title">Solana improvements, in order</h2><p>As each item goes live, its status changes above — not before.</p></div>
+    <ol class="roadmap">
+      <li><span class="tag queued">Queued</span><h3>Validator run</h3><p>Execute real bytecode in a local validator harness and second-read it against its model.</p></li>
+      <li><span class="tag queued">Queued</span><h3>Fund-moving key inventory</h3><p>Account layouts so authority keys inside program state join the quantum inventory.</p></li>
+      <li><span class="tag queued">Queued</span><h3>Settlement compile + escrow</h3><p>Solana toolchain build, escrow wiring, local tests. Deploy only on explicit approval.</p></li>
+      <li><span class="tag queued">Queued</span><h3>Checker network</h3><p>Distinct operators with reproducible receipts, then voucher-paid checks can open honestly.</p></li>
+    </ol>
+  </section>
+
+  <section id="settlement" class="wrap" aria-labelledby="settlement-title">
+    <div class="sec-head">
+      <p class="sec-label">The Settlement — vouchers, on chain</p>
+      <h2 id="settlement-title">From a signed line to settled USDC</h2>
+      <p>A Meridian voucher is already chain-shaped: a canonical text message, an Ed25519 signature, a running total in integer micro-USD. This is the exact map from that voucher to a Solana settlement — and the honest line first: <b>the program does not exist yet.</b> No program ID, nothing deployed, nothing to audit. The voucher format was built so that when a program does ship, nothing about the voucher has to change.</p>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="numeral" aria-hidden="true">I</div>
+        <div class="body">
+          <h3>Open the channel — the deposit</h3>
+          <p>The router opens a channel by depositing USDC into a program-owned channel account and recording the session public key. The deposit is the cap: a provider can never be paid more than what sits in the channel, however large a voucher it presents. No token, no bond in a governance coin — the collateral is the same USDC the provider is paid in.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="numeral" aria-hidden="true">II</div>
+        <div class="body">
+          <h3>Answer, sign, repeat — off chain</h3>
+          <p>Every answered request advances the voucher — a new total, a new usage-chain head, a fresh signature — and nothing touches the chain. A thousand answers cost one signature each and zero transactions, until someone settles. The usage chain is the receipt: the voucher commits to every request it pays for.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="numeral" aria-hidden="true">III</div>
+        <div class="body">
+          <h3>Settle once — the program pays</h3>
+          <p>Whenever the provider wants its money, it presents the latest voucher and signature. The program verifies the Ed25519 signature against the recorded session key, checks the total does not exceed the deposit, pays the provider the total, and the rest of the deposit goes back to the router. One transaction closes any number of answers. Solana verifies Ed25519 natively, so the program needs no new cryptography — the check is the one the router already runs in Python.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <article class="mini-card">
+        <h3>A real voucher, verbatim</h3>
+        <p>The first voucher the local network ever signed, copied word for word from <span class="mono">router/ledger.jsonl</span> — the message, the 64-byte signature, the session public key. Check it yourself with the code below.</p>
+        <div class="codeblock" style="margin-top:16px">
+          <div class="cb-head"><span class="dot"></span> a real signed voucher<button class="copy-btn" type="button" data-copy="realvoucher">Copy</button></div>
+          <pre id="code-realvoucher">meridian-voucher/1
+channel=chan-qwen-001
+total_micro_usd=1
+usage=1a62497ee4e9c94fb71a50d2d3c9afc6302c1d7a07b95451a01e6f19819101f0
+issued=1794043877
+
+signature (hex, 64 bytes)
+8947259b2fc0e34a232e2314e787dd62b16fd0748fc90f039cbd5bd702c9bcffe36b1da20e148e179defb9eeffc4c3ed6a88b74be05df393868f3e61e1074d0a
+
+session public key (hex, 32 bytes)
+265df3ab8423d6985a60c6ce1317b0cd3d59fa6ca89ef26a08f2b6f65cabf158</pre>
+        </div>
+        <div class="codeblock">
+          <div class="cb-head"><span class="dot"></span> terminal — verify it yourself<button class="copy-btn" type="button" data-copy="verifyvoucher">Copy</button></div>
+          <pre id="code-verifyvoucher"><span class="c"># from the repo root; reads the first ledger entry and checks it</span>
+.venv/bin/python3 - &lt;&lt;<span class="s">'EOF'</span>
+import json, sys
+sys.path.insert(0, <span class="s">"router"</span>)
+from voucher import SessionKey, canonical_message
+e = json.loads(open(<span class="s">"router/ledger.jsonl"</span>).readline())
+msg = canonical_message(e[<span class="s">"channel"</span>], e[<span class="s">"cumulative_micro_usd"</span>], e[<span class="s">"usage_head"</span>], e[<span class="s">"issued"</span>])
+assert msg.decode() == e[<span class="s">"voucher_message"</span>]
+print(SessionKey.verify(e[<span class="s">"session_public_key_hex"</span>], msg, bytes.fromhex(e[<span class="s">"voucher_signature_hex"</span>])))
+EOF
+<span class="c"># → True</span></pre>
+        </div>
+      </article>
+      <article class="mini-card">
+        <h3>The money maps 1:1</h3>
+        <p>USDC has 6 decimals: 1 USDC = 1,000,000 base units. A voucher counts in micro-USD: 1 micro-USD = 1 USDC base unit. The total on a voucher <i>is</i> the number of base units the program pays — no conversion, no rounding, no exchange rate anywhere in the path. The 1 µ$ floor on a request is a single base unit: 0.000001 USDC.</p>
+        <div class="formula">1 micro-USD = 1 USDC base unit</div>
+        <div class="formula">total_micro_usd = base units the program pays</div>
+        <p style="margin-top:16px">The mint is Circle&rsquo;s native USDC on Solana mainnet, an SPL token with 6 decimals:</p>
+        <p class="mono" style="word-break:break-all">EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v</p>
+        <p style="margin-top:16px">Nothing else is needed to settle: no wrapped token, no bridge, no Meridian token in the middle. The voucher is denominated in the money it settles in.</p>
+      </article>
+    </div>
+
+    <div class="arena-wrap" style="margin-top:28px">
+      <table class="arena">
+        <thead>
+          <tr><th scope="col">Instruction</th><th scope="col">What it does</th><th scope="col">The program checks</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">open_channel</th>
+            <td>Router deposits USDC into a program-owned channel account; records the session key, the provider, and the deposit.</td>
+            <td>Mint is the USDC mint; deposit &gt; 0; channel id unused.</td>
+          </tr>
+          <tr>
+            <th scope="row">settle</th>
+            <td>Provider submits the latest voucher + signature; the program pays the voucher total from the deposit.</td>
+            <td><span class="mono">ed25519_verify(session_key, message, signature)</span>; total &le; deposit; total &gt; already paid.</td>
+          </tr>
+          <tr>
+            <th scope="row">close_channel</th>
+            <td>After settle (or timeout), the channel closes and the unspent deposit returns to the router.</td>
+            <td>Caller is the router; no further settle after close.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="arena-note"><b>What is still missing, stated plainly:</b> there is no program to call — no program ID, no deployment, no audit, and no date. The session key is generated fresh every time the router starts, so a real on-chain channel needs a persistent session key the router stores and the channel records at open; today a restart would orphan every open channel. And settlement today is a local file, <span class="mono">router/ledger.jsonl</span> — the record is real, the chain is not. Orrery&rsquo;s program is live and settles USDC today; Meridian&rsquo;s voucher is ready for a program that does not exist yet. That is the gap, and it is the next thing to close.</p>
+  </section>
+
+  <!-- VOUCHERS VS X402 -->
+  <section id="wallet" class="wrap" aria-labelledby="wallet-title">
+    <div class="sec-head">
+      <p class="sec-label">Your wallet, your channel</p>
+      <h2 id="wallet-title">Connect a wallet. Sign nothing.</h2>
+      <p>Token-gated networks make you sign before your first answer &mdash; a bond, a stake, a swap into their token. Meridian&rsquo;s demo asks for no signature at all. Connect a Solana wallet and it opens a personal voucher channel: a running tab of your answers, priced in micro-USD, kept in your browser. Connecting reveals only your public key. Nothing is signed, nothing is spent, nothing leaves your machine &mdash; and when settlement arrives, it is one transaction for the whole tab.</p>
+    </div>
+
+    <style>
+      .wallet-steps{margin-top:28px}
+      .wallet-panel p{margin:0 0 12px}
+      .wallet-panel p:last-child{margin-bottom:0}
+      .wallet-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+      .wallet-note{font-size:14.5px;color:var(--ink-3);font-style:italic;margin:14px 0 0}
+      .wallet-note strong{color:var(--ink-2);font-style:normal}
+      @media (max-width:640px){.verdict dl div{grid-template-columns:1fr;gap:2px}}
+    </style>
+
+    <div class="steps wallet-steps">
+      <div class="step">
+        <div class="numeral" aria-hidden="true">I</div>
+        <div class="body">
+          <h3>Connect</h3>
+          <p>Your wallet shows a connect prompt. That is <strong>account access, not a signature</strong>: the site learns your public key and nothing else. No transaction, no message to sign, no approval to spend. If a wallet ever asks you to sign something just to connect, that is not this demo.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="numeral" aria-hidden="true">II</div>
+        <div class="body">
+          <h3>Ask</h3>
+          <p>Every answer you take from the live demo is tallied on your channel: the model, the tokens, the cost in micro-USD, and the usage-chain head that binds the tab to the work &mdash; the same chain <span class="mono">router/voucher.py</span> keeps. The tab lives in your browser&rsquo;s local storage, so it survives a refresh and nobody else holds a copy.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="numeral" aria-hidden="true">III</div>
+        <div class="body">
+          <h3>Settle</h3>
+          <p>One transaction closes any number of answers &mdash; that is the design from the settlement section, and the channel id and voucher format do not change when the program ships. The program does not exist yet, so <strong>today the tab is a record, not a bill</strong>. Nothing is owed, nothing is collected.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="oracle wallet-panel" style="margin-top:28px" id="walletPanel">
+      <p class="canary"><span>Your channel</span></p>
+      <div id="walletIdle">
+        <p>No wallet connected. The demo above works without one &mdash; the channel is optional, the answers are free either way.</p>
+        <p class="oracle-status" id="walletDetect" role="status">Looking for a Solana wallet&hellip;</p>
+        <div class="wallet-actions">
+          <button class="btn btn-primary" type="button" id="walletConnect">Connect a Solana wallet</button>
+        </div>
+        <p class="wallet-note" id="walletNoWallet" hidden>No Solana wallet was found in this browser. Install <a href="https://phantom.app/">Phantom</a> or <a href="https://solflare.com/">Solflare</a>, refresh, and connect &mdash; or keep using the demo without one. Meridian never asks you to install anything to get an answer.</p>
+      </div>
+      <div id="walletChannel" hidden>
+        <div class="verdict good" style="margin-top:0">
+          <h3 id="walletChannelTitle">Channel open</h3>
+          <p id="walletChannelBody">Your answers from the live demo are tallied here, on your tab.</p>
+          <dl>
+            <div><dt>Wallet</dt><dd class="mono" id="walletPubkey">&hellip;</dd></div>
+            <div><dt>Channel</dt><dd class="mono" id="walletChannelId">&hellip;</dd></div>
+            <div><dt>Answers</dt><dd id="walletAnswers">0</dd></div>
+            <div><dt>Tab</dt><dd id="walletTab">&hellip;</dd></div>
+            <div><dt>Usage head</dt><dd class="mono" id="walletUsage">&hellip;</dd></div>
+          </dl>
+        </div>
+        <div class="codeblock">
+          <div class="cb-head"><span class="dot"></span> your latest voucher — unsigned preview<button class="copy-btn" type="button" id="walletCopyVoucher">Copy</button></div>
+          <pre id="walletVoucher">meridian-voucher/1
+channel=&hellip;
+total_micro_usd=0
+usage=&hellip;
+issued=&hellip;</pre>
+        </div>
+        <p class="wallet-note">Unsigned preview: the router&rsquo;s session key signs the voucher at settle time, and this browser does not hold that key &mdash; so the message above is exactly what would be signed, with no signature attached yet. Copy the channel record below for the full tab, usage chain included.</p>
+        <div class="wallet-actions">
+          <button class="btn btn-ghost" type="button" id="walletCopy">Copy channel record</button>
+          <button class="btn btn-ghost" type="button" id="walletDisconnect">Disconnect</button>
+          <button class="btn btn-ghost" type="button" id="walletForget">Forget this channel</button>
+        </div>
+        <p class="wallet-note" id="walletSavedNote" hidden>Disconnected &mdash; your tab is saved in this browser. Reconnect the same wallet to resume it.</p>
+      </div>
+    </div>
+
+    <p class="arena-note"><b>What this is not, stated plainly:</b> the demo backend does not check your channel &mdash; it is free and open to everyone, rate-limited to 10 questions a minute per visitor, and it answers whether or not you connected. The tab lives in your browser&rsquo;s local storage, so clearing site data erases it and the demo keeps no copy. No funds move anywhere: there is no deposit, no transaction, and no settlement program yet &mdash; when one ships, the channel id and the voucher format stay exactly as they are here. And if any page claiming to be Meridian ever asks you to sign a message or a transaction just to connect, stop and check the address bar: this demo never will.</p>
+    <p class="arena-note">Sources, checked Nov 21, 2026: SOL $70.27 (Finnhub, Binance SOL/USDT, 15:34 UTC) &mdash; refreshed live in your browser from CoinGecko, the stamped price is the fallback. Channel id and usage chain use the router&rsquo;s own format (<span class="mono">router/voucher.py</span>): channel = <span class="mono">chan-</span> + first 12 hex of SHA-256(public key); usage head = SHA-256(previous head &#8741; <span class="mono">channel|model|in|out|cost</span>). The wallet flow is the standard Solana provider interface (<span class="mono">window.solana</span> / <span class="mono">window.solflare</span>); <span class="mono">connect()</span> requests account access only.</p>
+  </section>
+
+  <!-- PROVIDER EARNINGS -->
+  <script src="assets/js/08-wallet.js"></script>
+  <details class="archive" id="archive">
+    <summary>Earlier Meridian work</summary>
+    <p>Brain, Team and local-inference work remains in the repo and below for reference, including <a href="#brainteam">Brain + Team</a>. It is no longer the homepage focus; Solana proof work leads.</p>
   <!-- WATCH IT WORK -->
   <section id="watch" aria-labelledby="watch-title">
     <div class="wrap">
@@ -809,18 +1059,6 @@
     <p class="watch-note">The loop never stops &mdash; and neither do the checks. If a provider&rsquo;s fingerprint ever fails, the road closes before any answer is served.</p>
     </div>
   </section>
-
-  <!-- HERO -->
-  <div class="hero wrap">
-    <div class="embers" aria-hidden="true"></div>
-    <h1>The line through <em>Olympus</em>, drawn on your own machine.</h1>
-    <p class="hero-sub">Meridian is a network of real AI models running on real computers — every answer is checked before it&rsquo;s served, with no middleman in between.</p>
-    <p class="hero-proof"><span class="ok">✓ Verified end to end</span><span class="mono">smollm2-360m · weights 48ab3034d0dd401f · 4 gates pass · runs on its own CPU</span></p>
-    <div class="cta-row">
-      <a class="btn btn-primary" href="#demo">Try it live ↓</a>
-      <a class="btn btn-ghost" href="#run">Run it locally</a>
-    </div>
-  </div>
 
   <!-- TRY IT LIVE -->
   <section class="wrap" aria-label="Try it live">
@@ -879,9 +1117,9 @@
       <span class="pulse-note" id="pulseNote" hidden>free tier sleeps after 15 min idle</span>
       <span class="pulse-checked" id="pulseChecked"></span>
     </div>
-    <script src="assets/js/01-pulse.js"></script>
   </section>
 
+  <script src="assets/js/01-pulse.js"></script>
   <!-- RESELLER DETECTOR -->
   <section id="detector" class="wrap" aria-labelledby="detector-title">
     <div class="sec-head">
@@ -935,9 +1173,9 @@
       <p class="det-honest"><strong>What this proves — and what it doesn&rsquo;t.</strong> A matching hash proves the endpoint ran the claimed weights for this one canary prompt. A mismatch proves it did <em>not</em> run those exact weights on the same build and runtime for this prompt — or that it post-processed the output before returning it. It does not prove the endpoint is honest about anything else, and a match on one prompt is not a full audit. A catalog-id flag is a warning, not a verdict: OpenRouter is an upfront reseller (all 472 model ids in its public catalog on Dec 18, 2026 were vendor/model slugs), and an honest self-hoster can borrow the same naming. The flag means &ldquo;someone's catalog named this — ask who actually runs it&rdquo;; the canary hash is the proof. Known fingerprints: smollm2-360m weights <span class="mono">48ab3034d0dd401f&hellip;</span> · qwen2.5-0.5b weights <span class="mono">74a4da8c9fdbcd15b&hellip;</span></p>
     </div>
   </section>
-<script src="assets/js/02-detector.js"></script>
 
   <!-- ORACLE'S TRIAL -->
+  <script src="assets/js/02-detector.js"></script>
   <section id="trial" class="wrap" aria-labelledby="trial-title">
     <div class="sec-head">
       <p class="sec-label">Oracle&rsquo;s Trial</p>
@@ -981,11 +1219,11 @@
       </div>
     </div>
   </section>
-<script src="assets/js/03-trial.js"></script>
 
   <div class="meander" aria-hidden="true"></div>
 
   <!-- PANTHEON -->
+  <script src="assets/js/03-trial.js"></script>
   <section id="pantheon" class="wrap">
     <div class="sec-head">
       <p class="sec-label">The Pantheon — how the parts got their names</p>
@@ -1197,11 +1435,11 @@
     </div>
     <p class="badge-note">This badge asserts one thing only: the weights hash above matches the registry entry. It says nothing about who runs the model, its uptime, or anything else.</p>
   </section>
-  <script src="assets/js/04-registry-badge.js"></script>
 
   <div class="meander" aria-hidden="true"></div>
 
   <!-- PROVE ANY PROVIDER -->
+  <script src="assets/js/04-registry-badge.js"></script>
   <section id="prove" class="wrap" aria-labelledby="prove-title">
     <div class="sec-head">
       <p class="sec-label">The Proof — from your own terminal</p>
@@ -1250,11 +1488,11 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
 
     <p class="det-honest"><strong>What a pass proves — and what it doesn&rsquo;t.</strong> Check 1 passing proves the file you downloaded is the registered file. Check 2 passing against the provider&rsquo;s <em>own manifest</em> proves the endpoint reproduced the canary from the weights it claims, just now, for this one prompt. The Registry comparison is build-sensitive: the same weights on a different llama.cpp build can answer the canary differently. Seen this morning, Nov 24, 2026: SmolLM2 on this machine&rsquo;s build answers &ldquo; Canberra. &mdash; blank line &mdash; Which city is the&rdquo; (aa3de67db008c4e1cff7f847b6b22bd1232ec6539de63ea0959a17ae497a1fe7), while the Render build behind the demo answers the Registry hash (612b0f64&hellip;), and Qwen reproduced the Registry hash on this machine&rsquo;s build. So live equals manifest but not Registry means &ldquo;weights proven, build differs&rdquo; — not &ldquo;reseller&rdquo;. Live not equalling its own manifest means the provider is not running the weights it claims. And the demo check is the weaker of the two: the backend reports its own verification, so you trust its word that the gates ran — the fingerprint endpoint makes the provider hand you the output and lets you hash it yourself. One prompt is not an audit; neither check proves the provider is honest about anything else.</p>
   </section>
-  <script src="assets/js/05-prove.js"></script>
 
   <div class="meander" aria-hidden="true"></div>
 
   <!-- THE ARENA -->
+  <script src="assets/js/05-prove.js"></script>
   <section id="arena" class="wrap" aria-labelledby="arena-title">
     <div class="sec-head">
       <p class="sec-label">The Arena — Meridian against the field</p>
@@ -1383,7 +1621,7 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-network-33/meridian/actions"><img src="https://github.com/meridian-network-33/meridian/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>One hundred fifty-three tests — script split, vouchers, shrine wizard, detector v2, deploy verification, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
+        <p>One hundred fifty-eight tests — script split, vouchers, shrine wizard, detector v2, deploy verification, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -1491,110 +1729,6 @@ issued=&lt;unix seconds&gt;</pre>
   <div class="meander" aria-hidden="true"></div>
 
   <!-- SETTLEMENT -->
-  <section id="settlement" class="wrap" aria-labelledby="settlement-title">
-    <div class="sec-head">
-      <p class="sec-label">The Settlement — vouchers, on chain</p>
-      <h2 id="settlement-title">From a signed line to settled USDC</h2>
-      <p>A Meridian voucher is already chain-shaped: a canonical text message, an Ed25519 signature, a running total in integer micro-USD. This is the exact map from that voucher to a Solana settlement — and the honest line first: <b>the program does not exist yet.</b> No program ID, nothing deployed, nothing to audit. The voucher format was built so that when a program does ship, nothing about the voucher has to change.</p>
-    </div>
-
-    <div class="steps">
-      <div class="step">
-        <div class="numeral" aria-hidden="true">I</div>
-        <div class="body">
-          <h3>Open the channel — the deposit</h3>
-          <p>The router opens a channel by depositing USDC into a program-owned channel account and recording the session public key. The deposit is the cap: a provider can never be paid more than what sits in the channel, however large a voucher it presents. No token, no bond in a governance coin — the collateral is the same USDC the provider is paid in.</p>
-        </div>
-      </div>
-      <div class="step">
-        <div class="numeral" aria-hidden="true">II</div>
-        <div class="body">
-          <h3>Answer, sign, repeat — off chain</h3>
-          <p>Every answered request advances the voucher — a new total, a new usage-chain head, a fresh signature — and nothing touches the chain. A thousand answers cost one signature each and zero transactions, until someone settles. The usage chain is the receipt: the voucher commits to every request it pays for.</p>
-        </div>
-      </div>
-      <div class="step">
-        <div class="numeral" aria-hidden="true">III</div>
-        <div class="body">
-          <h3>Settle once — the program pays</h3>
-          <p>Whenever the provider wants its money, it presents the latest voucher and signature. The program verifies the Ed25519 signature against the recorded session key, checks the total does not exceed the deposit, pays the provider the total, and the rest of the deposit goes back to the router. One transaction closes any number of answers. Solana verifies Ed25519 natively, so the program needs no new cryptography — the check is the one the router already runs in Python.</p>
-        </div>
-      </div>
-    </div>
-
-    <div class="two-col">
-      <article class="mini-card">
-        <h3>A real voucher, verbatim</h3>
-        <p>The first voucher the local network ever signed, copied word for word from <span class="mono">router/ledger.jsonl</span> — the message, the 64-byte signature, the session public key. Check it yourself with the code below.</p>
-        <div class="codeblock" style="margin-top:16px">
-          <div class="cb-head"><span class="dot"></span> a real signed voucher<button class="copy-btn" type="button" data-copy="realvoucher">Copy</button></div>
-          <pre id="code-realvoucher">meridian-voucher/1
-channel=chan-qwen-001
-total_micro_usd=1
-usage=1a62497ee4e9c94fb71a50d2d3c9afc6302c1d7a07b95451a01e6f19819101f0
-issued=1794043877
-
-signature (hex, 64 bytes)
-8947259b2fc0e34a232e2314e787dd62b16fd0748fc90f039cbd5bd702c9bcffe36b1da20e148e179defb9eeffc4c3ed6a88b74be05df393868f3e61e1074d0a
-
-session public key (hex, 32 bytes)
-265df3ab8423d6985a60c6ce1317b0cd3d59fa6ca89ef26a08f2b6f65cabf158</pre>
-        </div>
-        <div class="codeblock">
-          <div class="cb-head"><span class="dot"></span> terminal — verify it yourself<button class="copy-btn" type="button" data-copy="verifyvoucher">Copy</button></div>
-          <pre id="code-verifyvoucher"><span class="c"># from the repo root; reads the first ledger entry and checks it</span>
-.venv/bin/python3 - &lt;&lt;<span class="s">'EOF'</span>
-import json, sys
-sys.path.insert(0, <span class="s">"router"</span>)
-from voucher import SessionKey, canonical_message
-e = json.loads(open(<span class="s">"router/ledger.jsonl"</span>).readline())
-msg = canonical_message(e[<span class="s">"channel"</span>], e[<span class="s">"cumulative_micro_usd"</span>], e[<span class="s">"usage_head"</span>], e[<span class="s">"issued"</span>])
-assert msg.decode() == e[<span class="s">"voucher_message"</span>]
-print(SessionKey.verify(e[<span class="s">"session_public_key_hex"</span>], msg, bytes.fromhex(e[<span class="s">"voucher_signature_hex"</span>])))
-EOF
-<span class="c"># → True</span></pre>
-        </div>
-      </article>
-      <article class="mini-card">
-        <h3>The money maps 1:1</h3>
-        <p>USDC has 6 decimals: 1 USDC = 1,000,000 base units. A voucher counts in micro-USD: 1 micro-USD = 1 USDC base unit. The total on a voucher <i>is</i> the number of base units the program pays — no conversion, no rounding, no exchange rate anywhere in the path. The 1 µ$ floor on a request is a single base unit: 0.000001 USDC.</p>
-        <div class="formula">1 micro-USD = 1 USDC base unit</div>
-        <div class="formula">total_micro_usd = base units the program pays</div>
-        <p style="margin-top:16px">The mint is Circle&rsquo;s native USDC on Solana mainnet, an SPL token with 6 decimals:</p>
-        <p class="mono" style="word-break:break-all">EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v</p>
-        <p style="margin-top:16px">Nothing else is needed to settle: no wrapped token, no bridge, no Meridian token in the middle. The voucher is denominated in the money it settles in.</p>
-      </article>
-    </div>
-
-    <div class="arena-wrap" style="margin-top:28px">
-      <table class="arena">
-        <thead>
-          <tr><th scope="col">Instruction</th><th scope="col">What it does</th><th scope="col">The program checks</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">open_channel</th>
-            <td>Router deposits USDC into a program-owned channel account; records the session key, the provider, and the deposit.</td>
-            <td>Mint is the USDC mint; deposit &gt; 0; channel id unused.</td>
-          </tr>
-          <tr>
-            <th scope="row">settle</th>
-            <td>Provider submits the latest voucher + signature; the program pays the voucher total from the deposit.</td>
-            <td><span class="mono">ed25519_verify(session_key, message, signature)</span>; total &le; deposit; total &gt; already paid.</td>
-          </tr>
-          <tr>
-            <th scope="row">close_channel</th>
-            <td>After settle (or timeout), the channel closes and the unspent deposit returns to the router.</td>
-            <td>Caller is the router; no further settle after close.</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <p class="arena-note"><b>What is still missing, stated plainly:</b> there is no program to call — no program ID, no deployment, no audit, and no date. The session key is generated fresh every time the router starts, so a real on-chain channel needs a persistent session key the router stores and the channel records at open; today a restart would orphan every open channel. And settlement today is a local file, <span class="mono">router/ledger.jsonl</span> — the record is real, the chain is not. Orrery&rsquo;s program is live and settles USDC today; Meridian&rsquo;s voucher is ready for a program that does not exist yet. That is the gap, and it is the next thing to close.</p>
-  </section>
-
-  <!-- VOUCHERS VS X402 -->
   <section id="x402" class="wrap" aria-labelledby="x402-title">
     <div class="sec-head">
       <p class="sec-label">The other rail — Meridian vouchers vs x402</p>
@@ -1754,13 +1888,12 @@ EOF
       <p class="calc-foot">Meridian total = answers &times; 1 µ$ (0.000001 USDC each), settled in one transaction. x402 total = answers &times; $0.005, one settlement per answer. A real Meridian provider could price above the floor — the floor is what the demo charges, and it is the point: a channel makes a price this small worth collecting at all.</p>
     </div>
 
-    <script src="assets/js/06-thousand-answers.js"></script>
-
     <p class="arena-note"><b>When to take which rail, stated plainly:</b> one-off call to an API you will never use again — take x402. It is a standard, it is live, the SDKs exist, and the facilitator does the chain work for you. A thousand small answers from a model you want proof of — take the voucher: the price can fall to a single USDC base unit precisely because the chain only moves once, and the receipt proves the work happened. What Meridian cannot do today is settle at all — the program is still a design in the previous section, not a deployment — and what x402 cannot do, by design, is prove the answer came from the model it claims. That is the trade, and it is the whole point of building both halves.</p>
     <p class="arena-note">Sources, checked Nov 19, 2026: <a href="https://atlas.merces.ai/p/x402/">x402 protocol explained</a> (Foundation stewardship, V1/V2 headers, facilitator role, Brave $0.005, Cloudflare beta) · <a href="https://eco.com/support/en/articles/14730451-x402-http-native-agent-payments">x402: HTTP-native agent payments</a> (402 handshake, EIP-3009, Base settlement). Meridian figures are the demo&rsquo;s own: 1 µ$ floor, USDC 6 decimals.</p>
   </section>
 
   <!-- NO TOKEN -->
+  <script src="assets/js/06-thousand-answers.js"></script>
   <section id="notoken" class="wrap" aria-labelledby="notoken-title">
     <div class="sec-head">
       <p class="sec-label">The case against the token</p>
@@ -1849,8 +1982,6 @@ EOF
       <p class="calc-foot">Meridian total = answers &times; 1 µ$ (0.000001 USDC each). NOS figures from CoinGecko, checked Nov 20, 2026: $7.83 top (Mar 6, 2024), $0.345892 today. And $OREY, for the impatient: $100 bought yesterday is $91.28 today — the token moves every day; the answer price does not.</p>
     </div>
 
-    <script src="assets/js/07-token-tax.js"></script>
-
     <div class="codeblock" style="margin-top:28px">
       <div class="cb-head"><span class="dot"></span> terminal — prove there is no token<button class="copy-btn" type="button" data-copy="notoken">Copy</button></div>
       <pre id="code-notoken"><span class="c"># no mint, no program, no token dependency anywhere in the code</span>
@@ -1871,94 +2002,7 @@ grep -n <span class="s">"no token"</span> router/voucher.py
   </section>
 
   <!-- WALLET-GATED DEMO CHANNEL -->
-  <section id="wallet" class="wrap" aria-labelledby="wallet-title">
-    <div class="sec-head">
-      <p class="sec-label">Your wallet, your channel</p>
-      <h2 id="wallet-title">Connect a wallet. Sign nothing.</h2>
-      <p>Token-gated networks make you sign before your first answer &mdash; a bond, a stake, a swap into their token. Meridian&rsquo;s demo asks for no signature at all. Connect a Solana wallet and it opens a personal voucher channel: a running tab of your answers, priced in micro-USD, kept in your browser. Connecting reveals only your public key. Nothing is signed, nothing is spent, nothing leaves your machine &mdash; and when settlement arrives, it is one transaction for the whole tab.</p>
-    </div>
-
-    <style>
-      .wallet-steps{margin-top:28px}
-      .wallet-panel p{margin:0 0 12px}
-      .wallet-panel p:last-child{margin-bottom:0}
-      .wallet-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
-      .wallet-note{font-size:14.5px;color:var(--ink-3);font-style:italic;margin:14px 0 0}
-      .wallet-note strong{color:var(--ink-2);font-style:normal}
-      @media (max-width:640px){.verdict dl div{grid-template-columns:1fr;gap:2px}}
-    </style>
-
-    <div class="steps wallet-steps">
-      <div class="step">
-        <div class="numeral" aria-hidden="true">I</div>
-        <div class="body">
-          <h3>Connect</h3>
-          <p>Your wallet shows a connect prompt. That is <strong>account access, not a signature</strong>: the site learns your public key and nothing else. No transaction, no message to sign, no approval to spend. If a wallet ever asks you to sign something just to connect, that is not this demo.</p>
-        </div>
-      </div>
-      <div class="step">
-        <div class="numeral" aria-hidden="true">II</div>
-        <div class="body">
-          <h3>Ask</h3>
-          <p>Every answer you take from the live demo is tallied on your channel: the model, the tokens, the cost in micro-USD, and the usage-chain head that binds the tab to the work &mdash; the same chain <span class="mono">router/voucher.py</span> keeps. The tab lives in your browser&rsquo;s local storage, so it survives a refresh and nobody else holds a copy.</p>
-        </div>
-      </div>
-      <div class="step">
-        <div class="numeral" aria-hidden="true">III</div>
-        <div class="body">
-          <h3>Settle</h3>
-          <p>One transaction closes any number of answers &mdash; that is the design from the settlement section, and the channel id and voucher format do not change when the program ships. The program does not exist yet, so <strong>today the tab is a record, not a bill</strong>. Nothing is owed, nothing is collected.</p>
-        </div>
-      </div>
-    </div>
-
-    <div class="oracle wallet-panel" style="margin-top:28px" id="walletPanel">
-      <p class="canary"><span>Your channel</span></p>
-      <div id="walletIdle">
-        <p>No wallet connected. The demo above works without one &mdash; the channel is optional, the answers are free either way.</p>
-        <p class="oracle-status" id="walletDetect" role="status">Looking for a Solana wallet&hellip;</p>
-        <div class="wallet-actions">
-          <button class="btn btn-primary" type="button" id="walletConnect">Connect a Solana wallet</button>
-        </div>
-        <p class="wallet-note" id="walletNoWallet" hidden>No Solana wallet was found in this browser. Install <a href="https://phantom.app/">Phantom</a> or <a href="https://solflare.com/">Solflare</a>, refresh, and connect &mdash; or keep using the demo without one. Meridian never asks you to install anything to get an answer.</p>
-      </div>
-      <div id="walletChannel" hidden>
-        <div class="verdict good" style="margin-top:0">
-          <h3 id="walletChannelTitle">Channel open</h3>
-          <p id="walletChannelBody">Your answers from the live demo are tallied here, on your tab.</p>
-          <dl>
-            <div><dt>Wallet</dt><dd class="mono" id="walletPubkey">&hellip;</dd></div>
-            <div><dt>Channel</dt><dd class="mono" id="walletChannelId">&hellip;</dd></div>
-            <div><dt>Answers</dt><dd id="walletAnswers">0</dd></div>
-            <div><dt>Tab</dt><dd id="walletTab">&hellip;</dd></div>
-            <div><dt>Usage head</dt><dd class="mono" id="walletUsage">&hellip;</dd></div>
-          </dl>
-        </div>
-        <div class="codeblock">
-          <div class="cb-head"><span class="dot"></span> your latest voucher — unsigned preview<button class="copy-btn" type="button" id="walletCopyVoucher">Copy</button></div>
-          <pre id="walletVoucher">meridian-voucher/1
-channel=&hellip;
-total_micro_usd=0
-usage=&hellip;
-issued=&hellip;</pre>
-        </div>
-        <p class="wallet-note">Unsigned preview: the router&rsquo;s session key signs the voucher at settle time, and this browser does not hold that key &mdash; so the message above is exactly what would be signed, with no signature attached yet. Copy the channel record below for the full tab, usage chain included.</p>
-        <div class="wallet-actions">
-          <button class="btn btn-ghost" type="button" id="walletCopy">Copy channel record</button>
-          <button class="btn btn-ghost" type="button" id="walletDisconnect">Disconnect</button>
-          <button class="btn btn-ghost" type="button" id="walletForget">Forget this channel</button>
-        </div>
-        <p class="wallet-note" id="walletSavedNote" hidden>Disconnected &mdash; your tab is saved in this browser. Reconnect the same wallet to resume it.</p>
-      </div>
-    </div>
-
-    <script src="assets/js/08-wallet.js"></script>
-
-    <p class="arena-note"><b>What this is not, stated plainly:</b> the demo backend does not check your channel &mdash; it is free and open to everyone, rate-limited to 10 questions a minute per visitor, and it answers whether or not you connected. The tab lives in your browser&rsquo;s local storage, so clearing site data erases it and the demo keeps no copy. No funds move anywhere: there is no deposit, no transaction, and no settlement program yet &mdash; when one ships, the channel id and the voucher format stay exactly as they are here. And if any page claiming to be Meridian ever asks you to sign a message or a transaction just to connect, stop and check the address bar: this demo never will.</p>
-    <p class="arena-note">Sources, checked Nov 21, 2026: SOL $70.27 (Finnhub, Binance SOL/USDT, 15:34 UTC) &mdash; refreshed live in your browser from CoinGecko, the stamped price is the fallback. Channel id and usage chain use the router&rsquo;s own format (<span class="mono">router/voucher.py</span>): channel = <span class="mono">chan-</span> + first 12 hex of SHA-256(public key); usage head = SHA-256(previous head &#8741; <span class="mono">channel|model|in|out|cost</span>). The wallet flow is the standard Solana provider interface (<span class="mono">window.solana</span> / <span class="mono">window.solflare</span>); <span class="mono">connect()</span> requests account access only.</p>
-  </section>
-
-  <!-- PROVIDER EARNINGS -->
+  <script src="assets/js/07-token-tax.js"></script>
   <section id="earnings" class="wrap" aria-labelledby="earnings-title">
     <div class="sec-head">
       <p class="sec-label">The ledger, in public — provider earnings in USDC</p>
@@ -2006,9 +2050,8 @@ issued=&hellip;</pre>
     <p class="arena-note">Sources, checked Nov 22, 2026: <span class="mono">router/ledger.jsonl</span> (7 vouchers, all signed — verify one with the one-liner in the settlement section) · <span class="mono">scripts/aggregate_earnings.py</span> generates <span class="mono">website/assets/earnings.json</span> from it; the table above is rendered from that file in your browser. USDC mint <span class="mono">EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v</span>, 6 decimals — 1 &micro;$ = 1 base unit. The demo backend&rsquo;s request counter resets when the free tier sleeps, so the live line above is since the last wake, not all time.</p>
   </section>
 
-  <script src="assets/js/09-earnings.js"></script>
-
   <!-- PROVIDER LEADERBOARD -->
+  <script src="assets/js/09-earnings.js"></script>
   <section id="leaderboard" class="wrap" aria-labelledby="leaderboard-title">
     <div class="sec-head">
       <p class="sec-label">The leaderboard — uptime and answers served, live</p>
@@ -2079,9 +2122,8 @@ issued=&hellip;</pre>
     <p class="arena-note">Sources, checked Nov 26, 2026: <span class="mono">router/providers.json</span> (4 channels) · <span class="mono">router/ledger.jsonl</span> (7 vouchers) · <span class="mono">scripts/build_leaderboard.py</span> generates <span class="mono">website/assets/leaderboard.json</span>; the ranked rows are rendered from that file in your browser. Live demo row: <a href="https://meridian-demo-3z7h.onrender.com/v1/demo/health">https://meridian-demo-3z7h.onrender.com/v1/demo/health</a>, read Nov 25, 2026 at 08:35 CST &mdash; <span class="mono">ok: true</span>, <span class="mono">smollm2-360m</span> verified, <span class="mono">uptime_seconds: 125477</span>, <span class="mono">requests_served: 0</span>, <span class="mono">last_request_at: null</span>. UptimeRobot pings that endpoint every 5 minutes (<span class="mono">uptimerobot-setup.md</span>).</p>
   </section>
 
-  <script src="assets/js/10-leaderboard.js"></script>
-
   <!-- THE LEDGER -->
+  <script src="assets/js/10-leaderboard.js"></script>
   <section id="ledger" class="wrap" aria-labelledby="ledger-title">
     <div class="sec-head">
       <p class="sec-label">The Ledger — every voucher, in public</p>
@@ -2211,10 +2253,9 @@ EOF
     <p class="arena-note">Sources, checked Nov 28, 2026: <span class="mono">router/ledger.jsonl</span> (7 vouchers, 330 tokens, 7 &micro;$) · <span class="mono">scripts/export_ledger.py</span> verifies each entry&rsquo;s signature and usage chain and generates <span class="mono">website/assets/ledger.json</span>; the rows are rendered from that file in your browser. The first voucher is printed in full in <a href="#settlement">the Settlement</a>, with the one-liner that verifies it alone.</p>
   </section>
 
-  <script src="assets/js/11-ledger.js"></script>
-
 
   <!-- BRAIN + TEAM ON MERIDIAN -->
+  <script src="assets/js/11-ledger.js"></script>
   <section id="brainteam" class="wrap" aria-labelledby="brainteam-title">
     <div class="sec-head">
       <p class="sec-label">One product, three lanes — Brain, Team, Meridian</p>
@@ -2336,7 +2377,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
     </div>
 
     <div class="codeblock">
-      <div class="cb-head"><span class="dot"></span> the trial of the one hundred fifty-three tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
+      <div class="cb-head"><span class="dot"></span> the trial of the one hundred fifty-eight tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
       <pre id="code-tests">voucher sign / verify roundtrip .................. <span class="g">ok</span>
 voucher tamper detection ......................... <span class="g">ok</span>
 usage chain binds every record ................... <span class="g">ok</span>
@@ -2383,7 +2424,7 @@ brainteam honest negatives stated .................. <span class="g">ok</span>
 mobile polish rules present ........................ <span class="g">ok</span>
 no owner personal info on the page ................. <span class="g">ok</span>
 
-<span class="g">153 / 153 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">158 / 158 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -2439,37 +2480,22 @@ no owner personal info on the page ................. <span class="g">ok</span>
   </section>
 
   <!-- THE DAILY DEVOTION -->
-  <section id="proof" class="wrap" aria-labelledby="proof-title">
-    <div class="sec-head">
-      <p class="sec-label">The seventh chair — prove it before you trust it</p>
-      <h2 id="proof-title">The Proof seat reads Solana programs.</h2>
-      <p>The Coding Team gains a seat whose only job is checking. Paste a program, it drafts the money invariants that matter, a human approves them, the seat writes a small Lean model and proves the statements sorry-free, then gives the model a second reading against an independent implementation on generated inputs — because a proof about a model that drifts from the program proves nothing.</p>
-    </div>
-    <div class="seals">
-      <article class="seal"><p class="lane-tag">Proved</p><h3>Kernel-checked statements</h3><p>Worked example in the repo (<span class="mono">proof/Vault.lean</span>): deposit adds exactly the amount, other owners untouched, withdrawal over shares refused, pool never grows on withdrawal. Checked with Lean 4.37.1, no escapes, a non-vacuity witness so the model can actually hold funds.</p></article>
-      <article class="seal"><p class="lane-tag">Exercised</p><h3>The second reading</h3><p>Model versus an independent ledger on 4,000 generated operation sequences: agree. A disagreement would be shrunk to the smallest failing sequence and printed, not smoothed over.</p></article>
-      <article class="seal"><p class="lane-tag">Unchecked</p><h3>Named, not hidden</h3><p>Account ownership inside a real program's own state, call-target pinning in any real program, BPF execution in a validator, fund-moving keys inside program state. Deployed bytecode is now hash-tied to the card and upgrade authority is inventoried live — see below. The report card always has this column. This is not an audit.</p></article>
-    </div>
-    <p style="margin-top:16px">Built for Solana work: vault conservation, pool invariants across swaps, liquidation only below maintenance margin, who can move funds and who can upgrade. Quantum readiness too: Solana signs with Ed25519 today, native post-quantum signatures are targeted for February 2027 and are not live at protocol level yet — so the seat inventories every classical key that can move funds or upgrade a program, checks for a registered post-quantum backup, and proves the small statements around rotation. Timelines are targets, labelled as such; no proof here says a scheme is safe, only that code matches a stated model.</p>
-    <p style="margin-top:12px">New Dec 21: the seat ties a report card to live bytes. Give it a program id and it fetches the deployed bytecode, hashes it, and prints match or MISMATCH against the hash the card names; it also inventories the upgrade authority key, its scheme today, and whether a post-quantum backup is registered. Checked live that day on an immutable program (74,800 bytes, no upgrade authority) and a large upgradeable one (2,189,792 bytes, one Ed25519 authority, no post-quantum backup registered). The vault rules also run in a local account harness — wrong signer, substitute account, over-share and foreign-owned attacks all refused — named honestly as a harness, not a validator. Checker receipts now tally by quorum of signed keys, bounties release only on a quorum bundle through the voucher tab, and the settlement program source honours the Lean spec. Honest negatives: settlement is not deployed or compiled with the Solana toolchain yet, no real money moves, and distinct checker keys are not distinct operators.</p>
-    <p style="margin-top:12px">Also Dec 21: quantum-migration readiness (<span class="mono">proof/qday.py</span>, <span class="mono">proof/Qday.lean</span> kernel-checked). Will your transaction still fit when its signers move to post-quantum keys? One such signer carries about 3,734 bytes of witness — it busts today's 1,232-byte cap outright, fits the 8,192-byte cap targeted for January 2027, and hash-based recovery witnesses near 8,062 bytes need a 12,288-byte cap that is only a draft. Every cap is labelled live, target, or draft; fitting a draft is not fitting today. The seat also prices witness bulk convexly — each extra signer costs more than the last, a repeated key counts once — checks a two-epoch finality bar (same signers over 60% in both epochs, a missing epoch breaks the run), and grades a program's readiness: upgrade authority, registered backup, recovery committed while classical keys were still trusted. Recovery registered after a cutover proves nothing, and the card says so. Honest negatives: native post-quantum signing is a February 2027 target, not live; the pricing is a model to prove properties about, not an adopted fee schedule; fund-moving keys inside program state remain unchecked.</p>
-    <p style="margin-top:12px">One check is one metered job on the voucher rail: test price 0.25 USDC, SOL equivalent at the live price beside the calculator. Settlement is not live yet, so nobody can pay it today.</p>
-    <label class="demo-label" for="proofSrc">Paste Anchor/Rust program source — drafts only</label>
-    <textarea id="proofSrc" rows="4" spellcheck="false" placeholder="checked_add, seeds = [...], token::transfer, has_one = authority"></textarea>
-    <div class="row" style="margin-top:10px"><button class="btn btn-primary" type="button" id="proofRun">Draft candidate invariants</button></div>
-    <pre class="mono" id="proofOut" hidden style="white-space:pre-wrap;margin-top:12px"></pre>
-  </section>
+  </details>
 
   <section id="devlog" class="wrap" aria-labelledby="devlog-title">
     <div class="sec-head">
-      <p class="sec-label">The Daily Devotion — built in the open, one day at a time</p>
-      <h2 id="devlog-title">The Daily Devotion</h2>
-      <p>Meridian is built every day now, in public, newest first. No roadmaps, no promises — only what actually shipped.</p>
+      <p class="sec-label">Built in the open, Solana first</p>
+      <h2 id="devlog-title">Build log</h2>
+      <p>Newest first. Live work and queued work are labelled separately; only shipped work is claimed as live.</p>
     </div>
     <ol class="devlog">
             <li>
+        <time datetime="2026-12-21">Dec 21, 2026 — Solana-first homepage</time>
+        <b>Meridian leads with Solana.</b> Hero, navigation and first sections now key on what Meridian does for Solana — Proof seat, invariants, differential second reading, account harness, bytecode tie, quantum/Q-Day readiness, checker quorum, bounties, settlement and voucher-priced checks — each labelled live, partial or queued. Earlier Brain, Team and inference work is demoted to a collapsed archive and remains in the repo. The deployed plain-words page source now lives in <span class="mono">website/live/</span> so git and the live site stay in sync.
+      </li>
+            <li>
         <time datetime="2026-12-21">Dec 21, 2026 — Day 22 of the daily build</time>
-        <b>Quantum-migration readiness.</b> The Proof seat now answers the migration questions with numbers: transaction fit when signers move to post-quantum keys (3,734-byte witness busts the live 1,232-byte cap, fits the 8,192-byte January 2027 target, hash-based recovery needs a 12,288-byte draft cap — each labelled live, target, or draft), convex witness pricing with repeated keys counted once, a two-epoch finality bar where a missing epoch breaks the run, and a per-program readiness grade naming exposed upgrade authorities and missing recovery commitments. Lean statements kernel-checked, eleven new tests, 153 / 153 passing. Honest negatives: post-quantum signing is a February 2027 target, not live; pricing is a model, not an adopted schedule. The live simplified page says it in plain words as section 13.
+        <b>Quantum-migration readiness.</b> The Proof seat now answers the migration questions with numbers: transaction fit when signers move to post-quantum keys (3,734-byte witness busts the live 1,232-byte cap, fits the 8,192-byte January 2027 target, hash-based recovery needs a 12,288-byte draft cap — each labelled live, target, or draft), convex witness pricing with repeated keys counted once, a two-epoch finality bar where a missing epoch breaks the run, and a per-program readiness grade naming exposed upgrade authorities and missing recovery commitments. Lean statements kernel-checked, eleven new tests, 158 / 158 passing. Honest negatives: post-quantum signing is a February 2027 target, not live; pricing is a model, not an adopted schedule. The live simplified page says it in plain words as section 13.
       </li>
 <li>
         <time datetime="2026-12-21">Dec 21, 2026 — Day 21 of the daily build</time>
@@ -2562,36 +2588,28 @@ no owner personal info on the page ................. <span class="g">ok</span>
     <div class="meander" aria-hidden="true"></div>
     <div class="wrap foot-in">
       <div>
-        <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — peer-to-peer inference that actually runs locally.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page describes the prototype exactly as it ships: four providers, one router, one demo backend, one hundred fifty-three tests.</p>
+        <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — proof for Solana programs.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page leads with the Solana proof build; earlier work is archived below. Suite: one hundred fifty-eight tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
-        <a href="#pantheon">Pantheon</a>
-        <a href="#providers">Providers</a>
-        <a href="#protocol">Protocol</a>
+        <a href="#solana">Solana</a>
+        <a href="#proof">Proof seat</a>
         <a href="#settlement">Settlement</a>
-        <a href="#x402">Vouchers vs x402</a>
-        <a href="#notoken">No token</a>
         <a href="#wallet">Wallet</a>
-        <a href="#earnings">Earnings</a>
-        <a href="#leaderboard">Leaderboard</a>
-        <a href="#ledger">Ledger</a>
+        <a href="#roadmap">Roadmap</a>
         <a href="#brainteam">Brain + Team</a>
-        <a href="#demo">Try it live</a>
-        <a href="#run">Run it</a>
-        <a href="#limits">Limits</a>
-        <a href="#top">Back to the summit ↑</a>
+        <a href="#devlog">Build log</a>
+        <a href="https://github.com/meridian-network-33/meridian">GitHub</a>
+        <a href="#top">Back to top ↑</a>
       </nav>
     </div>
   </footer>
 </main>
-
-<script src="assets/js/12-demo.js"></script>
-<script src="assets/js/13-journey.js"></script>
-
-<script src="assets/js/14-deploy-verify.js"></script>
-<script src="assets/js/15-shrine-wizard.js"></script>
-<script src="assets/js/16-proof-seat.js"></script>
+  <script src="assets/js/12-demo.js"></script>
+  <script src="assets/js/13-journey.js"></script>
+  <script src="assets/js/14-deploy-verify.js"></script>
+  <script src="assets/js/15-shrine-wizard.js"></script>
+  <script src="assets/js/16-proof-seat.js"></script>
 </body>
 </html>

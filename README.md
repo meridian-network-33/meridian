@@ -1,18 +1,29 @@
-# Meridian — Ask. Build. Remember.
+# Meridian — proof for Solana programs
 
-[![tests](https://img.shields.io/badge/tests-87%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
+[![tests](https://img.shields.io/badge/tests-158%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
 
 **Live site: https://meridian-slm-e395.vercel.app/**
 
-One page that remembers for you and builds for you. Claim free AI
-tokens, paste one key, and you get a **Brain** (chat + notes that
-become a wiki) and a **six-seat Coding Team** (plan, code, tune,
-research, words, review — each seat reads the last one's work).
-Or run it on your own machine with a local model. Or, soon, pay
-per answer with vouchers in SOL/USDC.
+Meridian checks Solana programs before real money trusts them.
+The Proof seat drafts money invariants from program source, a human
+approves them, approved rules become Lean models with
+kernel-checked statements, and the model gets a differential second
+reading against an independent implementation so it cannot drift
+from the program unnoticed. Reports always show proved, exercised
+and unchecked. This is not an audit.
 
-Plain-words version: no subscription, no account wall, your key
-stays in your browser tab.
+Live in the repo today: invariant intake, Lean vault / settlement /
+quantum-migration models, differential second reading, account
+harness attack cases, bytecode tie by program id, quantum/Q-Day
+readiness reads, checker quorum receipts, bounty release on quorum,
+and voucher-priced checks (test price 0.25 USDC; payment not open).
+Partial or queued, labelled as such: validator bytecode execution,
+fund-moving key inventory inside program state, settlement compile
+and escrow deployment, and a checker network of distinct operators.
+
+Earlier Brain, Team and local-inference work remains in this repo;
+Solana proof work is the current focus. Deployed plain-words page
+source: [`website/live/`](website/live/).
 
 ## The hard parts (built, tested, in this repo)
 
@@ -28,7 +39,7 @@ stays in your browser tab.
   claims extracted into a graph; pages that contradict each other
   get flagged with citations.
 
-87 tests: `.venv/bin/python -m unittest discover -s tests`
+158 tests: `.venv/bin/python -m unittest discover -s tests`
 
 The honest limits are real — settlement is not on-chain yet, the local models are small, the network is tiny — and closing those gaps is where contributors come in. See [`CONTRIBUTING.md`](CONTRIBUTING.md). Day-by-day build record: [`DEVLOG.md`](DEVLOG.md).
 

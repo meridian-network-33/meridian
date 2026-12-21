@@ -39,8 +39,11 @@ class TestSplitInlineScripts(unittest.TestCase):
         self.assertNotRegex(self.html, r"\son[a-z]+=\"")
 
     def test_scripts_exist_in_order_and_parse(self):
+        # Wallet (08) moved up with the Solana-first sections; every
+        # other script keeps its original section position.
         self.assertEqual([os.path.basename(s)[:2] for s in self.srcs],
-                         ["%02d" % n for n in range(1, 17)])
+                         ["08"] + ["%02d" % n for n in range(1, 8)] +
+                         ["%02d" % n for n in range(9, 17)])
         for src in self.srcs:
             path = os.path.join(_REPO, "website", src)
             self.assertTrue(os.path.getsize(path) > 0, src)
@@ -59,9 +62,10 @@ class TestSplitInlineScripts(unittest.TestCase):
         # the honest remainder: inline styles are still allowed
         self.assertIn("style-src 'self' 'unsafe-inline'", csp)
 
-    def test_page_says_142_tests(self):
-        self.assertIn("142 / 142 passing", self.html)
-        self.assertIn("One hundred forty-two tests", self.html)
+    def test_page_says_current_and_historical_test_counts(self):
+        self.assertIn("142 / 142 passing", self.html)  # Day 21 entry
+        self.assertIn("158 / 158 passing", self.html)
+        self.assertIn("One hundred fifty-eight tests", self.html)
 
     def test_devlog_names_the_split_and_the_remainder(self):
         self.assertIn("Split the inline scripts", self.html)
