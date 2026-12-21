@@ -14,8 +14,9 @@ import subprocess
 import unittest
 from pathlib import Path
 
-PAGE = (Path(__file__).resolve().parent.parent
-        / "website" / "index.html").read_text(encoding="utf-8")
+from page_source import read_page
+
+PAGE = read_page()
 
 
 def detector_fn():

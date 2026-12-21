@@ -202,9 +202,8 @@ class TestExportLedger(unittest.TestCase):
 
 class TestLedgerSection(unittest.TestCase):
     def setUp(self):
-        with open(os.path.join(_REPO, "website", "index.html"),
-                  encoding="utf-8") as f:
-            self.html = f.read()
+        from page_source import read_page
+        self.html = read_page()
         with open(os.path.join(_REPO, "website", "assets",
                                "ledger.json"), encoding="utf-8") as f:
             self.data = json.load(f)

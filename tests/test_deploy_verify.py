@@ -13,8 +13,9 @@ import subprocess
 import unittest
 from pathlib import Path
 
-PAGE = (Path(__file__).resolve().parent.parent
-        / "website" / "index.html").read_text(encoding="utf-8")
+from page_source import read_page
+
+PAGE = read_page()
 
 SMOLLM_CANARY = ("612b0f64883eca3bfe62f3a52010eb36e7441567f5317"
                  "b00711731a347336f6b")
@@ -95,7 +96,7 @@ class TestDeployVerify(unittest.TestCase):
         self.assertIn("health is the backend reporting on itself",
                       PAGE)
         self.assertIn("Slow is not down", PAGE)
-        self.assertIn("110 / 110 passing", PAGE)
+        self.assertIn("116 / 116 passing", PAGE)
 
 
 if __name__ == "__main__":

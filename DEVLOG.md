@@ -3,6 +3,38 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-21 — Day 19 of the daily build
+- **Split the inline scripts** (`website/index.html` +
+  `website/assets/js/`, `website/vercel.json`): queue item 18 — all
+  15 inline script blocks moved to numbered files in
+  `website/assets/js/` (01-pulse … 15-shrine-wizard), same order,
+  same points in the page, no inline event handlers and no `eval`
+  anywhere, so the CSP drops `script-src 'unsafe-inline'` (and the
+  unused jsdelivr allowance) and now reads `script-src 'self'`:
+  the browser refuses any script this site did not itself serve,
+  injected code included. Tests that read the page's JavaScript now
+  go through `tests/page_source.py`, which inlines the external
+  files back in order, so they keep checking the exact source a
+  browser runs; the registry count test's number-to-words learned
+  the teens (116 is "one hundred sixteen", not "ten-six"). Six new
+  tests in `tests/test_csp_scripts.py` pin the split, the order,
+  `node --check` on every file, and the header — suite 116/116,
+  no missing anchors on either page. Honest negative kept in:
+  `style-src` still allows `'unsafe-inline'` because both pages
+  use inline style attributes — a styling risk, not code
+  execution, named on the page as next, not hidden. Deploy note:
+  same as Days 15–18 — the live site is the simplified merged
+  page, so its six blocks split the same way and the plain-words
+  version shipped there as section 10, "This page can't run
+  injected code", with the same `script-src 'self'` header in its
+  `vercel.json`, via the Vercel connector (project meridian,
+  deployment dpl_J5ZkNKwjg9C89ET4EjFJNNsXVz9w READY production),
+  verified anonymously on meridian-slm-e395 + meridian-alpha-jet
+  (section 10 present, `assets/js/06-shrine.js` serving, no login
+  wall). Queue item 18 done; next is item 19, "Scorecard fixes PR"
+  — that one needs the owner's explicit go-ahead before any push,
+  so the next shippable item is 20, "A second live provider".
+
 ## 2026-12-20 — Day 18 of the daily build
 - **Run your own shrine wizard** (`website/index.html` #run): queue item
   17 — pick one of the three registered models, a port and a price
@@ -466,7 +498,7 @@ Solana); the next days lean into it.
     — not done without the owner's word).
 
 ## Standing rules for the daily build
-- Every change is verified before it ships: tests 110/110, `node --check`
+- Every change is verified before it ships: tests 116/116, `node --check`
   on every script block, and an anonymous live read of the deployed site.
 - Honest negatives stay on the page. A comparison that only flatters is a
   brochure. Low scores stay off the site until they are worth showing.

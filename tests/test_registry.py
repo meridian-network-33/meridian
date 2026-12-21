@@ -44,6 +44,10 @@ def _words(n):
         return head + (" " + _words(rest) if rest else "")
     if n < 10:
         return _ONES[n]
+    if n < 20:
+        return {10: "ten", 11: "eleven", 12: "twelve", 13: "thirteen",
+                14: "fourteen", 15: "fifteen", 16: "sixteen",
+                17: "seventeen", 18: "eighteen", 19: "nineteen"}[n]
     tens, ones = divmod(n, 10)
     word = {1: "ten", 2: "twenty", 3: "thirty", 4: "forty", 5: "fifty", 6: "sixty", 7: "seventy", 8: "eighty", 9: "ninety"}[tens]
     return word + ("-" + _ONES[ones] if ones else "")
@@ -115,7 +119,8 @@ def _sha256_file(path):
 
 class TestThirdModelRegistry(unittest.TestCase):
     def setUp(self):
-        self.html = _read("website/index.html")
+        from page_source import read_page
+        self.html = read_page()
         self.entries = _providers()
         self.registry = _registry_articles(self.html)
 

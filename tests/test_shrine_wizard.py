@@ -12,7 +12,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGE = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
+from page_source import read_page
+
+PAGE = read_page()
 START = (ROOT / "start.sh").read_text(encoding="utf-8")
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 PROVIDERS = json.loads((ROOT / "router" / "providers.json")
@@ -89,7 +91,7 @@ class TestShrineWizard(unittest.TestCase):
             self.assertIn('id="%s"' % el, PAGE)
         self.assertIn("nobody else can reach it or pay it yet", PAGE)
         self.assertIn("aa3de67d", PAGE)
-        self.assertIn("110 / 110 passing", PAGE)
+        self.assertIn("116 / 116 passing", PAGE)
 
 
 if __name__ == "__main__":

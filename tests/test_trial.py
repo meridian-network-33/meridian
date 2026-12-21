@@ -49,9 +49,8 @@ def _rounds(html):
 
 class TestTrialSection(unittest.TestCase):
     def setUp(self):
-        with open(os.path.join(_REPO, "website", "index.html"),
-                  encoding="utf-8") as f:
-            self.html = f.read()
+        from page_source import read_page
+        self.html = read_page()
         self.section = re.search(
             r'<section id="trial".*?</section>', self.html, re.S).group(0)
         self.script, self.rounds = _rounds(self.html)

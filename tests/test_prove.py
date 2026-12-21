@@ -70,7 +70,8 @@ def _registry_canaries(html):
 
 class TestProveSection(unittest.TestCase):
     def setUp(self):
-        self.html = _read("website/index.html")
+        from page_source import read_page
+        self.html = read_page()
         self.prove = _prove_table(self.html)
 
     def test_prove_weights_match_provider_registry(self):

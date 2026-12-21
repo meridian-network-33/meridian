@@ -82,9 +82,8 @@ class TestArenaPrices(unittest.TestCase):
         for m in payload["models"]:
             self.assertGreater(m["prompt_usd_per_1m"], 0)
             self.assertGreater(m["completion_usd_per_1m"], 0)
-        with open(os.path.join(_REPO, "website", "index.html"),
-                  encoding="utf-8") as f:
-            html = f.read()
+        from page_source import read_page
+        html = read_page()
         cell = re.search(
             r'<td id="arenaOpenRouterPrice">(.*?)</td>', html).group(1)
         self.assertEqual(cell, payload["arena_cell"])
