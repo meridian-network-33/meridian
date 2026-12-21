@@ -74,3 +74,15 @@ check runs only where a Lean toolchain is installed
 Also here: `Settlement.lean` (voucher channel invariants) and
 `checker.py` (a shrine-side checker returning a re-runnable
 receipt — model only, no money moves).
+
+Quantum-migration readiness (`qday.py`, `Qday.lean`
+kernel-checked): transaction fit when signers move to
+post-quantum keys, with every size cap labelled live
+(1,232 bytes), target (8,192, Jan 2027) or draft (12,288);
+convex witness pricing where a repeated key counts once;
+a two-epoch finality bar a missing epoch breaks; and a
+per-program readiness grade naming exposed authorities and
+missing recovery commitments. CLI: `proofseat.py txsize`,
+`proofseat.py readiness <program-id>`. Native post-quantum
+signing is a Feb 2027 target, not live — the tools label it
+that way everywhere.

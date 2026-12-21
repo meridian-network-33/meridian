@@ -178,6 +178,18 @@ SIGNALS = [
      "post-quantum signature code present — candidate: one-time "
      "keys are never reused, and verification matches the named "
      "scheme, not a classical fallback"),
+    (r"vote_account|validator|stake_weight|epoch", "consensus",
+     "validator/epoch code present — candidate: a finality "
+     "claim needs the same signers over the bar in two "
+     "consecutive epochs, and a missing epoch breaks the run"),
+    (r"witness|signature.*bytes|pubkey.*dedup|dedup", "witness",
+     "witness handling present — candidate: a repeated public "
+     "key is charged and counted once, and bulk pricing is "
+     "convex so each extra signer costs more than the last"),
+    (r"recovery|backup_key|rotate.*key|key_rotation", "recovery",
+     "recovery/rotation code present — candidate: a recovery "
+     "key only counts if committed while the classical key "
+     "was still trusted, verified before any account lookup"),
     (r"lamports|rent_exempt|minimum_balance", "lamports",
      "lamport handling present — candidate: the account stays "
      "rent-exempt after every withdrawal"),
@@ -261,6 +273,12 @@ def main(argv=None):
     p.add_argument("--expected", default=None)
     p = sub.add_parser("inventory")
     p.add_argument("program_id")
+    p = sub.add_parser("txsize")
+    p.add_argument("--body", type=int, default=300)
+    p.add_argument("--signers", default="ml-dsa-44",
+                   help="comma-separated scheme names")
+    p = sub.add_parser("readiness")
+    p.add_argument("program_id")
     a = ap.parse_args(argv)
     if a.cmd == "audit":
         out = audit_lean([HERE / "Vault.lean"])
@@ -282,6 +300,16 @@ def main(argv=None):
     elif a.cmd == "inventory":
         import chain
         out = chain.quantum_inventory(a.program_id)
+    elif a.cmd == "txsize":
+        import qday
+        out = qday.txsize(a.body,
+                          [s.strip() for s in a.signers.split(",")
+                           if s.strip()])
+    elif a.cmd == "readiness":
+        import chain, qday
+        inv = chain.quantum_inventory(a.program_id)
+        out = {"inventory": inv,
+               "readiness": qday.readiness(inv)}
     elif a.cmd == "intake":
         out = intake(Path(a.file).read_text(encoding="utf-8"))
     else:

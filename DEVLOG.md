@@ -3,6 +3,36 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-21 — Day 22 of the daily build
+- **Quantum-migration readiness** (`proof/qday.py`,
+  `proof/Qday.lean`): owner direction, build it all — the Proof
+  seat gains migration arithmetic. Transaction fit when signers
+  move to post-quantum keys: one ML-DSA-44 witness is 3,734
+  bytes (1,312-byte key + 2,420-byte signature + tag), busting
+  the live 1,232-byte cap, fitting the 8,192-byte cap targeted
+  Jan 2027; hash-based recovery witnesses near 8,062 bytes need
+  a 12,288-byte cap that is a draft, not adopted — every cap
+  labelled live / target / draft. Witness bulk priced convexly
+  (quadratic in excess 64-byte blocks; a repeated public key
+  counts once, proved in Lean), a two-epoch finality bar (same
+  signers at least 60% in both epochs; a missing epoch breaks
+  the run instead of being skipped), consensus invariant
+  templates drafted by intake (dedup, convex bulk, two-epoch
+  bar, gap-breaks-chain, register-before-cutover,
+  verify-before-lookup, size honesty), and a per-program
+  readiness grade from the live inventory: exposed upgrade
+  authority, missing backup, missing recovery commitment all
+  named in the unchecked column. CLI: `proofseat.py txsize`,
+  `proofseat.py readiness <id>`. Eleven new tests in
+  `tests/test_proof_qday.py`, suite 153/153, Qday.lean
+  kernel-checked, escape audit clean. Honest negatives: native
+  post-quantum signing targeted Feb 2027, not protocol-live;
+  convex pricing is a model, not an adopted fee schedule;
+  finality check is a safety signal only, nothing about
+  liveness; fund-moving keys inside program state still
+  unchecked (queue 29). Live simplified page gets plain-words
+  section 13.
+
 ## 2026-12-21 — Day 21 of the daily build
 - **Proof seat tied to live bytes** (`proof/chain.py`,
   `proof/harness.py`, `proof/settlement.py`,
