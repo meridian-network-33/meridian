@@ -3,6 +3,16 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-21 — Technical copy pass
+- Rewrote the Solana sections and README lead in implementation
+  terms: regex intake, reviewer approval, Lean model scope,
+  differential test limits, ProgramData ELF hashing, upgrade
+  authority, ML-DSA-44 witness size, and live/target/draft
+  transaction caps. Removed slogan copy. Corrected the quantum
+  inventory wording: current reads cover upgrade authority;
+  authorities in program state remain queued. No behavior change.
+  Suite remains 158/158.
+
 ## 2026-12-21 — Solana-first homepage
 - Owner direction: site keys on Solana. Hero, nav and first
   sections now lead with Proof seat, invariants, differential

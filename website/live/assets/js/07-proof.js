@@ -1,15 +1,15 @@
-/* Proof seat intake, plain-words page: draft candidate checks
-   from pasted Solana program source. Drafts only. */
+/* Regex intake. Draft candidate invariants from pasted source.
+   Pattern hits require review. */
 (function(){
   var SIGNALS=[
-    [/checked_add|checked_sub|checked_mul/,"Money math is checked — candidate: no overflow changes a balance."],
-    [/has_one\s*=\s*authority|Signer</,"An authority key is required — candidate: only that key can move funds."],
-    [/seeds\s*=/,"Account address is derived from seeds — candidate: no substitute account is accepted."],
-    [/invoke|CpiContext|token::transfer/,"It calls another program — candidate: the target is fixed, not chosen by the caller."],
-    [/reserve|liquidity|swap/,"Pool/swap code — candidate: the pool never loses value across a swap after fees."],
-    [/margin|liquidat/,"Margin code — candidate: liquidation only below the safety line, never above it."],
-    [/ed25519|Ed25519/,"Classical key in charge — candidate: list every key that can move funds or upgrade, and whether a post-quantum backup exists."],
-    [/winternitz|falcon|ml_dsa|mldsa|slh_dsa|xmss/i,"Post-quantum code — candidate: one-time keys never reused, no classical fallback."]
+    [/checked_add|checked_sub|checked_mul/,"Arithmetic: checked operations found. Candidate invariant: overflow paths cannot change balances."],
+    [/has_one\s*=\s*authority|Signer</,"Authority: signer constraint found. Candidate invariant: fund movement requires that authority."],
+    [/seeds\s*=/,"PDA: seeds declaration found. Candidate invariant: substituted accounts are rejected."],
+    [/invoke|CpiContext|token::transfer/,"CPI: call site found. Candidate invariant: target program ID is fixed in code."],
+    [/reserve|liquidity|swap/,"Pool: swap/reserve code found. Candidate invariant: pool value does not decrease after fees."],
+    [/margin|liquidat/,"Margin: liquidation code found. Candidate invariant: liquidation requires equity below maintenance margin."],
+    [/ed25519|Ed25519/,"Quantum migration: Ed25519 reference found. Candidate check: inventory upgrade authority and authorities identified during review; record post-quantum backup status where a registry exists."],
+    [/winternitz|falcon|ml_dsa|mldsa|slh_dsa|xmss/i,"Quantum migration: post-quantum scheme reference found. Candidate invariant: one-time keys are not reused and verification has no classical fallback."]
   ];
   var btn=document.getElementById("proofBtn");
   if(!btn) return;
@@ -19,7 +19,7 @@
     var drafts=[];
     SIGNALS.forEach(function(s){ if(s[0].test(src)) drafts.push(s[1]); });
     out.textContent=drafts.length
-      ? drafts.map(function(d){return "Draft, needs a human to approve: "+d;}).join("\n")
-      : "Nothing drafted from that text. Paste Solana program source code.";
+      ? drafts.map(function(d){return "Draft, review required: "+d;}).join("\n")
+      : "No pattern hits. Paste Anchor/Rust source.";
   });
 })();

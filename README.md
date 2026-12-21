@@ -4,28 +4,61 @@
 
 **Live site: https://meridian-slm-e395.vercel.app/**
 
-Meridian checks Solana programs before real money trusts them.
-The Proof seat drafts money invariants from program source, a human
-approves them, approved rules become Lean models with
-kernel-checked statements, and the model gets a differential second
-reading against an independent implementation so it cannot drift
-from the program unnoticed. Reports always show proved, exercised
-and unchecked. This is not an audit.
+Meridian contains checks for Solana programs. Some run today. Some are still
+missing pieces. Status labels in this README and on the site are meant
+literally. The Solana checking code is grouped under `proof/`; the UI
+calls it the Proof seat.
 
-Live in the repo today: invariant intake, Lean vault / settlement /
-quantum-migration models, differential second reading, account
-harness attack cases, bytecode tie by program id, quantum/Q-Day
-readiness reads, checker quorum receipts, bounty release on quorum,
-and voucher-priced checks (test price 0.25 USDC; payment not open).
-Partial or queued, labelled as such: validator bytecode execution,
-fund-moving key inventory inside program state, settlement compile
-and escrow deployment, and a checker network of distinct operators.
+Intake is regex-based. It scans Anchor/Rust source for patterns such as
+`checked_add`, `has_one = authority`, `seeds =`, and `invoke`, then drafts
+candidate invariants. A pattern hit is not a finding. A reviewer still has
+to decide whether the invariant holds, whether it matters, and how it should
+be modeled.
 
-Earlier Brain, Team and local-inference work remains in this repo;
-Solana proof work is the current focus. Deployed plain-words page
-source: [`website/live/`](website/live/).
+Approved invariants can be encoded in Lean. Current models cover a vault
+(`proof/Vault.lean`), voucher settlement (`proof/Settlement.lean`), and
+quantum-migration arithmetic (`proof/Qday.lean`). `proofseat.py audit` scans
+for `sorry`, `axiom`, `unsafe`, `admit`, and `native_decide`. It also runs
+Lean when a toolchain is installed. Kernel checking validates the model as
+written. It does not establish that deployed sBPF implements the model.
 
-## The hard parts (built, tested, in this repo)
+Differential tests compare a Python mirror of the vault model with a
+separate ledger implementation. The default run uses 4,000 generated
+deposit/withdraw sequences. If the outputs differ, the shrinker deletes
+operations while the mismatch remains. Agreement is test evidence, not an
+equivalence proof.
+
+Other implemented components:
+
+- **Account harness** (`proof/harness.py`): signer, PDA/account
+  substitution, owner, and over-share checks against local account
+  state. No sBPF execution.
+- **Bytecode pinning** (`proof/chain.py`): reads the Program and
+  ProgramData accounts over JSON-RPC, extracts the ELF bytes,
+  computes SHA-256, and compares the digest with a report value.
+  Match or `MISMATCH`. The hash identifies bytes; it does not connect
+  those bytes to a Lean model.
+- **Quantum-migration checks** (`proof/qday.py`): upgrade-authority
+  reads, ML-DSA-44 witness-size arithmetic, transaction-cap checks,
+  duplicate-key handling in a convex cost model, and a two-epoch
+  signer threshold check. Caps are labeled live, target, or draft.
+- **Checker receipts** (`proof/quorum.py`, `proof/bounty.py`):
+  signed receipts grouped by distinct public keys, dissent retained
+  in the output, bounty release gated on an accepted quorum bundle.
+  Distinct keys do not prove distinct operators.
+
+Current limits: no validator execution yet. Authorities stored inside
+program state are not inventoried. Settlement source exists, but it has not
+been compiled with the Solana toolchain in this repo, is not deployed, and
+token escrow transfer is not wired. The 0.25 USDC check price is a test
+value; payment is closed. This is not an audit.
+
+Earlier Brain, Team, and local-inference code remains in the repo. Current
+work is the Solana checking code under `proof/`. Deployed site source:
+[`website/live/`](website/live/).
+
+## Earlier components
+
 
 - **Voucher tab settlement** (`meridian/tab.py`) — prepaid tabs,
   Ed25519-signed receipts in a hash chain, replay-safe settle and

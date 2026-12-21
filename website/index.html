@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
-<meta name="description" content="Meridian — peer-to-peer AI inference that actually runs locally. An OpenAI-compatible router that verifies every provider is running the weights it claims, and pays per answer with signed vouchers. No upstream API, no token, no admin." />
+<meta name="description" content="Meridian: regex invariant intake for Anchor/Rust, kernel-checked Lean models, differential tests, Solana bytecode SHA-256 pinning, upgrade-authority reads, and quantum-migration size checks. Limits stated per component." />
 <link rel="icon" href="data:," />
 <title>Meridian — proof for Solana programs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -760,67 +760,68 @@
 
   <!-- HERO -->
   <div class="hero wrap">
-    <p class="hero-kicker">Meridian · Solana proof build</p>
-    <h1>Prove it before <em>Solana</em> trusts it.</h1>
-    <p class="hero-sub">Meridian checks Solana programs: money invariants proved in Lean, models second-read against independent implementations, deployed bytecode tied to the report, and quantum readiness graded with unchecked parts named.</p>
-    <p class="hero-proof"><span class="ok">Live in repo</span><span class="mono">Proof seat · Vault/Settlement/Qday Lean models · differential second reading · bytecode tie · checker quorum</span></p>
+    <p class="hero-kicker">Meridian / Solana program checks</p>
+    <h1>Invariants for <em>Solana</em> programs.</h1>
+    <p class="hero-sub">Intake drafts candidate invariants from Anchor/Rust source. Regex only. Review comes before modeling. Lean checks the resulting model, differential tests compare it with a separate implementation, and deployed ELF bytes can be pinned by SHA-256.</p>
+    <p class="hero-proof"><span class="ok">In repo</span><span class="mono">proof/Vault.lean · proof/Settlement.lean · proof/Qday.lean · proof/chain.py</span></p>
     <div class="cta-row">
-      <a class="btn btn-primary" href="#proof">Try the Proof seat ↓</a>
-      <a class="btn btn-ghost" href="#roadmap">What ships next</a>
-      <a class="btn btn-ghost" href="https://github.com/meridian-network-33/meridian/tree/main/proof">Read the code</a>
+      <a class="btn btn-primary" href="#proof">Run intake ↓</a>
+      <a class="btn btn-ghost" href="#roadmap">Roadmap</a>
+      <a class="btn btn-ghost" href="https://github.com/meridian-network-33/meridian/tree/main/proof">Source</a>
     </div>
   </div>
 
   <section id="solana" class="wrap" aria-labelledby="solana-title">
-    <div class="sec-head"><p class="sec-label">Solana first</p><h2 id="solana-title">What Meridian does for Solana</h2><p>One job, done in the open: make Solana programs easier to trust before they hold funds. Every card labels live, partial or queued work. Nothing here is an audit.</p></div>
+    <div class="sec-head"><p class="sec-label">Scope</p><h2 id="solana-title">What runs today</h2><p>Status is per component. “Live in repo” means code and tests exist. “Live read” means JSON-RPC reads against deployed accounts. Neither label implies audit coverage.</p></div>
     <div class="status-grid">
-      <article class="status-card"><span class="tag">Live in repo</span><h3>Invariant intake</h3><p>Draft candidate money rules from program source — conservation, authority, derived accounts, call targets, pool and margin rules. Human approval required.</p></article>
-      <article class="status-card"><span class="tag">Live in repo</span><h3>Lean models</h3><p>Kernel-checked vault, settlement and quantum-migration statements, with non-vacuity witnesses.</p></article>
-      <article class="status-card"><span class="tag">Live in repo</span><h3>Differential second reading</h3><p>Model versus independent implementation on generated cases; disagreements shrink to the smallest failing sequence.</p></article>
-      <article class="status-card"><span class="tag partial">Partial</span><h3>Account harness</h3><p>Attack cases refused locally. Honest label: harness, not a validator; bytecode execution queued.</p></article>
-      <article class="status-card"><span class="tag">Live read</span><h3>Bytecode tie</h3><p>Fetch deployed bytes by program id, fingerprint them, print match or MISMATCH.</p></article>
-      <article class="status-card"><span class="tag">Live read</span><h3>Quantum / Q-Day readiness</h3><p>Authority inventory, backup and recovery checks, transaction fit, witness pricing and finality — live, target and draft limits separated.</p></article>
-      <article class="status-card"><span class="tag partial">Partial</span><h3>Checker quorum + bounties</h3><p>Signed receipts, dissent printed, bounty release only on accepted quorum. Distinct operators queued.</p></article>
-      <article class="status-card"><span class="tag partial">Partial</span><h3>Settlement + voucher checks</h3><p>Test price 0.25 USDC or SOL equivalent. Spec, mirror and program source exist; deployment and escrow are not live.</p></article>
+      <article class="status-card"><span class="tag">Live in repo</span><h3>Invariant intake</h3><p>Regex scan over Anchor/Rust source. Patterns include checked arithmetic, signer constraints, PDA seeds, and CPI calls. Output is a draft list for review. A hit is not a finding.</p></article>
+      <article class="status-card"><span class="tag">Live in repo</span><h3>Lean models</h3><p>Vault, voucher settlement, and quantum-migration arithmetic. The audit script scans for proof escapes and invokes Lean when installed. Theorems cover the model definitions. Deployed sBPF is a separate question.</p></article>
+      <article class="status-card"><span class="tag">Live in repo</span><h3>Differential testing</h3><p>Vault model mirror against a separate ledger implementation. Default: 4,000 generated deposit/withdraw sequences. Mismatches are reduced by deleting operations while the mismatch remains.</p></article>
+      <article class="status-card"><span class="tag partial">Partial</span><h3>Account harness</h3><p>Local account-state checks for signer mismatch, substituted accounts, foreign ownership, and withdrawal over shares. No validator. No sBPF execution.</p></article>
+      <article class="status-card"><span class="tag">Live read</span><h3>Bytecode pinning</h3><p>Reads Program and ProgramData accounts over JSON-RPC, extracts ELF bytes, computes SHA-256. Compares the digest with the value in a report. Match or MISMATCH.</p></article>
+      <article class="status-card"><span class="tag">Live read</span><h3>Quantum migration</h3><p>Upgrade-authority read plus witness-size arithmetic. ML-DSA-44 is modeled at 3,734 witness bytes. Transaction caps: 1,232 live, 8,192 target, 12,288 draft.</p></article>
+      <article class="status-card"><span class="tag partial">Partial</span><h3>Checker quorum</h3><p>Signed receipts grouped by distinct public keys. Dissent stays in the output. Bounty release requires an accepted quorum bundle. Key count does not establish operator independence.</p></article>
+      <article class="status-card"><span class="tag partial">Partial</span><h3>Settlement</h3><p>Lean spec, Python mirror, native Rust source. Not compiled with the Solana toolchain here. Not deployed. Escrow transfer is not wired. Check price is a test value: 0.25 USDC.</p></article>
     </div>
   </section>
 
   <section id="proof" class="wrap" aria-labelledby="proof-title">
     <div class="sec-head">
-      <p class="sec-label">The seventh chair — prove it before you trust it</p>
-      <h2 id="proof-title">The Proof seat reads Solana programs.</h2>
-      <p>The Coding Team gains a seat whose only job is checking. Paste a program, it drafts the money invariants that matter, a human approves them, the seat writes a small Lean model and proves the statements sorry-free, then gives the model a second reading against an independent implementation on generated inputs — because a proof about a model that drifts from the program proves nothing.</p>
+      <p class="sec-label">proof/</p>
+      <h2 id="proof-title">Proof seat</h2>
+      <p>Workflow is deliberately narrow. Intake proposes invariants from source patterns. A reviewer rejects or approves each one. Approved invariants still need a model, and the model needs tests against behavior that was not copied from it. Skip any of those steps and the result gets weaker fast.</p>
     </div>
     <div class="seals">
-      <article class="seal"><p class="lane-tag">Proved</p><h3>Kernel-checked statements</h3><p>Worked example in the repo (<span class="mono">proof/Vault.lean</span>): deposit adds exactly the amount, other owners untouched, withdrawal over shares refused, pool never grows on withdrawal. Checked with Lean 4.37.1, no escapes, a non-vacuity witness so the model can actually hold funds.</p></article>
-      <article class="seal"><p class="lane-tag">Exercised</p><h3>The second reading</h3><p>Model versus an independent ledger on 4,000 generated operation sequences: agree. A disagreement would be shrunk to the smallest failing sequence and printed, not smoothed over.</p></article>
-      <article class="seal"><p class="lane-tag">Unchecked</p><h3>Named, not hidden</h3><p>Account ownership inside a real program's own state, call-target pinning in any real program, BPF execution in a validator, fund-moving keys inside program state. Deployed bytecode is now hash-tied to the card and upgrade authority is inventoried live — see below. The report card always has this column. This is not an audit.</p></article>
+      <article class="seal"><p class="lane-tag">Proved</p><h3>Lean kernel output</h3><p><span class="mono">proof/Vault.lean</span> contains five theorems covering exact deposit accounting, isolation between owners, refusal above recorded shares, and non-growth of the pool on withdrawal. Checked with Lean 4.37.1 on Dec 21, 2026. A non-vacuity witness shows the state space is inhabited.</p></article>
+      <article class="seal"><p class="lane-tag">Exercised</p><h3>Differential run</h3><p>Python mirror versus separate ledger implementation: 4,000 generated sequences, same final pool and share map. Useful evidence. Still not an equivalence proof, and the generated operation set is small.</p></article>
+      <article class="seal"><p class="lane-tag">Unchecked</p><h3>Open gaps</h3><p>Deployed sBPF semantics. Account ownership in arbitrary program state. PDA derivation during execution. CPI target selection. Authorities stored in program accounts. SHA-256 pinning identifies the ELF bytes; it does not connect them to the Lean model. This is not an audit.</p></article>
     </div>
-    <p style="margin-top:16px">Built for Solana work: vault conservation, pool invariants across swaps, liquidation only below maintenance margin, who can move funds and who can upgrade. Quantum readiness too: Solana signs with Ed25519 today, native post-quantum signatures are targeted for February 2027 and are not live at protocol level yet — so the seat inventories every classical key that can move funds or upgrade a program, checks for a registered post-quantum backup, and proves the small statements around rotation. Timelines are targets, labelled as such; no proof here says a scheme is safe, only that code matches a stated model.</p>
-    <p style="margin-top:12px">New Dec 21: the seat ties a report card to live bytes. Give it a program id and it fetches the deployed bytecode, hashes it, and prints match or MISMATCH against the hash the card names; it also inventories the upgrade authority key, its scheme today, and whether a post-quantum backup is registered. Checked live that day on an immutable program (74,800 bytes, no upgrade authority) and a large upgradeable one (2,189,792 bytes, one Ed25519 authority, no post-quantum backup registered). The vault rules also run in a local account harness — wrong signer, substitute account, over-share and foreign-owned attacks all refused — named honestly as a harness, not a validator. Checker receipts now tally by quorum of signed keys, bounties release only on a quorum bundle through the voucher tab, and the settlement program source honours the Lean spec. Honest negatives: settlement is not deployed or compiled with the Solana toolchain yet, no real money moves, and distinct checker keys are not distinct operators.</p>
-    <p style="margin-top:12px">Also Dec 21: quantum-migration readiness (<span class="mono">proof/qday.py</span>, <span class="mono">proof/Qday.lean</span> kernel-checked). Will your transaction still fit when its signers move to post-quantum keys? One such signer carries about 3,734 bytes of witness — it busts today's 1,232-byte cap outright, fits the 8,192-byte cap targeted for January 2027, and hash-based recovery witnesses near 8,062 bytes need a 12,288-byte cap that is only a draft. Every cap is labelled live, target, or draft; fitting a draft is not fitting today. The seat also prices witness bulk convexly — each extra signer costs more than the last, a repeated key counts once — checks a two-epoch finality bar (same signers over 60% in both epochs, a missing epoch breaks the run), and grades a program's readiness: upgrade authority, registered backup, recovery committed while classical keys were still trusted. Recovery registered after a cutover proves nothing, and the card says so. Honest negatives: native post-quantum signing is a February 2027 target, not live; the pricing is a model to prove properties about, not an adopted fee schedule; fund-moving keys inside program state remain unchecked.</p>
-    <p style="margin-top:12px">One check is one metered job on the voucher rail: test price 0.25 USDC, SOL equivalent at the live price beside the calculator. Settlement is not live yet, so nobody can pay it today.</p>
-    <label class="demo-label" for="proofSrc">Paste Anchor/Rust program source — drafts only</label>
+    <p style="margin-top:16px">Candidate invariant classes currently include vault conservation, AMM pool value after fees, liquidation thresholds, signer authority, PDA seed constraints, and CPI target selection. Intake only flags source patterns associated with those classes. It does not parse account layouts or prove that a constraint is enforced on every instruction path.</p>
+    <p style="margin-top:12px">Live reads on Dec 21, 2026 covered two deployed programs: a 74,800-byte program with no upgrade authority, and a 2,189,792-byte upgradeable program with one Ed25519 upgrade authority. The account harness also ran 2,000 generated sequences and five negative cases. Wrong signer, substituted account, foreign-owned account, negative amount, and withdrawal over shares were rejected with state unchanged. Those checks ran against local account state. They were not validator transactions.</p>
+    <p style="margin-top:12px">Quantum migration arithmetic is in <span class="mono">proof/qday.py</span>, with selected properties in <span class="mono">proof/Qday.lean</span>. The ML-DSA-44 witness model is 1,312 bytes of public key, 2,420 bytes of signature, and a 2-byte tag: 3,734 bytes total. That exceeds the live 1,232-byte transaction cap before any transaction body is added. It fits under the 8,192-byte target cap if the remaining body is at most 4,458 bytes. The modeled SLH-DSA-128s witness is 8,062 bytes, so some recovery transactions would need the 12,288-byte draft cap. Target and draft caps are not live limits.</p>
+    <p style="margin-top:12px">The witness cost model is quadratic in excess 64-byte blocks. Duplicate public keys are counted once. No fee schedule has adopted this model. The two-epoch check requires the same signer set to reach at least 60% in both epochs; a missing epoch stops the count. It is a threshold check, not a liveness result. Native post-quantum signing remains a February 2027 target in the current model, not a live protocol feature.</p>
+    <p style="margin-top:12px">Pricing code uses a test value of 0.25 USDC per check, with SOL conversion when a price is supplied. Settlement is not deployed. Payment is closed.</p>
+    <label class="demo-label" for="proofSrc">Anchor/Rust source. Regex intake; drafts only.</label>
     <textarea id="proofSrc" rows="4" spellcheck="false" placeholder="checked_add, seeds = [...], token::transfer, has_one = authority"></textarea>
     <div class="row" style="margin-top:10px"><button class="btn btn-primary" type="button" id="proofRun">Draft candidate invariants</button></div>
     <pre class="mono" id="proofOut" hidden style="white-space:pre-wrap;margin-top:12px"></pre>
   </section>
 
   <section id="roadmap" class="wrap" aria-labelledby="roadmap-title">
-    <div class="sec-head"><p class="sec-label">Building next</p><h2 id="roadmap-title">Solana improvements, in order</h2><p>As each item goes live, its status changes above — not before.</p></div>
+    <div class="sec-head"><p class="sec-label">Roadmap</p><h2 id="roadmap-title">Missing pieces</h2><p>Queued means not implemented. Partial components stay partial until the missing execution path exists and is tested.</p></div>
     <ol class="roadmap">
-      <li><span class="tag queued">Queued</span><h3>Validator run</h3><p>Execute real bytecode in a local validator harness and second-read it against its model.</p></li>
-      <li><span class="tag queued">Queued</span><h3>Fund-moving key inventory</h3><p>Account layouts so authority keys inside program state join the quantum inventory.</p></li>
-      <li><span class="tag queued">Queued</span><h3>Settlement compile + escrow</h3><p>Solana toolchain build, escrow wiring, local tests. Deploy only on explicit approval.</p></li>
-      <li><span class="tag queued">Queued</span><h3>Checker network</h3><p>Distinct operators with reproducible receipts, then voucher-paid checks can open honestly.</p></li>
+      <li><span class="tag queued">Queued</span><h3>Validator execution</h3><p>Run deployed sBPF in a local validator environment. Compare account diffs and return data against model predictions.</p></li>
+      <li><span class="tag queued">Queued</span><h3>Program-state authorities</h3><p>Decode authority fields from program-owned accounts. Current inventory reads upgrade authority only.</p></li>
+      <li><span class="tag queued">Queued</span><h3>Settlement build</h3><p>Compile with the Solana toolchain, wire SPL token escrow transfers, and test open/settle/close locally. Deployment requires explicit approval.</p></li>
+      <li><span class="tag queued">Queued</span><h3>Checker operators</h3><p>Receipts need operator identity beyond distinct keys, plus reproducible inputs and outputs. Paid checks stay closed until settlement and operator checks exist.</p></li>
     </ol>
   </section>
 
   <section id="settlement" class="wrap" aria-labelledby="settlement-title">
     <div class="sec-head">
-      <p class="sec-label">The Settlement — vouchers, on chain</p>
-      <h2 id="settlement-title">From a signed line to settled USDC</h2>
-      <p>A Meridian voucher is already chain-shaped: a canonical text message, an Ed25519 signature, a running total in integer micro-USD. This is the exact map from that voucher to a Solana settlement — and the honest line first: <b>the program does not exist yet.</b> No program ID, nothing deployed, nothing to audit. The voucher format was built so that when a program does ship, nothing about the voucher has to change.</p>
+      <p class="sec-label">Settlement design</p>
+      <h2 id="settlement-title">Voucher settlement</h2>
+      <p>A voucher is canonical text signed with Ed25519. The running total is an integer count of micro-USD. Program source exists under <span class="mono">proof/settlement-program/</span>. It has not been compiled with the Solana toolchain here, has no program ID, and is not deployed. Escrow transfer code is not wired.</p>
     </div>
 
     <div class="steps">
@@ -2489,6 +2490,10 @@ no owner personal info on the page ................. <span class="g">ok</span>
       <p>Newest first. Live work and queued work are labelled separately; only shipped work is claimed as live.</p>
     </div>
     <ol class="devlog">
+            <li>
+        <time datetime="2026-12-21">Dec 21, 2026 — Technical copy pass</time>
+        <b>Copy rewritten against the implementation.</b> Intake is described as regex pattern matching. Lean theorems are scoped to model definitions. Differential agreement is labeled test evidence. Bytecode pinning is SHA-256 over ProgramData ELF bytes. Quantum inventory wording now states the current limit: upgrade authority is read; authorities in program state are still queued. No behavior change.
+      </li>
             <li>
         <time datetime="2026-12-21">Dec 21, 2026 — Solana-first homepage</time>
         <b>Meridian leads with Solana.</b> Hero, navigation and first sections now key on what Meridian does for Solana — Proof seat, invariants, differential second reading, account harness, bytecode tie, quantum/Q-Day readiness, checker quorum, bounties, settlement and voucher-priced checks — each labelled live, partial or queued. Earlier Brain, Team and inference work is demoted to a collapsed archive and remains in the repo. The deployed plain-words page source now lives in <span class="mono">website/live/</span> so git and the live site stay in sync.

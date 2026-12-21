@@ -1,15 +1,14 @@
-  /* Proof seat intake: draft candidate invariants from pasted
-     Solana program source. Drafts only — a human approves which
-     ones matter. Mirrors proof/proofseat.py SIGNALS. */
+  /* Regex intake. Draft candidate invariants from pasted source.
+     Pattern hits require review. Mirrors proof/proofseat.py SIGNALS. */
   var PROOF_SIGNALS=[
-    [/checked_add|checked_sub|checked_mul/,"Arithmetic: amounts use checked math — candidate: no overflow path changes a balance."],
-    [/has_one\s*=\s*authority|Signer</,"Authority: a signer constraint exists — candidate: only that authority can move funds."],
-    [/seeds\s*=/,"Account derivation: PDA seeds declared — candidate: no substitute account is accepted."],
-    [/invoke|CpiContext|token::transfer/,"Cross-program call: candidate: the call target is pinned, not caller-supplied."],
-    [/reserve|liquidity|swap/,"Pool: candidate: the pool invariant never decreases across a swap after fees."],
-    [/margin|liquidat/,"Margin: candidate: liquidation only below maintenance margin, never above it."],
-    [/ed25519|Ed25519/,"Quantum readiness: classical authority present — candidate: list every key that can move funds or upgrade, and whether a post-quantum backup is registered."],
-    [/winternitz|falcon|ml_dsa|mldsa|slh_dsa|xmss/i,"Quantum readiness: post-quantum code present — candidate: one-time keys never reused, no classical fallback path."]
+    [/checked_add|checked_sub|checked_mul/,"Arithmetic: checked operations found. Candidate invariant: overflow paths cannot change balances."],
+    [/has_one\s*=\s*authority|Signer</,"Authority: signer constraint found. Candidate invariant: fund movement requires that authority."],
+    [/seeds\s*=/,"PDA: seeds declaration found. Candidate invariant: substituted accounts are rejected."],
+    [/invoke|CpiContext|token::transfer/,"CPI: call site found. Candidate invariant: target program ID is fixed in code."],
+    [/reserve|liquidity|swap/,"Pool: swap/reserve code found. Candidate invariant: pool value does not decrease after fees."],
+    [/margin|liquidat/,"Margin: liquidation code found. Candidate invariant: liquidation requires equity below maintenance margin."],
+    [/ed25519|Ed25519/,"Quantum migration: Ed25519 reference found. Candidate check: inventory upgrade authority and authorities identified during review; record post-quantum backup status where a registry exists."],
+    [/winternitz|falcon|ml_dsa|mldsa|slh_dsa|xmss/i,"Quantum migration: post-quantum scheme reference found. Candidate invariant: one-time keys are not reused and verification has no classical fallback."]
   ];
   function proofDrafts(src){
     var out=[];
@@ -30,8 +29,8 @@
       var out=document.getElementById("proofOut");
       var drafts=proofDrafts(src);
       out.textContent=drafts.length
-        ? drafts.map(function(d){return "Draft — needs human approval: "+d;}).join("\n")
-        : "No candidate invariants drafted from that text. Paste Anchor/Rust program source.";
+        ? drafts.map(function(d){return "Draft, review required: "+d;}).join("\n")
+        : "No pattern hits. Paste Anchor/Rust source.";
       out.hidden=false;
     });
   })();
