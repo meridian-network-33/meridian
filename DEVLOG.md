@@ -670,3 +670,6 @@ Solana); the next days lean into it.
     only on the owner's explicit word, no funds before then.
 31. Checker network: provider wiring so quorum keys are distinct
     operators, with reproducible receipts.
+
+## 2026-12-22 batch: declaration map, budgets, trust ledger
+- Declaration map from IDL with audit-surface count; sBPF version gate in attestation; static CU estimate flagged over 1.4M incl. PQ verify cost; wire budget 1,232 vs 4,096; fixed-size key scan; trust ledger receipt; explorer stale-badge JSON; differential corpus 0-difference report. 182 tests. Estimates labelled.

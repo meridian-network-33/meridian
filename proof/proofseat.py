@@ -288,6 +288,11 @@ def main(argv=None):
     p = sub.add_parser("attest")
     p.add_argument("receipt_file")
     p.add_argument("program_id")
+    p = sub.add_parser("spec")
+    p.add_argument("file")
+    p = sub.add_parser("pqscan")
+    p.add_argument("file")
+    sub.add_parser("diffcorpus")
     a = ap.parse_args(argv)
     if a.cmd == "audit":
         out = audit_lean([HERE / "Vault.lean"])
@@ -340,6 +345,15 @@ def main(argv=None):
                    "elf_sha256": tied.get("bytecode_sha256"),
                    "upgrade_authority": tied.get("upgrade_authority")}
         out = attestation.check_staleness(receipt, current)
+    elif a.cmd == "spec":
+        import budget
+        out = budget.spec_dsl(Path(a.file).read_text(encoding="utf-8"))
+    elif a.cmd == "pqscan":
+        import budget
+        out = budget.pq_scan(Path(a.file).read_text(encoding="utf-8"))
+    elif a.cmd == "diffcorpus":
+        import budget
+        out = budget.diff_corpus_report()
     elif a.cmd == "intake":
         out = intake(Path(a.file).read_text(encoding="utf-8"))
     else:
