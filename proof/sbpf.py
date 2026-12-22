@@ -144,6 +144,7 @@ def run_text(text, memory=None, max_steps=100000, r1=0):
 
 def _done(regs, steps, syscalls, trace, halt):
     return {"r0": regs[0], "regs": regs, "steps": steps,
+            "trace": trace,
             "syscalls": syscalls, "halt": halt,
             "level": "sbpf-interpreter",
             "not": ["validator", "account serialization", "CPI",

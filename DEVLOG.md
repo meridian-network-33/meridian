@@ -3,6 +3,19 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-22 — Measured compute benchmarks (queue 32)
+- `proof/cubench.py`: interpreter trace is metered. Steps and
+  op-class mix measured from executed .text bytes; CU modeled at
+  1 per plain instruction; syscalls counted, unpriced, so totals
+  containing them are floors. `compare()` puts static estimate
+  and measured run side by side, labels on every number, no
+  blending. Benchmark loops (sum/mem/mix) report measured steps
+  per iteration as a slope over sizes (3/5/8); `regression()`
+  flags step growth past tolerance. CLI `proofseat.py cubench
+  [file.elf]`. Validator CU still unchecked. 197 tests.
+- Next: validator BPF run (28); settlement compile/escrow (30)
+  deploy only on owner's word; checker operators (31).
+
 ## 2026-12-22 — Solana checker batch: IDL, vacuity, staleness, corpus
 - `proof/idl.py`: Anchor IDL intake (current + older layout). Drafts
   signer, PDA-seed, amount, stored-authority, conservation invariants;
@@ -676,3 +689,7 @@ Solana); the next days lean into it.
 
 ## 2026-12-22 batch: interpreter, keys, PR gate
 - sBPF ELF interpreter executes instruction bytes, labelled not-validator; fund-moving key inventory from IDL; GitHub Action proof gate fails stale/vacuous; invariant templates vault/AMM/perps/multisig. 190 tests.
+32. DONE 2026-12-22 measured CU benchmarks. Measured CU benchmarks: replace static CU estimates with measured
+    runs where the harness allows, label measured vs estimated per
+    number. (Item 4 of the 2026-12-22 approved list; invariant
+    templates, item 5, already shipped in the interpreter batch.)

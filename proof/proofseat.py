@@ -297,6 +297,7 @@ def main(argv=None):
     p = sub.add_parser("keys"); p.add_argument("file")
     p = sub.add_parser("templates"); p.add_argument("kind", nargs="?")
     p = sub.add_parser("prcheck"); p.add_argument("file")
+    p = sub.add_parser("cubench"); p.add_argument("file", nargs="?")
     a = ap.parse_args(argv)
     if a.cmd == "audit":
         out = audit_lean([HERE / "Vault.lean"])
@@ -372,6 +373,10 @@ def main(argv=None):
         out = prcheck.run_gate(json.loads(Path(a.file).read_text()))
         print(json.dumps(out, indent=2, default=str))
         return 0 if out["ok"] else 1
+    elif a.cmd == "cubench":
+        import cubench
+        out = (cubench.measure_elf(Path(a.file).read_bytes())
+               if a.file else cubench.run_benchmarks())
     elif a.cmd == "intake":
         out = intake(Path(a.file).read_text(encoding="utf-8"))
     else:

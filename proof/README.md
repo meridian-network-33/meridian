@@ -86,3 +86,14 @@ missing recovery commitments. CLI: `proofseat.py txsize`,
 `proofseat.py readiness <program-id>`. Native post-quantum
 signing is a Feb 2027 target, not live — the tools label it
 that way everywhere.
+
+Measured compute (`cubench.py`): the sBPF interpreter meters its
+own trace. Steps and op-class mix are measured from executed
+bytes; CU is modeled at 1 per plain instruction; syscalls are
+counted and left unpriced, so a total containing them is a floor.
+`budget.cu_estimate` stays a static estimate, and `compare()`
+prints both with labels instead of blending them. Benchmark
+programs (sum/mem/mix loops) report measured steps per iteration
+as a slope over input sizes; `regression()` flags step growth
+past a tolerance. CLI: `proofseat.py cubench [file.elf]`.
+Validator CU remains unchecked — no validator ran anything.
