@@ -1,0 +1,1 @@
+{"receipts": [], "invariants": [{"expression": "pooled >= shares_total", "domain": {"pooled": [0, 100], "shares_total": [0, 100]}}]}

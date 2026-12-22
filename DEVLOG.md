@@ -661,9 +661,9 @@ Solana); the next days lean into it.
     operators remain — see 31).
 27. PARTIAL Day 21 (bounty money path on voucher tab; real escrow
     waits on settlement deploy — see 30).
-28. Validator run: execute a real program's bytecode in a local
+28. PARTIAL 2026-12-22 sBPF ELF interpreter (not validator). Validator run: execute a real program's bytecode in a local
     validator harness and second-read it against its model.
-29. Fund-moving key inventory: per-program account layouts so
+29. DONE 2026-12-22 IDL layout inventory. Fund-moving key inventory: per-program account layouts so
     authority keys inside state join the quantum inventory.
 30. Settlement compile + escrow: build with the Solana toolchain,
     wire token escrow transfer, test on a local validator; deploy
@@ -673,3 +673,6 @@ Solana); the next days lean into it.
 
 ## 2026-12-22 batch: declaration map, budgets, trust ledger
 - Declaration map from IDL with audit-surface count; sBPF version gate in attestation; static CU estimate flagged over 1.4M incl. PQ verify cost; wire budget 1,232 vs 4,096; fixed-size key scan; trust ledger receipt; explorer stale-badge JSON; differential corpus 0-difference report. 182 tests. Estimates labelled.
+
+## 2026-12-22 batch: interpreter, keys, PR gate
+- sBPF ELF interpreter executes instruction bytes, labelled not-validator; fund-moving key inventory from IDL; GitHub Action proof gate fails stale/vacuous; invariant templates vault/AMM/perps/multisig. 190 tests.

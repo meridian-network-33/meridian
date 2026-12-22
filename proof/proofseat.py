@@ -293,6 +293,10 @@ def main(argv=None):
     p = sub.add_parser("pqscan")
     p.add_argument("file")
     sub.add_parser("diffcorpus")
+    p = sub.add_parser("run-elf"); p.add_argument("file")
+    p = sub.add_parser("keys"); p.add_argument("file")
+    p = sub.add_parser("templates"); p.add_argument("kind", nargs="?")
+    p = sub.add_parser("prcheck"); p.add_argument("file")
     a = ap.parse_args(argv)
     if a.cmd == "audit":
         out = audit_lean([HERE / "Vault.lean"])
@@ -354,6 +358,20 @@ def main(argv=None):
     elif a.cmd == "diffcorpus":
         import budget
         out = budget.diff_corpus_report()
+    elif a.cmd == "run-elf":
+        import sbpf
+        out = sbpf.run_elf(Path(a.file).read_bytes())
+    elif a.cmd == "keys":
+        import keys
+        out = keys.inventory_idl(Path(a.file).read_text())
+    elif a.cmd == "templates":
+        import templates
+        out = templates.check_templates(a.kind)
+    elif a.cmd == "prcheck":
+        import prcheck
+        out = prcheck.run_gate(json.loads(Path(a.file).read_text()))
+        print(json.dumps(out, indent=2, default=str))
+        return 0 if out["ok"] else 1
     elif a.cmd == "intake":
         out = intake(Path(a.file).read_text(encoding="utf-8"))
     else:

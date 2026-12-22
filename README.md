@@ -85,7 +85,7 @@ work is the Solana checking code under `proof/`. Deployed site source:
   claims extracted into a graph; pages that contradict each other
   get flagged with citations.
 
-182 tests: `.venv/bin/python -m unittest discover -s tests`
+190 tests: `.venv/bin/python -m unittest discover -s tests`
 
 The honest limits are real — settlement is not on-chain yet, the local models are small, the network is tiny — and closing those gaps is where contributors come in. See [`CONTRIBUTING.md`](CONTRIBUTING.md). Day-by-day build record: [`DEVLOG.md`](DEVLOG.md).
 
@@ -260,3 +260,5 @@ dead provider to a live one. No model or network needed.
 ## Declaration map, budgets, trust ledger
 
 `proof/budget.py`, CLI: `proofseat.py spec <idl.json>`, `pqscan <source>`, `diffcorpus`. Example inputs in `proof/examples/` (vault IDL + Rust source). CU and wire figures are static estimates, labelled as such; PQ sizes are published parameters. Receipts name what was not proved.
+
+Proof gate: `python3 proof/prcheck.py proof/examples/gate.json` exits 1 on stale receipts or vacuous invariants; wired as a pull-request GitHub Action. sBPF interpreter: `proof/proofseat.py run-elf <file>` executes ELF instruction bytes, not a validator run.
