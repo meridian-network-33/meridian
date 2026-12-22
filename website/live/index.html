@@ -365,6 +365,10 @@ footer p{margin-top:14px}
       <article class="status-card"><span class="tag">Live read</span><h3>Quantum migration</h3><p>Upgrade-authority read plus witness-size arithmetic. ML-DSA-44 witness model: 3,734 bytes. Caps: 1,232 live, 8,192 target, 12,288 draft.</p></article>
       <article class="status-card"><span class="tag partial">Partial</span><h3>Checker quorum</h3><p>Signed receipts grouped by distinct public keys. Dissent stays in the output. Distinct keys do not prove distinct operators.</p></article>
       <article class="status-card"><span class="tag partial">Partial</span><h3>Settlement</h3><p>Lean spec, Python mirror, native Rust source. Not deployed. Escrow transfer is not wired. Test price: 0.25 USDC per check. Payment is closed.</p></article>
+      <article class="status-card"><span class="tag">Live in repo</span><h3>IDL intake</h3><p>Anchor IDL in, draft invariants out. Signer flags, PDA seeds, writable accounts with no signer, amount arguments, stored authority fields. Drafts only.</p></article>
+      <article class="status-card"><span class="tag">Live in repo</span><h3>Non-vacuity check</h3><p>An invariant needs a reachable state where it holds and one where it fails. Holds everywhere in the searched domain: flagged trivially true. Holds nowhere: modeling error.</p></article>
+      <article class="status-card"><span class="tag">Live in repo</span><h3>Receipt staleness</h3><p>Receipts bind program id, ELF SHA-256, upgrade authority, statement hash. ELF or authority changes: receipt is stale. It does not transfer to new bytes.</p></article>
+      <article class="status-card"><span class="tag">Live in repo</span><h3>Bug corpus</h3><p>Missing signer, owner substitution, PDA seed substitution, CPI target substitution, amount wrap. Buggy model must violate, fixed model must reject. 171 tests.</p></article>
     </div>
   </section>
 

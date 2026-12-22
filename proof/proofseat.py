@@ -279,6 +279,15 @@ def main(argv=None):
                    help="comma-separated scheme names")
     p = sub.add_parser("readiness")
     p.add_argument("program_id")
+    p = sub.add_parser("idl")
+    p.add_argument("file")
+    p = sub.add_parser("vacuity")
+    p.add_argument("expression")
+    p.add_argument("--domain", default="pooled=0,50,100;shares=0,50,100")
+    sub.add_parser("corpus")
+    p = sub.add_parser("attest")
+    p.add_argument("receipt_file")
+    p.add_argument("program_id")
     a = ap.parse_args(argv)
     if a.cmd == "audit":
         out = audit_lean([HERE / "Vault.lean"])
@@ -310,6 +319,27 @@ def main(argv=None):
         inv = chain.quantum_inventory(a.program_id)
         out = {"inventory": inv,
                "readiness": qday.readiness(inv)}
+    elif a.cmd == "idl":
+        import idl as idl_mod
+        out = idl_mod.intake_idl(Path(a.file).read_text(encoding="utf-8"))
+    elif a.cmd == "vacuity":
+        import vacuity
+        domain = {}
+        for part in a.domain.split(";"):
+            name, vals = part.split("=", 1)
+            domain[name.strip()] = [int(v) for v in vals.split(",")]
+        out = vacuity.check_vacuity(a.expression, domain)
+    elif a.cmd == "corpus":
+        import corpus
+        out = corpus.run_corpus()
+    elif a.cmd == "attest":
+        import attestation, chain
+        receipt = json.loads(Path(a.receipt_file).read_text())
+        tied = chain.tie(a.program_id)
+        current = {"program_id": a.program_id,
+                   "elf_sha256": tied.get("bytecode_sha256"),
+                   "upgrade_authority": tied.get("upgrade_authority")}
+        out = attestation.check_staleness(receipt, current)
     elif a.cmd == "intake":
         out = intake(Path(a.file).read_text(encoding="utf-8"))
     else:

@@ -3,6 +3,20 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-22 — Solana checker batch: IDL, vacuity, staleness, corpus
+- `proof/idl.py`: Anchor IDL intake (current + older layout). Drafts
+  signer, PDA-seed, amount, stored-authority, conservation invariants;
+  warns on writable accounts with no signer. Drafts only.
+- `proof/vacuity.py`: non-vacuity check. Bounded domain search for
+  reachable satisfying + violating states; flags trivially-true and
+  unsatisfiable invariants. Restricted expression evaluator, no calls.
+- `proof/attestation.py`: receipts bind program id + ELF sha256 +
+  upgrade authority + statement hash; ELF/authority change = stale.
+- `proof/corpus.py`: known-bug regression corpus (missing signer,
+  owner, PDA seed, CPI target, amount wrap), buggy vs fixed models
+  on generated attacks. Local models, no validator execution.
+- CLI: `proofseat.py idl|vacuity|corpus|attest`. 171 tests.
+
 ## 2026-12-21 — Technical copy pass
 - Rewrote the Solana sections and README lead in implementation
   terms: regex intake, reviewer approval, Lean model scope,

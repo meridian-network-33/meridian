@@ -1,6 +1,6 @@
 # Meridian — proof for Solana programs
 
-[![tests](https://img.shields.io/badge/tests-158%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
+[![tests](https://img.shields.io/badge/tests-171%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
 
 **Live site: https://meridian-slm-e395.vercel.app/**
 
@@ -47,6 +47,19 @@ Other implemented components:
   in the output, bounty release gated on an accepted quorum bundle.
   Distinct keys do not prove distinct operators.
 
+- **IDL intake** (`proof/idl.py`): drafts invariants from Anchor IDL
+  accounts, signer/writable flags, PDA seeds, and argument types.
+  Writable accounts with no signer are warned on. Drafts only.
+- **Non-vacuity** (`proof/vacuity.py`): bounded search for a reachable
+  satisfying state and a reachable violating state. Trivially-true and
+  unsatisfiable statements are flagged. Bounded absence is not proof.
+- **Receipt staleness** (`proof/attestation.py`): receipts bind program
+  id, ELF SHA-256, upgrade authority, and statement hash. Changed ELF
+  or authority makes the receipt stale.
+- **Bug corpus** (`proof/corpus.py`): signer, owner, PDA seed, CPI
+  target, and amount-wrap cases. Buggy model must violate the
+  invariant; fixed model must reject generated attacks.
+
 Current limits: no validator execution yet. Authorities stored inside
 program state are not inventoried. Settlement source exists, but it has not
 been compiled with the Solana toolchain in this repo, is not deployed, and
@@ -72,7 +85,7 @@ work is the Solana checking code under `proof/`. Deployed site source:
   claims extracted into a graph; pages that contradict each other
   get flagged with citations.
 
-158 tests: `.venv/bin/python -m unittest discover -s tests`
+171 tests: `.venv/bin/python -m unittest discover -s tests`
 
 The honest limits are real — settlement is not on-chain yet, the local models are small, the network is tiny — and closing those gaps is where contributors come in. See [`CONTRIBUTING.md`](CONTRIBUTING.md). Day-by-day build record: [`DEVLOG.md`](DEVLOG.md).
 
