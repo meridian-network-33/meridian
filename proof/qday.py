@@ -61,7 +61,7 @@ def txsize(body_bytes, signers):
         raise ValueError("body_bytes cannot be negative")
     for s in signers:
         if s not in SCHEMES:
-            raise ValueError("unknown scheme: %s" % s)
+            raise ValueError(f"unknown scheme: {s}")
     # one entry per signer; same scheme, different keys, each pays
     witness = sum(SCHEMES[s]["witness"] for s in signers)
     total = body_bytes + witness
@@ -91,7 +91,7 @@ def witness_cost(pubkeys):
     seen, excess = {}, 0
     for key_id, scheme in pubkeys:
         if scheme not in SCHEMES:
-            raise ValueError("unknown scheme: %s" % scheme)
+            raise ValueError(f"unknown scheme: {scheme}")
         if key_id in seen:
             continue
         seen[key_id] = scheme

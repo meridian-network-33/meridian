@@ -2,14 +2,13 @@
 report card, voucher pricing, and the site sections that describe
 them. Original framing throughout; no borrowed copy."""
 import importlib.util
-import json
-import re
 import subprocess
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
 from page_source import read_page
+
+ROOT = Path(__file__).resolve().parent.parent
 
 PAGE = read_page()
 spec = importlib.util.spec_from_file_location(
@@ -83,7 +82,8 @@ class ProofSeat(unittest.TestCase):
         import importlib.util as iu
         spec = iu.spec_from_file_location(
             "checker", ROOT / "proof" / "checker.py")
-        checker = iu.module_from_spec(spec); spec.loader.exec_module(checker)
+        checker = iu.module_from_spec(spec)
+        spec.loader.exec_module(checker)
         receipt = checker.check("theorem t : 1 + 1 = 2 := rfl\n")
         if receipt["verdict"] != "unchecked":
             self.assertEqual(receipt["verdict"], "accepted")

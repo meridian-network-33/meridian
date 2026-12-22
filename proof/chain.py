@@ -73,7 +73,10 @@ def rpc(method, params, url=RPC_DEFAULT, timeout=30):
             if "error" in out:
                 raise RuntimeError(str(out["error"]))
             return out["result"]
-        except Exception as e:  # truncated reads happen; retry
+        except (OSError, ValueError, KeyError, TypeError,
+                RuntimeError,
+                subprocess.TimeoutExpired) as e:
+            # truncated reads / RPC errors happen; retry
             last = e
     raise last
 

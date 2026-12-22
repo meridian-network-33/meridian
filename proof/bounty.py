@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from meridian.tab import Tab  # noqa: E402
+from meridian.tab import Tab
 
 
 class BountyRefused(Exception):

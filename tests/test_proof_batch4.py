@@ -4,11 +4,11 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "proof"))
-import attestation  # noqa: E402
-import keys  # noqa: E402
-import prcheck  # noqa: E402
-import sbpf  # noqa: E402
-import templates  # noqa: E402
+import attestation
+import keys
+import prcheck
+import sbpf
+import templates
 
 ROOT = Path(__file__).resolve().parent.parent
 

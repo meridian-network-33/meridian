@@ -12,7 +12,6 @@ import json
 import re
 import subprocess
 import unittest
-from pathlib import Path
 
 from page_source import read_page
 
@@ -28,9 +27,8 @@ def detector_fn():
 
 def run_flags(cases):
     js = detector_fn() + (
-        "var cases=%s;console.log(JSON.stringify(cases.map("
-        "function(c){return resellerFlags(c[0],c[1]);})));"
-        % json.dumps(cases))
+        f"var cases={json.dumps(cases)};console.log(JSON.stringify(cases.map("
+        "function(c){return resellerFlags(c[0],c[1]);})));")
     out = subprocess.run(["node", "-e", js], capture_output=True,
                          text=True, timeout=30)
     assert out.returncode == 0, out.stderr

@@ -113,7 +113,8 @@ def intake_idl(idl):
     seen, unique = set(), []
     for d in drafts:
         if d["statement"] not in seen:
-            seen.add(d["statement"]); unique.append(d)
+            seen.add(d["statement"])
+            unique.append(d)
     return {"program": idl.get("address") or idl.get("name"),
             "instructions": len(instructions),
             "drafts": unique, "warnings": warnings,

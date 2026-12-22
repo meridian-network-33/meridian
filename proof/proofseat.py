@@ -45,7 +45,7 @@ def audit_lean(paths):
         text = re.sub(r"/-.*?-/", "", text, flags=re.S)
         text = re.sub(r"--.*", "", text)
         for word in ESCAPES:
-            for m in re.finditer(r"\b%s\b" % word, text):
+            for m in re.finditer(rf"\b{word}\b", text):
                 findings.append({"file": str(p), "escape": word,
                                  "at": m.start()})
     lean = find_lean()
@@ -242,10 +242,10 @@ def report_card():
     return {
         "proved": proved, "proved_note": proved_note,
         "escapes_found": audit["escapes"],
-        "exercised": ["model vs independent ledger on %d generated "
-                      "operation sequences: %s"
-                      % (diff["rounds"],
-                         "agree" if diff["agree"] else "DISAGREE")],
+        "exercised": ["model vs independent ledger on "
+                      f"{diff['rounds']:d} generated "
+                      "operation sequences: "
+                      + ("agree" if diff["agree"] else "DISAGREE")],
         "unchecked": ["account ownership / PDA derivation on chain",
                       "CPI target pinning in any real program",
                       "compiled bytecode vs this model",
@@ -293,11 +293,16 @@ def main(argv=None):
     p = sub.add_parser("pqscan")
     p.add_argument("file")
     sub.add_parser("diffcorpus")
-    p = sub.add_parser("run-elf"); p.add_argument("file")
-    p = sub.add_parser("keys"); p.add_argument("file")
-    p = sub.add_parser("templates"); p.add_argument("kind", nargs="?")
-    p = sub.add_parser("prcheck"); p.add_argument("file")
-    p = sub.add_parser("cubench"); p.add_argument("file", nargs="?")
+    p = sub.add_parser("run-elf")
+    p.add_argument("file")
+    p = sub.add_parser("keys")
+    p.add_argument("file")
+    p = sub.add_parser("templates")
+    p.add_argument("kind", nargs="?")
+    p = sub.add_parser("prcheck")
+    p.add_argument("file")
+    p = sub.add_parser("cubench")
+    p.add_argument("file", nargs="?")
     a = ap.parse_args(argv)
     if a.cmd == "audit":
         out = audit_lean([HERE / "Vault.lean"])
@@ -325,7 +330,8 @@ def main(argv=None):
                           [s.strip() for s in a.signers.split(",")
                            if s.strip()])
     elif a.cmd == "readiness":
-        import chain, qday
+        import chain
+        import qday
         inv = chain.quantum_inventory(a.program_id)
         out = {"inventory": inv,
                "readiness": qday.readiness(inv)}
@@ -343,7 +349,8 @@ def main(argv=None):
         import corpus
         out = corpus.run_corpus()
     elif a.cmd == "attest":
-        import attestation, chain
+        import attestation
+        import chain
         receipt = json.loads(Path(a.receipt_file).read_text())
         tied = chain.tie(a.program_id)
         current = {"program_id": a.program_id,

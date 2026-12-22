@@ -161,9 +161,11 @@ class TestLeaderboardSection(unittest.TestCase):
         # The sources paragraph names the raw read, dated.
         self.assertIn("Nov 25, 2026 at 08:35 CST", self.section)
         self.assertIn(
-            "uptime_seconds: %d" % DEMO_READ["uptime_seconds"], self.section)
+            f"uptime_seconds: {DEMO_READ['uptime_seconds']:d}",
+            self.section)
         self.assertIn(
-            "requests_served: %d" % DEMO_READ["requests_served"], self.section)
+            f"requests_served: {DEMO_READ['requests_served']:d}",
+            self.section)
         self.assertIn("last_request_at: null", self.section)
         # The script asks the same endpoint live, for the same model.
         script = re.search(

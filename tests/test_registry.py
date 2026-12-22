@@ -49,7 +49,9 @@ def _words(n):
                 14: "fourteen", 15: "fifteen", 16: "sixteen",
                 17: "seventeen", 18: "eighteen", 19: "nineteen"}[n]
     tens, ones = divmod(n, 10)
-    word = {1: "ten", 2: "twenty", 3: "thirty", 4: "forty", 5: "fifty", 6: "sixty", 7: "seventy", 8: "eighty", 9: "ninety"}[tens]
+    word = {1: "ten", 2: "twenty", 3: "thirty", 4: "forty",
+            5: "fifty", 6: "sixty", 7: "seventy", 8: "eighty",
+            9: "ninety"}[tens]
     return word + ("-" + _ONES[ones] if ones else "")
 
 

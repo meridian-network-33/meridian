@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from proofseat import model_run  # noqa: E402
+from proofseat import model_run
 
 PROGRAM_ID = "MeridianProofVault111111111111111111111111"
 

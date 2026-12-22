@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "proof"))
-import qday  # noqa: E402
-import proofseat  # noqa: E402
+import itertools
+
+import proofseat
+import qday
 
 
 class Qday(unittest.TestCase):
@@ -46,7 +48,7 @@ class Qday(unittest.TestCase):
         costs = [qday.witness_cost(
             [(str(i), "ml-dsa-44") for i in range(n)])["fee_units"]
             for n in range(5)]
-        diffs = [b - a for a, b in zip(costs, costs[1:])]
+        diffs = [b - a for a, b in itertools.pairwise(costs)]
         assert diffs == sorted(diffs) and diffs[-1] > diffs[0] > 0
         assert costs[0] == 0
 

@@ -59,7 +59,7 @@ def check_vacuity(expression, domain, reachable=None, limit=200000):
         searched += 1
         if searched > limit:
             break
-        state = dict(zip(names, combo))
+        state = dict(zip(names, combo, strict=False))
         if reachable is not None and not reachable(state):
             continue
         reachable_count += 1

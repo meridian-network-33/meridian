@@ -42,8 +42,8 @@ class TestSplitInlineScripts(unittest.TestCase):
         # Wallet (08) moved up with the Solana-first sections; every
         # other script keeps its original section position.
         self.assertEqual([os.path.basename(s)[:2] for s in self.srcs],
-                         ["08"] + ["%02d" % n for n in range(1, 8)] +
-                         ["%02d" % n for n in range(9, 17)])
+                         ["08"] + [f"{n:02d}" for n in range(1, 8)] +
+                         [f"{n:02d}" for n in range(9, 17)])
         for src in self.srcs:
             path = os.path.join(_REPO, "website", src)
             self.assertTrue(os.path.getsize(path) > 0, src)

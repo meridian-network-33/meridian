@@ -1,5 +1,7 @@
 import unittest
+
 from meridian.tab import Tab, TabError
+
 
 class TestTab(unittest.TestCase):
     def setUp(self):
@@ -35,14 +37,16 @@ class TestTab(unittest.TestCase):
             self.tab.charge("m", 1)
         self.assertEqual(self.tab.payout_due_micro_usd(), 400)
     def test_audit_catches_tampering(self):
-        self.tab.charge("m", 100); self.tab.charge("m", 100)
+        self.tab.charge("m", 100)
+        self.tab.charge("m", 100)
         self.assertTrue(self.tab.audit()["ok"])
         self.tab.receipts[0].cost_micro_usd = 1
         self.assertFalse(self.tab.audit()["ok"])
     def test_chain_binds_history(self):
         a = Tab(provider="p", deposit_micro_usd=1000)
         b = Tab(provider="p", deposit_micro_usd=1000)
-        ra = a.charge("m", 100); rb = b.charge("m", 100)
+        ra = a.charge("m", 100)
+        rb = b.charge("m", 100)
         self.assertNotEqual(ra.chain_head, rb.chain_head)  # tab-bound
 
 if __name__ == "__main__":

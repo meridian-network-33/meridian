@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "proof"))
-import cubench  # noqa: E402
-import sbpf  # noqa: E402
+import cubench
+import sbpf
 
 
 class MeasureTest(unittest.TestCase):

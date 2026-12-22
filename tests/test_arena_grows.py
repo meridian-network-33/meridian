@@ -34,7 +34,7 @@ class ArenaGrowsTest(unittest.TestCase):
         heads = ["Meridian", "Orrery", "Kuzco", "Nosana", "Akash",
                  "io.net", "OpenRouter"]
         positions = [self.arena.index(
-            '<th scope="col">%s</th>' % h) for h in heads]
+            f'<th scope="col">{h}</th>') for h in heads]
         self.assertEqual(positions, sorted(positions))
         # every body row carries all seven cells plus its row header
         for row in self.arena.split("<tr>")[2:]:

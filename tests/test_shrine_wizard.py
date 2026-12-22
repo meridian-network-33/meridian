@@ -11,8 +11,9 @@ import subprocess
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
 from page_source import read_page
+
+ROOT = Path(__file__).resolve().parent.parent
 
 PAGE = read_page()
 START = (ROOT / "start.sh").read_text(encoding="utf-8")
@@ -26,12 +27,12 @@ def run_js(expr):
     assert m, "SHRINE_MODELS not found"
     fns = []
     for name in ("shrineClamp", "shrineCommands"):
-        fm = re.search(r"function %s\(.*?\)\{.*?\n  \}\n" % name,
+        fm = re.search(rf"function {name}\(.*?\)\{{.*?\n  \}}\n",
                        PAGE, re.S)
         assert fm, name + " not found"
         fns.append(fm.group(0))
     js = m.group(0) + "\n" + "\n".join(fns) + (
-        "\nconsole.log(JSON.stringify(%s));" % expr)
+        f"\nconsole.log(JSON.stringify({expr}));")
     out = subprocess.run(["node", "-e", js], capture_output=True,
                          text=True, timeout=30)
     assert out.returncode == 0, out.stderr
@@ -43,14 +44,16 @@ class TestShrineWizard(unittest.TestCase):
         for p in PROVIDERS:
             if p["channel_id"] == "chan-smollm-001":
                 continue  # wizard uses the cheapest smollm shrine
-            cmds = run_js("shrineCommands(%s,%d,%d,%d)" % (
-                json.dumps(p["model_id"]),
-                int(p["url"].rsplit(":", 1)[1]),
-                p["price_in"], p["price_out"]))
+            port = int(p["url"].rsplit(":", 1)[1])
+            cmds = run_js(
+                f"shrineCommands({json.dumps(p['model_id'])},"
+                f"{port},{int(p['price_in'])},"
+                f"{int(p['price_out'])})")
             self.assertIn("--model-id " + p["model_id"], cmds)
             self.assertIn(p["weights_sha256"], cmds)
-            self.assertIn("--price-in %d --price-out %d"
-                          % (p["price_in"], p["price_out"]), cmds)
+            self.assertIn(
+                f"--price-in {int(p['price_in'])} "
+                f"--price-out {int(p['price_out'])}", cmds)
             self.assertIn(p["url"].replace("127.0.0.1", "127.0.0.1")
                           + "/v1/manifest", cmds)
         # every model file the wizard names is one start.sh runs
@@ -59,7 +62,7 @@ class TestShrineWizard(unittest.TestCase):
 
     def test_download_urls_match_readme(self):
         for model in ("smollm2-360m", "qwen2.5-0.5b", "qwen2.5-1.5b"):
-            cmds = run_js("shrineCommands(%s)" % json.dumps(model))
+            cmds = run_js(f"shrineCommands({json.dumps(model)})")
             url = re.search(r'curl -L "([^"]+)"', cmds).group(1)
             self.assertIn(url.split("?")[0], README)
 
@@ -88,7 +91,7 @@ class TestShrineWizard(unittest.TestCase):
         for el in ("shrineWizard", "shrineModel", "shrinePort",
                    "shrinePriceIn", "shrinePriceOut", "shrineCopy",
                    "shrineOut"):
-            self.assertIn('id="%s"' % el, PAGE)
+            self.assertIn(f'id="{el}"', PAGE)
         self.assertIn("nobody else can reach it or pay it yet", PAGE)
         self.assertIn("aa3de67d", PAGE)
         self.assertIn("116 / 116 passing", PAGE)

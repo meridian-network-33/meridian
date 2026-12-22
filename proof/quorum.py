@@ -18,8 +18,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from checker import check  # noqa: E402
-from router.voucher import SessionKey  # noqa: E402
+from checker import check
+
+from router.voucher import SessionKey
 
 DOMAIN = "meridian-checker-receipt/1"
 
@@ -51,7 +52,8 @@ def verify_receipt(receipt):
         return SessionKey.verify(
             receipt["public_key_hex"], _message(receipt),
             bytes.fromhex(receipt["signature_hex"]))
-    except Exception:
+    except (KeyError, TypeError, ValueError, AttributeError):
+        # malformed/untrusted receipt is not a valid receipt
         return False
 
 

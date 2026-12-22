@@ -80,7 +80,7 @@ def route(seat: str, candidates: list[Candidate],
              for c in pool]
     lats = [c.latency_ms for c in pool]
     scored = []
-    for c, cost in zip(pool, costs):
+    for c, cost in zip(pool, costs, strict=False):
         q = c.quality_by_seat.get(seat, c.quality)
         # cost/latency normalized 0..1 across pool; free+fast = 1
         cs = 1.0 - (cost / max(costs)) if max(costs) else 1.0

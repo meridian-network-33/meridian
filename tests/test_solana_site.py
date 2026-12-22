@@ -1,6 +1,5 @@
 """Solana-first homepage: proof work leads, earlier work archived."""
 import pathlib
-import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -36,7 +35,9 @@ class SolanaSiteTest(unittest.TestCase):
 
     def test_no_personal_info(self):
         for page in (REPO_PAGE, LIVE_PAGE, README):
-            for leak in ("Jero" + "nimo", "Lheu" + "reux", "381" + "19", "Field" + "stone"):
+            leaks = ("Jero" + "nimo", "Lheu" + "reux",
+                     "381" + "19", "Field" + "stone")
+            for leak in leaks:
                 self.assertNotIn(leak, page)
 
     def test_readme_leads_with_solana(self):

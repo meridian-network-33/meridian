@@ -1,7 +1,13 @@
-import sys, unittest
+import sys
+import unittest
 from pathlib import Path
+from typing import ClassVar
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "proof"))
-import attestation, corpus, idl, vacuity
+import attestation
+import corpus
+import idl
+import vacuity
 
 IDL = {"address": "Prog111", "instructions": [
     {"name": "withdraw", "accounts": [
@@ -33,11 +39,13 @@ class Idl(unittest.TestCase):
         self.assertTrue(idl.intake_idl({})["warnings"])
 
 class Vacuity(unittest.TestCase):
-    D = {"pooled": range(0, 101, 50), "shares": range(0, 101, 50)}
+    D: ClassVar[dict] = {"pooled": range(0, 101, 50),
+                        "shares": range(0, 101, 50)}
     def test_nonvacuous(self):
         r = vacuity.check_vacuity("shares <= pooled", self.D)
         self.assertEqual(r["verdict"], "non-vacuous")
-        self.assertIsNotNone(r["witness"]); self.assertIsNotNone(r["violating_state"])
+        self.assertIsNotNone(r["witness"])
+        self.assertIsNotNone(r["violating_state"])
     def test_trivial(self):
         r = vacuity.check_vacuity("pooled >= 0", self.D)
         self.assertEqual(r["verdict"], "trivially-true-in-domain")
@@ -54,11 +62,13 @@ class Vacuity(unittest.TestCase):
 
 class Attestation(unittest.TestCase):
     def setUp(self):
-        self.r = attestation.issue_receipt("Prog", "abc", "Auth", "shares<=pooled", slot=1)
+        self.r = attestation.issue_receipt(
+            "Prog", "abc", "Auth", "shares<=pooled", slot=1)
         self.cur = {"program_id": "Prog", "elf_sha256": "abc",
                     "upgrade_authority": "Auth"}
     def test_fresh(self):
-        self.assertEqual(attestation.check_staleness(self.r, self.cur)["status"], "fresh")
+        status = attestation.check_staleness(self.r, self.cur)["status"]
+        self.assertEqual(status, "fresh")
     def test_elf_stale(self):
         self.assertEqual(attestation.check_staleness(
             self.r, {**self.cur, "elf_sha256": "def"})["status"], "stale")

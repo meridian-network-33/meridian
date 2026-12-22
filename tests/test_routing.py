@@ -1,4 +1,5 @@
 import unittest
+
 from meridian.evals import load_fixtures, quality_by_seat, score_output
 from meridian.routing import Candidate, route
 
@@ -18,8 +19,10 @@ class TestRouting(unittest.TestCase):
         d = route("code", [FREE, BIG], max_cost_micro_usd=0)
         self.assertEqual(d.provider, "local")
     def test_unknown_seat_and_empty_pool(self):
-        with self.assertRaises(ValueError): route("nope", [FREE])
-        with self.assertRaises(ValueError): route("plan", [])
+        with self.assertRaises(ValueError):
+            route("nope", [FREE])
+        with self.assertRaises(ValueError):
+            route("plan", [])
     def test_decision_logs_alternatives(self):
         d = route("code", [FREE, BIG, MID])
         self.assertEqual(len(d.alternatives), 2)

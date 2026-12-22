@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import attestation  # noqa: E402
-import vacuity  # noqa: E402
+import attestation
+import vacuity
 
 
 def run_gate(spec):

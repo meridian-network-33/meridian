@@ -74,7 +74,7 @@ class ClaimGraph:
         for c in self.claims:
             by_key.setdefault(c.key(), []).append(c)
         out = []
-        for (entity, attr), group in sorted(by_key.items()):
+        for (_entity, attr), group in sorted(by_key.items()):
             values = {}
             for c in group:
                 values.setdefault(_normalize(c.value), []).append(c)

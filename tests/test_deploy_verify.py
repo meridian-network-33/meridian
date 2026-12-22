@@ -11,7 +11,6 @@ import json
 import re
 import subprocess
 import unittest
-from pathlib import Path
 
 from page_source import read_page
 
@@ -26,12 +25,12 @@ def run_js(expr):
     assert m, "REGISTRY_CANARY not found"
     fns = []
     for name in ("deployHealthUrl", "deployVerdict"):
-        fm = re.search(r"function %s\(.*?\)\{.*?\n  \}\n" % name,
+        fm = re.search(rf"function {name}\(.*?\)\{{.*?\n  \}}\n",
                        PAGE, re.S)
         assert fm, name + " not found"
         fns.append(fm.group(0))
     js = m.group(0) + "\n" + "\n".join(fns) + (
-        "\nconsole.log(JSON.stringify(%s));" % expr)
+        f"\nconsole.log(JSON.stringify({expr}));")
     out = subprocess.run(["node", "-e", js], capture_output=True,
                          text=True, timeout=30)
     assert out.returncode == 0, out.stderr
@@ -60,7 +59,7 @@ class TestDeployVerify(unittest.TestCase):
             "canary_expected_output_sha256": SMOLLM_CANARY,
             "price_in": 100, "price_out": 250}],
             "requests_served": 0}
-        v = run_js("deployVerdict(%s)" % json.dumps(health))
+        v = run_js(f"deployVerdict({json.dumps(health)})")
         self.assertTrue(v["ok"])
         self.assertIn("PASS", v["lines"][0])
         self.assertIn("612b0f64883eca3b", v["lines"][1])
@@ -69,7 +68,7 @@ class TestDeployVerify(unittest.TestCase):
         health = {"ok": True, "models": [{
             "model_id": "smollm2-360m", "verified": False,
             "canary_expected_output_sha256": SMOLLM_CANARY}]}
-        v = run_js("deployVerdict(%s)" % json.dumps(health))
+        v = run_js(f"deployVerdict({json.dumps(health)})")
         self.assertFalse(v["ok"])
         self.assertIn("NOT verified", v["lines"][1])
 
@@ -77,7 +76,7 @@ class TestDeployVerify(unittest.TestCase):
         health = {"ok": True, "models": [{
             "model_id": "smollm2-360m", "verified": True,
             "canary_expected_output_sha256": "aa3de67d" + "0" * 56}]}
-        v = run_js("deployVerdict(%s)" % json.dumps(health))
+        v = run_js(f"deployVerdict({json.dumps(health)})")
         self.assertFalse(v["ok"])
         self.assertIn("different build or different weights",
                       v["lines"][1])
@@ -86,7 +85,7 @@ class TestDeployVerify(unittest.TestCase):
         health = {"ok": True, "models": [{
             "model_id": "someone-elses-model", "verified": True,
             "canary_expected_output_sha256": SMOLLM_CANARY}]}
-        v = run_js("deployVerdict(%s)" % json.dumps(health))
+        v = run_js(f"deployVerdict({json.dumps(health)})")
         self.assertFalse(v["ok"])
         self.assertIn("not in the Registry", v["lines"][1])
 

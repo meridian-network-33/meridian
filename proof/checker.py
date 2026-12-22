@@ -13,14 +13,13 @@ import hashlib
 import json
 import re
 import resource
-import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from proofseat import audit_lean, find_lean  # noqa: E402
+from proofseat import audit_lean, find_lean
 
 
 def _limits():

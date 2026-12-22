@@ -1,5 +1,7 @@
 import unittest
+
 from meridian.memory import ClaimGraph, extract_claims
+
 
 class TestMemory(unittest.TestCase):
     def test_extracts_claims_with_citation(self):

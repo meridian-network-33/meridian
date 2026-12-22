@@ -3,7 +3,9 @@
 Estimates are labelled estimates. CU figures are a static model,
 not a validator measurement. PQ sizes are published parameters.
 """
-import hashlib, json, re
+import hashlib
+import json
+import re
 
 CU_CAP = 1_400_000
 TX_CAPS = [(1232, "live"), (4096, "proposed"), (8192, "target")]
@@ -17,7 +19,8 @@ CU = {"base": 5000, "account": 300, "cpi": 1000, "pda_derive": 1500,
 
 def spec_dsl(idl):
     """IDL -> small spec text + audit-surface size. Draft only."""
-    if isinstance(idl, (str, bytes)): idl = json.loads(idl)
+    if isinstance(idl, (str, bytes)):
+        idl = json.loads(idl)
     lines, surface = [], 0
     for ix in idl.get("instructions") or []:
         accts = ix.get("accounts") or []
@@ -29,7 +32,8 @@ def spec_dsl(idl):
                      f"signers=[{', '.join(signers)}] "
                      f"writable=[{', '.join(writable)}]")
         for a in accts:
-            if a.get("pda"): lines.append(f"  pda {a['name']} seeds declared")
+            if a.get("pda"):
+                lines.append(f"  pda {a['name']} seeds declared")
     return {"spec": "\n".join(lines), "audit_surface": surface,
             "instructions": len(idl.get("instructions") or []),
             "note": "smaller surface, smaller audit; drafts need review"}
