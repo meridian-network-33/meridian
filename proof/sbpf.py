@@ -66,7 +66,8 @@ ALU = {0x0: lambda a, b: a + b, 0x1: lambda a, b: a - b,
        0xC: lambda a, b: _sx(a, 64) >> (b & 63) & MASK}
 
 
-def run_text(text, memory=None, max_steps=100000, r1=0):
+def run_text(text, memory=None, max_steps=100000, r1=0,
+             return_memory=False):
     """Execute sBPF instruction bytes. Returns r0, steps, syscalls."""
     regs = [0] * 11
     regs[1] = r1
@@ -74,6 +75,9 @@ def run_text(text, memory=None, max_steps=100000, r1=0):
     mem = bytearray(memory or bytes(0x20000))
     pc = steps = 0
     syscalls, trace = [], []
+    done = lambda halt: _done(  # noqa: E731
+        regs, steps, syscalls, trace, halt,
+        mem if return_memory else None)
     n = len(text) // 8
     while 0 <= pc < n and steps < max_steps:
         op, regs_b, off, imm = struct.unpack_from(
@@ -84,7 +88,7 @@ def run_text(text, memory=None, max_steps=100000, r1=0):
         cls, code = op & 0x07, op >> 4
         nxt = pc + 1
         if op == 0x95:  # exit
-            return _done(regs, steps, syscalls, trace, "exit")
+            return done("exit")
         if op == 0x85:  # call imm: syscall / function
             syscalls.append(imm)
             regs[0] = 0
@@ -96,8 +100,7 @@ def run_text(text, memory=None, max_steps=100000, r1=0):
                 v = ALU[code](regs[dst], operand) & MASK
                 regs[dst] = v if cls == 0x07 else v & 0xFFFFFFFF
             else:
-                return _done(regs, steps, syscalls, trace,
-                             f"unsupported alu {op:#x} at {pc}")
+                return done(f"unsupported alu {op:#x} at {pc}")
         elif cls == 0x05:  # jumps
             operand = regs[src] if op & 0x08 else imm & MASK
             a = regs[dst]
@@ -110,15 +113,13 @@ def run_text(text, memory=None, max_steps=100000, r1=0):
                      0xC: _sx(a, 64) < _sx(operand, 64),
                      0xD: _sx(a, 64) <= _sx(operand, 64)}.get(code)
             if taken is None:
-                return _done(regs, steps, syscalls, trace,
-                             f"unsupported jump {op:#x} at {pc}")
+                return done(f"unsupported jump {op:#x} at {pc}")
             if taken:
                 nxt = pc + 1 + off
         elif cls in (0x01, 0x02, 0x03):  # ldx / st / stx
             size = {0x00: 4, 0x08: 2, 0x10: 1, 0x18: 8}.get(op & 0x18)
             if size is None:
-                return _done(regs, steps, syscalls, trace,
-                             f"unsupported mem {op:#x} at {pc}")
+                return done(f"unsupported mem {op:#x} at {pc}")
             if cls == 0x01:
                 addr = (regs[src] + off) % len(mem)
                 regs[dst] = int.from_bytes(
@@ -135,20 +136,22 @@ def run_text(text, memory=None, max_steps=100000, r1=0):
             regs[dst] = ((hi & 0xFFFFFFFF) << 32) | (imm & 0xFFFFFFFF)
             nxt = pc + 2
         else:
-            return _done(regs, steps, syscalls, trace,
-                         f"unsupported opcode {op:#x} at {pc}")
+            return done(f"unsupported opcode {op:#x} at {pc}")
         pc = nxt
-    return _done(regs, steps, syscalls, trace,
-                 "step-limit" if steps >= max_steps else "fell-off-end")
+    return done("step-limit" if steps >= max_steps
+                else "fell-off-end")
 
 
-def _done(regs, steps, syscalls, trace, halt):
-    return {"r0": regs[0], "regs": regs, "steps": steps,
-            "trace": trace,
-            "syscalls": syscalls, "halt": halt,
-            "level": "sbpf-interpreter",
-            "not": ["validator", "account serialization", "CPI",
-                    "runtime CU metering"]}
+def _done(regs, steps, syscalls, trace, halt, memory=None):
+    out = {"r0": regs[0], "regs": regs, "steps": steps,
+           "trace": trace,
+           "syscalls": syscalls, "halt": halt,
+           "level": "sbpf-interpreter",
+           "not": ["validator", "account serialization", "CPI",
+                   "runtime CU metering"]}
+    if memory is not None:
+        out["memory"] = bytes(memory)
+    return out
 
 
 def run_elf(data, **kw):

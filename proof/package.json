@@ -1,0 +1,8 @@
+{
+  "name": "meridian-proof-validator",
+  "private": true,
+  "description": "Optional LiteSVM runtime for proof/validator.py; npm install here, then proofseat.py validator",
+  "dependencies": {
+    "litesvm": "^1.6.5"
+  }
+}

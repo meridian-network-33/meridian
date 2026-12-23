@@ -1,6 +1,6 @@
 # Meridian — proof for Solana programs
 
-[![tests](https://img.shields.io/badge/tests-215%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
+[![tests](https://img.shields.io/badge/tests-246%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
 
 **Live site: https://meridian-slm-e395.vercel.app/**
 
@@ -105,7 +105,9 @@ work is the Solana checking code under `proof/`. Deployed site source:
   claims extracted into a graph; pages that contradict each other
   get flagged with citations.
 
-215 tests: `.venv/bin/python -m unittest discover -s tests`
+Runtime execution (`proof/validator.py`): LiteSVM execution with account serialization and CPI; LiteSVM is not a validator. Bytecode differential (`proof/bridge.py`): model vs ELF bytes, receipt with proved/exercised/unchecked. Program receipt (`proof/receipts/`): Memo program, ELF hash pinned, behavior unchecked, not an audit.
+
+246 tests: `.venv/bin/python -m unittest discover -s tests`
 
 The honest limits are real — settlement is not on-chain yet, the local models are small, the network is tiny — and closing those gaps is where contributors come in. See [`CONTRIBUTING.md`](CONTRIBUTING.md). Day-by-day build record: [`DEVLOG.md`](DEVLOG.md).
 

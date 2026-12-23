@@ -696,3 +696,5 @@ Solana); the next days lean into it.
 
 ## 2026-12-23 batch: txwire, CPI reach, PQ binding, layout, drift
 - txwire structural parser legacy/v0/v1/v2 typed rows, config-mask and unset-CU warnings, stale-constant scan. CPI authority-reach lexical scan + snapshot check. PQ authority-binding record/source/Cargo checks. Native repr(C) layout intake, layout hash bound into attestation receipts. PR gate artifact-drift check with capped diff + regen command. 215 tests. Lexical/structural limits labelled; no signature verification, no validator run.
+
+- 2026-12-23 tracks: LiteSVM runtime execution (serialization+CPI, not a validator), bytecode differential bridge, Memo program receipt. 246 tests.

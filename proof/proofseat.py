@@ -311,6 +311,24 @@ def main(argv=None):
     p.add_argument("file", help="Rust source or Cargo.toml")
     p = sub.add_parser("layout")
     p.add_argument("file")
+    p = sub.add_parser("validator")
+    p.add_argument("what", nargs="?", default="report",
+                   choices=["report", "probe", "counter", "cpi"])
+    p.add_argument("--elf", default=None,
+                   help="run this program ELF instead of the demos")
+    p = sub.add_parser("bridge")
+    src = p.add_mutually_exclusive_group(required=True)
+    src.add_argument("--elf", help="local ELF file")
+    src.add_argument("--program-id", help="deployed program id")
+    mdl = p.add_mutually_exclusive_group(required=True)
+    mdl.add_argument("--model", help="built-in model name")
+    mdl.add_argument("--model-file", help="path.py:function")
+    p.add_argument("--expected", default=None,
+                   help="expected ELF sha256 pin")
+    p.add_argument("--rounds", type=int, default=256)
+    p.add_argument("--seed", type=int, default=20261223)
+    p.add_argument("--max-len", type=int, default=64)
+    p.add_argument("--rpc", default=None)
     a = ap.parse_args(argv)
     if a.cmd == "audit":
         out = audit_lean([HERE / "Vault.lean"])
@@ -416,6 +434,47 @@ def main(argv=None):
         import layout
         out = layout.parse_layouts(
             Path(a.file).read_text(encoding="utf-8"))
+    elif a.cmd == "bridge":
+        import bridge
+        try:
+            if a.model_file:
+                model = bridge.load_model(a.model_file)
+                name = a.model_file
+            elif a.model in bridge.MODELS:
+                model, name = bridge.MODELS[a.model], a.model
+            else:
+                raise ValueError(
+                    f"unknown model {a.model}; built-ins: "
+                    + ", ".join(sorted(bridge.MODELS)))
+            kw = {"model_name": name, "rounds": a.rounds,
+                  "seed": a.seed, "max_len": a.max_len,
+                  "expected_sha256": a.expected}
+            if a.program_id:
+                if a.rpc:
+                    kw["url"] = a.rpc
+                out = bridge.bridge_deployed(a.program_id, model,
+                                             **kw)
+            else:
+                out = bridge.bridge_file(a.elf, model, **kw)
+        except (OSError, ValueError) as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}))
+            return 1
+        print(json.dumps(out, indent=2, default=str))
+        return 0 if out["ok"] else 1
+    elif a.cmd == "validator":
+        import validator
+        if a.elf:
+            out = validator.run_elf(Path(a.elf).read_bytes())
+        elif a.what == "probe":
+            out = validator.probe_toolchain()
+        elif a.what == "counter":
+            out = (validator.demo_counter()
+                   if validator.find_litesvm_home()
+                   else validator.interpreter_counter())
+        elif a.what == "cpi":
+            out = validator.demo_cpi()
+        else:
+            out = validator.validator_report()
     elif a.cmd == "intake":
         out = intake(Path(a.file).read_text(encoding="utf-8"))
     else:

@@ -1,0 +1,135 @@
+"""Real-program receipt assembly. No network: fixtures shaped
+like chain.program_bytes output plus a synthetic ELF from
+sbpf.make_elf. The live receipt under proof/receipts/ is checked
+for shape only — its hash is a chain fact, not a fixture."""
+import hashlib
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "proof"))
+
+import receipt  # noqa: E402
+import sbpf  # noqa: E402
+
+
+def fixture_elf():
+    # lddw (two slots), call imm, exit
+    text = (sbpf.encode(0x18, dst=1, imm=7)
+            + sbpf.encode(0x00, imm=0)
+            + sbpf.encode(0x85, imm=12345)
+            + sbpf.encode(0x95))
+    return sbpf.make_elf(text), text
+
+
+def info_for(elf, slot=100, authority=None, loader="immutable"):
+    return {"program_id": "Prog111", "found": True, "slot": slot,
+            "owner": "BPFLoader2111111111111111111111111111111111",
+            "executable": True, "loader": loader,
+            "upgrade_authority": authority, "deployed_slot": None,
+            "bytecode_len": len(elf),
+            "bytecode_sha256": hashlib.sha256(elf).hexdigest(),
+            "is_elf": True}
+
+
+def assembled(authority=None, loader="immutable"):
+    elf, _text = fixture_elf()
+    info = info_for(elf, authority=authority, loader=loader)
+    second = info_for(elf, slot=101, authority=authority,
+                      loader=loader)
+    return receipt.assemble_receipt(
+        info, elf, second, "2026-12-23T00:00:00Z",
+        label="Fixture program"), elf
+
+
+class Census(unittest.TestCase):
+    def test_lddw_second_slot_not_counted(self):
+        _elf, text = fixture_elf()
+        census = receipt.census_text(text)
+        self.assertEqual(census["instruction_slots"], 4)
+        self.assertEqual(census["instructions_counted"], 3)
+        self.assertEqual(census["op_mix"],
+                         {"call": 1, "exit": 1, "lddw": 1})
+        self.assertEqual(census["call_immediates"], [12345])
+        self.assertIn("unreachable", census["method"])
+
+
+class Assemble(unittest.TestCase):
+    def test_receipt_shape_and_fresh_at_issue(self):
+        r, elf = assembled()
+        self.assertEqual(r["schema"], "meridian-receipt/1")
+        self.assertEqual(r["tie"]["pinned"]["verdict"], "pinned")
+        self.assertEqual(r["tie"]["second_read"]["verdict"],
+                         "match")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["proved"], [])
+        self.assertTrue(r["not_an_audit"])
+        self.assertEqual(
+            r["attestation"]["elf_sha256"],
+            hashlib.sha256(elf).hexdigest())
+        self.assertIn("Nothing about program behavior",
+                      r["attestation"]["statement"])
+        checks = [n["check"] for n in r["not_run"]]
+        self.assertTrue(any("layout" in c for c in checks))
+        self.assertTrue(any("validator" in c for c in checks))
+
+    def test_elf_hash_mismatch_stops_assembly(self):
+        elf, _text = fixture_elf()
+        info = info_for(elf)
+        with self.assertRaises(ValueError):
+            receipt.assemble_receipt(
+                info, elf + b"\x00", info, "2026-12-23T00:00:00Z")
+
+    def test_upgradeable_authority_carried_through(self):
+        r, _elf = assembled(authority="Auth111",
+                            loader="upgradeable")
+        self.assertEqual(r["program"]["upgrade_authority"],
+                         "Auth111")
+        self.assertEqual(len(r["inventory"]["keys"]), 1)
+        self.assertEqual(r["readiness"]["grade"], "exposed")
+
+    def test_summary_carries_hash_and_limits(self):
+        r, elf = assembled()
+        summary = receipt.render_summary(r)
+        self.assertIn(hashlib.sha256(elf).hexdigest(), summary)
+        self.assertIn("not an audit", summary)
+        self.assertIn("layout_hash is null", summary)
+        self.assertIn("Proved: nothing", summary)
+
+
+class Verify(unittest.TestCase):
+    def test_fresh_then_stale_on_byte_change(self):
+        r, elf = assembled()
+        fresh = receipt.verify_against(r, info_for(elf, slot=200))
+        self.assertEqual(fresh["tie"]["verdict"], "match")
+        self.assertEqual(fresh["staleness"]["status"], "fresh")
+        changed = info_for(elf + b"\x00", slot=201)
+        stale = receipt.verify_against(r, changed)
+        self.assertEqual(stale["tie"]["verdict"], "MISMATCH")
+        self.assertEqual(stale["staleness"]["status"], "stale")
+
+
+class CheckedInReceipt(unittest.TestCase):
+    def test_receipt_files_parse_and_agree(self):
+        files = sorted((ROOT / "proof" / "receipts").glob("*.json"))
+        self.assertTrue(files, "expected a checked-in receipt")
+        for path in files:
+            r = json.loads(path.read_text())
+            self.assertEqual(r["schema"], "meridian-receipt/1")
+            self.assertTrue(r["not_an_audit"])
+            self.assertEqual(r["tie"]["second_read"]["verdict"],
+                             "match")
+            self.assertEqual(r["staleness_at_issue"]["status"],
+                             "fresh")
+            summary = path.with_suffix(".md")
+            self.assertTrue(summary.exists(), summary)
+            self.assertIn(r["program"]["bytecode_sha256"],
+                          summary.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

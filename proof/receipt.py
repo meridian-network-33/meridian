@@ -1,0 +1,381 @@
+"""Real-program receipt: run the pipeline on one deployed program.
+
+Original to this repo. A receipt is the report card for a program
+that is actually on chain, assembled from the existing checks and
+nothing else:
+
+  tie         chain.tie pins the deployed ELF hash, then a second
+              live read must match it
+  inventory   chain.quantum_inventory lists who can still change
+              the program; qday.readiness grades that inventory
+  attestation attestation.issue_receipt binds program id, ELF
+              hash, upgrade authority and statement hash;
+              check_staleness against the second read must say
+              fresh at issue time
+  elf         sbpf.parse_elf section list, a static opcode census
+              of .text, and one bounded interpreter run on zeroed
+              input (cubench.measure_text, labels kept)
+
+What a receipt is not: it takes in no source and no IDL, so layout
+intake (layout.py), fund-moving key inventory (keys.py), CPI reach
+(cpireach.py) and IDL intake (idl.py) do not run and are listed
+under not_run with the reason. layout_hash is therefore null.
+Nothing here says the deployed bytes match any source, that the
+program behaves correctly, or that it is safe. The interpreter run
+covers the zeroed-input path only; it is not a validator run.
+This is not an audit.
+
+Read-only JSON-RPC. No keys, no signing, no transactions. The
+receipt itself is unsigned: checker names the local tool, and any
+reader can re-run verify against the chain instead of trusting it.
+"""
+import argparse
+import base64
+import hashlib
+import json
+import struct
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+import attestation
+import chain
+import cubench
+import qday
+import sbpf
+
+SCHEMA = "meridian-receipt/1"
+CHECKER = "meridian proof/receipt.py (local, unsigned)"
+MAX_STEPS = 20000
+
+NOT_RUN = [
+    {"check": "layout intake (proof/layout.py)",
+     "reason": "no source taken in; layout_hash is null, so this "
+               "receipt binds bytes and authority only"},
+    {"check": "fund-moving key inventory (proof/keys.py)",
+     "reason": "needs an IDL or source account layout; neither "
+               "was taken in"},
+    {"check": "CPI authority reach (proof/cpireach.py)",
+     "reason": "lexical source scan; no source taken in"},
+    {"check": "IDL intake (proof/idl.py)",
+     "reason": "no IDL taken in; no invariants were drafted, "
+               "approved or modeled for this program"},
+    {"check": "validator execution",
+     "reason": "no validator in this repo yet; the interpreter "
+               "run is flat-memory, syscalls stubbed"},
+]
+
+
+def census_text(text):
+    """Static opcode census of .text by linear sweep.
+
+    lddw (0x18) occupies two instruction slots; the second slot is
+    immediate data and is skipped, not counted as an instruction.
+    A linear sweep counts unreachable bytes too and follows no
+    control flow, so this is a byte census, not a reachability or
+    behavior claim. Call immediates are listed raw; naming which
+    syscall or function each one is would need a symbol table this
+    receipt does not take in.
+    """
+    mix, opcodes, calls = {}, set(), []
+    pc, slots = 0, len(text) // 8
+    counted = 0
+    while pc < slots:
+        op = text[pc * 8]
+        imm = struct.unpack_from("<i", text, pc * 8 + 4)[0]
+        kind = cubench.classify(op)
+        mix[kind] = mix.get(kind, 0) + 1
+        opcodes.add(op)
+        counted += 1
+        if op == 0x85:  # call imm
+            calls.append(imm)
+        pc += 2 if op == 0x18 else 1  # lddw is two slots wide
+    return {
+        "method": "linear sweep of .text, lddw second slot "
+                  "skipped; unreachable bytes counted, control "
+                  "flow not followed",
+        "instruction_slots": slots,
+        "instructions_counted": counted,
+        "op_mix": dict(sorted(mix.items())),
+        "distinct_opcodes": len(opcodes),
+        "call_immediates": sorted(set(calls)),
+        "call_sites": len(calls),
+    }
+
+
+def fetch_elf(program_id, url=chain.RPC_DEFAULT):
+    """Deployed ELF bytes, following the loader account layout."""
+    acct, _slot = chain._account(program_id, url)
+    if acct is None:
+        raise ValueError(f"no account at {program_id}")
+    data = base64.b64decode(acct["data"][0])
+    parsed = chain.parse_program_account(acct["owner"], data)
+    if parsed["loader"] == "upgradeable" and parsed.get("programdata"):
+        pd_acct, _ = chain._account(parsed["programdata"], url)
+        return chain.parse_programdata(
+            base64.b64decode(pd_acct["data"][0]))["elf"]
+    return data
+
+
+def statement_for(info):
+    authority = info.get("upgrade_authority") or "none"
+    return (
+        f"Program {info['program_id']} deployed bytes "
+        f"({info['bytecode_len']} bytes, sha256 "
+        f"{info['bytecode_sha256']}) under loader "
+        f"{info['loader']} with upgrade authority {authority}, "
+        f"as read at slot {info['slot']}. Nothing about program "
+        f"behavior, source correspondence, or safety is claimed.")
+
+
+def assemble_receipt(info, elf, second_info, issued_at,
+                     rpc_url=chain.RPC_DEFAULT, label=None):
+    """Pure assembly from two live reads and the ELF bytes.
+
+    info / second_info are chain.program_bytes-shaped dicts. The
+    ELF hash is cross-checked against info: bytes that do not hash
+    to the pinned value stop assembly instead of being receipted.
+    """
+    if not info.get("found"):
+        raise ValueError(f"program not found: {info.get('program_id')}")
+    elf_sha = hashlib.sha256(elf).hexdigest()
+    if elf_sha != info["bytecode_sha256"]:
+        raise ValueError(
+            "fetched ELF does not hash to the pinned bytecode "
+            f"hash ({elf_sha} != {info['bytecode_sha256']}); "
+            "the program may have changed mid-read — re-run")
+    pid = info["program_id"]
+    pinned = chain.tie(pid, fetched=info)
+    inventory = chain.quantum_inventory(pid, fetched=info)
+    readiness = qday.readiness(inventory)
+    parsed = sbpf.parse_elf(elf)
+    census = census_text(parsed["text"])
+    run = cubench.measure_text(parsed["text"], max_steps=MAX_STEPS)
+    run["input"] = ("zeroed flat memory, r1=0; the empty-input "
+                    "path only, not a real instruction")
+    att = attestation.issue_receipt(
+        pid, info["bytecode_sha256"], info.get("upgrade_authority"),
+        statement_for(info), slot=info["slot"], checker=CHECKER,
+        layout_hash=None)
+    second_tie = chain.tie(pid, info["bytecode_sha256"],
+                           fetched=second_info)
+    staleness = attestation.check_staleness(att, {
+        "program_id": pid,
+        "elf_sha256": second_info.get("bytecode_sha256"),
+        "upgrade_authority": second_info.get("upgrade_authority"),
+        "layout_hash": None})
+    authority = info.get("upgrade_authority")
+    return {
+        "schema": SCHEMA,
+        "label": label,
+        "program_id": pid,
+        "issued_at": issued_at,
+        "rpc_url": rpc_url,
+        "read_slot": info["slot"],
+        "second_read_slot": second_info.get("slot"),
+        "program": {
+            "owner": info.get("owner"),
+            "executable": info.get("executable"),
+            "loader": info.get("loader"),
+            "programdata": info.get("programdata"),
+            "deployed_slot": info.get("deployed_slot"),
+            "upgrade_authority": authority,
+            "bytecode_len": info["bytecode_len"],
+            "bytecode_sha256": info["bytecode_sha256"],
+            "is_elf": info.get("is_elf"),
+        },
+        "tie": {"pinned": pinned, "second_read": second_tie},
+        "inventory": inventory,
+        "readiness": readiness,
+        "elf": {"sections": parsed["sections"],
+                "text_len": parsed["text_len"],
+                "census": census,
+                "zeroed_input_run": run},
+        "attestation": att,
+        "staleness_at_issue": staleness,
+        "layout_hash": None,
+        "proved": [],
+        "exercised": [
+            "bytecode tie: deployed ELF hash pinned on first read, "
+            "matched on second read"
+            if second_tie["verdict"] == "match" else
+            "bytecode tie: second read did not match the pinned "
+            "hash — see tie.second_read",
+            "upgrade-authority inventory read from the loader "
+            "account" if authority else
+            "upgrade-authority inventory: no upgrade authority "
+            "on chain for this program",
+            "attestation issued and checked fresh against the "
+            "second read" if staleness["status"] == "fresh" else
+            "attestation issued; staleness check against the "
+            "second read did not say fresh — see "
+            "staleness_at_issue",
+            "ELF sections parsed; .text opcode census by linear "
+            "sweep",
+            "one bounded interpreter run on zeroed input "
+            f"({run['measured_steps']} steps, halt "
+            f"{run['halt']}); empty-input path only",
+        ],
+        "unchecked": [
+            "program behavior on any real instruction",
+            "whether deployed bytes correspond to any source",
+            "fund-moving authority keys inside program state",
+            "account layouts (no source or IDL taken in)",
+            "CPI targets and authority reach",
+            "validator execution and runtime CU",
+            "whether any authority key is a multisig or "
+            "hardware-held",
+        ],
+        "not_run": NOT_RUN,
+        "not_an_audit": True,
+    }
+
+
+def build_receipt(program_id, url=chain.RPC_DEFAULT, label=None):
+    """Live: two reads plus the ELF, assembled into a receipt."""
+    info = chain.program_bytes(program_id, url)
+    elf = fetch_elf(program_id, url)
+    second_info = chain.program_bytes(program_id, url)
+    issued_at = datetime.now(UTC).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+    return assemble_receipt(info, elf, second_info, issued_at,
+                            rpc_url=url, label=label)
+
+
+def verify_against(receipt, current_info):
+    """Receipt vs a fresh chain read: tie verdict + staleness."""
+    pid = receipt["program_id"]
+    expected = receipt["program"]["bytecode_sha256"]
+    return {
+        "program_id": pid,
+        "tie": chain.tie(pid, expected, fetched=current_info),
+        "staleness": attestation.check_staleness(
+            receipt["attestation"], {
+                "program_id": pid,
+                "elf_sha256": current_info.get("bytecode_sha256"),
+                "upgrade_authority":
+                    current_info.get("upgrade_authority"),
+                "layout_hash": receipt.get("layout_hash")}),
+        "read_slot": current_info.get("slot"),
+        "note": "fresh/match means the bytes and authority are "
+                "still the ones this receipt names; it says "
+                "nothing about behavior or safety",
+    }
+
+
+def verify_receipt(receipt, url=chain.RPC_DEFAULT):
+    return verify_against(
+        receipt, chain.program_bytes(receipt["program_id"], url))
+
+
+def render_summary(receipt):
+    """Markdown summary generated from the receipt dict, so the
+    numbers in the doc are the numbers in the JSON."""
+    p, elf = receipt["program"], receipt["elf"]
+    census, run = elf["census"], elf["zeroed_input_run"]
+    title = receipt.get("label") or receipt["program_id"]
+    lines = [
+        f"# Receipt — {title}",
+        "",
+        f"Program `{receipt['program_id']}`, read live over "
+        f"JSON-RPC (`{receipt['rpc_url']}`) at slot "
+        f"{receipt['read_slot']}, second read at slot "
+        f"{receipt['second_read_slot']}. Issued "
+        f"{receipt['issued_at']}. Schema `{receipt['schema']}`. "
+        "Unsigned; re-verify against the chain instead of "
+        "trusting this file:",
+        "",
+        "```bash",
+        "python3 proof/receipt.py --verify "
+        "<this-receipt.json>",
+        "```",
+        "",
+        "## What was checked",
+        "",
+        f"- Loader: `{p['loader']}` (owner `{p['owner']}`), "
+        f"executable: {p['executable']}.",
+        f"- Deployed bytes: {p['bytecode_len']} bytes, ELF: "
+        f"{p['is_elf']}, sha256 `{p['bytecode_sha256']}`.",
+        f"- Tie: pinned on first read, second read verdict "
+        f"`{receipt['tie']['second_read']['verdict']}`.",
+        f"- Upgrade authority: "
+        f"`{p['upgrade_authority'] or 'none'}`. Inventory keys: "
+        f"{len(receipt['inventory']['keys'])}. Readiness grade: "
+        f"`{receipt['readiness']['grade']}` (grade is about "
+        "authority-key migration exposure, not safety).",
+        f"- Attestation `{receipt['attestation']['receipt_id']}` "
+        f"binds program id, ELF hash, upgrade authority and "
+        f"statement hash; staleness at issue: "
+        f"`{receipt['staleness_at_issue']['status']}`. "
+        "layout_hash is null — no source or IDL was taken in.",
+        f"- ELF sections: {', '.join(s for s in elf['sections'] if s)}. "
+        f".text is {elf['text_len']} bytes.",
+        f"- Opcode census (linear sweep, unreachable bytes "
+        f"counted): {census['instructions_counted']} instructions "
+        f"in {census['instruction_slots']} slots, "
+        f"{census['distinct_opcodes']} distinct opcodes, mix "
+        f"{census['op_mix']}, {census['call_sites']} call sites "
+        f"to {len(census['call_immediates'])} distinct "
+        "immediates (listed raw in the JSON; not named).",
+        f"- Interpreter run on zeroed input: "
+        f"{run['measured_steps']} steps, halt `{run['halt']}`, "
+        f"r0={run['r0']}, modeled CU {run['modeled_cu']} "
+        f"({run['unpriced_calls']} unpriced calls). Empty-input "
+        "path only; not a validator run, not a real instruction.",
+        "",
+        "## Exercised",
+        "",
+    ]
+    lines += [f"- {item}" for item in receipt["exercised"]]
+    lines += ["", "## Unchecked", ""]
+    lines += [f"- {item}" for item in receipt["unchecked"]]
+    lines += ["", "## Not run", ""]
+    lines += [f"- {n['check']}: {n['reason']}."
+              for n in receipt["not_run"]]
+    lines += [
+        "",
+        "Proved: nothing. No invariants were drafted or modeled "
+        "for this program, and the hash identifies bytes without "
+        "connecting them to any source or model. This is not an "
+        "audit.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Issue or verify a real-program receipt.")
+    ap.add_argument("program_id", nargs="?")
+    ap.add_argument("--label", default=None)
+    ap.add_argument("--rpc", default=chain.RPC_DEFAULT)
+    ap.add_argument("--out", default=None,
+                    help="write receipt JSON here (default stdout)")
+    ap.add_argument("--summary", default=None,
+                    help="also write the Markdown summary here")
+    ap.add_argument("--verify", default=None, metavar="FILE",
+                    help="verify an existing receipt JSON live")
+    args = ap.parse_args(argv)
+    if args.verify:
+        receipt = json.loads(Path(args.verify).read_text())
+        print(json.dumps(verify_receipt(receipt, args.rpc),
+                         indent=2))
+        return 0
+    if not args.program_id:
+        ap.error("program_id required unless --verify is given")
+    receipt = build_receipt(args.program_id, url=args.rpc,
+                            label=args.label)
+    text = json.dumps(receipt, indent=2) + "\n"
+    if args.out:
+        Path(args.out).write_text(text)
+        print(f"wrote {args.out}", file=sys.stderr)
+    else:
+        print(text, end="")
+    if args.summary:
+        Path(args.summary).write_text(render_summary(receipt))
+        print(f"wrote {args.summary}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
