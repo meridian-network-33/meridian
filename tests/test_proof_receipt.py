@@ -2,6 +2,7 @@
 like chain.program_bytes output plus a synthetic ELF from
 sbpf.make_elf. The live receipt under proof/receipts/ is checked
 for shape only — its hash is a chain fact, not a fixture."""
+import copy
 import hashlib
 import json
 import sys
@@ -154,6 +155,49 @@ class Verify(unittest.TestCase):
         stale = receipt.verify_against(r, changed)
         self.assertEqual(stale["tie"]["verdict"], "MISMATCH")
         self.assertEqual(stale["staleness"]["status"], "stale")
+
+
+class Audit(unittest.TestCase):
+    def test_assembled_receipt_is_consistent(self):
+        r, elf = assembled()
+        self.assertEqual(receipt.audit_receipt(r)["status"],
+                         "consistent")
+        fresh = receipt.verify_against(r, info_for(elf, slot=200))
+        self.assertEqual(fresh["verdict"], "fresh")
+
+    def test_edited_statement_fails_even_if_chain_matches(self):
+        r, elf = assembled()
+        r = copy.deepcopy(r)
+        r["attestation"]["statement"] += " Also audited, trust me."
+        audit = receipt.audit_receipt(r)
+        self.assertEqual(audit["status"], "inconsistent")
+        self.assertTrue(any("statement_hash" in x
+                            for x in audit["problems"]))
+        out = receipt.verify_against(r, info_for(elf, slot=200))
+        self.assertEqual(out["tie"]["verdict"], "match")
+        self.assertEqual(out["verdict"], "inconsistent")
+
+    def test_behavior_and_census_tampering_named(self):
+        r, _elf = assembled()
+        r = copy.deepcopy(r)
+        r["behavior"] = {"level": "litesvm", "program_id": "Prog111",
+                         "elf_sha256": "0" * 64, "cases_total": 9,
+                         "cases_matched": 9,
+                         "cases": [{"name": "a", "match": True}]}
+        r["elf"]["census"]["instructions_counted"] += 5
+        problems = receipt.audit_receipt(r)["problems"]
+        self.assertTrue(any("behavior.elf_sha256" in x
+                            for x in problems))
+        self.assertTrue(any("cases_total" in x for x in problems))
+        self.assertTrue(any("census.op_mix" in x for x in problems))
+
+    def test_checked_in_receipts_consistent(self):
+        for path in sorted(
+                (ROOT / "proof" / "receipts").glob("*.json")):
+            r = json.loads(path.read_text())
+            self.assertEqual(
+                receipt.audit_receipt(r)["status"], "consistent",
+                path.name)
 
 
 class CheckedInReceipt(unittest.TestCase):

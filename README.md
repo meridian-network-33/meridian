@@ -1,6 +1,6 @@
 # Meridian — receipt for a deployed Solana program
 
-[![tests](https://img.shields.io/badge/tests-286%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
+[![tests](https://img.shields.io/badge/tests-290%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
 
 **Live site: https://meridian-slm-e395.vercel.app/**
 
@@ -106,9 +106,9 @@ work is the Solana checking code under `proof/`. Deployed site source:
   claims extracted into a graph; pages that contradict each other
   get flagged with citations.
 
-Runtime execution (`proof/validator.py`): LiteSVM execution with account serialization and CPI; LiteSVM is not a validator. Compiled program (`proof/compiled_program.py`): the Rust settlement program built with cargo-build-sbf (checked-in ELF, hash pinned in `proof/settlement-program/README.md`) executed in LiteSVM through createAccount/open/settle/close with over-cap, replay, closed, and missing-signer refusals; it moves no lamports or tokens. Bytecode differential (`proof/bridge.py`): model vs ELF bytes, receipt with proved/exercised/unchecked. LiteSVM differential (`proof/litesvm_bridge.py`, `proofseat.py bridge --runtime litesvm`): same check executed by LiteSVM, agree/diverge/inconclusive, divergence shrunk, runtime coverage plus labelled interpreter proxy, proved empty. Program receipts (`proof/receipts/`): Memo program pinned, behavior unchecked; SPL Token pinned plus 22 model-checked instruction cases in LiteSVM on the pinned bytes; neither is an audit.
+Runtime execution (`proof/validator.py`): LiteSVM execution with account serialization and CPI; LiteSVM is not a validator. Compiled program (`proof/compiled_program.py`): the Rust settlement program built with cargo-build-sbf (checked-in ELF, hash pinned in `proof/settlement-program/README.md`) executed in LiteSVM through createAccount/open/settle/close with over-cap, replay, closed, and missing-signer refusals; it moves no lamports or tokens. Bytecode differential (`proof/bridge.py`): model vs ELF bytes, receipt with proved/exercised/unchecked. LiteSVM differential (`proof/litesvm_bridge.py`, `proofseat.py bridge --runtime litesvm`): same check executed by LiteSVM, agree/diverge/inconclusive, divergence shrunk, runtime coverage plus labelled interpreter proxy, proved empty. Program receipts (`proof/receipts/`): Memo program pinned, behavior unchecked; SPL Token pinned plus 22 model-checked instruction cases in LiteSVM on the pinned bytes; neither is an audit. `receipt.py --verify` re-reads the chain and audits the receipt file itself (statement hash, receipt id, cross-field hashes, census and behavior counts); an edited file reports `inconsistent` even when the chain still matches, and the exit code is nonzero unless the verdict is `fresh`.
 
-286 tests: `.venv/bin/python -m unittest discover -s tests`
+290 tests: `.venv/bin/python -m unittest discover -s tests`
 
 The honest limits are real — settlement is not on-chain yet, the local models are small, the network is tiny — and closing those gaps is where contributors come in. See [`CONTRIBUTING.md`](CONTRIBUTING.md). Day-by-day build record: [`DEVLOG.md`](DEVLOG.md).
 

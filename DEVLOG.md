@@ -3,6 +3,19 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-23 — Receipt verify audits the file itself
+- `proof/receipt.py`: `audit_receipt()` recomputes statement hash
+  and attestation receipt_id, cross-checks program id / ELF hash /
+  authority everywhere they repeat (attestation, tie legs,
+  inventory, behavior leg), and re-adds census op mix and behavior
+  case counts. `--verify` now returns one verdict: fresh / stale /
+  inconsistent, inconsistent taking precedence — an edited receipt
+  fails even when the chain still matches the pinned hash. Exit
+  code nonzero unless fresh. Self-consistency only; the live
+  re-read still ties it to the chain. Both checked-in receipts
+  audit consistent; SPL Token receipt verified fresh live.
+  290 tests.
+
 ## 2026-12-22 — Measured compute benchmarks (queue 32)
 - `proof/cubench.py`: interpreter trace is metered. Steps and
   op-class mix measured from executed .text bytes; CU modeled at

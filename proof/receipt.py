@@ -320,20 +320,136 @@ def build_receipt(program_id, url=chain.RPC_DEFAULT, label=None,
                             behavior=behavior)
 
 
+def audit_receipt(receipt):
+    """Internal consistency of a receipt file, no chain read.
+
+    A receipt is unsigned, so --verify must not take its fields on
+    faith: an edited statement, a behavior leg pasted from other
+    bytes, or census numbers that do not add up should fail even
+    when the chain still matches the pinned hash. This recomputes
+    the statement hash and attestation receipt_id, cross-checks
+    every place program id / ELF hash / authority is repeated,
+    and re-adds the census and behavior case counts. It proves
+    the file is self-consistent, not that its contents are true;
+    only the live re-read ties it to the chain.
+    """
+    problems = []
+
+    def check(name, ok, problem):
+        if not ok:
+            problems.append(f"{name}: {problem}")
+
+    prog = receipt.get("program") or {}
+    att = receipt.get("attestation") or {}
+    pid = receipt.get("program_id")
+    elf_sha = prog.get("bytecode_sha256")
+    check("schema", receipt.get("schema") == SCHEMA,
+          f"expected {SCHEMA}, got {receipt.get('schema')!r}")
+    check("not_an_audit", receipt.get("not_an_audit") is True,
+          "missing or false")
+    check("program_id", bool(pid), "missing")
+    check("attestation.program_id", att.get("program_id") == pid,
+          "differs from receipt program_id")
+    check("attestation.elf_sha256", att.get("elf_sha256") == elf_sha,
+          "differs from program.bytecode_sha256")
+    check("attestation.upgrade_authority",
+          att.get("upgrade_authority") == prog.get("upgrade_authority"),
+          "differs from program.upgrade_authority")
+    check("layout_hash",
+          att.get("layout_hash") == receipt.get("layout_hash"),
+          "attestation and receipt disagree")
+    statement = att.get("statement") or ""
+    check("statement_hash",
+          att.get("statement_hash") ==
+          attestation.statement_hash(statement),
+          "does not hash the statement in the file")
+    if pid and elf_sha and pid in statement and elf_sha in statement:
+        pass
+    else:
+        problems.append("statement: does not name this program id "
+                        "and ELF hash")
+    body = {k: v for k, v in att.items() if k != "receipt_id"}
+    check("receipt_id",
+          att.get("receipt_id") == hashlib.sha256(
+              json.dumps(body, sort_keys=True).encode()).hexdigest(),
+          "does not recompute from the attestation body")
+    tie = receipt.get("tie") or {}
+    for leg in ("pinned", "second_read"):
+        entry = tie.get(leg) or {}
+        check(f"tie.{leg}.program_id",
+              entry.get("program_id") == pid, "differs")
+        check(f"tie.{leg}.bytecode_sha256",
+              entry.get("bytecode_sha256") == elf_sha, "differs")
+    check("tie.second_read.verdict",
+          (tie.get("second_read") or {}).get("verdict") == "match",
+          "second read at issue did not match")
+    inv = receipt.get("inventory") or {}
+    check("inventory.program_id", inv.get("program_id") == pid,
+          "differs")
+    census = (receipt.get("elf") or {}).get("census") or {}
+    if census:
+        check("census.op_mix",
+              sum((census.get("op_mix") or {}).values()) ==
+              census.get("instructions_counted"),
+              "op mix does not add up to instructions_counted")
+        check("census.call_sites",
+              census.get("call_sites", 0) >=
+              len(census.get("call_immediates") or []),
+              "fewer call sites than distinct immediates")
+    behavior = receipt.get("behavior")
+    if behavior:
+        check("behavior.program_id",
+              behavior.get("program_id") in (None, pid), "differs")
+        check("behavior.elf_sha256",
+              behavior.get("elf_sha256") == elf_sha,
+              "behavior leg ran on other bytes")
+        cases = behavior.get("cases") or []
+        if cases:
+            check("behavior.cases_total",
+                  behavior.get("cases_total") == len(cases),
+                  "does not equal the number of cases in the file")
+            check("behavior.cases_matched",
+                  behavior.get("cases_matched") ==
+                  sum(1 for c in cases if c.get("match")),
+                  "does not equal matched cases in the file")
+    slots = [receipt.get("read_slot"),
+             receipt.get("second_read_slot")]
+    check("slots", all(isinstance(x, int) for x in slots)
+          and slots[1] >= slots[0],
+          "second read slot missing or before first read")
+    return {"status": "inconsistent" if problems else "consistent",
+            "problems": problems,
+            "note": "self-consistency only; the live re-read is "
+                    "what ties the receipt to the chain"}
+
+
+
 def verify_against(receipt, current_info):
     """Receipt vs a fresh chain read: tie verdict + staleness."""
     pid = receipt["program_id"]
     expected = receipt["program"]["bytecode_sha256"]
+    internal = audit_receipt(receipt)
+    tie = chain.tie(pid, expected, fetched=current_info)
+    staleness = attestation.check_staleness(
+        receipt["attestation"], {
+            "program_id": pid,
+            "elf_sha256": current_info.get("bytecode_sha256"),
+            "upgrade_authority":
+                current_info.get("upgrade_authority"),
+            "layout_hash": receipt.get("layout_hash")})
+    if internal["status"] != "consistent":
+        verdict = "inconsistent"
+    elif tie["verdict"] == "match" and \
+            staleness["status"] == "fresh":
+        verdict = "fresh"
+    else:
+        verdict = "stale"
     return {
+        "verdict": verdict,
+        "internal": internal,
         "program_id": pid,
-        "tie": chain.tie(pid, expected, fetched=current_info),
-        "staleness": attestation.check_staleness(
-            receipt["attestation"], {
-                "program_id": pid,
-                "elf_sha256": current_info.get("bytecode_sha256"),
-                "upgrade_authority":
-                    current_info.get("upgrade_authority"),
-                "layout_hash": receipt.get("layout_hash")}),
+        "tie": tie,
+        "staleness": staleness,
         "read_slot": current_info.get("slot"),
         "note": "fresh/match means the bytes and authority are "
                 "still the ones this receipt names; verify "
@@ -492,9 +608,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.verify:
         receipt = json.loads(Path(args.verify).read_text())
-        print(json.dumps(verify_receipt(receipt, args.rpc),
-                         indent=2))
-        return 0
+        result = verify_receipt(receipt, args.rpc)
+        print(json.dumps(result, indent=2))
+        return 0 if result["verdict"] == "fresh" else 1
     if not args.program_id:
         ap.error("program_id required unless --verify is given")
     receipt = build_receipt(args.program_id, url=args.rpc,
