@@ -6,10 +6,12 @@
 //! refuses everything; spent never goes backwards. The executable
 //! mirror the tests exercise is `../../settlement.py`.
 //!
-//! Status, stated plainly: this source is not deployed, holds no
-//! funds, and has not been compiled with the Solana toolchain in
-//! this repo's CI yet. Amounts are USDC base units, which map 1:1
-//! to micro-USD (USDC has 6 decimals).
+//! Status, stated plainly: compiled to sBPF with cargo-build-sbf
+//! and executed in LiteSVM by `../../compiled_program.py` (see
+//! `../README.md` for the pinned ELF hash); not deployed, holds no
+//! funds, escrow transfer not wired, and LiteSVM is not a
+//! validator. Amounts are USDC base units, which map 1:1 to
+//! micro-USD (USDC has 6 decimals).
 //!
 //! Channel account layout (little-endian):
 //!   0..32   payer pubkey

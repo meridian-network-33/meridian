@@ -15,12 +15,14 @@ What runs here, in descending order of strength:
    parsing execute; syscalls are recorded, not performed, and
    CPI does not happen. Labelled interpreter, never validator.
 
-The example programs are hand-assembled here (no Solana toolchain
-on this machine: probe_toolchain() reports what is present) and
-wrapped in an ELF the runtime loader accepts: ET_DYN / EM_BPF,
-.text + .rodata, a .dynsym naming each syscall, and R_BPF_64_32
-relocations binding call sites to those names. That is the same
-shape a compiled program ships, at toy scale.
+The example programs here are hand-assembled and wrapped in an
+ELF the runtime loader accepts: ET_DYN / EM_BPF, .text + .rodata,
+a .dynsym naming each syscall, and R_BPF_64_32 relocations
+binding call sites to those names. That is the same shape a
+compiled program ships, at toy scale. For a program actually
+compiled from Rust with cargo-build-sbf and executed the same
+way, see compiled_program.py. probe_toolchain() reports which
+toolchain pieces are present on this machine.
 
 Setup for leg 1: `npm install litesvm` in proof/ (or anywhere)
 and point MERIDIAN_LITESVM_HOME at the directory containing
@@ -28,6 +30,7 @@ node_modules, or leave node_modules under proof/ or the repo
 root where find_litesvm_home() looks.
 """
 import base64
+import hashlib
 import json
 import os
 import shutil
@@ -281,7 +284,14 @@ def build_elf(text, rodata=b"", calls=()):
     """ELF64 ET_DYN/EM_BPF with .text, .rodata, .dynsym naming each
     syscall in calls, and one R_BPF_64_32 relocation per call site.
     Section virtual addresses equal file offsets; the runtime maps
-    the image at PROGRAM_BASE. calls: [(insn index, name)]."""
+    the image at PROGRAM_BASE. calls: [(insn index, name)].
+
+    An empty .rodata is padded to one zero byte: the runtime loader
+    rejects a zero-size .rodata section header. A program with no
+    syscall calls at all is still rejected by the loader (empty
+    dynamic relocation table); callers see that as a load failure,
+    never as a program result."""
+    rodata = rodata or b"\0"
     syscalls = sorted({name for _, name in calls})
     dynstr, sym_off = b"\0", {}
     for name in syscalls:
@@ -491,15 +501,21 @@ def cpi_transfer_program():
 # --- LiteSVM runner -----------------------------------------------------
 # One node process per scenario. Roles name every keypair; python
 # asserts on the returned account states by role, so no address
-# needs to be known in advance. The driver is generated here and
+# needs to be known in advance. A scenario may instead pin signers
+# by 32-byte seed (signer_seeds, payer included) when instruction
+# data must name a signer's pubkey before the run; those seeds are
+# throwaway local test keys, airdropped inside LiteSVM only. Each
+# result carries an accounts_after snapshot so a multi-instruction
+# scenario can be checked step by step, not only at the end. The
+# driver is generated here and
 # run from a temp dir whose node_modules symlinks to the install
 # find_litesvm_home() located -- nothing is written into the repo.
 
 DRIVER_JS = r"""
 import { LiteSVM, FailedTransactionMetadata } from "litesvm";
 import {
-  appendTransactionMessageInstruction, createTransactionMessage,
-  generateKeyPairSigner, lamports, pipe,
+  appendTransactionMessageInstruction, createKeyPairSignerFromPrivateKeyBytes,
+  createTransactionMessage, generateKeyPairSigner, lamports, pipe,
   setTransactionMessageFeePayerSigner, signTransactionMessageWithSigners,
 } from "@solana/kit";
 import fs from "fs";
@@ -509,9 +525,15 @@ const svm = new LiteSVM();
 const signers = {}, addresses = {};
 async function role(name, fixed) {
   if (fixed) { addresses[name] = fixed; return fixed; }
+  if (signers[name]) return addresses[name];
   signers[name] = await generateKeyPairSigner();
   addresses[name] = signers[name].address;
   return addresses[name];
+}
+for (const [name, seed] of Object.entries(scenario.signer_seeds || {})) {
+  signers[name] = await createKeyPairSignerFromPrivateKeyBytes(
+    Buffer.from(seed, "base64"));
+  addresses[name] = signers[name].address;
 }
 await role("payer");
 svm.airdrop(addresses.payer, lamports(BigInt(scenario.payer_lamports)));
@@ -522,6 +544,9 @@ for (const [name, prog] of Object.entries(scenario.programs || {})) {
 }
 for (const [name, addr] of Object.entries(scenario.addresses || {})) {
   addresses[name] = addr;
+}
+for (const name of scenario.keypairs || []) {
+  await role(name);
 }
 for (const [name, acct] of Object.entries(scenario.accounts || {})) {
   await role(name, acct.address);
@@ -541,6 +566,11 @@ for (const ix of scenario.instructions || []) {
     accounts: ix.accounts.map(a => ({
       address: addresses[a.role],
       role: (a.signer ? 2 : 0) + (a.writable ? 1 : 0),
+      // attach the keypair so non-payer roles (e.g. a new account
+      // in createAccount) can actually sign; fixed addresses and
+      // pre-seeded accounts have no signer and stay unsigned
+      ...(a.signer && signers[a.role]
+          ? { signer: signers[a.role] } : {}),
     })),
     data: Buffer.from(ix.data_b64 || "", "base64"),
   };
@@ -550,6 +580,11 @@ for (const ix of scenario.instructions || []) {
     t => appendTransactionMessageInstruction(instruction, t),
     t => signTransactionMessageWithSigners(t));
   const r = svm.sendTransaction(tx);
+  // Each instruction is its own transaction; expiring the
+  // blockhash between them keeps a repeated identical
+  // instruction from being rejected as a duplicate signature
+  // instead of executing (and failing) on its own merits.
+  svm.expireBlockhash();
   const failed = r instanceof FailedTransactionMetadata;
   const meta = failed ? r.meta() : r;
   let returnData = null;
@@ -563,17 +598,22 @@ for (const ix of scenario.instructions || []) {
     logs: meta.logs(),
     compute_units: Number(meta.computeUnitsConsumed()),
     return_data_b64: returnData,
+    accounts_after: snapshot(),
   });
 }
-const accounts = {};
-for (const name of Object.keys(addresses)) {
-  const acct = svm.getAccount(addresses[name]);
-  accounts[name] = acct && acct.exists ? {
-    lamports: Number(acct.lamports),
-    data_b64: Buffer.from(acct.data).toString("base64"),
-    owner: acct.programAddress, executable: acct.executable,
-  } : null;
+function snapshot() {
+  const accounts = {};
+  for (const name of Object.keys(addresses)) {
+    const acct = svm.getAccount(addresses[name]);
+    accounts[name] = acct && acct.exists ? {
+      lamports: Number(acct.lamports),
+      data_b64: Buffer.from(acct.data).toString("base64"),
+      owner: acct.programAddress, executable: acct.executable,
+    } : null;
+  }
+  return accounts;
 }
+const accounts = snapshot();
 console.log(JSON.stringify({ addresses, results, accounts }));
 """
 
@@ -682,6 +722,215 @@ def run_elf(elf_bytes, data_len=64):
             "data_b64": ""}],
     }
     return run_scenario(scenario)
+
+
+# --- LiteSVM batch runner (differential harness) -------------------------
+# One node process for the whole batch, but a fresh LiteSVM instance
+# per case: account state, transaction history, and blockhash never
+# leak from one generated input into the next, so cases are
+# independent and a repeated input is not rejected as a duplicate.
+# The fee payer (and optionally the data account) sign with
+# deterministic seeds supplied by the caller, so addresses — and
+# therefore logs and serialized account keys — are reproducible
+# across runs. Those seeds are fixture material for a local VM,
+# never keys that hold anything.
+
+BATCH_DRIVER_JS = r"""
+import { LiteSVM, FailedTransactionMetadata } from "litesvm";
+import {
+  appendTransactionMessageInstruction, createTransactionMessage,
+  createKeyPairSignerFromPrivateKeyBytes, lamports, pipe,
+  setTransactionMessageFeePayerSigner, signTransactionMessageWithSigners,
+} from "@solana/kit";
+import fs from "fs";
+
+const batch = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const elf = Buffer.from(batch.elf_b64, "base64");
+const payer = await createKeyPairSignerFromPrivateKeyBytes(
+  Buffer.from(batch.payer_seed_b64, "base64"));
+let dataSigner = null;
+let dataAddress = batch.data_address;
+if (batch.data_seed_b64) {
+  dataSigner = await createKeyPairSignerFromPrivateKeyBytes(
+    Buffer.from(batch.data_seed_b64, "base64"));
+  dataAddress = dataSigner.address;
+}
+const results = [];
+for (const c of batch.cases) {
+  const svm = new LiteSVM();
+  svm.airdrop(payer.address, lamports(BigInt(batch.payer_lamports)));
+  try {
+    svm.addProgram(batch.program_address, elf);
+  } catch (e) {
+    // Same bytes every case: a load failure is a property of the
+    // ELF, not of this input. Stop and say so once.
+    console.log(JSON.stringify({
+      level: "not-run", stage: "addProgram", reason: String(e),
+      payer_address: payer.address, data_address: dataAddress,
+    }));
+    process.exit(0);
+  }
+  for (const extra of batch.extra_accounts || []) {
+    if (extra.set === false) continue;
+    const data = Buffer.from(extra.data_b64 || "", "base64");
+    svm.setAccount({
+      address: extra.address, data, executable: !!extra.executable,
+      lamports: lamports(BigInt(extra.lamports)),
+      programAddress: extra.owner, space: BigInt(data.length),
+    });
+  }
+  const acctData = Buffer.from(c.account_data_b64 || "", "base64");
+  if (batch.layout.includes("data")) {
+    svm.setAccount({
+      address: dataAddress, data: acctData, executable: false,
+      lamports: lamports(BigInt(c.account_lamports)),
+      programAddress: batch.account_owner || batch.program_address,
+      space: BigInt(acctData.length),
+    });
+  }
+  const accounts = [];
+  for (const part of batch.layout) {
+    if (part === "data") {
+      const meta = { address: dataAddress,
+                     role: (batch.data_signer ? 2 : 0)
+                           + (c.account_writable ? 1 : 0) };
+      if (batch.data_signer) meta.signer = dataSigner;
+      accounts.push(meta);
+    } else if (part === "payer") {
+      accounts.push({ address: payer.address, role: 3,
+                      signer: payer });
+    }
+  }
+  for (const extra of batch.extra_accounts || []) {
+    accounts.push({ address: extra.address,
+                    role: extra.writable ? 1 : 0 });
+  }
+  const instruction = {
+    programAddress: batch.program_address, accounts,
+    data: Buffer.from(c.instruction_data_b64 || "", "base64"),
+  };
+  const tx = await pipe(createTransactionMessage({ version: 0 }),
+    t => setTransactionMessageFeePayerSigner(payer, t),
+    t => svm.setTransactionMessageLifetimeUsingLatestBlockhash(t),
+    t => appendTransactionMessageInstruction(instruction, t),
+    t => signTransactionMessageWithSigners(t));
+  const r = svm.sendTransaction(tx);
+  const failed = r instanceof FailedTransactionMetadata;
+  const meta = failed ? r.meta() : r;
+  let returnData = null;
+  try {
+    const rd = meta.returnData();
+    if (rd && rd.data().length) {
+      returnData = Buffer.from(rd.data()).toString("base64");
+    }
+  } catch (e) { /* shape drift: leave null, caller says so */ }
+  const acct = batch.layout.includes("data")
+    ? svm.getAccount(dataAddress) : null;
+  const payerAcct = svm.getAccount(payer.address);
+  results.push({
+    ok: !failed,
+    err: failed ? String(r.err()) : null,
+    logs: meta.logs(),
+    compute_units: Number(meta.computeUnitsConsumed()),
+    return_data_b64: returnData,
+    account: acct && acct.exists ? {
+      lamports: Number(acct.lamports),
+      data_b64: Buffer.from(acct.data).toString("base64"),
+      owner: acct.programAddress, executable: acct.executable,
+    } : null,
+    payer_lamports: payerAcct && payerAcct.exists
+      ? Number(payerAcct.lamports) : null,
+  });
+}
+console.log(JSON.stringify({
+  level: "litesvm", payer_address: payer.address,
+  data_address: dataAddress, results,
+  not: ["validator consensus", "block production", "networking",
+        "mainnet state"],
+}));
+"""
+
+
+def run_program_batch(elf_bytes, cases, program_address, data_address,
+                      layout=("data", "payer"), payer_lamports=2_000_000_000,
+                      account_owner=None,
+                      payer_seed=None, data_seed=None, data_signer=False,
+                      extra_accounts=(), home=None, timeout=300):
+    """Run one program ELF over many cases in LiteSVM, isolated.
+
+    cases: [{instruction_data, account_data, account_lamports,
+    account_writable}] with bytes values. layout names the
+    instruction accounts in order ("data" = the data account,
+    owned by account_owner or the program, "payer" = fee payer,
+    writable signer); extra_accounts
+    (fixed across cases, {address, owner, lamports, data, writable,
+    executable, set}) are appended after them and may not sign —
+    only the payer and, with data_signer, the data account sign.
+    Returns {level: "litesvm", payer_address, data_address,
+    results} or {level: "not-run", reason, ...} when node/LiteSVM
+    is absent or the loader rejects the ELF. A not-run batch says
+    nothing about the program's behaviour either way."""
+    home = home or find_litesvm_home()
+    node = shutil.which("node")
+    if not home or not node:
+        return {"level": "not-run",
+                "reason": ("node missing" if not node else
+                           "litesvm npm package not found; "
+                           "npm install litesvm and set "
+                           "MERIDIAN_LITESVM_HOME")}
+    if data_signer and not data_seed:
+        raise ValueError("data_signer needs data_seed")
+    for extra in extra_accounts:
+        if extra.get("signer"):
+            raise ValueError("extra accounts cannot sign in this "
+                             "harness; only payer/data sign")
+    payer_seed = payer_seed or hashlib.sha256(
+        b"meridian litesvm batch payer").digest()
+    batch = {
+        "elf_b64": _b64(elf_bytes),
+        "program_address": program_address,
+        "account_owner": account_owner,
+        "data_address": data_address,
+        "layout": list(layout),
+        "payer_lamports": payer_lamports,
+        "payer_seed_b64": _b64(payer_seed),
+        "data_seed_b64": _b64(data_seed) if data_seed else None,
+        "data_signer": bool(data_signer),
+        "extra_accounts": [{
+            "address": e["address"], "owner": e["owner"],
+            "lamports": e["lamports"],
+            "data_b64": _b64(e.get("data", b"")),
+            "writable": bool(e.get("writable")),
+            "executable": bool(e.get("executable")),
+            "set": e.get("set", True),
+        } for e in extra_accounts],
+        "cases": [{
+            "instruction_data_b64": _b64(c.get("instruction_data", b"")),
+            "account_data_b64": _b64(c.get("account_data", b"")),
+            "account_lamports": c.get("account_lamports", 1_000_000),
+            "account_writable": bool(c.get("account_writable", True)),
+        } for c in cases],
+    }
+    with tempfile.TemporaryDirectory(prefix="meridian-batch-") as td:
+        td = Path(td)
+        (td / "node_modules").symlink_to(Path(home) / "node_modules")
+        (td / "driver.mjs").write_text(BATCH_DRIVER_JS,
+                                       encoding="utf-8")
+        (td / "batch.json").write_text(json.dumps(batch),
+                                       encoding="utf-8")
+        try:
+            r = subprocess.run([node, str(td / "driver.mjs"),
+                                str(td / "batch.json")],
+                               capture_output=True, text=True,
+                               timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return {"level": "not-run",
+                    "reason": f"batch driver timed out after "
+                              f"{timeout}s"}
+    if r.returncode != 0:
+        return {"level": "not-run", "reason": "batch driver failed",
+                "stderr": r.stderr[-2000:]}
+    return json.loads(r.stdout.strip().splitlines()[-1])
 
 
 # --- interpreter fallback ------------------------------------------------

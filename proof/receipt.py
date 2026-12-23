@@ -15,17 +15,27 @@ nothing else:
   elf         sbpf.parse_elf section list, a static opcode census
               of .text, and one bounded interpreter run on zeroed
               input (cubench.measure_text, labels kept)
+  behavior    optional (--behavior): where a model exists for the
+              program (proof/behavior.py), the pinned ELF is run
+              in LiteSVM through a fixed sequence of real
+              instructions, each step checked against the model's
+              predicted account bytes and success/failure. The
+              behavior dict is embedded only when its ELF hash
+              equals the pinned hash.
 
 What a receipt is not: it takes in no source and no IDL, so layout
 intake (layout.py), fund-moving key inventory (keys.py), CPI reach
 (cpireach.py) and IDL intake (idl.py) do not run and are listed
 under not_run with the reason. layout_hash is therefore null.
-Nothing here says the deployed bytes match any source, that the
-program behaves correctly, or that it is safe. The interpreter run
-covers the zeroed-input path only; it is not a validator run.
-This is not an audit.
+Nothing here says the deployed bytes match any source or that the
+program is safe. Without the behavior leg nothing says how it
+behaves either; with it, behavior is checked on the listed cases
+only, in LiteSVM, which is not a validator. The interpreter run
+covers the zeroed-input path only. This is not an audit.
 
-Read-only JSON-RPC. No keys, no signing, no transactions. The
+Read-only JSON-RPC. The behavior leg signs only with throwaway
+keys inside the local LiteSVM instance; nothing is sent to a
+cluster. The
 receipt itself is unsigned: checker names the local tool, and any
 reader can re-run verify against the chain instead of trusting it.
 """
@@ -64,6 +74,18 @@ NOT_RUN = [
      "reason": "no validator in this repo yet; the interpreter "
                "run is flat-memory, syscalls stubbed"},
 ]
+
+
+def _not_run(behavior):
+    entries = [dict(entry) for entry in NOT_RUN]
+    if behavior:
+        for entry in entries:
+            if entry["check"] == "validator execution":
+                entry["reason"] = (
+                    "LiteSVM ran the pinned ELF locally (see "
+                    "behavior); no validator consensus, block "
+                    "production or mainnet state was involved")
+    return entries
 
 
 def census_text(text):
@@ -117,19 +139,29 @@ def fetch_elf(program_id, url=chain.RPC_DEFAULT):
     return data
 
 
-def statement_for(info):
+def statement_for(info, behavior=None):
     authority = info.get("upgrade_authority") or "none"
+    if behavior and behavior.get("level") == "litesvm":
+        behavior_claim = (
+            f"Behavior was checked on "
+            f"{behavior['cases_total']} modeled instruction cases "
+            f"in LiteSVM ({behavior['cases_matched']} matched); "
+            f"no behavior beyond those cases is claimed.")
+    else:
+        behavior_claim = "Nothing about program behavior is claimed."
     return (
         f"Program {info['program_id']} deployed bytes "
         f"({info['bytecode_len']} bytes, sha256 "
         f"{info['bytecode_sha256']}) under loader "
         f"{info['loader']} with upgrade authority {authority}, "
-        f"as read at slot {info['slot']}. Nothing about program "
-        f"behavior, source correspondence, or safety is claimed.")
+        f"as read at slot {info['slot']}. {behavior_claim} "
+        f"Nothing about source correspondence or safety is "
+        f"claimed.")
 
 
 def assemble_receipt(info, elf, second_info, issued_at,
-                     rpc_url=chain.RPC_DEFAULT, label=None):
+                     rpc_url=chain.RPC_DEFAULT, label=None,
+                     behavior=None):
     """Pure assembly from two live reads and the ELF bytes.
 
     info / second_info are chain.program_bytes-shaped dicts. The
@@ -139,6 +171,11 @@ def assemble_receipt(info, elf, second_info, issued_at,
     if not info.get("found"):
         raise ValueError(f"program not found: {info.get('program_id')}")
     elf_sha = hashlib.sha256(elf).hexdigest()
+    if behavior is not None and \
+            behavior.get("elf_sha256") not in (None, elf_sha):
+        raise ValueError(
+            "behavior leg ran on different bytes than the "
+            "pinned ELF; refusing to attach it to this receipt")
     if elf_sha != info["bytecode_sha256"]:
         raise ValueError(
             "fetched ELF does not hash to the pinned bytecode "
@@ -155,7 +192,8 @@ def assemble_receipt(info, elf, second_info, issued_at,
                     "path only, not a real instruction")
     att = attestation.issue_receipt(
         pid, info["bytecode_sha256"], info.get("upgrade_authority"),
-        statement_for(info), slot=info["slot"], checker=CHECKER,
+        statement_for(info, behavior), slot=info["slot"],
+        checker=CHECKER,
         layout_hash=None)
     second_tie = chain.tie(pid, info["bytecode_sha256"],
                            fetched=second_info)
@@ -165,6 +203,58 @@ def assemble_receipt(info, elf, second_info, issued_at,
         "upgrade_authority": second_info.get("upgrade_authority"),
         "layout_hash": None})
     authority = info.get("upgrade_authority")
+    exercised = [
+        "bytecode tie: deployed ELF hash pinned on first read, "
+        "matched on second read"
+        if second_tie["verdict"] == "match" else
+        "bytecode tie: second read did not match the pinned "
+        "hash — see tie.second_read",
+        "upgrade-authority inventory read from the loader "
+        "account" if authority else
+        "upgrade-authority inventory: no upgrade authority "
+        "on chain for this program",
+        "attestation issued and checked fresh against the "
+        "second read" if staleness["status"] == "fresh" else
+        "attestation issued; staleness check against the "
+        "second read did not say fresh — see "
+        "staleness_at_issue",
+        "ELF sections parsed; .text opcode census by linear "
+        "sweep",
+        "one bounded interpreter run on zeroed input "
+        f"({run['measured_steps']} steps, halt "
+        f"{run['halt']}); empty-input path only",
+    ]
+    unchecked = [
+        "whether deployed bytes correspond to any source",
+        "fund-moving authority keys inside program state",
+        "account layouts (no source or IDL taken in)",
+        "CPI targets and authority reach",
+        "validator execution and runtime CU",
+        "whether any authority key is a multisig or "
+        "hardware-held",
+    ]
+    if behavior and behavior.get("level") == "litesvm":
+        exercised.append(
+            "behavior: pinned ELF run in LiteSVM through "
+            f"{behavior['cases_total']} modeled instruction "
+            f"cases, {behavior['cases_matched']} matched the "
+            "model byte for byte (see behavior.cases)")
+        # The leg covers modeled layouts and LiteSVM CU; the
+        # generic lines would overstate what is unchecked.
+        unchecked = behavior.get("unchecked", []) + [
+            item for item in unchecked
+            if "correspond to any source" not in item
+            and not item.startswith("account layouts")
+            and not item.startswith("validator execution")]
+    elif behavior:
+        exercised.append(
+            "behavior leg did not run: "
+            f"{behavior.get('reason')}")
+        unchecked.insert(
+            0, "program behavior on any real instruction")
+    else:
+        unchecked.insert(
+            0, "program behavior on any real instruction")
     return {
         "schema": SCHEMA,
         "label": label,
@@ -194,52 +284,40 @@ def assemble_receipt(info, elf, second_info, issued_at,
         "attestation": att,
         "staleness_at_issue": staleness,
         "layout_hash": None,
+        "behavior": behavior,
         "proved": [],
-        "exercised": [
-            "bytecode tie: deployed ELF hash pinned on first read, "
-            "matched on second read"
-            if second_tie["verdict"] == "match" else
-            "bytecode tie: second read did not match the pinned "
-            "hash — see tie.second_read",
-            "upgrade-authority inventory read from the loader "
-            "account" if authority else
-            "upgrade-authority inventory: no upgrade authority "
-            "on chain for this program",
-            "attestation issued and checked fresh against the "
-            "second read" if staleness["status"] == "fresh" else
-            "attestation issued; staleness check against the "
-            "second read did not say fresh — see "
-            "staleness_at_issue",
-            "ELF sections parsed; .text opcode census by linear "
-            "sweep",
-            "one bounded interpreter run on zeroed input "
-            f"({run['measured_steps']} steps, halt "
-            f"{run['halt']}); empty-input path only",
-        ],
-        "unchecked": [
-            "program behavior on any real instruction",
-            "whether deployed bytes correspond to any source",
-            "fund-moving authority keys inside program state",
-            "account layouts (no source or IDL taken in)",
-            "CPI targets and authority reach",
-            "validator execution and runtime CU",
-            "whether any authority key is a multisig or "
-            "hardware-held",
-        ],
-        "not_run": NOT_RUN,
+        "exercised": exercised,
+        "unchecked": unchecked,
+        "not_run": _not_run(behavior),
         "not_an_audit": True,
     }
 
 
-def build_receipt(program_id, url=chain.RPC_DEFAULT, label=None):
-    """Live: two reads plus the ELF, assembled into a receipt."""
+def build_receipt(program_id, url=chain.RPC_DEFAULT, label=None,
+                  with_behavior=False):
+    """Live: two reads plus the ELF, assembled into a receipt.
+
+    with_behavior runs the modeled behavior leg (proof/
+    behavior.py) on the fetched ELF between the two reads, so
+    the second read still has to match the bytes that ran.
+    Asking for it on a program with no model is an error, not
+    a silent skip."""
     info = chain.program_bytes(program_id, url)
     elf = fetch_elf(program_id, url)
+    behavior = None
+    if with_behavior:
+        import behavior as behavior_mod
+        behavior = behavior_mod.run_behavior(program_id, elf)
+        if behavior is None:
+            raise ValueError(
+                f"no behavior model for {program_id}; modeled: "
+                + ", ".join(behavior_mod.modeled_programs()))
     second_info = chain.program_bytes(program_id, url)
     issued_at = datetime.now(UTC).strftime(
         "%Y-%m-%dT%H:%M:%SZ")
     return assemble_receipt(info, elf, second_info, issued_at,
-                            rpc_url=url, label=label)
+                            rpc_url=url, label=label,
+                            behavior=behavior)
 
 
 def verify_against(receipt, current_info):
@@ -258,8 +336,13 @@ def verify_against(receipt, current_info):
                 "layout_hash": receipt.get("layout_hash")}),
         "read_slot": current_info.get("slot"),
         "note": "fresh/match means the bytes and authority are "
-                "still the ones this receipt names; it says "
-                "nothing about behavior or safety",
+                "still the ones this receipt names; verify "
+                "re-checks bytes and authority only"
+                + ("; the behavior cases in this receipt ran "
+                   "at issue on these bytes — reproduce with "
+                   "--behavior" if receipt.get("behavior")
+                   else "; it says nothing about behavior")
+                + ", and nothing about safety",
     }
 
 
@@ -293,7 +376,10 @@ def render_summary(receipt):
         "## What was checked",
         "",
         f"- Loader: `{p['loader']}` (owner `{p['owner']}`), "
-        f"executable: {p['executable']}.",
+        f"executable: {p['executable']}"
+        + ("; upgrade authority is none, so the loader cannot "
+           "replace these bytes." if not p["upgrade_authority"]
+           else "."),
         f"- Deployed bytes: {p['bytecode_len']} bytes, ELF: "
         f"{p['is_elf']}, sha256 `{p['bytecode_sha256']}`.",
         f"- Tie: pinned on first read, second read verdict "
@@ -326,21 +412,66 @@ def render_summary(receipt):
         "## Exercised",
         "",
     ]
+    behavior = receipt.get("behavior")
+    if behavior and behavior.get("level") == "litesvm":
+        lines[lines.index("## Exercised"):lines.index("## Exercised")] = \
+            _behavior_lines(behavior)
     lines += [f"- {item}" for item in receipt["exercised"]]
     lines += ["", "## Unchecked", ""]
     lines += [f"- {item}" for item in receipt["unchecked"]]
     lines += ["", "## Not run", ""]
     lines += [f"- {n['check']}: {n['reason']}."
               for n in receipt["not_run"]]
-    lines += [
+    if behavior and behavior.get("level") == "litesvm":
+        lines += [
+            "",
+            "Proved: nothing in the proof sense. No invariants "
+            "were drafted or modeled for this program; the "
+            "behavior cases above are executed examples checked "
+            "against a model, not a proof over all inputs, and "
+            "the hash identifies bytes without connecting them "
+            "to any source. This is not an audit.",
+            "",
+        ]
+    else:
+        lines += [
+            "",
+            "Proved: nothing. No invariants were drafted or "
+            "modeled for this program, and the hash identifies "
+            "bytes without connecting them to any source or "
+            "model. This is not an audit.",
+            "",
+        ]
+    return "\n".join(lines)
+
+
+def _behavior_lines(behavior):
+    lines = [
+        "## Behavior (LiteSVM, model-checked)",
         "",
-        "Proved: nothing. No invariants were drafted or modeled "
-        "for this program, and the hash identifies bytes without "
-        "connecting them to any source or model. This is not an "
-        "audit.",
+        f"Method: {behavior['method']}. ELF sha256 "
+        f"`{behavior['elf_sha256']}` — the pinned bytes. "
+        f"{behavior['cases_matched']}/{behavior['cases_total']} "
+        "cases matched the model (outcome plus exact mint/src/dst "
+        "account bytes after each step; a closed account is "
+        "checked absent-or-zero-lamports). Keys are deterministic "
+        "throwaways funded only inside LiteSVM. `--verify` "
+        "re-checks bytes and authority only; reproduce behavior "
+        "by re-issuing with `--behavior`.",
         "",
     ]
-    return "\n".join(lines)
+    for case in behavior["cases"]:
+        verdict = "match" if case["match"] else "MISMATCH"
+        outcome = "ok" if case["observed_ok"] else "failed"
+        reason = (f" ({case['expect_reason']})"
+                  if case["expect_reason"] else "")
+        lines.append(
+            f"- `{case['name']}` ({case['instruction']}): "
+            f"{outcome}{reason}, {case['compute_units']} CU, "
+            f"{verdict}.")
+    lines += [f"- Note: {note}" for note in behavior.get("notes", [])]
+    lines.append("")
+    return lines
 
 
 def main(argv=None):
@@ -353,6 +484,9 @@ def main(argv=None):
                     help="write receipt JSON here (default stdout)")
     ap.add_argument("--summary", default=None,
                     help="also write the Markdown summary here")
+    ap.add_argument("--behavior", action="store_true",
+                    help="also run the modeled behavior leg "
+                         "(proof/behavior.py) on the pinned ELF")
     ap.add_argument("--verify", default=None, metavar="FILE",
                     help="verify an existing receipt JSON live")
     args = ap.parse_args(argv)
@@ -364,7 +498,8 @@ def main(argv=None):
     if not args.program_id:
         ap.error("program_id required unless --verify is given")
     receipt = build_receipt(args.program_id, url=args.rpc,
-                            label=args.label)
+                            label=args.label,
+                            with_behavior=args.behavior)
     text = json.dumps(receipt, indent=2) + "\n"
     if args.out:
         Path(args.out).write_text(text)

@@ -1,6 +1,6 @@
 # Meridian — receipt for a deployed Solana program
 
-[![tests](https://img.shields.io/badge/tests-246%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
+[![tests](https://img.shields.io/badge/tests-286%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
 
 **Live site: https://meridian-slm-e395.vercel.app/**
 
@@ -81,10 +81,10 @@ Other implemented components:
   checked against the checked-in copy in manifest order, failure
   carries a capped unified diff and the regeneration command.
 
-Current limits: no validator execution yet. Authorities stored inside
-program state are not inventoried. Settlement source exists, but it has not
-been compiled with the Solana toolchain in this repo, is not deployed, and
-token escrow transfer is not wired. The 0.25 USDC check price is a test
+Current limits: no validator execution yet (LiteSVM runtime execution
+only; see below). Authorities stored inside program state are not
+inventoried. The settlement program is compiled to sBPF and executed in
+LiteSVM, but it is not deployed and token escrow transfer is not wired. The 0.25 USDC check price is a test
 value; payment is closed. This is not an audit.
 
 Earlier Brain, Team, and local-inference code remains in the repo. Current
@@ -106,9 +106,9 @@ work is the Solana checking code under `proof/`. Deployed site source:
   claims extracted into a graph; pages that contradict each other
   get flagged with citations.
 
-Runtime execution (`proof/validator.py`): LiteSVM execution with account serialization and CPI; LiteSVM is not a validator. Bytecode differential (`proof/bridge.py`): model vs ELF bytes, receipt with proved/exercised/unchecked. Program receipt (`proof/receipts/`): Memo program, ELF hash pinned, behavior unchecked, not an audit.
+Runtime execution (`proof/validator.py`): LiteSVM execution with account serialization and CPI; LiteSVM is not a validator. Compiled program (`proof/compiled_program.py`): the Rust settlement program built with cargo-build-sbf (checked-in ELF, hash pinned in `proof/settlement-program/README.md`) executed in LiteSVM through createAccount/open/settle/close with over-cap, replay, closed, and missing-signer refusals; it moves no lamports or tokens. Bytecode differential (`proof/bridge.py`): model vs ELF bytes, receipt with proved/exercised/unchecked. LiteSVM differential (`proof/litesvm_bridge.py`, `proofseat.py bridge --runtime litesvm`): same check executed by LiteSVM, agree/diverge/inconclusive, divergence shrunk, runtime coverage plus labelled interpreter proxy, proved empty. Program receipts (`proof/receipts/`): Memo program pinned, behavior unchecked; SPL Token pinned plus 22 model-checked instruction cases in LiteSVM on the pinned bytes; neither is an audit.
 
-246 tests: `.venv/bin/python -m unittest discover -s tests`
+286 tests: `.venv/bin/python -m unittest discover -s tests`
 
 The honest limits are real — settlement is not on-chain yet, the local models are small, the network is tiny — and closing those gaps is where contributors come in. See [`CONTRIBUTING.md`](CONTRIBUTING.md). Day-by-day build record: [`DEVLOG.md`](DEVLOG.md).
 

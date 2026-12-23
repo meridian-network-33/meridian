@@ -33,8 +33,8 @@ deployed bytecode by program id (hash in, match/MISMATCH out)
 and inventories upgrade authority for quantum readiness;
 `settlement.py` + `settlement-program/` are the voucher
 settlement mirror and program source honouring `Settlement.lean`
-(not deployed, not compiled with the Solana toolchain yet,
-escrow transfer not wired); `quorum.py` tallies signed checker
+(compiled to sBPF, executed in LiteSVM via
+`compiled_program.py`; not deployed, escrow transfer not wired); `quorum.py` tallies signed checker
 receipts by distinct keys with dissent printed; `bounty.py`
 releases a tab-funded bounty only on an accepted quorum bundle.
 CLI: `proofseat.py harness|settlement|tie <id>|inventory <id>`.
@@ -97,3 +97,22 @@ programs (sum/mem/mix loops) report measured steps per iteration
 as a slope over input sizes; `regression()` flags step growth
 past a tolerance. CLI: `proofseat.py cubench [file.elf]`.
 Validator CU remains unchecked — no validator ran anything.
+
+LiteSVM differential (`litesvm_bridge.py`): the bytecode bridge
+run inside the runtime instead of the interpreter. Each generated
+input is one transaction in a fresh LiteSVM instance (input to
+instruction data, the data account, or both; accounts [data,
+payer] plus fixed extras); the model returns an expected exit
+code or a dict of named observables (ok, return data, account
+post-state, lamports, logs, CU cap) and only named observables
+are compared. Agree/diverge/inconclusive/model-error per input,
+first divergence shrunk with the same error kind, coverage split
+into runtime-observed (outcomes, exit codes, CU, log signatures)
+and an interpreter proxy for instruction/path coverage (LiteSVM
+exposes no PC trace here; the proxy stubs syscalls, so it is
+labelled, not blended). Deployed bytes load at their real
+program id with the chain pin; other deployed programs/accounts
+are not fetched, and the receipt says so. CLI:
+`proofseat.py bridge --elf prog.so --model-file m.py:expected
+--runtime litesvm`. Differential testing, not a proof; proved
+stays empty.

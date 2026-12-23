@@ -700,3 +700,6 @@ Solana); the next days lean into it.
 - 2026-12-23 tracks: LiteSVM runtime execution (serialization+CPI, not a validator), bytecode differential bridge, Memo program receipt. 246 tests.
 
 Rule 2026-12-23: as the 3 tracks (runtime, bridge, receipt) improve, update Vercel site + main project points each time.
+
+## 2026-12-23 compiled + LiteSVM bridge + SPL Token receipt
+Compiled Rust settlement ELF in LiteSVM (createAccount/open/settle/close, refusals; no lamports/tokens, not Anchor, not deployed). Bridge differential inside LiteSVM with coverage/shrinking, proved []. SPL Token receipt: pinned ELF, no upgrade authority, 22 model-checked instructions in LiteSVM. LiteSVM is not a validator.

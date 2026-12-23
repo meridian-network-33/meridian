@@ -92,6 +92,49 @@ class Assemble(unittest.TestCase):
         self.assertEqual(len(r["inventory"]["keys"]), 1)
         self.assertEqual(r["readiness"]["grade"], "exposed")
 
+    def test_behavior_leg_attaches_and_rewords_limits(self):
+        elf, _text = fixture_elf()
+        info = info_for(elf)
+        second = info_for(elf, slot=101)
+        behavior = {
+            "level": "litesvm", "method": "fixture method",
+            "elf_sha256": hashlib.sha256(elf).hexdigest(),
+            "cases_total": 2, "cases_matched": 2,
+            "cases": [
+                {"name": "a", "instruction": "IxA",
+                 "expect_reason": None, "observed_ok": True,
+                 "compute_units": 10, "match": True},
+                {"name": "b", "instruction": "IxB",
+                 "expect_reason": "must fail",
+                 "observed_ok": False, "compute_units": 20,
+                 "match": True}],
+            "notes": [], "unchecked": ["fixture unchecked"]}
+        r = receipt.assemble_receipt(
+            info, elf, second, "2026-12-23T00:00:00Z",
+            label="Fixture program", behavior=behavior)
+        self.assertEqual(r["behavior"]["cases_matched"], 2)
+        self.assertNotIn(
+            "program behavior on any real instruction",
+            r["unchecked"])
+        self.assertIn("fixture unchecked", r["unchecked"])
+        self.assertTrue(any("behavior:" in item
+                            for item in r["exercised"]))
+        self.assertIn("2 modeled instruction cases",
+                      r["attestation"]["statement"])
+        summary = receipt.render_summary(r)
+        self.assertIn("Behavior (LiteSVM, model-checked)",
+                      summary)
+        self.assertIn("not a proof over all inputs", summary)
+
+    def test_behavior_on_other_bytes_refused(self):
+        elf, _text = fixture_elf()
+        info = info_for(elf)
+        with self.assertRaises(ValueError):
+            receipt.assemble_receipt(
+                info, elf, info, "2026-12-23T00:00:00Z",
+                behavior={"level": "litesvm",
+                          "elf_sha256": "0" * 64})
+
     def test_summary_carries_hash_and_limits(self):
         r, elf = assembled()
         summary = receipt.render_summary(r)
@@ -129,6 +172,21 @@ class CheckedInReceipt(unittest.TestCase):
             self.assertTrue(summary.exists(), summary)
             self.assertIn(r["program"]["bytecode_sha256"],
                           summary.read_text())
+            behavior = r.get("behavior")
+            if behavior:
+                # The leg must have run on the pinned bytes,
+                # and every case in a checked-in receipt
+                # matched its model.
+                self.assertEqual(
+                    behavior["elf_sha256"],
+                    r["program"]["bytecode_sha256"])
+                self.assertEqual(behavior["program_id"],
+                                 r["program_id"])
+                self.assertTrue(behavior["all_match"])
+                self.assertEqual(behavior["cases_matched"],
+                                 behavior["cases_total"])
+                self.assertTrue(
+                    all(c["match"] for c in behavior["cases"]))
 
 
 if __name__ == "__main__":

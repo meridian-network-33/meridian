@@ -4,16 +4,25 @@ One JSON receipt plus one generated Markdown summary per real
 deployed program run through the pipeline in `proof/receipt.py`
 (bytecode tie, upgrade-authority inventory, attestation staleness,
 ELF section parse, opcode census, one bounded zeroed-input
-interpreter run). Receipts take in no source and no IDL, so
-layout, fund-moving key inventory, CPI reach and IDL intake do
-not run; each receipt lists them under `not_run` with the reason.
-A receipt proves nothing about program behavior or safety and is
-not an audit. Receipts are unsigned — re-verify against the
-chain:
+interpreter run). Where a behavior model exists
+(`proof/behavior.py`), `--behavior` also runs the pinned ELF in
+LiteSVM through a fixed sequence of real instructions, each step
+checked against the model's predicted account bytes and
+success/failure; the cases and their limits are in the receipt.
+Receipts take in no source and no IDL, so layout, fund-moving key
+inventory, CPI reach and IDL intake do not run; each receipt
+lists them under `not_run` with the reason. A receipt proves
+nothing about safety, and behavior only on its listed cases; it
+is not an audit. Receipts are unsigned — re-verify against the
+chain (`--verify` re-checks bytes and authority; reproduce
+behavior by re-issuing with `--behavior`):
 
 ```bash
 python3 proof/receipt.py --verify proof/receipts/<receipt>.json
 python3 proof/receipt.py <program-id> --label "<name>" \
+    --out proof/receipts/<name>-<date>.json \
+    --summary proof/receipts/<name>-<date>.md
+python3 proof/receipt.py <program-id> --label "<name>" --behavior \
     --out proof/receipts/<name>-<date>.json \
     --summary proof/receipts/<name>-<date>.md
 ```
@@ -23,3 +32,11 @@ python3 proof/receipt.py <program-id> --label "<name>" \
   loader, no upgrade authority, ELF sha256
   `f520eaf096361abbb9639ea4dc3e5388a87b9330e121f476607b87c46ef67954`
   at issue.
+- `spl-token-2026-12-23.json` / `.md` — SPL Token program,
+  `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`, upgradeable
+  loader with no upgrade authority (deployed slot 419472000),
+  ELF sha256
+  `8190d3f7ceb6cb7a7a8d8924bff89f9f611e15ce1f806f2b6237f3311a98f697`
+  at issue. Behavior leg: 22/22 modeled instruction cases
+  matched in LiteSVM (14 success, 8 expected failures), exact
+  mint/token-account bytes after every step.

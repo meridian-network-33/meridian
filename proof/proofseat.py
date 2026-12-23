@@ -313,7 +313,8 @@ def main(argv=None):
     p.add_argument("file")
     p = sub.add_parser("validator")
     p.add_argument("what", nargs="?", default="report",
-                   choices=["report", "probe", "counter", "cpi"])
+                   choices=["report", "probe", "counter", "cpi",
+                            "compiled"])
     p.add_argument("--elf", default=None,
                    help="run this program ELF instead of the demos")
     p = sub.add_parser("bridge")
@@ -325,10 +326,25 @@ def main(argv=None):
     mdl.add_argument("--model-file", help="path.py:function")
     p.add_argument("--expected", default=None,
                    help="expected ELF sha256 pin")
-    p.add_argument("--rounds", type=int, default=256)
+    p.add_argument("--rounds", type=int, default=None,
+                   help="generated inputs (default 256 "
+                        "interpreter, 128 litesvm)")
     p.add_argument("--seed", type=int, default=20261223)
     p.add_argument("--max-len", type=int, default=64)
     p.add_argument("--rpc", default=None)
+    p.add_argument("--runtime", default="interpreter",
+                   choices=["interpreter", "litesvm"],
+                   help="interpreter: model vs .text in the local "
+                        "sBPF interpreter; litesvm: model vs ELF "
+                        "executed by LiteSVM with real account "
+                        "serialization (still not a validator)")
+    p.add_argument("--input-target", default="instruction",
+                   choices=["instruction", "account", "both"],
+                   help="litesvm only: where generated input "
+                        "bytes go")
+    p.add_argument("--account-hex", default=None,
+                   help="litesvm only: fixed data-account bytes "
+                        "as hex (default 64 zero bytes)")
     a = ap.parse_args(argv)
     if a.cmd == "audit":
         out = audit_lean([HERE / "Vault.lean"])
@@ -446,10 +462,26 @@ def main(argv=None):
                 raise ValueError(
                     f"unknown model {a.model}; built-ins: "
                     + ", ".join(sorted(bridge.MODELS)))
-            kw = {"model_name": name, "rounds": a.rounds,
+            kw = {"model_name": name,
+                  "rounds": a.rounds if a.rounds is not None
+                  else (128 if a.runtime == "litesvm" else 256),
                   "seed": a.seed, "max_len": a.max_len,
                   "expected_sha256": a.expected}
-            if a.program_id:
+            if a.runtime == "litesvm":
+                import litesvm_bridge
+                kw["input_target"] = a.input_target
+                if a.account_hex is not None:
+                    kw["account_data"] = bytes.fromhex(
+                        a.account_hex)
+                if a.program_id:
+                    if a.rpc:
+                        kw["url"] = a.rpc
+                    out = litesvm_bridge.bridge_deployed_litesvm(
+                        a.program_id, model, **kw)
+                else:
+                    out = litesvm_bridge.bridge_file_litesvm(
+                        a.elf, model, **kw)
+            elif a.program_id:
                 if a.rpc:
                     kw["url"] = a.rpc
                 out = bridge.bridge_deployed(a.program_id, model,
@@ -473,6 +505,9 @@ def main(argv=None):
                    else validator.interpreter_counter())
         elif a.what == "cpi":
             out = validator.demo_cpi()
+        elif a.what == "compiled":
+            import compiled_program
+            out = compiled_program.demo_settlement()
         else:
             out = validator.validator_report()
     elif a.cmd == "intake":

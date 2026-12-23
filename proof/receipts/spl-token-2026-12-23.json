@@ -1,0 +1,1641 @@
+{
+  "schema": "meridian-receipt/1",
+  "label": "SPL Token program",
+  "program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+  "issued_at": "2026-12-23T10:29:07Z",
+  "rpc_url": "https://api.mainnet-beta.solana.com",
+  "read_slot": 484965574,
+  "second_read_slot": 484965628,
+  "program": {
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "executable": true,
+    "loader": "upgradeable",
+    "programdata": "3gvYRKWyXRR9xKWe1ZjPhLY5ZJRN7KDB4rFZFGoJfFk2",
+    "deployed_slot": 419472000,
+    "upgrade_authority": null,
+    "bytecode_len": 108600,
+    "bytecode_sha256": "8190d3f7ceb6cb7a7a8d8924bff89f9f611e15ce1f806f2b6237f3311a98f697",
+    "is_elf": true
+  },
+  "tie": {
+    "pinned": {
+      "program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "verdict": "pinned",
+      "note": "hash recorded; a later report card must name this exact hash or say the program changed",
+      "bytecode_sha256": "8190d3f7ceb6cb7a7a8d8924bff89f9f611e15ce1f806f2b6237f3311a98f697",
+      "expected_sha256": null,
+      "bytecode_len": 108600,
+      "upgrade_authority": null,
+      "slot": 484965574
+    },
+    "second_read": {
+      "program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "verdict": "match",
+      "note": "deployed bytes are the bytes the report card names",
+      "bytecode_sha256": "8190d3f7ceb6cb7a7a8d8924bff89f9f611e15ce1f806f2b6237f3311a98f697",
+      "expected_sha256": "8190d3f7ceb6cb7a7a8d8924bff89f9f611e15ce1f806f2b6237f3311a98f697",
+      "bytecode_len": 108600,
+      "upgrade_authority": null,
+      "slot": 484965628
+    }
+  },
+  "inventory": {
+    "program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "found": true,
+    "loader": "upgradeable",
+    "immutable": true,
+    "keys": [],
+    "unchecked": [
+      "fund-moving authority keys inside program state (needs the program's own account layout)",
+      "whether any listed key is a multisig or hardware-held",
+      "post-quantum backup keys held off chain"
+    ],
+    "target_note": "native post-quantum signatures targeted Feb 2027, not live at protocol level \u2014 a target, not a promise",
+    "not_an_audit": true
+  },
+  "readiness": {
+    "grade": "partial",
+    "proved": [],
+    "exercised": [
+      "no upgrade authority \u2014 the deployed bytes cannot be replaced, so there is no authority key to migrate"
+    ],
+    "unchecked": [
+      "no recovery commitment registered \u2014 after a cutover there would be no trusted way to prove ownership of classical-key accounts",
+      "fund-moving keys inside program state were not inventoried",
+      "native post-quantum signing is a Feb 2027 target, not live; every migration date here is a target, not a promise"
+    ],
+    "templates": [
+      "witness-dedup",
+      "convex-bulk",
+      "two-epoch-bar",
+      "gap-breaks-chain",
+      "register-before-cutover",
+      "verify-before-lookup",
+      "size-honesty"
+    ],
+    "not_an_audit": true
+  },
+  "elf": {
+    "sections": [
+      "",
+      ".text",
+      ".rodata",
+      ".data.rel.ro",
+      ".dynamic",
+      ".dynsym",
+      ".dynstr",
+      ".rel.dyn",
+      ".shstrtab"
+    ],
+    "text_len": 102608,
+    "census": {
+      "method": "linear sweep of .text, lddw second slot skipped; unreachable bytes counted, control flow not followed",
+      "instruction_slots": 12826,
+      "instructions_counted": 12061,
+      "op_mix": {
+        "alu": 3520,
+        "call": 158,
+        "exit": 23,
+        "jump": 3112,
+        "lddw": 765,
+        "mem": 4483
+      },
+      "distinct_opcodes": 54,
+      "call_immediates": [
+        -8505,
+        -7697,
+        -7691,
+        -3681,
+        -801,
+        -649,
+        -47,
+        -44,
+        -19,
+        -1,
+        1,
+        6,
+        9,
+        41,
+        60,
+        75,
+        87,
+        157,
+        238,
+        368,
+        373,
+        382,
+        383,
+        388,
+        453,
+        1520,
+        1892,
+        2276,
+        2715,
+        2771,
+        2785,
+        2789,
+        2808,
+        3053,
+        3113,
+        3140,
+        3144,
+        3243,
+        3392,
+        3404,
+        3442,
+        3449,
+        3504,
+        3542,
+        3562,
+        3675,
+        3730,
+        3768,
+        3786,
+        3846,
+        3849,
+        4012,
+        4032,
+        4072,
+        4087,
+        4125,
+        4227,
+        4244,
+        4369,
+        4429,
+        4432,
+        4442,
+        4591,
+        4740,
+        4759,
+        4764,
+        4853,
+        4858,
+        4970,
+        4975,
+        4989,
+        6278,
+        7328,
+        7547,
+        7554,
+        7610,
+        7647,
+        7716,
+        7771,
+        7788,
+        7809,
+        7835,
+        7891,
+        7892,
+        7893,
+        7928,
+        7948,
+        7952,
+        7986,
+        8015,
+        8053,
+        8070,
+        8108,
+        8113,
+        8173,
+        8230,
+        8233,
+        8290,
+        8352,
+        8412,
+        8614,
+        8669,
+        8707,
+        8951,
+        9011,
+        10324,
+        10507,
+        10511,
+        10532,
+        10563,
+        10587,
+        10600,
+        10625,
+        10685,
+        10740,
+        10743,
+        10778,
+        10798,
+        10836,
+        10845,
+        10865,
+        10869,
+        10889,
+        10904,
+        10921,
+        10928,
+        10958,
+        10989,
+        11022,
+        11044,
+        11080,
+        11081,
+        11082,
+        11139,
+        11203,
+        11262,
+        11326,
+        11385,
+        11738,
+        11782,
+        11785,
+        12311
+      ],
+      "call_sites": 158
+    },
+    "zeroed_input_run": {
+      "halt": "exit",
+      "r0": 0,
+      "measured_steps": 44,
+      "measured_op_mix": {
+        "alu": 16,
+        "mem": 18,
+        "jump": 9,
+        "exit": 1
+      },
+      "measured_syscalls": [],
+      "modeled_cu": 44,
+      "unpriced_calls": 0,
+      "complete": true,
+      "over_default_cu": false,
+      "over_cap": false,
+      "labels": {
+        "measured_steps": "measured: interpreter executed these instruction bytes",
+        "modeled_cu": "modeled: 1 CU per plain instruction; syscalls/CPI unpriced, so this is a floor when unpriced_calls > 0",
+        "validator_cu": "unchecked: no validator ran this"
+      },
+      "input": "zeroed flat memory, r1=0; the empty-input path only, not a real instruction"
+    }
+  },
+  "attestation": {
+    "program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "elf_sha256": "8190d3f7ceb6cb7a7a8d8924bff89f9f611e15ce1f806f2b6237f3311a98f697",
+    "upgrade_authority": null,
+    "statement": "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA deployed bytes (108600 bytes, sha256 8190d3f7ceb6cb7a7a8d8924bff89f9f611e15ce1f806f2b6237f3311a98f697) under loader upgradeable with upgrade authority none, as read at slot 484965574. Behavior was checked on 22 modeled instruction cases in LiteSVM (22 matched); no behavior beyond those cases is claimed. Nothing about source correspondence or safety is claimed.",
+    "statement_hash": "93f28d6eabfa02f3e79ebcbf0812cc8fbb0c7b6356667524f1481929cb9b2e6d",
+    "slot": 484965574,
+    "checker": "meridian proof/receipt.py (local, unsigned)",
+    "layout_hash": null,
+    "receipt_id": "ec642a1190962c9f8d8d3f83d14f159adef7fa531ce3def325874c6eea08815a"
+  },
+  "staleness_at_issue": {
+    "status": "fresh",
+    "reasons": [],
+    "receipt_id": "ec642a1190962c9f8d8d3f83d14f159adef7fa531ce3def325874c6eea08815a",
+    "note": "stale means re-check and re-issue; the old receipt says nothing about current bytes"
+  },
+  "layout_hash": null,
+  "behavior": {
+    "level": "litesvm",
+    "method": "deployed ELF loaded into LiteSVM (Solana runtime in-process, no consensus or mainnet state); fixed instruction sequence checked step by step against an independent state model predicting exact account bytes and success/failure",
+    "program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "elf_sha256": "8190d3f7ceb6cb7a7a8d8924bff89f9f611e15ce1f806f2b6237f3311a98f697",
+    "keys": {
+      "payer": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+      "mallory": "EsFWWC76keSKK52g2aoCbBNEgDGzJTJB3P1N583HWinj",
+      "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+      "src": "GXz1nHvn3s9Z9EsuRNkg3kC5FMQ1ZagerVKhL5qizhKf",
+      "dst": "2gQJpfuqNUc5dYuMrvkKrJQ4GKa9D41nBwx3fAU5qX7V"
+    },
+    "key_note": "deterministic throwaway keys, funded only inside the local LiteSVM instance; never fund them on a real cluster",
+    "decimals": 6,
+    "cases": [
+      {
+        "name": "initialize_mint",
+        "instruction": "InitializeMint2",
+        "instruction_data_hex": "14063802ef084374e6c38be487422a6917b6e3c4a0fd670f82b62320a36ce4c7b3d800",
+        "accounts": [
+          "mint(writable)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 202,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 202 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "4ada7bb917793236e9d21e6cf18bd2ca5d5499f14741665159c7537ea35cd0be",
+          "src": "2aa1fd6b1e4d7e4352751c0a8b7acb6fd9aa3a3a4c994f52b0a214c6f346277d",
+          "dst": "2aa1fd6b1e4d7e4352751c0a8b7acb6fd9aa3a3a4c994f52b0a214c6f346277d"
+        },
+        "observed_sha256": {
+          "mint": "4ada7bb917793236e9d21e6cf18bd2ca5d5499f14741665159c7537ea35cd0be",
+          "src": "2aa1fd6b1e4d7e4352751c0a8b7acb6fd9aa3a3a4c994f52b0a214c6f346277d",
+          "dst": "2aa1fd6b1e4d7e4352751c0a8b7acb6fd9aa3a3a4c994f52b0a214c6f346277d"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 0,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "11111111111111111111111111111111",
+            "owner": "11111111111111111111111111111111",
+            "amount": 0,
+            "delegate": null,
+            "state": 0,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "11111111111111111111111111111111",
+            "owner": "11111111111111111111111111111111",
+            "amount": 0,
+            "delegate": null,
+            "state": 0,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "initialize_src",
+        "instruction": "InitializeAccount3",
+        "instruction_data_hex": "123802ef084374e6c38be487422a6917b6e3c4a0fd670f82b62320a36ce4c7b3d8",
+        "accounts": [
+          "src(writable)",
+          "mint"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 233,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 233 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "4ada7bb917793236e9d21e6cf18bd2ca5d5499f14741665159c7537ea35cd0be",
+          "src": "9794da02351964866dec4a5c4f9aee914294c21d21fe76ae64c1cf1de5dcae5f",
+          "dst": "2aa1fd6b1e4d7e4352751c0a8b7acb6fd9aa3a3a4c994f52b0a214c6f346277d"
+        },
+        "observed_sha256": {
+          "mint": "4ada7bb917793236e9d21e6cf18bd2ca5d5499f14741665159c7537ea35cd0be",
+          "src": "9794da02351964866dec4a5c4f9aee914294c21d21fe76ae64c1cf1de5dcae5f",
+          "dst": "2aa1fd6b1e4d7e4352751c0a8b7acb6fd9aa3a3a4c994f52b0a214c6f346277d"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 0,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 0,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "11111111111111111111111111111111",
+            "owner": "11111111111111111111111111111111",
+            "amount": 0,
+            "delegate": null,
+            "state": 0,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "initialize_dst",
+        "instruction": "InitializeAccount3",
+        "instruction_data_hex": "123802ef084374e6c38be487422a6917b6e3c4a0fd670f82b62320a36ce4c7b3d8",
+        "accounts": [
+          "dst(writable)",
+          "mint"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 233,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 233 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "4ada7bb917793236e9d21e6cf18bd2ca5d5499f14741665159c7537ea35cd0be",
+          "src": "9794da02351964866dec4a5c4f9aee914294c21d21fe76ae64c1cf1de5dcae5f",
+          "dst": "9794da02351964866dec4a5c4f9aee914294c21d21fe76ae64c1cf1de5dcae5f"
+        },
+        "observed_sha256": {
+          "mint": "4ada7bb917793236e9d21e6cf18bd2ca5d5499f14741665159c7537ea35cd0be",
+          "src": "9794da02351964866dec4a5c4f9aee914294c21d21fe76ae64c1cf1de5dcae5f",
+          "dst": "9794da02351964866dec4a5c4f9aee914294c21d21fe76ae64c1cf1de5dcae5f"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 0,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 0,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 0,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "mint_to_src",
+        "instruction": "MintTo",
+        "instruction_data_hex": "0740420f0000000000",
+        "accounts": [
+          "mint(writable)",
+          "src(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 120,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 120 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "aa0c8cd2832293ee276f317988d858938f0ee977a1afd046e59ded35803693bb",
+          "dst": "9794da02351964866dec4a5c4f9aee914294c21d21fe76ae64c1cf1de5dcae5f"
+        },
+        "observed_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "aa0c8cd2832293ee276f317988d858938f0ee977a1afd046e59ded35803693bb",
+          "dst": "9794da02351964866dec4a5c4f9aee914294c21d21fe76ae64c1cf1de5dcae5f"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 1000000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 0,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "transfer",
+        "instruction": "Transfer",
+        "instruction_data_hex": "0390d0030000000000",
+        "accounts": [
+          "src(writable)",
+          "dst(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 76,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 76 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "df04213730764bf7d7200a9a6e5a8379ef3d5f1a0df61c235419baa215b6a7ca",
+          "dst": "14b10d1d33b7f0af1133f3fde3f0e5fb2ab67feae43a453b5745d2c1c14b6caa"
+        },
+        "observed_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "df04213730764bf7d7200a9a6e5a8379ef3d5f1a0df61c235419baa215b6a7ca",
+          "dst": "14b10d1d33b7f0af1133f3fde3f0e5fb2ab67feae43a453b5745d2c1c14b6caa"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 750000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 250000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "transfer_over_balance",
+        "instruction": "Transfer",
+        "instruction_data_hex": "03b1710b0000000000",
+        "accounts": [
+          "src(writable)",
+          "dst(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": false,
+        "expect_reason": "amount exceeds the source balance",
+        "observed_ok": false,
+        "observed_err": "TransactionErrorInstructionError { index: 0, error: InstructionErrorCustom { code: 1 } }",
+        "compute_units": 181,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program log: Error: insufficient funds",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 181 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA failed: custom program error: 0x1"
+        ],
+        "model_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "df04213730764bf7d7200a9a6e5a8379ef3d5f1a0df61c235419baa215b6a7ca",
+          "dst": "14b10d1d33b7f0af1133f3fde3f0e5fb2ab67feae43a453b5745d2c1c14b6caa"
+        },
+        "observed_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "df04213730764bf7d7200a9a6e5a8379ef3d5f1a0df61c235419baa215b6a7ca",
+          "dst": "14b10d1d33b7f0af1133f3fde3f0e5fb2ab67feae43a453b5745d2c1c14b6caa"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 750000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 250000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "mint_to_wrong_authority",
+        "instruction": "MintTo",
+        "instruction_data_hex": "070100000000000000",
+        "accounts": [
+          "mint(writable)",
+          "src(writable)",
+          "mallory(signer)"
+        ],
+        "expect_ok": false,
+        "expect_reason": "signer is not the mint authority",
+        "observed_ok": false,
+        "observed_err": "TransactionErrorInstructionError { index: 0, error: InstructionErrorCustom { code: 4 } }",
+        "compute_units": 234,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program log: Error: owner does not match",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 234 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA failed: custom program error: 0x4"
+        ],
+        "model_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "df04213730764bf7d7200a9a6e5a8379ef3d5f1a0df61c235419baa215b6a7ca",
+          "dst": "14b10d1d33b7f0af1133f3fde3f0e5fb2ab67feae43a453b5745d2c1c14b6caa"
+        },
+        "observed_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "df04213730764bf7d7200a9a6e5a8379ef3d5f1a0df61c235419baa215b6a7ca",
+          "dst": "14b10d1d33b7f0af1133f3fde3f0e5fb2ab67feae43a453b5745d2c1c14b6caa"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 750000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 250000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "transfer_checked_wrong_decimals",
+        "instruction": "TransferChecked",
+        "instruction_data_hex": "0c010000000000000005",
+        "accounts": [
+          "src(writable)",
+          "mint",
+          "dst(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": false,
+        "expect_reason": "decimals argument does not match the mint",
+        "observed_ok": false,
+        "observed_err": "TransactionErrorInstructionError { index: 0, error: InstructionErrorCustom { code: 18 } }",
+        "compute_units": 223,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program log: Error: decimals different from the Mint decimals",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 223 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA failed: custom program error: 0x12"
+        ],
+        "model_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "df04213730764bf7d7200a9a6e5a8379ef3d5f1a0df61c235419baa215b6a7ca",
+          "dst": "14b10d1d33b7f0af1133f3fde3f0e5fb2ab67feae43a453b5745d2c1c14b6caa"
+        },
+        "observed_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "df04213730764bf7d7200a9a6e5a8379ef3d5f1a0df61c235419baa215b6a7ca",
+          "dst": "14b10d1d33b7f0af1133f3fde3f0e5fb2ab67feae43a453b5745d2c1c14b6caa"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 750000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 250000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "transfer_checked",
+        "instruction": "TransferChecked",
+        "instruction_data_hex": "0c50c300000000000006",
+        "accounts": [
+          "src(writable)",
+          "mint",
+          "dst(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 105,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 105 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "551d30a81b0bc40a5c1dbc54b41ab8129816f15d804dc03b157b9b288917ef40",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "551d30a81b0bc40a5c1dbc54b41ab8129816f15d804dc03b157b9b288917ef40",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 700000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 300000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "approve_delegate",
+        "instruction": "Approve",
+        "instruction_data_hex": "0460ea000000000000",
+        "accounts": [
+          "src(writable)",
+          "mallory",
+          "payer(signer)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 123,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 123 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "10d04122e13d17f77b5b5b67a3f1cfaeff0536833e676329c2e313067b012c18",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "10d04122e13d17f77b5b5b67a3f1cfaeff0536833e676329c2e313067b012c18",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 700000,
+            "delegate": "EsFWWC76keSKK52g2aoCbBNEgDGzJTJB3P1N583HWinj",
+            "state": 1,
+            "delegated_amount": 60000,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 300000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "transfer_by_delegate",
+        "instruction": "Transfer",
+        "instruction_data_hex": "0360ea000000000000",
+        "accounts": [
+          "src(writable)",
+          "dst(writable)",
+          "mallory(signer)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 82,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 82 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "5352845f83e58dfff1aa71a612c3f256d00e9b8e9534db810cb9045cac6e62bd"
+        },
+        "observed_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "5352845f83e58dfff1aa71a612c3f256d00e9b8e9534db810cb9045cac6e62bd"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 640000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 360000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "revoke_delegate",
+        "instruction": "Revoke",
+        "instruction_data_hex": "05",
+        "accounts": [
+          "src(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 101,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 101 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "5352845f83e58dfff1aa71a612c3f256d00e9b8e9534db810cb9045cac6e62bd"
+        },
+        "observed_sha256": {
+          "mint": "04476bc0fea64a05df4a228e4334d76a0f659c4f7526b01c24961c45e498a88a",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "5352845f83e58dfff1aa71a612c3f256d00e9b8e9534db810cb9045cac6e62bd"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 640000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 360000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "burn",
+        "instruction": "Burn",
+        "instruction_data_hex": "0860ea000000000000",
+        "accounts": [
+          "dst(writable)",
+          "mint(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 131,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 131 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "e77afaee717febb8407842a7a651f971903cf3376f1ec7f7e7e45720df0f99ee",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_sha256": {
+          "mint": "e77afaee717febb8407842a7a651f971903cf3376f1ec7f7e7e45720df0f99ee",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 940000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 640000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 300000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "freeze_without_freeze_authority",
+        "instruction": "FreezeAccount",
+        "instruction_data_hex": "0a",
+        "accounts": [
+          "src(writable)",
+          "mint",
+          "payer(signer)"
+        ],
+        "expect_ok": false,
+        "expect_reason": "mint has no freeze authority",
+        "observed_ok": false,
+        "observed_err": "TransactionErrorInstructionError { index: 0, error: InstructionErrorCustom { code: 16 } }",
+        "compute_units": 262,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program log: Error: This token mint cannot freeze accounts",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 262 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA failed: custom program error: 0x10"
+        ],
+        "model_sha256": {
+          "mint": "e77afaee717febb8407842a7a651f971903cf3376f1ec7f7e7e45720df0f99ee",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_sha256": {
+          "mint": "e77afaee717febb8407842a7a651f971903cf3376f1ec7f7e7e45720df0f99ee",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 940000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 640000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 300000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "mint_to_overflow",
+        "instruction": "MintTo",
+        "instruction_data_hex": "07ffffffffffffffff",
+        "accounts": [
+          "mint(writable)",
+          "src(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": false,
+        "expect_reason": "supply plus amount overflows u64",
+        "observed_ok": false,
+        "observed_err": "TransactionErrorInstructionError { index: 0, error: InstructionErrorCustom { code: 14 } }",
+        "compute_units": 259,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program log: Error: Operation overflowed",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 259 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA failed: custom program error: 0xe"
+        ],
+        "model_sha256": {
+          "mint": "e77afaee717febb8407842a7a651f971903cf3376f1ec7f7e7e45720df0f99ee",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_sha256": {
+          "mint": "e77afaee717febb8407842a7a651f971903cf3376f1ec7f7e7e45720df0f99ee",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "supply": 940000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 640000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 300000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "set_mint_authority",
+        "instruction": "SetAuthority",
+        "instruction_data_hex": "060001ce0760217322a499f0f36bcd3d91dbf81fff2801579c104cf4a08eebe6834aa8",
+        "accounts": [
+          "mint(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 125,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 125 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "2837622fc2372155d7ac78de55323886a0601dbd017e623ade3556b561579965",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_sha256": {
+          "mint": "2837622fc2372155d7ac78de55323886a0601dbd017e623ade3556b561579965",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "EsFWWC76keSKK52g2aoCbBNEgDGzJTJB3P1N583HWinj",
+            "supply": 940000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 640000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 300000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "mint_to_old_authority",
+        "instruction": "MintTo",
+        "instruction_data_hex": "070100000000000000",
+        "accounts": [
+          "mint(writable)",
+          "src(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": false,
+        "expect_reason": "authority moved; the old authority can no longer mint",
+        "observed_ok": false,
+        "observed_err": "TransactionErrorInstructionError { index: 0, error: InstructionErrorCustom { code: 4 } }",
+        "compute_units": 234,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program log: Error: owner does not match",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 234 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA failed: custom program error: 0x4"
+        ],
+        "model_sha256": {
+          "mint": "2837622fc2372155d7ac78de55323886a0601dbd017e623ade3556b561579965",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_sha256": {
+          "mint": "2837622fc2372155d7ac78de55323886a0601dbd017e623ade3556b561579965",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "091f865de297b515153300b4d6fd2227682a3bba81a54b3a1eedabc92bc062fc"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "EsFWWC76keSKK52g2aoCbBNEgDGzJTJB3P1N583HWinj",
+            "supply": 940000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 640000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 300000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "mint_to_new_authority",
+        "instruction": "MintTo",
+        "instruction_data_hex": "0760ea000000000000",
+        "accounts": [
+          "mint(writable)",
+          "dst(writable)",
+          "mallory(signer)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 120,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 120 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "9696f985e87076caa68a4f20c45a86d8fab18b2e0e1eb80e4cf6aec64778b6f4",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "5352845f83e58dfff1aa71a612c3f256d00e9b8e9534db810cb9045cac6e62bd"
+        },
+        "observed_sha256": {
+          "mint": "9696f985e87076caa68a4f20c45a86d8fab18b2e0e1eb80e4cf6aec64778b6f4",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "5352845f83e58dfff1aa71a612c3f256d00e9b8e9534db810cb9045cac6e62bd"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "EsFWWC76keSKK52g2aoCbBNEgDGzJTJB3P1N583HWinj",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 640000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 360000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "reinitialize_mint",
+        "instruction": "InitializeMint2",
+        "instruction_data_hex": "14063802ef084374e6c38be487422a6917b6e3c4a0fd670f82b62320a36ce4c7b3d800",
+        "accounts": [
+          "mint(writable)"
+        ],
+        "expect_ok": false,
+        "expect_reason": "mint is already initialized",
+        "observed_ok": false,
+        "observed_err": "TransactionErrorInstructionError { index: 0, error: InstructionErrorCustom { code: 6 } }",
+        "compute_units": 333,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program log: Error: account or token already in use",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 333 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA failed: custom program error: 0x6"
+        ],
+        "model_sha256": {
+          "mint": "9696f985e87076caa68a4f20c45a86d8fab18b2e0e1eb80e4cf6aec64778b6f4",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "5352845f83e58dfff1aa71a612c3f256d00e9b8e9534db810cb9045cac6e62bd"
+        },
+        "observed_sha256": {
+          "mint": "9696f985e87076caa68a4f20c45a86d8fab18b2e0e1eb80e4cf6aec64778b6f4",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "5352845f83e58dfff1aa71a612c3f256d00e9b8e9534db810cb9045cac6e62bd"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "EsFWWC76keSKK52g2aoCbBNEgDGzJTJB3P1N583HWinj",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 640000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 360000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "close_nonempty_account",
+        "instruction": "CloseAccount",
+        "instruction_data_hex": "09",
+        "accounts": [
+          "dst(writable)",
+          "payer(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": false,
+        "expect_reason": "account still holds a balance",
+        "observed_ok": false,
+        "observed_err": "TransactionErrorInstructionError { index: 0, error: InstructionErrorCustom { code: 11 } }",
+        "compute_units": 216,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program log: Error: Non-native account can only be closed if its balance is zero",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 216 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA failed: custom program error: 0xb"
+        ],
+        "model_sha256": {
+          "mint": "9696f985e87076caa68a4f20c45a86d8fab18b2e0e1eb80e4cf6aec64778b6f4",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "5352845f83e58dfff1aa71a612c3f256d00e9b8e9534db810cb9045cac6e62bd"
+        },
+        "observed_sha256": {
+          "mint": "9696f985e87076caa68a4f20c45a86d8fab18b2e0e1eb80e4cf6aec64778b6f4",
+          "src": "4298cc1de0cc9633cdd6eb44bb821cf9ef6e95051dd5723d93236fcae2e48827",
+          "dst": "5352845f83e58dfff1aa71a612c3f256d00e9b8e9534db810cb9045cac6e62bd"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "EsFWWC76keSKK52g2aoCbBNEgDGzJTJB3P1N583HWinj",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 640000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 360000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "transfer_all_back",
+        "instruction": "Transfer",
+        "instruction_data_hex": "03407e050000000000",
+        "accounts": [
+          "dst(writable)",
+          "src(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 76,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 76 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "9696f985e87076caa68a4f20c45a86d8fab18b2e0e1eb80e4cf6aec64778b6f4",
+          "src": "1431a0ae7d337157ff3f5ef7fb30e12000f312e39af938503282c59f97e4e316",
+          "dst": "9794da02351964866dec4a5c4f9aee914294c21d21fe76ae64c1cf1de5dcae5f"
+        },
+        "observed_sha256": {
+          "mint": "9696f985e87076caa68a4f20c45a86d8fab18b2e0e1eb80e4cf6aec64778b6f4",
+          "src": "1431a0ae7d337157ff3f5ef7fb30e12000f312e39af938503282c59f97e4e316",
+          "dst": "9794da02351964866dec4a5c4f9aee914294c21d21fe76ae64c1cf1de5dcae5f"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "EsFWWC76keSKK52g2aoCbBNEgDGzJTJB3P1N583HWinj",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 1000000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          },
+          "dst": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 0,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      },
+      {
+        "name": "close_empty_account",
+        "instruction": "CloseAccount",
+        "instruction_data_hex": "09",
+        "accounts": [
+          "dst(writable)",
+          "payer(writable)",
+          "payer(signer)"
+        ],
+        "expect_ok": true,
+        "expect_reason": null,
+        "observed_ok": true,
+        "observed_err": null,
+        "compute_units": 120,
+        "logs": [
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 120 of 200000 compute units",
+          "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success"
+        ],
+        "model_sha256": {
+          "mint": "9696f985e87076caa68a4f20c45a86d8fab18b2e0e1eb80e4cf6aec64778b6f4",
+          "src": "1431a0ae7d337157ff3f5ef7fb30e12000f312e39af938503282c59f97e4e316",
+          "dst": "closed"
+        },
+        "observed_sha256": {
+          "mint": "9696f985e87076caa68a4f20c45a86d8fab18b2e0e1eb80e4cf6aec64778b6f4",
+          "src": "1431a0ae7d337157ff3f5ef7fb30e12000f312e39af938503282c59f97e4e316",
+          "dst": "closed"
+        },
+        "observed_fields": {
+          "mint": {
+            "mint_authority": "EsFWWC76keSKK52g2aoCbBNEgDGzJTJB3P1N583HWinj",
+            "supply": 1000000,
+            "decimals": 6,
+            "initialized": true,
+            "freeze_authority": null
+          },
+          "src": {
+            "mint": "DLCk9Lcq9nvYx7aVjTAyNK6NTunWQ8d5WxCgWqo8KNob",
+            "owner": "4meRgxau2y3LJKWJCMnM4k6E9qmBdTzQApv7rw2GmBcK",
+            "amount": 1000000,
+            "delegate": null,
+            "state": 1,
+            "delegated_amount": 0,
+            "close_authority": null
+          }
+        },
+        "match": true
+      }
+    ],
+    "cases_matched": 22,
+    "cases_total": 22,
+    "all_match": true,
+    "notes": [
+      "clearing a delegate (full delegated spend, then Revoke) zeroes the COption tag but leaves the delegate pubkey bytes in the account data; the model predicts that residue byte for byte"
+    ],
+    "unchecked": [
+      "instructions outside the case list (SyncNative, GetAccountDataSize, InitializeImmutableOwner, multisig authority paths, freeze/thaw with a set freeze authority)",
+      "amounts, decimals and account shapes outside the fixed case sequence; agreement is per case, not over all inputs",
+      "CPI into or out of the program, and behavior under a validator (consensus, block production, mainnet state)",
+      "whether the deployed bytes correspond to any source; the model is written from instruction formats and layouts, not from the program's source",
+      "lamport movements beyond the closed account reaching zero (fees and rent are the runtime's, not modeled)"
+    ],
+    "not": [
+      "validator consensus",
+      "block production",
+      "mainnet state",
+      "a proof over all inputs",
+      "source correspondence",
+      "an audit"
+    ]
+  },
+  "proved": [],
+  "exercised": [
+    "bytecode tie: deployed ELF hash pinned on first read, matched on second read",
+    "upgrade-authority inventory: no upgrade authority on chain for this program",
+    "attestation issued and checked fresh against the second read",
+    "ELF sections parsed; .text opcode census by linear sweep",
+    "one bounded interpreter run on zeroed input (44 steps, halt exit); empty-input path only",
+    "behavior: pinned ELF run in LiteSVM through 22 modeled instruction cases, 22 matched the model byte for byte (see behavior.cases)"
+  ],
+  "unchecked": [
+    "instructions outside the case list (SyncNative, GetAccountDataSize, InitializeImmutableOwner, multisig authority paths, freeze/thaw with a set freeze authority)",
+    "amounts, decimals and account shapes outside the fixed case sequence; agreement is per case, not over all inputs",
+    "CPI into or out of the program, and behavior under a validator (consensus, block production, mainnet state)",
+    "whether the deployed bytes correspond to any source; the model is written from instruction formats and layouts, not from the program's source",
+    "lamport movements beyond the closed account reaching zero (fees and rent are the runtime's, not modeled)",
+    "fund-moving authority keys inside program state",
+    "CPI targets and authority reach",
+    "whether any authority key is a multisig or hardware-held"
+  ],
+  "not_run": [
+    {
+      "check": "layout intake (proof/layout.py)",
+      "reason": "no source taken in; layout_hash is null, so this receipt binds bytes and authority only"
+    },
+    {
+      "check": "fund-moving key inventory (proof/keys.py)",
+      "reason": "needs an IDL or source account layout; neither was taken in"
+    },
+    {
+      "check": "CPI authority reach (proof/cpireach.py)",
+      "reason": "lexical source scan; no source taken in"
+    },
+    {
+      "check": "IDL intake (proof/idl.py)",
+      "reason": "no IDL taken in; no invariants were drafted, approved or modeled for this program"
+    },
+    {
+      "check": "validator execution",
+      "reason": "LiteSVM ran the pinned ELF locally (see behavior); no validator consensus, block production or mainnet state was involved"
+    }
+  ],
+  "not_an_audit": true
+}
