@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Meridian: regex invariant intake for Anchor/Rust, kernel-checked Lean models, differential tests, Solana bytecode SHA-256 pinning, upgrade-authority reads, and quantum-migration size checks.">
+<meta name="description" content="Meridian: a receipt for a deployed Solana program. Binds program ID, deployed ELF hash, upgrade authority, account layout and checked invariants. Goes stale when the program upgrades.">
 <link rel="icon" href="data:,">
-<title>Meridian — proof for Solana programs</title>
+<title>Meridian — receipt for a deployed Solana program</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=Playfair+Display:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
@@ -331,9 +331,9 @@ footer p{margin-top:14px}
 <main class="wrap">
 
   <div class="hero">
-    <p class="hero-tag">Meridian / Solana program checks</p>
-    <h1><span class="hw">Solana</span><span class="hw">program</span><span class="hw"><em>invariants.</em></span></h1>
-    <p class="lede">Intake drafts candidate invariants from Anchor/Rust source. Regex only. Review comes before modeling. Lean checks the model. Differential tests compare it with a separate implementation. Deployed ELF bytes can be pinned by SHA-256.</p>
+    <p class="hero-tag">Meridian / Solana</p>
+    <h1><span class="hw">Receipt for</span><span class="hw">a deployed</span><span class="hw"><em>Solana program.</em></span></h1>
+    <p class="lede">The receipt binds the Solana program ID, the deployed ELF hash, upgrade authority, account layout and the invariants checked against the real bytes. Upgrade the program and the receipt goes stale. Supporting checks sit below that.</p>
     <div class="flow" role="img" aria-label="Workflow: paste Anchor or Rust source, review candidate invariants, model approved invariants in Lean, run differential tests">
       <div class="box"><span class="step-n">STEP 1</span><b>Paste source</b><p>Anchor/Rust text.</p></div>
       <div class="arrow" aria-hidden="true">→</div>

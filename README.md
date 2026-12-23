@@ -1,13 +1,14 @@
-# Meridian — proof for Solana programs
+# Meridian — receipt for a deployed Solana program
 
 [![tests](https://img.shields.io/badge/tests-246%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
 
 **Live site: https://meridian-slm-e395.vercel.app/**
 
-Meridian contains checks for Solana programs. Some run today. Some are still
-missing pieces. Status labels in this README and on the site are meant
-literally. The Solana checking code is grouped under `proof/`; the UI
-calls it the Proof seat.
+Meridian issues a receipt for a deployed Solana program. The receipt binds
+the program ID, the deployed ELF hash, upgrade authority, account layout
+and the invariants checked against the real bytes. Upgrade the program and
+the receipt goes stale. That is the product. The checks below support it.
+Status labels are meant literally. Code lives under `proof/`; the UI calls it the Proof seat.
 
 Intake is regex-based. It scans Anchor/Rust source for patterns such as
 `checked_add`, `has_one = authority`, `seeds =`, and `invoke`, then drafts

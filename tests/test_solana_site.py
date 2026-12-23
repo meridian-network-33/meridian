@@ -12,7 +12,7 @@ README = (ROOT / "README.md").read_text(encoding="utf-8")
 class SolanaSiteTest(unittest.TestCase):
     def test_solana_leads_both_pages(self):
         for page in (REPO_PAGE, LIVE_PAGE):
-            self.assertIn("proof for Solana programs", page)
+            self.assertIn("receipt for a deployed Solana program", page)
             self.assertLess(page.index('id="solana"'),
                             page.index('id="proof"'))
             self.assertLess(page.index('id="proof"'),
@@ -42,7 +42,7 @@ class SolanaSiteTest(unittest.TestCase):
 
     def test_readme_leads_with_solana(self):
         self.assertTrue(README.startswith(
-            "# Meridian — proof for Solana programs"))
+            "# Meridian — receipt for a deployed Solana program"))
         self.assertLess(README.index("Proof seat"),
                         README.index("Earlier Brain"))
 
