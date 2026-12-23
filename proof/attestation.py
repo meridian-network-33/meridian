@@ -15,12 +15,14 @@ def statement_hash(statement):
 
 
 def issue_receipt(program_id, elf_sha256, upgrade_authority,
-                  statement, slot=None, checker=None):
+                  statement, slot=None, checker=None,
+                  layout_hash=None):
     body = {"program_id": program_id, "elf_sha256": elf_sha256,
             "upgrade_authority": upgrade_authority,
             "statement": statement,
             "statement_hash": statement_hash(statement),
-            "slot": slot, "checker": checker}
+            "slot": slot, "checker": checker,
+            "layout_hash": layout_hash}
     body["receipt_id"] = hashlib.sha256(
         json.dumps(body, sort_keys=True).encode()).hexdigest()
     return body
@@ -38,6 +40,11 @@ def check_staleness(receipt, current):
     if receipt.get("upgrade_authority") != current.get("upgrade_authority"):
         reasons.append("upgrade-authority-changed: who can change "
                        "the program is not who it was at issue")
+    if receipt.get("layout_hash") != current.get("layout_hash"):
+        if receipt.get("layout_hash") or current.get("layout_hash"):
+            reasons.append("layout-changed: account layout hash "
+                           "differs from the layout this receipt "
+                           "was issued against")
     if receipt.get("statement_hash") != statement_hash(
             receipt.get("statement", "")):
         reasons.append("statement-hash-mismatch: receipt body altered")

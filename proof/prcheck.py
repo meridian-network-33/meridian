@@ -1,9 +1,15 @@
-"""PR proof gate: fail CI on stale receipts and vacuous invariants.
+"""PR proof gate.
+
+Fails CI on stale receipts, vacuous invariants, and generated
+artifacts that drifted from their checked-in copy. Drift entries
+carry a capped unified diff and the regeneration command, so the
+failure says what changed and how to fix it, not just "stale".
 
 Input JSON: {"receipts": [{receipt, current}], "invariants":
-[{expression, domain}]}. Exit 1 if any receipt is stale or any
-invariant is trivially true / unsatisfiable in its domain.
+[{expression, domain}], "artifacts": [{path, expected, actual?,
+regen}]}. Artifact actual defaults to reading path from disk.
 """
+import difflib
 import json
 import sys
 from pathlib import Path
@@ -11,6 +17,40 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import attestation
 import vacuity
+
+
+def check_artifacts(entries, read=None, max_diff_lines=60):
+    """Ordered manifest: entries checked in the order given."""
+    failures, checked = [], 0
+    for entry in entries or []:
+        checked += 1
+        path = entry["path"]
+        expected = entry.get("expected", "")
+        if "actual" in entry:
+            actual = entry["actual"]
+        elif read is not None:
+            actual = read(path)
+        else:
+            try:
+                actual = Path(path).read_text(encoding="utf-8")
+            except OSError:
+                actual = None
+        if actual is None:
+            failures.append({"kind": "artifact-missing",
+                             "path": path,
+                             "regen": entry.get("regen")})
+            continue
+        if actual != expected:
+            diff = list(difflib.unified_diff(
+                expected.splitlines(), actual.splitlines(),
+                fromfile=f"{path} (checked in)",
+                tofile=f"{path} (generated)", lineterm=""))
+            failures.append({
+                "kind": "artifact-drift", "path": path,
+                "diff": diff[:max_diff_lines],
+                "diff_truncated": len(diff) > max_diff_lines,
+                "regen": entry.get("regen")})
+    return failures, checked
 
 
 def run_gate(spec):
@@ -31,6 +71,10 @@ def run_gate(spec):
             failures.append({"kind": "vacuous-invariant",
                              "expression": item["expression"],
                              "verdict": verdict})
+    drift_failures, drift_checked = check_artifacts(
+        spec.get("artifacts"))
+    failures.extend(drift_failures)
+    checked += drift_checked
     return {"ok": not failures, "checked": checked,
             "failures": failures}
 

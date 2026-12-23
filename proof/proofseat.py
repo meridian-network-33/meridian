@@ -303,6 +303,14 @@ def main(argv=None):
     p.add_argument("file")
     p = sub.add_parser("cubench")
     p.add_argument("file", nargs="?")
+    p = sub.add_parser("txwire")
+    p.add_argument("file", help="hex/base64 tx, or - for stdin text")
+    p = sub.add_parser("cpireach")
+    p.add_argument("file")
+    p = sub.add_parser("pqbind")
+    p.add_argument("file", help="Rust source or Cargo.toml")
+    p = sub.add_parser("layout")
+    p.add_argument("file")
     a = ap.parse_args(argv)
     if a.cmd == "audit":
         out = audit_lean([HERE / "Vault.lean"])
@@ -384,6 +392,30 @@ def main(argv=None):
         import cubench
         out = (cubench.measure_elf(Path(a.file).read_bytes())
                if a.file else cubench.run_benchmarks())
+    elif a.cmd == "txwire":
+        import txwire
+        text = (sys.stdin.read() if a.file == "-"
+                else Path(a.file).read_text(encoding="utf-8"))
+        try:
+            out = txwire.parse_transaction(
+                txwire.decode_input(text))
+        except txwire.WireError as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}))
+            return 1
+    elif a.cmd == "cpireach":
+        import cpireach
+        out = cpireach.scan_source(
+            Path(a.file).read_text(encoding="utf-8"))
+    elif a.cmd == "pqbind":
+        import pqbind
+        text = Path(a.file).read_text(encoding="utf-8")
+        out = (pqbind.check_cargo(text)
+               if a.file.endswith(".toml")
+               else pqbind.scan_source(text))
+    elif a.cmd == "layout":
+        import layout
+        out = layout.parse_layouts(
+            Path(a.file).read_text(encoding="utf-8"))
     elif a.cmd == "intake":
         out = intake(Path(a.file).read_text(encoding="utf-8"))
     else:

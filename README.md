@@ -1,6 +1,6 @@
 # Meridian — proof for Solana programs
 
-[![tests](https://img.shields.io/badge/tests-171%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
+[![tests](https://img.shields.io/badge/tests-215%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
 
 **Live site: https://meridian-slm-e395.vercel.app/**
 
@@ -60,6 +60,26 @@ Other implemented components:
   target, and amount-wrap cases. Buggy model must violate the
   invariant; fixed model must reject generated attacks.
 
+- **Transaction wire parser** (`proof/txwire.py`): structural parse of
+  legacy/v0 and v1 (0x81) / v2 (0x82, typed signature rows)
+  transactions. Bounds, index, trailing-byte, and config-mask
+  checks; unset v1/v2 compute limit flagged (default is 0).
+  Signatures are not verified.
+- **CPI authority reach** (`proof/cpireach.py`): lexical scan for
+  CPI sites, target pinning, PDA-signed calls, and token/authority
+  operations a lamport bound does not cover. Snapshot comparison
+  fails on token or authority-field changes.
+- **PQ authority binding** (`proof/pqbind.py`): a post-quantum
+  second lock must bind program, authority, action, payload hash,
+  nonce, and expiry; missing fields fail. Cargo profile check
+  flags overflow-checks in non-dev profiles of verifier crates.
+- **Native layout intake** (`proof/layout.py`): repr(C) struct
+  offsets, padding, and a layout hash. Receipts can bind the
+  layout hash; a changed layout makes the receipt stale.
+- **Artifact drift gate** (`proof/prcheck.py`): generated files
+  checked against the checked-in copy in manifest order, failure
+  carries a capped unified diff and the regeneration command.
+
 Current limits: no validator execution yet. Authorities stored inside
 program state are not inventoried. Settlement source exists, but it has not
 been compiled with the Solana toolchain in this repo, is not deployed, and
@@ -85,7 +105,7 @@ work is the Solana checking code under `proof/`. Deployed site source:
   claims extracted into a graph; pages that contradict each other
   get flagged with citations.
 
-197 tests: `.venv/bin/python -m unittest discover -s tests`
+215 tests: `.venv/bin/python -m unittest discover -s tests`
 
 The honest limits are real — settlement is not on-chain yet, the local models are small, the network is tiny — and closing those gaps is where contributors come in. See [`CONTRIBUTING.md`](CONTRIBUTING.md). Day-by-day build record: [`DEVLOG.md`](DEVLOG.md).
 
