@@ -141,6 +141,8 @@ class TestExportLedger(unittest.TestCase):
             export_ledger.build([bad])
 
     def test_real_ledger_matches_committed_json(self):
+        if not os.path.exists(export_ledger.LEDGER):
+            self.skipTest("router/ledger.jsonl not on this machine")
         entries = export_ledger.load_ledger()
         data = export_ledger.build(entries)
         with open(os.path.join(_REPO, "website", "assets",
@@ -171,6 +173,8 @@ class TestExportLedger(unittest.TestCase):
             committed["entries"][0]["session_public_key"])
 
     def test_redaction_hides_every_full_identifier(self):
+        if not os.path.exists(export_ledger.LEDGER):
+            self.skipTest("router/ledger.jsonl not on this machine")
         with open(os.path.join(_REPO, "website", "assets",
                                "ledger.json"), encoding="utf-8") as f:
             raw = f.read()

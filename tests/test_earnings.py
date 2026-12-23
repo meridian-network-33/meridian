@@ -57,6 +57,8 @@ class TestAggregateEarnings(unittest.TestCase):
         self.assertEqual(data["rows"], [])
 
     def test_real_ledger_totals_match_the_file(self):
+        if not os.path.exists(aggregate_earnings.LEDGER):
+            self.skipTest("router/ledger.jsonl not on this machine")
         # The real ledger: totals must equal what the file itself says
         # — entry count, and the sum of every voucher's cost. No
         # hard-coded totals here, so the test stays true as the ledger

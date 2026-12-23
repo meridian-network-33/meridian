@@ -98,6 +98,8 @@ class TestBuildLeaderboard(unittest.TestCase):
         self.assertEqual(data["rows"][2]["tokens"], 0)
 
     def test_real_providers_and_ledger_match_json(self):
+        if not os.path.exists(build_leaderboard.LEDGER):
+            self.skipTest("router/ledger.jsonl not on this machine")
         providers = build_leaderboard.load_providers()
         entries = build_leaderboard.load_ledger()
         data = build_leaderboard.build(providers, entries)

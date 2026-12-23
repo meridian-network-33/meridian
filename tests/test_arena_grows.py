@@ -68,8 +68,11 @@ class ArenaGrowsTest(unittest.TestCase):
         self.assertIn("checked Dec 17, 2026", self.arena)
 
     def test_live_page_plain_words_section(self):
-        live = _read(os.path.expanduser(
-            "~/workspace/ts-spaces/brain-team/index.html"))
+        path = os.path.expanduser(
+            "~/workspace/ts-spaces/brain-team/index.html")
+        if not os.path.exists(path):
+            self.skipTest("live page source not on this machine")
+        live = _read(path)
         self.assertIn('id="compare"', live)
         self.assertIn("Why not just rent a GPU?", live)
         for fact in ("Akash", "io.net", "200 IO", "burning their AKT",
