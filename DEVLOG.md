@@ -3,6 +3,27 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-24 — Canonical metadata pin on receipts
+- `proof/metadata.py`: receipts now pin the canonical Program
+  Metadata accounts (seeds "idl" and "security") at their derived
+  PDA: existence, data sha256, metadata authority, mutable flag,
+  encoding/compression/format/data source. That authority can
+  diverge from the upgrade authority, so an IDL change stales
+  the receipt even when the ELF and upgrade authority do not
+  move; absence is pinned, so an IDL appearing later stales it
+  too. PDA derivation cross-checked against @solana/kit. Stored
+  data is hashed, not parsed, decompressed, or followed to a URL
+  or external account; non-canonical third-party metadata is not
+  read. Audit re-derives each pin address; receipts issued
+  before the leg verify on bytes and authority only and say so.
+  New checked-in receipt: the Program Metadata program itself,
+  canonical IDL present and mutable under no metadata authority
+  while an upgrade authority exists, no canonical security
+  account. Verified fresh live; SPL Token receipt still fresh.
+  302 tests.
+- Next: real test-validator run, full bridge proof, deeper
+  receipts; settlement deploy only on owner's word.
+
 ## 2026-12-23 — Receipt verify audits the file itself
 - `proof/receipt.py`: `audit_receipt()` recomputes statement hash
   and attestation receipt_id, cross-checks program id / ELF hash /

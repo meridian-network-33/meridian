@@ -14,7 +14,8 @@ inventory, CPI reach and IDL intake do not run; each receipt
 lists them under `not_run` with the reason. A receipt proves
 nothing about safety, and behavior only on its listed cases; it
 is not an audit. Receipts are unsigned — re-verify against the
-chain (`--verify` re-checks bytes and authority; reproduce
+chain (`--verify` re-checks bytes, authority, and the
+canonical metadata pins; reproduce
 behavior by re-issuing with `--behavior`):
 
 ```bash
@@ -40,3 +41,14 @@ python3 proof/receipt.py <program-id> --label "<name>" --behavior \
   at issue. Behavior leg: 22/22 modeled instruction cases
   matched in LiteSVM (14 success, 8 expected failures), exact
   mint/token-account bytes after every step.
+
+- `program-metadata-2026-12-24.json` / `.md` — Program Metadata
+  program, `ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S`,
+  upgradeable, ELF sha256
+  `3d0c0f7504c01b1f6996d30a5c3dc2cccb8b65dedba80d6fceb60a7cada093e0`
+  at issue. First receipt with the canonical metadata pin: its
+  own canonical IDL account is present, mutable, data sha256
+  `56db6b843204cc923a15e6cde1113056bf599d3cb2e888b8e91525ed4002c2b5`,
+  under no metadata authority while an upgrade authority exists;
+  no canonical security account, absence pinned. Behavior
+  unchecked.

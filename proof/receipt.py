@@ -15,6 +15,13 @@ nothing else:
   elf         sbpf.parse_elf section list, a static opcode census
               of .text, and one bounded interpreter run on zeroed
               input (cubench.measure_text, labels kept)
+  metadata    canonical Program Metadata accounts (seeds "idl"
+              and "security") pinned by hash with their metadata
+              authority and mutable flag; that authority can
+              diverge from the upgrade authority, so an IDL
+              change stales the receipt even when the ELF and
+              upgrade authority do not move. Absence is pinned.
+              Stored data is hashed, not parsed or followed.
   behavior    optional (--behavior): where a model exists for the
               program (proof/behavior.py), the pinned ELF is run
               in LiteSVM through a fixed sequence of real
@@ -51,6 +58,7 @@ from pathlib import Path
 import attestation
 import chain
 import cubench
+import metadata as metadata_mod
 import qday
 import sbpf
 
@@ -76,8 +84,16 @@ NOT_RUN = [
 ]
 
 
-def _not_run(behavior):
+def _not_run(behavior, metadata=None):
     entries = [dict(entry) for entry in NOT_RUN]
+    if metadata:
+        for entry in entries:
+            if entry["check"].startswith("IDL intake"):
+                entry["reason"] = (
+                    "canonical IDL metadata account is pinned "
+                    "by hash (see metadata); its contents are "
+                    "not parsed and no invariants were drafted, "
+                    "approved or modeled for this program")
     if behavior:
         for entry in entries:
             if entry["check"] == "validator execution":
@@ -139,7 +155,28 @@ def fetch_elf(program_id, url=chain.RPC_DEFAULT):
     return data
 
 
-def statement_for(info, behavior=None):
+def _metadata_claim(metadata):
+    if not metadata:
+        return ""
+    parts = []
+    for pin in metadata["pins"]:
+        if pin["exists"]:
+            parts.append(
+                f"canonical {pin['seed']} metadata at "
+                f"{pin['address']} pinned at data sha256 "
+                f"{pin.get('data_sha256')} under metadata "
+                f"authority {pin.get('authority') or 'none'}, "
+                f"{'immutable' if pin.get('immutable') else 'mutable'}")
+        else:
+            parts.append(
+                f"no canonical {pin['seed']} metadata account "
+                f"at {pin['address']}")
+    return (" Metadata pin: " + "; ".join(parts)
+            + ". A metadata change stales this receipt even "
+              "if the ELF does not move.")
+
+
+def statement_for(info, behavior=None, metadata=None):
     authority = info.get("upgrade_authority") or "none"
     if behavior and behavior.get("level") == "litesvm":
         behavior_claim = (
@@ -154,14 +191,15 @@ def statement_for(info, behavior=None):
         f"({info['bytecode_len']} bytes, sha256 "
         f"{info['bytecode_sha256']}) under loader "
         f"{info['loader']} with upgrade authority {authority}, "
-        f"as read at slot {info['slot']}. {behavior_claim} "
+        f"as read at slot {info['slot']}. {behavior_claim}"
+        f"{_metadata_claim(metadata)} "
         f"Nothing about source correspondence or safety is "
         f"claimed.")
 
 
 def assemble_receipt(info, elf, second_info, issued_at,
                      rpc_url=chain.RPC_DEFAULT, label=None,
-                     behavior=None):
+                     behavior=None, metadata=None):
     """Pure assembly from two live reads and the ELF bytes.
 
     info / second_info are chain.program_bytes-shaped dicts. The
@@ -171,6 +209,11 @@ def assemble_receipt(info, elf, second_info, issued_at,
     if not info.get("found"):
         raise ValueError(f"program not found: {info.get('program_id')}")
     elf_sha = hashlib.sha256(elf).hexdigest()
+    if metadata is not None and \
+            metadata.get("program_id") != info["program_id"]:
+        raise ValueError(
+            "metadata leg names a different program than the "
+            "pinned ELF; refusing to attach it to this receipt")
     if behavior is not None and \
             behavior.get("elf_sha256") not in (None, elf_sha):
         raise ValueError(
@@ -192,7 +235,7 @@ def assemble_receipt(info, elf, second_info, issued_at,
                     "path only, not a real instruction")
     att = attestation.issue_receipt(
         pid, info["bytecode_sha256"], info.get("upgrade_authority"),
-        statement_for(info, behavior), slot=info["slot"],
+        statement_for(info, behavior, metadata), slot=info["slot"],
         checker=CHECKER,
         layout_hash=None)
     second_tie = chain.tie(pid, info["bytecode_sha256"],
@@ -233,6 +276,32 @@ def assemble_receipt(info, elf, second_info, issued_at,
         "whether any authority key is a multisig or "
         "hardware-held",
     ]
+    if metadata:
+        for pin in metadata["pins"]:
+            if pin["exists"]:
+                exercised.append(
+                    f"canonical {pin['seed']} metadata pinned: "
+                    f"data sha256 {pin.get('data_sha256')}, "
+                    f"metadata authority "
+                    f"{pin.get('authority') or 'none'}"
+                    + ("" if pin.get(
+                        "authority_matches_upgrade", True)
+                       else " (differs from upgrade authority)")
+                    + f", {'immutable' if pin.get('immutable') else 'mutable'}; "
+                    "contents hashed, not parsed")
+            else:
+                exercised.append(
+                    f"canonical {pin['seed']} metadata: no "
+                    "account at the derived address; absence "
+                    "pinned")
+        if metadata["second_read"]["verdict"] != "match":
+            exercised.append(
+                "metadata second read changed at issue: "
+                f"{metadata['second_read']['changed_fields']}")
+        unchecked.append(
+            "canonical metadata contents (hashed, not parsed, "
+            "decompressed, or followed to a URL/external "
+            "account) and non-canonical third-party metadata")
     if behavior and behavior.get("level") == "litesvm":
         exercised.append(
             "behavior: pinned ELF run in LiteSVM through "
@@ -284,11 +353,12 @@ def assemble_receipt(info, elf, second_info, issued_at,
         "attestation": att,
         "staleness_at_issue": staleness,
         "layout_hash": None,
+        "metadata": metadata,
         "behavior": behavior,
         "proved": [],
         "exercised": exercised,
         "unchecked": unchecked,
-        "not_run": _not_run(behavior),
+        "not_run": _not_run(behavior, metadata),
         "not_an_audit": True,
     }
 
@@ -312,12 +382,16 @@ def build_receipt(program_id, url=chain.RPC_DEFAULT, label=None,
             raise ValueError(
                 f"no behavior model for {program_id}; modeled: "
                 + ", ".join(behavior_mod.modeled_programs()))
+    metadata = metadata_mod.metadata_leg(
+        program_id, url,
+        upgrade_authority=info.get("upgrade_authority"))
     second_info = chain.program_bytes(program_id, url)
     issued_at = datetime.now(UTC).strftime(
         "%Y-%m-%dT%H:%M:%SZ")
     return assemble_receipt(info, elf, second_info, issued_at,
                             rpc_url=url, label=label,
-                            behavior=behavior)
+                            behavior=behavior,
+                            metadata=metadata)
 
 
 def audit_receipt(receipt):
@@ -412,6 +486,41 @@ def audit_receipt(receipt):
                   behavior.get("cases_matched") ==
                   sum(1 for c in cases if c.get("match")),
                   "does not equal matched cases in the file")
+    metadata = receipt.get("metadata")
+    if metadata:
+        check("metadata.program_id",
+              metadata.get("program_id") == pid, "differs")
+        check("metadata.metadata_program",
+              metadata.get("metadata_program") ==
+              metadata_mod.METADATA_PROGRAM, "differs")
+        for pin in metadata.get("pins") or []:
+            seed = pin.get("seed")
+            try:
+                address, bump = \
+                    metadata_mod.find_canonical_pda(pid, seed)
+            except (ValueError, TypeError):
+                address, bump = None, None
+            check(f"metadata.{seed}.address",
+                  pin.get("address") == address,
+                  "does not re-derive from program id and seed")
+            check(f"metadata.{seed}.bump",
+                  pin.get("bump") == bump, "differs")
+            if pin.get("exists"):
+                check(f"metadata.{seed}.immutable",
+                      pin.get("immutable") ==
+                      (not pin.get("mutable")),
+                      "disagrees with mutable flag")
+                check(f"metadata.{seed}.authority_matches_upgrade",
+                      pin.get("authority_matches_upgrade") ==
+                      (pin.get("authority") ==
+                       prog.get("upgrade_authority")),
+                      "disagrees with the authorities in file")
+                digest = pin.get("data_sha256") or ""
+                check(f"metadata.{seed}.data_sha256",
+                      len(digest) == 64 and all(
+                          c in "0123456789abcdef"
+                          for c in digest),
+                      "not a sha256 hex digest")
     slots = [receipt.get("read_slot"),
              receipt.get("second_read_slot")]
     check("slots", all(isinstance(x, int) for x in slots)
@@ -424,8 +533,14 @@ def audit_receipt(receipt):
 
 
 
-def verify_against(receipt, current_info):
-    """Receipt vs a fresh chain read: tie verdict + staleness."""
+def verify_against(receipt, current_info, current_metadata=None):
+    """Receipt vs a fresh chain read: tie verdict + staleness.
+
+    A receipt with a metadata leg also goes stale when a
+    canonical metadata pin moves, even if ELF and upgrade
+    authority still match. Receipts issued before the leg
+    existed verify on bytes and authority only, and say so.
+    """
     pid = receipt["program_id"]
     expected = receipt["program"]["bytecode_sha256"]
     internal = audit_receipt(receipt)
@@ -437,10 +552,15 @@ def verify_against(receipt, current_info):
             "upgrade_authority":
                 current_info.get("upgrade_authority"),
             "layout_hash": receipt.get("layout_hash")})
+    metadata_changes = None
+    if receipt.get("metadata") and current_metadata is not None:
+        metadata_changes = metadata_mod.leg_changes(
+            receipt["metadata"], current_metadata)
     if internal["status"] != "consistent":
         verdict = "inconsistent"
     elif tie["verdict"] == "match" and \
-            staleness["status"] == "fresh":
+            staleness["status"] == "fresh" and \
+            not metadata_changes:
         verdict = "fresh"
     else:
         verdict = "stale"
@@ -450,10 +570,15 @@ def verify_against(receipt, current_info):
         "program_id": pid,
         "tie": tie,
         "staleness": staleness,
+        "metadata_changes": metadata_changes,
         "read_slot": current_info.get("slot"),
         "note": "fresh/match means the bytes and authority are "
                 "still the ones this receipt names; verify "
-                "re-checks bytes and authority only"
+                "re-checks bytes, authority"
+                + (" and canonical metadata pins"
+                   if receipt.get("metadata") else
+                   " only (this receipt predates the metadata "
+                   "leg)")
                 + ("; the behavior cases in this receipt ran "
                    "at issue on these bytes — reproduce with "
                    "--behavior" if receipt.get("behavior")
@@ -463,8 +588,15 @@ def verify_against(receipt, current_info):
 
 
 def verify_receipt(receipt, url=chain.RPC_DEFAULT):
+    current_metadata = None
+    if receipt.get("metadata"):
+        current_metadata = metadata_mod.metadata_leg(
+            receipt["program_id"], url,
+            upgrade_authority=receipt["program"].get(
+                "upgrade_authority"))
     return verify_against(
-        receipt, chain.program_bytes(receipt["program_id"], url))
+        receipt, chain.program_bytes(receipt["program_id"], url),
+        current_metadata=current_metadata)
 
 
 def render_summary(receipt):
@@ -528,6 +660,39 @@ def render_summary(receipt):
         "## Exercised",
         "",
     ]
+    metadata = receipt.get("metadata")
+    if metadata:
+        meta_lines = ["## Canonical metadata pin", ""]
+        for pin in metadata["pins"]:
+            if pin["exists"]:
+                meta_lines.append(
+                    f"- {pin['seed']}: `{pin['address']}` "
+                    f"data sha256 `{pin.get('data_sha256')}` "
+                    f"({pin.get('data_length')} bytes, "
+                    f"{pin.get('encoding')}/"
+                    f"{pin.get('compression')}/"
+                    f"{pin.get('format')}, "
+                    f"{pin.get('data_source')}), metadata "
+                    f"authority `{pin.get('authority') or 'none'}`"
+                    + ("" if pin.get(
+                        "authority_matches_upgrade", True)
+                       else " — differs from the upgrade "
+                            "authority")
+                    + f", {'immutable' if pin.get('immutable') else 'mutable'}. "
+                    "Contents hashed, not parsed.")
+            else:
+                meta_lines.append(
+                    f"- {pin['seed']}: no canonical account at "
+                    f"`{pin['address']}`; absence pinned, so "
+                    "one appearing stales this receipt.")
+        meta_lines.append(
+            "- A metadata authority, mutable flag, or data "
+            "hash change stales this receipt even when the "
+            "ELF and upgrade authority do not move. "
+            "Non-canonical third-party metadata is not read.")
+        meta_lines.append("")
+        at = lines.index("## Exercised")
+        lines[at:at] = meta_lines
     behavior = receipt.get("behavior")
     if behavior and behavior.get("level") == "litesvm":
         lines[lines.index("## Exercised"):lines.index("## Exercised")] = \
