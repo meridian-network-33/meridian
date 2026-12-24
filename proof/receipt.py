@@ -79,8 +79,10 @@ NOT_RUN = [
      "reason": "no IDL taken in; no invariants were drafted, "
                "approved or modeled for this program"},
     {"check": "validator execution",
-     "reason": "no validator in this repo yet; the interpreter "
-               "run is flat-memory, syscalls stubbed"},
+     "reason": "not run for this receipt; the local validator "
+               "leg (proof/test_validator.py) deploys and "
+               "executes the settlement program locally, it "
+               "does not execute this mainnet program"},
 ]
 
 

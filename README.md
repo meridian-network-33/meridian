@@ -1,6 +1,6 @@
 # Meridian — receipt for a deployed Solana program
 
-[![tests](https://img.shields.io/badge/tests-309%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
+[![tests](https://img.shields.io/badge/tests-313%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
 
 **Live site: https://meridian-slm-e395.vercel.app/**
 
@@ -81,10 +81,14 @@ Other implemented components:
   checked against the checked-in copy in manifest order, failure
   carries a capped unified diff and the regeneration command.
 
-Current limits: no validator execution yet (LiteSVM runtime execution
-only; see below). Authorities stored inside program state are not
-inventoried. The settlement program is compiled to sBPF and executed in
-LiteSVM, but it is not deployed and token escrow transfer is not wired. The 0.25 USDC check price is a test
+Current limits: local validator execution runs on Surfpool offline
+(LiteSVM-based, not Agave consensus; the Agave test-validator path is
+in the same module but could not take transactions in the build VM:
+io_uring assert on Agave >= 3.1, UDP blocked for TPU forwarding).
+Authorities stored inside program state are not
+inventoried. The settlement program is compiled to sBPF, deployed to a
+local validator only, and token escrow transfer is not wired; it is
+not deployed on mainnet. The 0.25 USDC check price is a test
 value; payment is closed. This is not an audit.
 
 Earlier Brain, Team, and local-inference code remains in the repo. Current
@@ -106,9 +110,9 @@ work is the Solana checking code under `proof/`. Deployed site source:
   claims extracted into a graph; pages that contradict each other
   get flagged with citations.
 
-Runtime execution (`proof/validator.py`): LiteSVM execution with account serialization and CPI; LiteSVM is not a validator. Compiled program (`proof/compiled_program.py`): the Rust settlement program built with cargo-build-sbf (checked-in ELF, hash pinned in `proof/settlement-program/README.md`) executed in LiteSVM through createAccount/open/settle/close with over-cap, replay, closed, and missing-signer refusals; it moves no lamports or tokens. Bytecode differential (`proof/bridge.py`): model vs ELF bytes, receipt with proved/exercised/unchecked. LiteSVM differential (`proof/litesvm_bridge.py`, `proofseat.py bridge --runtime litesvm`): same check executed by LiteSVM, agree/diverge/inconclusive, divergence shrunk, runtime coverage plus labelled interpreter proxy, proved empty. Program receipts (`proof/receipts/`): Memo program pinned; Memo bridge (`proof/Memo.lean`, `proof/memo_bridge.py`): Lean model of the acceptance rule (every account a signer, instruction data strict UTF-8), theorems kernel-checked about the model, Python mirror differentially agreed with the pinned deployed ELF in LiteSVM on 256 generated + 23 curated inputs with no divergence, unsigned-account and zero-account legs exercised; model-to-ELF equivalence is not proved (no formal sBPF semantics yet), receipt in `proof/bridge-receipts/`; SPL Token pinned plus 22 model-checked instruction cases in LiteSVM on the pinned bytes; neither is an audit. `receipt.py --verify` re-reads the chain and audits the receipt file itself (statement hash, receipt id, cross-field hashes, census and behavior counts); an edited file reports `inconsistent` even when the chain still matches, and the exit code is nonzero unless the verdict is `fresh`. Receipts also pin the canonical Program Metadata accounts (seeds `idl` and `security`, `proof/metadata.py`): data hash, metadata authority, and mutable flag, with absence pinned. That authority can diverge from the upgrade authority, so an IDL change stales the receipt even when the ELF does not move; stored data is hashed, not parsed or followed, and non-canonical third-party metadata is not read. Checked-in example: the Program Metadata program itself, whose canonical IDL is present and mutable under no metadata authority while an upgrade authority exists.
+Runtime execution (`proof/validator.py`): LiteSVM execution with account serialization and CPI; LiteSVM is not a validator. Local validator (`proof/test_validator.py`): checked-in settlement ELF deployed through the upgradeable loader to a local Surfpool offline validator, open/settle executed as signed transactions with an over-cap refusal, deployed ELF hash and upgrade authority read back over RPC and tied to the checked-in ELF; Agave solana-test-validator backend in the same module, blocked in the build VM (io_uring/UDP), not claimed as run. Compiled program (`proof/compiled_program.py`): the Rust settlement program built with cargo-build-sbf (checked-in ELF, hash pinned in `proof/settlement-program/README.md`) executed in LiteSVM through createAccount/open/settle/close with over-cap, replay, closed, and missing-signer refusals; it moves no lamports or tokens. Bytecode differential (`proof/bridge.py`): model vs ELF bytes, receipt with proved/exercised/unchecked. LiteSVM differential (`proof/litesvm_bridge.py`, `proofseat.py bridge --runtime litesvm`): same check executed by LiteSVM, agree/diverge/inconclusive, divergence shrunk, runtime coverage plus labelled interpreter proxy, proved empty. Program receipts (`proof/receipts/`): Memo program pinned; Memo bridge (`proof/Memo.lean`, `proof/memo_bridge.py`): Lean model of the acceptance rule (every account a signer, instruction data strict UTF-8), theorems kernel-checked about the model, Python mirror differentially agreed with the pinned deployed ELF in LiteSVM on 256 generated + 23 curated inputs with no divergence, unsigned-account and zero-account legs exercised; model-to-ELF equivalence is not proved (no formal sBPF semantics yet), receipt in `proof/bridge-receipts/`; SPL Token pinned plus 22 model-checked instruction cases in LiteSVM on the pinned bytes; neither is an audit. `receipt.py --verify` re-reads the chain and audits the receipt file itself (statement hash, receipt id, cross-field hashes, census and behavior counts); an edited file reports `inconsistent` even when the chain still matches, and the exit code is nonzero unless the verdict is `fresh`. Receipts also pin the canonical Program Metadata accounts (seeds `idl` and `security`, `proof/metadata.py`): data hash, metadata authority, and mutable flag, with absence pinned. That authority can diverge from the upgrade authority, so an IDL change stales the receipt even when the ELF does not move; stored data is hashed, not parsed or followed, and non-canonical third-party metadata is not read. Checked-in example: the Program Metadata program itself, whose canonical IDL is present and mutable under no metadata authority while an upgrade authority exists.
 
-309 tests: `.venv/bin/python -m unittest discover -s tests`
+313 tests: `.venv/bin/python -m unittest discover -s tests`
 
 The honest limits are real — settlement is not on-chain yet, the local models are small, the network is tiny — and closing those gaps is where contributors come in. See [`CONTRIBUTING.md`](CONTRIBUTING.md). Day-by-day build record: [`DEVLOG.md`](DEVLOG.md).
 
