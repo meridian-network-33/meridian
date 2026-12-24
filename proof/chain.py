@@ -81,22 +81,25 @@ def rpc(method, params, url=RPC_DEFAULT, timeout=30):
     raise last
 
 
-def _account(pubkey, url):
+def _account(pubkey, url, commitment=None):
     """Account with full data, fetched in slices: program accounts
     are large and single reads truncate on some networks."""
-    head = rpc("getAccountInfo",
-               [pubkey, {"encoding": "base64",
-                         "dataSlice": {"offset": 0, "length": 0}}], url)
+    cfg = {"encoding": "base64",
+           "dataSlice": {"offset": 0, "length": 0}}
+    if commitment:
+        cfg["commitment"] = commitment
+    head = rpc("getAccountInfo", [pubkey, cfg], url)
     value, slot = head["value"], head["context"]["slot"]
     if value is None:
         return None, slot
     space = value.get("space", 0)
     chunks, offset = [], 0
     while offset < space:
-        part = rpc("getAccountInfo",
-                   [pubkey, {"encoding": "base64",
-                             "dataSlice": {"offset": offset,
-                                           "length": 65536}}], url)
+        cfg = {"encoding": "base64",
+               "dataSlice": {"offset": offset, "length": 65536}}
+        if commitment:
+            cfg["commitment"] = commitment
+        part = rpc("getAccountInfo", [pubkey, cfg], url)
         data = base64.b64decode(part["value"]["data"][0])
         if not data:
             break
@@ -137,9 +140,9 @@ def parse_programdata(data):
             "upgrade_authority": authority, "elf": elf}
 
 
-def program_bytes(program_id, url=RPC_DEFAULT):
+def program_bytes(program_id, url=RPC_DEFAULT, commitment=None):
     """Deployed bytes + authority for one program id, read live."""
-    acct, slot = _account(program_id, url)
+    acct, slot = _account(program_id, url, commitment)
     if acct is None:
         return {"program_id": program_id, "found": False, "slot": slot}
     data = base64.b64decode(acct["data"][0])
@@ -149,7 +152,7 @@ def program_bytes(program_id, url=RPC_DEFAULT):
            "loader": parsed["loader"], "upgrade_authority": None,
            "deployed_slot": None}
     if parsed["loader"] == "upgradeable" and parsed.get("programdata"):
-        pd_acct, _ = _account(parsed["programdata"], url)
+        pd_acct, _ = _account(parsed["programdata"], url, commitment)
         pd = parse_programdata(base64.b64decode(pd_acct["data"][0]))
         elf = pd["elf"]
         out["programdata"] = parsed["programdata"]

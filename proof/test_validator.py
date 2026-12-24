@@ -524,7 +524,17 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
 
             # Receipt read: deployed bytes + authority from RPC,
             # tied against the checked-in ELF hash.
-            info = chain.program_bytes(program_id, url)
+            # Default RPC commitment is finalized, which lags a
+            # fresh test validator by ~32 slots; the program
+            # account reads not-found there. Read confirmed and
+            # poll briefly.
+            info = {"found": False}
+            for _ in range(60):
+                info = chain.program_bytes(
+                    program_id, url, commitment="confirmed")
+                if info.get("found"):
+                    break
+                time.sleep(1)
             tie = chain.tie(program_id, elf_sha, url, fetched=info)
             slot = _rpc(url, "getSlot",
                         [{"commitment": "confirmed"}])
