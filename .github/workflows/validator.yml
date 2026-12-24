@@ -1,0 +1,52 @@
+name: validator
+
+# Real Agave consensus leg. The dev VM cannot run this: Agave
+# >= 3.1 panics asserting io_uring there and UDP send is blocked,
+# so RPC-to-TPU forwarding never lands. A GitHub-hosted runner
+# has neither block, so the same proof/test_validator.py runs
+# here with the Agave backend forced. Surfpool stays the local
+# default; this job is the one that may claim test-validator.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "proof/test_validator.py"
+      - "proof/compiled_program.py"
+      - "proof/chain.py"
+      - ".github/workflows/validator.yml"
+
+jobs:
+  agave-test-validator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned Agave
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v4.4.2/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Verify toolchain
+        run: |
+          solana --version
+          solana-test-validator --version
+      - name: Deploy, execute, receipt read on Agave
+        env:
+          MERIDIAN_VALIDATOR_BACKEND: agave
+        run: |
+          python3 proof/test_validator.py | tee validator-receipt.json
+          python3 - << 'PY'
+          import json
+          out = json.load(open("validator-receipt.json"))
+          assert out["backend"] == "agave", out["backend"]
+          assert out["receipt"]["elf_hash_matches"]
+          assert out["receipt"]["authority_is_deployer"]
+          print("agave leg ok, slot", out["slot"])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agave-validator-receipt
+          path: validator-receipt.json
