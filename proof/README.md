@@ -115,4 +115,11 @@ program id with the chain pin; other deployed programs/accounts
 are not fetched, and the receipt says so. CLI:
 `proofseat.py bridge --elf prog.so --model-file m.py:expected
 --runtime litesvm`. Differential testing, not a proof; proved
-stays empty.
+stays empty for the generic bridge. Memo bridge
+(`Memo.lean` + `memo_bridge.py`): the first bridge receipt with
+a non-empty proved list — Lean theorems about the Memo
+acceptance model (signer rule, strict UTF-8), kernel-checked,
+with the mirror differentially run against the pinned deployed
+Memo ELF in LiteSVM (256 generated + 23 curated inputs, no
+divergence). Proved covers the model only; ELF equivalence
+remains differential. Receipt: `bridge-receipts/`.
