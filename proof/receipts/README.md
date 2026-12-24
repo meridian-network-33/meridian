@@ -52,3 +52,11 @@ python3 proof/receipt.py <program-id> --label "<name>" --behavior \
   under no metadata authority while an upgrade authority exists;
   no canonical security account, absence pinned. Behavior
   unchecked.
+
+- `associated-token-2026-12-24.json` / `.md` — Associated Token
+  Account program, `ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL`,
+  immutable loader, no upgrade authority, ELF sha256
+  `6804554e69fd3a58caa191dc4a58f4c67223d30ca28ab8987f39fc18d2f7374d`
+  at issue (slot 485456125). No canonical IDL or security
+  metadata account; both absences pinned. Behavior unchecked.
+  Verified fresh live after issue.

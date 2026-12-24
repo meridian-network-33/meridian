@@ -737,3 +737,9 @@ Rule 2026-12-23: as the 3 tracks (runtime, bridge, receipt) improve, update Verc
 
 ## 2026-12-23 compiled + LiteSVM bridge + SPL Token receipt
 Compiled Rust settlement ELF in LiteSVM (createAccount/open/settle/close, refusals; no lamports/tokens, not Anchor, not deployed). Bridge differential inside LiteSVM with coverage/shrinking, proved []. SPL Token receipt: pinned ELF, no upgrade authority, 22 model-checked instructions in LiteSVM. LiteSVM is not a validator.
+
+## 2026-12-24 lock-in queue (Jeronimo: "Lock in")
+Daily builds now aim in order: (1) real test-validator run, deploy + execute + receipt reads from validator, target under a week; (2) Memo bridge proof, one invariant proved end to end bytecode to Lean model, proved list non-empty; (3) receipt depth. Supporting checks only if they unblock 1 or 2.
+
+## 2026-12-24 track 3: Associated Token Account receipt
+Fourth real-program receipt, issued live read-only over public RPC: Associated Token Account program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL at slot 485456125, immutable loader, no upgrade authority, 105032-byte ELF sha256 6804554e69fd3a58caa191dc4a58f4c67223d30ca28ab8987f39fc18d2f7374d, opcode census 11219 instructions, canonical IDL/security metadata absences pinned. --verify verdict fresh, internal consistent, metadata_changes {}. Behavior unchecked, proved nothing, not an audit. Files proof/receipts/associated-token-2026-12-24.json/.md.
