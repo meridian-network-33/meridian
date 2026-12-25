@@ -60,3 +60,15 @@ python3 proof/receipt.py <program-id> --label "<name>" --behavior \
   at issue (slot 485456125). No canonical IDL or security
   metadata account; both absences pinned. Behavior unchecked.
   Verified fresh live after issue.
+
+- `spl-token-2022-2026-12-25.json` / `.md` — SPL Token-2022
+  program, `TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`,
+  upgradeable with a live upgrade authority
+  (`AeLmXCbPaQHGWRLr2saFsEVfmMNuKnxRAbWCT9P5twgz` at issue,
+  deployed slot 460497271), 1,382,016-byte ELF sha256
+  `15a2e615a42e20f31714bbaaee43002ae6f1cda2e8d7118243117ab3c1342e2d`
+  at issue (slot 485849291). No canonical IDL or security
+  metadata account; both absences pinned. Behavior unchecked.
+  Verified fresh live after issue. Extension config inside
+  individual mints is not read by this receipt; it pins the
+  program bytes and authority only.

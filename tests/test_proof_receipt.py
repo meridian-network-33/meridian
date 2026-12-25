@@ -232,6 +232,21 @@ class CheckedInReceipt(unittest.TestCase):
                 self.assertTrue(
                     all(c["match"] for c in behavior["cases"]))
 
+    def test_token_2022_receipt_pins_live_authority(self):
+        path = (ROOT / "proof" / "receipts"
+                / "spl-token-2022-2026-12-25.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program_id"],
+            "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
+        # Unlike SPL Token, this one can still be upgraded:
+        # the receipt names the live authority it goes stale
+        # against, and both metadata absences are pinned.
+        self.assertTrue(r["program"]["upgrade_authority"])
+        self.assertEqual(
+            [p["exists"] for p in r["metadata"]["pins"]],
+            [False, False])
+
 
 if __name__ == "__main__":
     unittest.main()

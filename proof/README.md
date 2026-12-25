@@ -121,5 +121,16 @@ a non-empty proved list — Lean theorems about the Memo
 acceptance model (signer rule, strict UTF-8), kernel-checked,
 with the mirror differentially run against the pinned deployed
 Memo ELF in LiteSVM (256 generated + 23 curated inputs, no
-divergence). Proved covers the model only; ELF equivalence
+divergence, plus a 14-case signer-set matrix agreeing 14/14;
+signer grouping/order/duplication and ASCII-prefix
+transparency are proved in the model). Proved covers the model only; ELF equivalence
 remains differential. Receipt: `bridge-receipts/`.
+
+Validator lifecycle (`test_validator.py`): after the deploy /
+execute / receipt read, the same run upgrades the program to a
+same-length variant ELF (one log-string byte, standing in for a
+new build), executes the upgraded bytes, rotates the upgrade
+authority, and sets it to none. The first receipt's ELF pin
+mismatches after the upgrade, its authority pin mismatches
+after the rotation, and the program ends immutable, each read
+back over RPC. Surfpool locally, Agave test-validator in CI.

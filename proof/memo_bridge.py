@@ -55,6 +55,13 @@ LEAN_THEOREMS = [
     "strictness witnesses by kernel decide: overlong, surrogate, "
     "above-U+10FFFF and truncated sequences reject; boundary "
     "code points accept (model)",
+    "memo_accepts_append / memo_accepts_reverse / "
+    "memo_accepts_duplicate: account grouping, order and "
+    "duplication cannot change the verdict (model)",
+    "valid_utf8_cons_ascii / valid_utf8_ascii_prefix: an ASCII "
+    "prefix is transparent to the UTF-8 verdict (model)",
+    "lone_lead_rejected: a lone multi-byte lead byte always "
+    "rejects (model)",
 ]
 
 REMAINING_OBLIGATIONS = [
@@ -127,6 +134,12 @@ def valid_utf8(data):
             return False
         data = rest
     return True
+
+
+def memo_accepts(signers, data):
+    """Mirror of Memo.lean memoAccepts: every account a signer
+    and the data strict UTF-8."""
+    return all(signers) and valid_utf8(data)
 
 
 def memo_model(data):
@@ -219,6 +232,71 @@ def run_curated(elf, runner=None):
     return {"level": batch.get("level"), "rows": rows, "legs": legs}
 
 
+# Signer-set matrix: the account-list leg of the model, run
+# against the ELF. Each row is (label, signers, layout, kwargs);
+# every row runs on a valid and an invalid memo, expected from
+# memo_accepts, never by hand. "data" is a second account that
+# signs only with data_signer; the extra account never signs.
+_EXTRA_UNSIGNED = {
+    "address": None,  # filled from chain.b58encode below
+    "owner": "11111111111111111111111111111111",
+    "lamports": 1_000_000, "data": b"", "writable": False,
+}
+SIGNER_MATRIX = [
+    ("zero-accounts", (), (), {}),
+    ("one-signer", (True,), ("payer",), {}),
+    ("duplicate-signer", (True, True), ("payer", "payer"), {}),
+    ("unsigned-first", (False, True), ("data", "payer"), {}),
+    ("unsigned-second", (True, False), ("payer", "data"), {}),
+    ("two-signers", (True, True), ("data", "payer"),
+     {"data_signer": True,
+      "data_seed": b"meridian memo matrix data signer"}),
+    ("signer-plus-extra-unsigned", (True, False), ("payer",),
+     {"extra_accounts": ("extra",)}),
+]
+
+
+def run_signer_matrix(elf, runner=None):
+    """Signer matrix vs the ELF in LiteSVM. With a fake runner
+    (tests) each layout batch is answered by the runner."""
+    rows = []
+    for label, signers, layout, kwargs in SIGNER_MATRIX:
+        kwargs = dict(kwargs)
+        if kwargs.get("extra_accounts") == ("extra",):
+            extra = dict(_EXTRA_UNSIGNED)
+            extra["address"] = chain.b58encode(bytes([9]) * 32)
+            kwargs["extra_accounts"] = (extra,)
+        cases = [{"instruction_data": data, "account_data": b"",
+                  "account_lamports": 1_000_000,
+                  "account_writable": False}
+                 for data in (b"hi meridian", b"\xc0\x80")]
+        if runner is not None:
+            batch = runner(elf, cases, {
+                "data_address": lb.DEFAULT_DATA_ADDRESS,
+                "layout": layout, "signers": signers})
+        else:
+            batch = validator.run_program_batch(
+                elf, cases, MEMO_PROGRAM_ID,
+                lb.DEFAULT_DATA_ADDRESS, layout=layout, **kwargs)
+        if batch.get("level") != "litesvm":
+            return {"level": batch.get("level"), "rows": rows,
+                    "reason": batch.get("reason")}
+        for case, result in zip(cases, batch["results"],
+                                strict=True):
+            expected = memo_accepts(
+                signers, case["instruction_data"])
+            rows.append({
+                "label": label,
+                "signers": list(signers),
+                "data_hex": case["instruction_data"].hex(),
+                "model_ok": expected,
+                "actual_ok": bool(result.get("ok")),
+                "error": result.get("err"),
+                "agree": expected == bool(result.get("ok")),
+            })
+    return {"level": "litesvm", "rows": rows}
+
+
 def memo_bridge_receipt(elf, info=None, rounds=256, seed=20261224,
                         runner=None, lean_audit=None):
     """Assemble the Memo bridge receipt: LiteSVM differential
@@ -239,6 +317,9 @@ def memo_bridge_receipt(elf, info=None, rounds=256, seed=20261224,
         upgrade_authority=(info or {}).get("upgrade_authority"),
         pin=pin, layout=("payer",), runner=runner)
     curated = run_curated(elf, runner=runner)
+    signer_matrix = run_signer_matrix(elf, runner=runner)
+    matrix_agree = sum(1 for r in signer_matrix["rows"]
+                       if r["agree"])
     audit = lean_audit if lean_audit is not None else \
         proofseat.audit_lean([HERE / "Memo.lean"])
     kernel = audit["kernel"]
@@ -269,6 +350,7 @@ def memo_bridge_receipt(elf, info=None, rounds=256, seed=20261224,
             "runtime": diff["runtime"],
         },
         "curated": curated,
+        "signer_matrix": signer_matrix,
         "proved": proved,
         "proved_note": (
             "Lean theorems about the model only, kernel-checked "
@@ -291,6 +373,10 @@ def memo_bridge_receipt(elf, info=None, rounds=256, seed=20261224,
             "acceptance legs in LiteSVM"
             if curated["legs"] else
             "unsigned/zero-account legs not run (no runtime)",
+            f"signer-set matrix in LiteSVM: {matrix_agree}/"
+            f"{len(signer_matrix['rows'])} agree (zero, one, "
+            f"duplicate and two signers; unsigned first, second "
+            f"and extra; valid and invalid memo each)",
             f"ELF pinned by sha256 "
             f"{hashlib.sha256(elf).hexdigest()} "
             f"(pin verdict: {diff['pin']['verdict']})",
@@ -355,17 +441,24 @@ def main(argv=None):
                              if r["agree"]),
         "curated_total": len(receipt["curated"]["rows"]),
         "legs": receipt["curated"]["legs"],
+        "signer_matrix_agree": sum(
+            1 for r in receipt["signer_matrix"]["rows"]
+            if r["agree"]),
+        "signer_matrix_total": len(
+            receipt["signer_matrix"]["rows"]),
         "proved_count": len(receipt["proved"]),
         "pin": receipt["pin"]["verdict"],
         "receipt_id": receipt["receipt_id"],
     }, indent=2))
     if write:
+        import datetime
+        day = datetime.date.today().isoformat()
         out = HERE / "bridge-receipts"  # receipts/ is meridian-receipt/1 schema only
-        (out / "memo-bridge-2026-12-24.json").write_text(
+        (out / f"memo-bridge-{day}.json").write_text(
             json.dumps(receipt, indent=2, default=str) + "\n")
-        (out / "memo-bridge-2026-12-24.md").write_text(
+        (out / f"memo-bridge-{day}.md").write_text(
             render_markdown(receipt))
-        print("wrote proof/bridge-receipts/memo-bridge-2026-12-24."
+        print(f"wrote proof/bridge-receipts/memo-bridge-{day}."
               "{json,md}")
     return 0
 

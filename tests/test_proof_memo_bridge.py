@@ -80,7 +80,8 @@ class LeanModel(unittest.TestCase):
 def fake_runner(elf, cases, fixture):
     results = []
     for case in cases:
-        ok = mb.valid_utf8(case["instruction_data"])
+        ok = mb.memo_accepts(fixture.get("signers", (True,)),
+                             case["instruction_data"])
         results.append({
             "ok": ok,
             "err": None if ok else
@@ -113,6 +114,13 @@ class ReceiptAssembly(unittest.TestCase):
             32)
         self.assertTrue(all(r["agree"]
                             for r in receipt["curated"]["rows"]))
+        matrix = receipt["signer_matrix"]["rows"]
+        self.assertEqual(len(matrix),
+                         2 * len(mb.SIGNER_MATRIX))
+        self.assertTrue(all(r["agree"] for r in matrix))
+        labels = {r["label"] for r in matrix}
+        self.assertIn("duplicate-signer", labels)
+        self.assertIn("signer-plus-extra-unsigned", labels)
         self.assertTrue(any("formal sBPF semantics" in u
                             for u in receipt["unchecked"]))
         md = mb.render_markdown(receipt)
@@ -142,6 +150,16 @@ class ReceiptAssembly(unittest.TestCase):
         self.assertTrue(receipt["proved"])
         self.assertTrue(all(r["agree"]
                             for r in receipt["curated"]["rows"]))
+
+    def test_checked_in_signer_matrix_receipt(self):
+        path = (ROOT / "proof" / "bridge-receipts"
+                / "memo-bridge-2026-12-25.json")
+        receipt = json.loads(path.read_text())
+        matrix = receipt["signer_matrix"]["rows"]
+        self.assertEqual(len(matrix), 14)
+        self.assertTrue(all(r["agree"] for r in matrix))
+        self.assertEqual(len(receipt["proved"]),
+                         len(mb.LEAN_THEOREMS))
 
 
 if __name__ == "__main__":

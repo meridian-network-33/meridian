@@ -6,7 +6,12 @@ directly, no CLI), executes createAccount/open/settle (plus an
 over-cap refusal) as signed transactions, then reads the program
 and programdata accounts back over RPC and ties the deployed ELF
 hash and upgrade authority to the checked-in ELF and the
-throwaway deployer key.
+throwaway deployer key. Then the lifecycle leg upgrades the
+program to a same-length variant ELF (one log-string byte,
+standing in for a new build), executes the upgraded bytes,
+rotates the upgrade authority, and sets it to none; the first
+receipt's ELF and authority pins must read stale after the
+upgrade and the rotation, and the program ends immutable.
 
 Backends: Surfpool offline (default when present; LiteSVM-based
 local validator replacement, RPC transactions processed
@@ -230,7 +235,9 @@ def find_program_address(seeds, program_id):
     raise RuntimeError("no PDA bump found")
 
 
-def deploy_program(url, payer, program_kp, elf):
+def write_buffer(url, payer, elf):
+    """Create + initialize + fill a loader buffer. Returns
+    (buffer_kp, steps); a failed write is the last step."""
     loader = chain.b58decode(LOADER)
     buffer_kp = Keypair()
     space = BUFFER_METADATA_LEN + len(elf)
@@ -261,9 +268,17 @@ def deploy_program(url, payer, program_kp, elf):
         if status.get("err") is not None:
             steps.append({"step": f"write@{offset}", "sig": sig,
                           "err": status.get("err")})
-            return steps
+            return buffer_kp, steps
     steps.append({"step": f"write x{-(-len(elf) // chunk)}",
                   "err": None})
+    return buffer_kp, steps
+
+
+def deploy_program(url, payer, program_kp, elf):
+    loader = chain.b58decode(LOADER)
+    buffer_kp, steps = write_buffer(url, payer, elf)
+    if any(step["err"] is not None for step in steps):
+        return steps
     programdata, _bump = find_program_address(
         [program_kp.pubkey], loader)
     # Program account: 36 bytes, owned by loader, program keypair
@@ -292,6 +307,65 @@ def deploy_program(url, payer, program_kp, elf):
     steps.append({"step": "deploy", "sig": sig,
                   "err": status.get("err")})
     return steps
+
+
+# --- program lifecycle: upgrade, rotate authority, go immutable ---
+# The receipt thesis, exercised on validator state: a receipt
+# pinned to the first deploy must read stale after an upgrade
+# (ELF hash moves), stale again after an authority rotation
+# (authority moves, bytes do not), and the program must end
+# immutable when the authority is set to none.
+
+def upgraded_variant(elf):
+    """A same-length variant standing in for a new build: one
+    byte of a log string in .rodata changes, code paths do not.
+    Labelled as a stand-in wherever the result is reported; a
+    real second build would change more bytes, not fewer."""
+    old = b"channel opened: cap "
+    assert elf.count(old) == 1, "log string anchor moved"
+    return elf.replace(old, b"channel opened; cap ")
+
+
+def upgrade_instruction(program_kp, buffer_kp, spill_pubkey,
+                        authority_pubkey):
+    loader = chain.b58decode(LOADER)
+    programdata, _bump = find_program_address(
+        [program_kp.pubkey], loader)
+    return (loader,
+            [(programdata, False, True),
+             (program_kp.pubkey, False, True),
+             (buffer_kp.pubkey, False, True),
+             (spill_pubkey, False, True),
+             (chain.b58decode(RENT_SYSVAR), False, False),
+             (chain.b58decode(CLOCK_SYSVAR), False, False),
+             (authority_pubkey, True, False)],
+            struct.pack("<I", 3))  # Upgrade
+
+
+def set_authority_instruction(program_kp, authority_pubkey,
+                              new_authority_pubkey):
+    """Loader SetAuthority (variant 4). The new authority is
+    an account reference, not instruction data; omitting it
+    makes the program immutable."""
+    loader = chain.b58decode(LOADER)
+    programdata, _bump = find_program_address(
+        [program_kp.pubkey], loader)
+    accounts = [(programdata, False, True),
+                (authority_pubkey, True, False)]
+    if new_authority_pubkey is not None:
+        accounts.append((new_authority_pubkey, False, False))
+    return (loader, accounts, struct.pack("<I", 4))
+
+
+def _read_program(url, program_id, predicate, tries=60):
+    info = {"found": False}
+    for _ in range(tries):
+        info = chain.program_bytes(
+            program_id, url, commitment="confirmed")
+        if info.get("found") and predicate(info):
+            return info
+        time.sleep(1)
+    return info
 
 
 # --- toolchain + validator process ---------------------------------
@@ -538,6 +612,92 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
             tie = chain.tie(program_id, elf_sha, url, fetched=info)
             slot = _rpc(url, "getSlot",
                         [{"commitment": "confirmed"}])
+
+            # Lifecycle: upgrade to a variant ELF, execute the
+            # upgraded bytes, rotate the upgrade authority, then
+            # set it to none. Each transition is read back over
+            # RPC; the first receipt's pins must mismatch after
+            # the upgrade and after the rotation.
+            variant = upgraded_variant(elf)
+            variant_sha = hashlib.sha256(variant).hexdigest()
+            buffer_kp, buffer_steps = write_buffer(
+                url, payer, variant)
+            life_steps = [{"step": "upgradeBuffer",
+                           "err": next(
+                               (s["err"] for s in buffer_steps
+                                if s["err"] is not None), None)}]
+            sig, status = _send(url, payer, [payer], [
+                upgrade_instruction(program_kp, buffer_kp,
+                                    payer.pubkey, payer.pubkey)])
+            life_steps.append({"step": "upgrade", "sig": sig,
+                               "err": status.get("err")})
+            upgraded = _read_program(
+                url, program_id,
+                lambda i: i.get("bytecode_sha256") == variant_sha)
+            # Execute the upgraded bytes: fresh channel, open.
+            channel2_kp = Keypair()
+            sig, status = _send(url, payer, [payer, channel2_kp], [(
+                chain.b58decode(SYSTEM_PROGRAM),
+                [(payer.pubkey, True, True),
+                 (channel2_kp.pubkey, True, True)], create)])
+            life_steps.append({"step": "createAccount2",
+                               "sig": sig,
+                               "err": status.get("err")})
+            sig, status = _send(url, payer, [payer], [(
+                program_bytes,
+                [(payer.pubkey, True, True),
+                 (provider, False, False),
+                 (channel2_kp.pubkey, False, True)],
+                b"\x00" + struct.pack("<Q", cap))])
+            life_steps.append({"step": "openAfterUpgrade",
+                               "sig": sig,
+                               "err": status.get("err")})
+            new_authority = Keypair()
+            sig, status = _send(url, payer, [payer], [
+                set_authority_instruction(
+                    program_kp, payer.pubkey,
+                    new_authority.pubkey)])
+            life_steps.append({"step": "rotateAuthority",
+                               "sig": sig,
+                               "err": status.get("err")})
+            rotated = _read_program(
+                url, program_id,
+                lambda i: i.get("upgrade_authority")
+                == new_authority.address)
+            sig, status = _send(
+                url, payer, [payer, new_authority], [
+                    set_authority_instruction(
+                        program_kp, new_authority.pubkey, None)])
+            life_steps.append({"step": "setAuthorityNone",
+                               "sig": sig,
+                               "err": status.get("err")})
+            final = _read_program(
+                url, program_id,
+                lambda i: i.get("upgrade_authority") is None)
+            lifecycle = {
+                "variant_note": "same-length variant ELF, one "
+                                "log-string byte changed; stands "
+                                "in for a new build",
+                "variant_elf_sha256": variant_sha,
+                "steps": life_steps,
+                "upgraded_elf_sha256":
+                    upgraded.get("bytecode_sha256"),
+                "receipt_stale_after_upgrade":
+                    upgraded.get("bytecode_sha256") != elf_sha
+                    and upgraded.get("bytecode_sha256")
+                    == variant_sha,
+                "authority_after_rotation":
+                    rotated.get("upgrade_authority"),
+                "receipt_stale_after_rotation":
+                    rotated.get("upgrade_authority")
+                    not in (None, payer.address),
+                "final_upgrade_authority":
+                    final.get("upgrade_authority"),
+                "immutable_at_end":
+                    final.get("upgrade_authority") is None
+                    and final.get("bytecode_sha256")
+                    == variant_sha,
+            }
             return {
                 "level": "test-validator",
                 "backend": backend,
@@ -575,6 +735,7 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     "deployed_elf_len": info.get("bytecode_len"),
                     "elf_hash_matches": tie["verdict"] == "match",
                 },
+                "lifecycle": lifecycle,
             }
         finally:
             proc.terminate()
@@ -588,11 +749,16 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
 def main():
     out = run()
     print(json.dumps(out, indent=2))
+    life = out.get("lifecycle") or {}
     ok = out.get("level") == "test-validator" \
         and out["receipt"]["elf_hash_matches"] \
         and out["receipt"]["authority_is_deployer"] \
         and all(s["err"] is None for s in out["steps"][:3]) \
-        and out["steps"][3]["err"] is not None
+        and out["steps"][3]["err"] is not None \
+        and all(s["err"] is None for s in life.get("steps", [])) \
+        and life.get("receipt_stale_after_upgrade") \
+        and life.get("receipt_stale_after_rotation") \
+        and life.get("immutable_at_end")
     return 0 if ok else 1
 
 

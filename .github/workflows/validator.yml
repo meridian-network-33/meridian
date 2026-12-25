@@ -43,6 +43,11 @@ jobs:
           assert out["backend"] == "agave", out["backend"]
           assert out["receipt"]["elf_hash_matches"]
           assert out["receipt"]["authority_is_deployer"]
+          life = out["lifecycle"]
+          assert all(s["err"] is None for s in life["steps"]), life
+          assert life["receipt_stale_after_upgrade"], life
+          assert life["receipt_stale_after_rotation"], life
+          assert life["immutable_at_end"], life
           print("agave leg ok, slot", out["slot"])
           PY
       - uses: actions/upload-artifact@v4

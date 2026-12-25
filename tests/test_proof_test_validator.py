@@ -44,6 +44,32 @@ class TransactionShapeTest(unittest.TestCase):
             test_validator.ed25519_public_key(payer.seed),
             payer.pubkey)
 
+    def test_upgraded_variant_one_byte(self):
+        elf = (Path(__file__).resolve().parent.parent / "proof"
+               / "settlement-program" / "deploy"
+               / "meridian_settlement.so").read_bytes()
+        variant = test_validator.upgraded_variant(elf)
+        self.assertEqual(len(variant), len(elf))
+        self.assertEqual(
+            sum(a != b for a, b in zip(elf, variant, strict=True)), 1)
+
+    def test_set_authority_shape(self):
+        program = test_validator.Keypair(bytes([3]) * 32)
+        current = test_validator.Keypair(bytes([4]) * 32)
+        new = test_validator.Keypair(bytes([5]) * 32)
+        _pid, accounts, data = \
+            test_validator.set_authority_instruction(
+                program, current.pubkey, new.pubkey)
+        # New authority is an account reference, data is the
+        # bare variant; omitting the account is immutability.
+        self.assertEqual(data, struct.pack("<I", 4))
+        self.assertEqual([a[0] for a in accounts[1:]],
+                         [current.pubkey, new.pubkey])
+        _pid, accounts, data = \
+            test_validator.set_authority_instruction(
+                program, current.pubkey, None)
+        self.assertEqual(len(accounts), 2)
+
     def test_find_bin_or_none(self):
         found = test_validator.find_solana_bin()
         self.assertTrue(found is None or
@@ -65,6 +91,12 @@ class TestValidatorIntegrationTest(unittest.TestCase):
         self.assertIsNotNone(out["steps"][3]["err"])
         self.assertEqual(out["channel"]["spent"], 400_000)
         self.assertEqual(out["channel"]["open"], 1)
+        life = out["lifecycle"]
+        self.assertEqual([s["err"] for s in life["steps"]],
+                         [None] * len(life["steps"]))
+        self.assertTrue(life["receipt_stale_after_upgrade"])
+        self.assertTrue(life["receipt_stale_after_rotation"])
+        self.assertTrue(life["immutable_at_end"])
 
 
 if __name__ == "__main__":

@@ -180,6 +180,68 @@ theorem ascii_memo_accepted (signers : List Bool) (data : List Nat)
   rw [memo_accepts_iff]
   exact ⟨hs, ascii_valid data hall⟩
 
+/-- Signer-set algebra: acceptance over concatenated account
+    lists is acceptance over each part. Order and grouping of
+    accounts cannot change the verdict. -/
+theorem memo_accepts_append (a b : List Bool) (data : List Nat) :
+    memoAccepts (a ++ b) data =
+      (memoAccepts a data && memoAccepts b data) := by
+  by_cases h : validUtf8 data = true
+  · simp [memoAccepts, h, List.all_append]
+  · simp [memoAccepts, h]
+
+/-- A duplicated signer account changes nothing. -/
+theorem memo_accepts_duplicate (s : Bool) (rest : List Bool)
+    (data : List Nat) :
+    memoAccepts (s :: s :: rest) data =
+      memoAccepts (s :: rest) data := by
+  simp [memoAccepts, Bool.and_assoc]
+
+/-- Reversing the account list changes nothing. -/
+theorem memo_accepts_reverse (signers : List Bool)
+    (data : List Nat) :
+    memoAccepts signers.reverse data =
+      memoAccepts signers data := by
+  unfold memoAccepts
+  rw [List.all_reverse]
+
+/-- An ASCII head byte is consumed and the verdict is the
+    verdict on the rest: ASCII prefixes are transparent. -/
+theorem valid_utf8_cons_ascii (b : Nat) (rest : List Nat)
+    (hb : b < 0x80) :
+    validUtf8 (b :: rest) = validUtf8 rest := by
+  have hdec : decodeOne (b :: rest) = some rest := by
+    unfold decodeOne
+    simp [hb]
+  show validFuel ((b :: rest).length + 1) (b :: rest) =
+    validFuel (rest.length + 1) rest
+  rw [List.length_cons]
+  simp only [validFuel, hdec]
+
+/-- Any ASCII prefix can be prepended without changing the
+    verdict on the remaining bytes. -/
+theorem valid_utf8_ascii_prefix (a b : List Nat)
+    (hall : ∀ x ∈ a, x < 0x80) :
+    validUtf8 (a ++ b) = validUtf8 b := by
+  induction a with
+  | nil => rfl
+  | cons x rest ih =>
+      have hx : x < 0x80 := hall x (by simp)
+      have hrest : ∀ y ∈ rest, y < 0x80 :=
+        fun y hy => hall y (List.mem_cons_of_mem x hy)
+      simp only [List.cons_append]
+      rw [valid_utf8_cons_ascii x (rest ++ b) hx, ih hrest]
+
+/-- A lone lead byte of a multi-byte sequence is truncated
+    input and always rejects. -/
+theorem lone_lead_rejected (b : Nat)
+    (h : 0xC2 ≤ b ∧ b ≤ 0xF4) :
+    validUtf8 [b] = false := by
+  have hdec : decodeOne [b] = none := by
+    simp [decodeOne, tailOk, show ¬ b < 0x80 by omega]
+  show validFuel ([b].length + 1) [b] = false
+  simp [validFuel, hdec]
+
 /-- Strictness witnesses, checked by the kernel: overlong,
     surrogate, above U+10FFFF, and truncated sequences reject;
     boundary code points accept. -/

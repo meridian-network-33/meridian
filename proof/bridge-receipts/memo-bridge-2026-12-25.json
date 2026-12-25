@@ -1,0 +1,520 @@
+{
+  "kind": "memo-bridge",
+  "program_id": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+  "elf_sha256": "f520eaf096361abbb9639ea4dc3e5388a87b9330e121f476607b87c46ef67954",
+  "elf_len": 74800,
+  "pin": {
+    "program_id": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+    "verdict": "match",
+    "note": "deployed bytes are the bytes the report card names",
+    "bytecode_sha256": "f520eaf096361abbb9639ea4dc3e5388a87b9330e121f476607b87c46ef67954",
+    "expected_sha256": "f520eaf096361abbb9639ea4dc3e5388a87b9330e121f476607b87c46ef67954",
+    "bytecode_len": 74800,
+    "upgrade_authority": null,
+    "slot": 485850822
+  },
+  "slot": 485850822,
+  "upgrade_authority": null,
+  "model": {
+    "lean_file": "proof/Memo.lean",
+    "mirror": "proof/memo_bridge.py valid_utf8",
+    "rule": "accept iff every account is a signer and instruction data is strict UTF-8; zero accounts accepted; no state written"
+  },
+  "lean_audit": {
+    "escapes": [],
+    "kernel": {
+      "toolchain": "/home/hatch/.elan/bin/lean",
+      "checked": true,
+      "ok": true
+    }
+  },
+  "differential_generated": {
+    "verdict": "agree-on-exercised",
+    "results": {
+      "agree": 256,
+      "diverge": 0,
+      "inconclusive": 0,
+      "model-error": 0
+    },
+    "inputs": {
+      "seed": 20261224,
+      "requested": 256,
+      "run": 256,
+      "generated": 256,
+      "max_len": 64,
+      "generator": "edge cases + seeded random/boundary-u64/repeated/small-byte mix, duplicates removed (proof/bridge.py)"
+    },
+    "coverage": {
+      "runtime": {
+        "inputs_run": 256,
+        "input_len_min": 0,
+        "input_len_max": 64,
+        "distinct_input_lengths": 62,
+        "ok": 102,
+        "failed": 154,
+        "distinct_exit_codes": [
+          0
+        ],
+        "error_kinds": {
+          "other-failure": 154,
+          "success": 102
+        },
+        "compute_units": {
+          "min": 14636,
+          "max": 67544,
+          "total": 5865097,
+          "mean": 22910.54,
+          "distinct_values": 107
+        },
+        "distinct_log_signatures": 144,
+        "distinct_return_data": 1,
+        "note": "what LiteSVM exposed per transaction; it exposes no PC trace here, so instruction/path coverage below is an interpreter proxy, not a runtime trace"
+      },
+      "interpreter_proxy": {
+        "available": true,
+        "instructions_total": 7024,
+        "instructions_visited": 2,
+        "visited_pct": 0.03,
+        "edges_distinct": 1,
+        "paths_distinct": 1,
+        "branch_sites_total": 666,
+        "branch_sites_visited": 0,
+        "branch_sites_both_outcomes": 0,
+        "branch_both_pct": 0.0,
+        "halt_counts": {
+          "exit": 256
+        },
+        "inputs_hitting_syscall": 0,
+        "steps_total": 512,
+        "steps_max": 2,
+        "note": "proxy: same serialized inputs replayed in the local sBPF interpreter (syscalls stubbed to 0, CPI not performed), so visited instructions and paths approximate the runtime's and can differ after a syscall; lddw counts once"
+      }
+    },
+    "divergences": [],
+    "runtime": {
+      "level": "litesvm",
+      "isolation": "fresh LiteSVM instance per input",
+      "program_address": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+      "data_address": "2d9DdQU9AZoVbs6SznrYwP5gPFY6jtgjyskRgcPrp7kQ",
+      "payer_address": "BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+    }
+  },
+  "curated": {
+    "level": "litesvm",
+    "rows": [
+      {
+        "label": "empty",
+        "input_hex": "",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 14918,
+        "agree": true
+      },
+      {
+        "label": "ascii",
+        "input_hex": "68656c6c6f206d6572696469616e",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 20197,
+        "agree": true
+      },
+      {
+        "label": "two-byte",
+        "input_hex": "68c3a96c6c6f",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 16950,
+        "agree": true
+      },
+      {
+        "label": "three-byte",
+        "input_hex": "e282ac75726f",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 25122,
+        "agree": true
+      },
+      {
+        "label": "four-byte",
+        "input_hex": "737175696420f09fa691",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 35806,
+        "agree": true
+      },
+      {
+        "label": "min-two-byte",
+        "input_hex": "c280",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 15914,
+        "agree": true
+      },
+      {
+        "label": "min-three-byte",
+        "input_hex": "e0a080",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 16179,
+        "agree": true
+      },
+      {
+        "label": "max-before-surrogates",
+        "input_hex": "ed9fbf",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 29106,
+        "agree": true
+      },
+      {
+        "label": "min-after-surrogates",
+        "input_hex": "ee8080",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 29107,
+        "agree": true
+      },
+      {
+        "label": "max-codepoint",
+        "input_hex": "f48fbfbf",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 16017,
+        "agree": true
+      },
+      {
+        "label": "overlong-nul",
+        "input_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14637,
+        "agree": true
+      },
+      {
+        "label": "overlong-two-byte",
+        "input_hex": "c1bf",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14637,
+        "agree": true
+      },
+      {
+        "label": "overlong-three-byte",
+        "input_hex": "e08080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14648,
+        "agree": true
+      },
+      {
+        "label": "surrogate",
+        "input_hex": "eda080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14653,
+        "agree": true
+      },
+      {
+        "label": "above-max",
+        "input_hex": "f4908080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14653,
+        "agree": true
+      },
+      {
+        "label": "lead-f5",
+        "input_hex": "f5808080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14637,
+        "agree": true
+      },
+      {
+        "label": "continuation-lead",
+        "input_hex": "80616263",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14637,
+        "agree": true
+      },
+      {
+        "label": "truncated-two",
+        "input_hex": "c2",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14638,
+        "agree": true
+      },
+      {
+        "label": "truncated-three",
+        "input_hex": "e282",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14661,
+        "agree": true
+      },
+      {
+        "label": "truncated-four",
+        "input_hex": "f09fa6",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14661,
+        "agree": true
+      },
+      {
+        "label": "valid-then-invalid",
+        "input_hex": "6f6b20ff206e6f",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14685,
+        "agree": true
+      },
+      {
+        "label": "nul-bytes",
+        "input_hex": "610062",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 16484,
+        "agree": true
+      },
+      {
+        "label": "long-ascii",
+        "input_hex": "6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "compute_units": 190551,
+        "agree": true
+      }
+    ],
+    "legs": {
+      "unsigned_account_rejected": {
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "model_ok": false
+      },
+      "zero_accounts_accepted": {
+        "actual_ok": true,
+        "error": null,
+        "model_ok": true
+      }
+    }
+  },
+  "signer_matrix": {
+    "level": "litesvm",
+    "rows": [
+      {
+        "label": "zero-accounts",
+        "signers": [],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "agree": true
+      },
+      {
+        "label": "zero-accounts",
+        "signers": [],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "agree": true
+      },
+      {
+        "label": "one-signer",
+        "signers": [
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "agree": true
+      },
+      {
+        "label": "one-signer",
+        "signers": [
+          true
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "agree": true
+      },
+      {
+        "label": "duplicate-signer",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "agree": true
+      },
+      {
+        "label": "duplicate-signer",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "agree": true
+      },
+      {
+        "label": "unsigned-first",
+        "signers": [
+          false,
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true
+      },
+      {
+        "label": "unsigned-first",
+        "signers": [
+          false,
+          true
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true
+      },
+      {
+        "label": "unsigned-second",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true
+      },
+      {
+        "label": "unsigned-second",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true
+      },
+      {
+        "label": "two-signers",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": true,
+        "actual_ok": true,
+        "error": null,
+        "agree": true
+      },
+      {
+        "label": "two-signers",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "agree": true
+      },
+      {
+        "label": "signer-plus-extra-unsigned",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true
+      },
+      {
+        "label": "signer-plus-extra-unsigned",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true
+      }
+    ]
+  },
+  "proved": [
+    "memo_accepts_iff: acceptance iff every account is a signer and the data is well-formed UTF-8 (model)",
+    "memo_unsigned_rejected: any unsigned account rejects (model)",
+    "memo_no_accounts: zero accounts reduces to the UTF-8 check (model)",
+    "ascii_valid / ascii_memo_accepted: pure ASCII always well-formed, always accepted with signer accounts (model)",
+    "invalid_lead_rejected: continuation/overlong/0xF5+ lead byte rejects the whole input (model)",
+    "memo_step_identity: the model writes no account state",
+    "strictness witnesses by kernel decide: overlong, surrogate, above-U+10FFFF and truncated sequences reject; boundary code points accept (model)",
+    "memo_accepts_append / memo_accepts_reverse / memo_accepts_duplicate: account grouping, order and duplication cannot change the verdict (model)",
+    "valid_utf8_cons_ascii / valid_utf8_ascii_prefix: an ASCII prefix is transparent to the UTF-8 verdict (model)",
+    "lone_lead_rejected: a lone multi-byte lead byte always rejects (model)"
+  ],
+  "proved_note": "Lean theorems about the model only, kernel-checked in this run. Nothing here proves the ELF implements the model.",
+  "exercised": [
+    "model mirror vs deployed Memo ELF in LiteSVM on 256 generated inputs (seed 20261224): 256 agree, 0 diverge, 0 inconclusive",
+    "curated boundary inputs in LiteSVM: 23/23 agree (overlong, surrogate, above-max, truncated, boundary code points)",
+    "unsigned-account rejection and zero-account acceptance legs in LiteSVM",
+    "signer-set matrix in LiteSVM: 14/14 agree (zero, one, duplicate and two signers; unsigned first, second and extra; valid and invalid memo each)",
+    "ELF pinned by sha256 f520eaf096361abbb9639ea4dc3e5388a87b9330e121f476607b87c46ef67954 (pin verdict: match)"
+  ],
+  "unchecked": [
+    "formal sBPF semantics: no instruction-level semantics of the ELF exists in this repo, so model-to-ELF equivalence is differential only, never proved",
+    "the deployed program's UTF-8 check is assumed to be the strict table in Memo.lean; agreement is exercised on generated/curated inputs and against Python's decoder, not proved for all byte strings against the ELF",
+    "signer checking order and the exact Signed-by log lines are observed, not modelled or compared byte for byte",
+    "validator execution: LiteSVM is a local VM, not consensus (lock-in step 1, parallel work)",
+    "compute-unit cost, log truncation/escaping for control characters, and instruction data near transaction size limits are unchecked"
+  ],
+  "not_an_audit": true,
+  "receipt_id": "bbea5506c19522a9325efca71eb1fdfc4a0eb2028e20b04737174350a2857410"
+}

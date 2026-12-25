@@ -3,6 +3,39 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-25 — All three tracks: lifecycle, signer matrix, Token-2022
+- Validator/BPF: `proof/test_validator.py` lifecycle leg. After
+  deploy/execute/receipt read, the program is upgraded through
+  the loader to a same-length variant ELF (one log-string byte
+  changed, standing in for a new build, labelled as such), the
+  upgraded bytes execute (fresh channel open), the upgrade
+  authority rotates to a fresh key, then is set to none. Each
+  transition is read back over RPC: first receipt's ELF pin
+  mismatches after upgrade, authority pin mismatches after
+  rotation, program ends immutable. Verified locally on
+  Surfpool (LiteSVM-based, not Agave consensus); the Agave CI
+  job asserts the same lifecycle fields. Remaining: settlement
+  still moves no lamports/tokens, deploy needs owner's word.
+- Bytecode-to-model bridge: Memo signer-set leg. New Lean
+  theorems (kernel-checked): signer grouping/order/duplication
+  cannot change the verdict, ASCII prefixes are transparent to
+  the UTF-8 verdict, a lone multi-byte lead byte rejects.
+  Signer-set matrix against the pinned deployed Memo ELF in
+  LiteSVM: 14/14 agree (zero, one, duplicate and two signers;
+  unsigned first, second and extra; valid and invalid memo
+  each), on top of 256 generated + 23 curated with no
+  divergence. Receipt `proof/bridge-receipts/
+  memo-bridge-2026-12-25.json`. Proved is model-only;
+  model-to-ELF equivalence still needs formal sBPF semantics.
+- Real-program receipt: fifth receipt, SPL Token-2022
+  `TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`, upgradeable
+  with live upgrade authority
+  `AeLmXCbPaQHGWRLr2saFsEVfmMNuKnxRAbWCT9P5twgz`,
+  1,382,016-byte ELF sha256 `15a2e615...`, canonical IDL and
+  security absences pinned, verified fresh live after issue.
+  Behavior unchecked, mint extension config not read, not an
+  audit. 317 tests.
+
 ## 2026-12-24 — Canonical metadata pin on receipts
 - `proof/metadata.py`: receipts now pin the canonical Program
   Metadata accounts (seeds "idl" and "security") at their derived
