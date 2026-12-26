@@ -1,0 +1,58 @@
+name: Receipt trial request
+about: Free receipt for your deployed Solana program, with badge
+labels: ["receipt-trial"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A receipt binds program ID, deployed ELF hash, upgrade
+        authority, metadata pins, and any verified-build record.
+        It goes stale when the program changes. It is not an audit.
+        Read-only RPC; nothing is signed. See docs/receipt-trial.md.
+  - type: input
+    id: program-id
+    attributes:
+      label: Program ID
+      placeholder: "e.g. SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf"
+    validations:
+      required: true
+  - type: dropdown
+    id: cluster
+    attributes:
+      label: Cluster
+      options:
+        - mainnet-beta
+        - devnet
+    validations:
+      required: true
+  - type: input
+    id: repo
+    attributes:
+      label: Repo link
+      description: Where the receipt PR should land, if anywhere.
+  - type: input
+    id: idl
+    attributes:
+      label: IDL link (optional)
+  - type: input
+    id: authority
+    attributes:
+      label: Who holds the upgrade authority, if you know
+  - type: textarea
+    id: invariants
+    attributes:
+      label: Invariants that matter to you (optional)
+      description: >
+        Behavior legs are added case by case. The default receipt
+        binds bytes and authority only.
+  - type: checkboxes
+    id: permission
+    attributes:
+      label: Permission
+      options:
+        - label: >
+            Publish the receipt and badge in the Meridian repo
+          required: true
+        - label: >
+            Open a delivery PR on my repo (receipt, summary,
+            badge snippet, CI workflow)

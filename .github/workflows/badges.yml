@@ -1,0 +1,37 @@
+name: badges
+
+# Re-verify every checked-in receipt against the live chain daily
+# and commit only badges/*.json. Read-only RPC; nothing is signed
+# or sent to a cluster. A verification error writes "unknown"
+# (grey), never "stale".
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  badges:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Regenerate receipt badges
+        run: python3 proof/badge.py
+      - name: Commit badge changes only
+        run: |
+          if git diff --quiet -- badges/; then
+            echo "badges unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+          git add badges/
+          git commit -m "chore(badges): daily receipt re-verification"
+          git push

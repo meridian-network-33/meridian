@@ -1,0 +1,74 @@
+"""Receipt badge generator. No network: verifier is injected."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "proof"))
+
+import badge  # noqa: E402
+
+
+class BadgePayloadTest(unittest.TestCase):
+    def test_fresh_green(self):
+        p = badge.badge_payload("fresh")
+        self.assertEqual(p["message"], "fresh")
+        self.assertEqual(p["color"], "brightgreen")
+        self.assertEqual(p["schemaVersion"], 1)
+        self.assertEqual(p["label"], "meridian receipt")
+
+    def test_stale_red(self):
+        p = badge.badge_payload("stale")
+        self.assertEqual(p["message"], "stale")
+        self.assertEqual(p["color"], "red")
+
+    def test_inconsistent_red(self):
+        self.assertEqual(
+            badge.badge_payload("inconsistent")["color"], "red")
+
+    def test_error_is_unknown_grey_never_stale(self):
+        for verdict in ("error", "", None, "whatever"):
+            p = badge.badge_payload(verdict)
+            self.assertEqual(p["message"], "unknown")
+            self.assertEqual(p["color"], "lightgrey")
+
+
+class GenerateTest(unittest.TestCase):
+    def test_generate_writes_one_json_per_slug(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            receipt = Path(tmp) / "r.json"
+            receipt.write_text(json.dumps({"program_id": "X"}))
+            out = Path(tmp) / "badges"
+            results = badge.generate(
+                {"alpha": str(receipt), "beta": str(receipt)},
+                out,
+                verifier=lambda r: "fresh")
+            self.assertEqual(results,
+                             {"alpha": "fresh", "beta": "fresh"})
+            payload = json.loads(
+                (out / "alpha.json").read_text())
+            self.assertEqual(payload["color"], "brightgreen")
+
+    def test_verifier_error_becomes_unknown(self):
+        def boom(receipt):
+            raise RuntimeError("rpc down")
+        with tempfile.TemporaryDirectory() as tmp:
+            receipt = Path(tmp) / "r.json"
+            receipt.write_text("{}")
+            out = Path(tmp) / "badges"
+            results = badge.generate(
+                {"alpha": str(receipt)}, out, verifier=boom)
+            self.assertEqual(results["alpha"], "unknown")
+            payload = json.loads(
+                (out / "alpha.json").read_text())
+            self.assertEqual(payload["message"], "unknown")
+
+    def test_checked_in_receipts_exist(self):
+        for slug, path in badge.RECEIPTS.items():
+            self.assertTrue((ROOT / path).exists(), slug)
+
+
+if __name__ == "__main__":
+    unittest.main()

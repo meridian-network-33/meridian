@@ -1,0 +1,60 @@
+# Receipt-verify GitHub Action, packaged in-repo first.
+# Usable today as: uses: meridian-network-33/meridian@main
+# Marketplace listing needs a dedicated repo with this file at its
+# root, a unique name, branding, a semver release, and the
+# Marketplace Developer Agreement accepted by the repo owner.
+# That step is prepared, not done; see docs/action.md.
+name: "Meridian Solana Receipt Verify"
+description: "Fail CI when a deployed Solana program no longer matches its Meridian receipt"
+author: "meridian-network-33"
+branding:
+  icon: "shield"
+  color: "green"
+inputs:
+  receipt:
+    description: "Path to a Meridian receipt JSON in the caller repo"
+    required: true
+  rpc:
+    description: "Solana JSON-RPC endpoint (read-only)"
+    required: false
+    default: "https://api.mainnet-beta.solana.com"
+  fail-on-stale:
+    description: "Fail the job when the receipt verdict is stale"
+    required: false
+    default: "true"
+outputs:
+  verdict:
+    description: "fresh, stale, inconsistent, or error"
+    value: ${{ steps.verify.outputs.verdict }}
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - id: verify
+      shell: bash
+      env:
+        RECEIPT: ${{ inputs.receipt }}
+        RPC: ${{ inputs.rpc }}
+        FAIL_ON_STALE: ${{ inputs.fail-on-stale }}
+      run: |
+        set -uo pipefail
+        # Read-only RPC. Nothing is signed or sent to a cluster.
+        # An RPC error reports verdict=error and fails the job;
+        # it never reports stale.
+        out="$(python3 "$GITHUB_ACTION_PATH/proof/receipt.py" \
+          --rpc "$RPC" --verify "$RECEIPT" 2>/tmp/receipt-err.txt)"
+        code=$?
+        verdict="$(printf '%s' "$out" | python3 -c \
+          'import json,sys; print(json.load(sys.stdin)["verdict"])' \
+          2>/dev/null || echo error)"
+        echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        echo "receipt verdict: $verdict"
+        if [ "$verdict" = "fresh" ]; then exit 0; fi
+        if [ "$verdict" = "error" ]; then
+          cat /tmp/receipt-err.txt >&2
+          exit 1
+        fi
+        if [ "$FAIL_ON_STALE" = "true" ]; then exit 1; fi
+        exit 0

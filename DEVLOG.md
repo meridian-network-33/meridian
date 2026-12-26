@@ -837,3 +837,22 @@ Pre-rebrand good-first issues closed as superseded; new scoped issues
 opened for bridge, receipt, authority, and docs work. Release v0.3.0
 cut from the Dec 26 iteration so the release badge points at current
 work. No fake engagement; growth is devs finding a working quickstart.
+
+## 2026-12-26 non-X growth: receipt badge, trial, Action packaging
+Sequence per Jeronimo: repo surface first (done, 66f2f56), then the
+thing outreach links to. proof/badge.py re-verifies each checked-in
+receipt live (read-only RPC) and writes shields endpoint JSON under
+badges/ for all six programs; fresh green, stale/inconsistent red,
+verification error grey unknown, never stale. All six fresh at
+generation. .github/workflows/badges.yml regenerates daily and
+commits only badges/*.json. Free receipt trial: docs/receipt-trial.md
+plus receipt_trial issue form (program ID, cluster, repo, IDL,
+authority, invariants, publish/PR permission). Receipt-verify Action
+packaged in-repo at action.yml (uses: meridian-network-33/meridian@main,
+inputs receipt/rpc/fail-on-stale, output verdict, RPC error fails as
+error not stale); tested locally fresh exit 0, tampered receipt
+inconsistent exit 1, bad RPC error exit 1 with no verdict output.
+Marketplace dedicated repo not created; exact publish steps in
+docs/action.md pending approval. Awesome-list PR drafts finalized in
+hidden files, not opened. Outreach (trial offers, dev.to) waits until
+badge and Action are live.

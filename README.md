@@ -29,7 +29,7 @@ or sent):
 python3 proof/receipt.py <program-id> --out receipt.json --summary receipt.md
 ```
 
-Run the test suite (350 tests):
+Run the test suite (357 tests):
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -45,6 +45,20 @@ If a receipt that goes stale when the deployed program changes is
 useful to you, a star helps other Solana devs find it. Issues and
 small verified pull requests are welcome; see
 [`CONTRIBUTING.md`](CONTRIBUTING.md) and the `good first issue` label.
+
+## Badge, trial, CI
+
+Every checked-in receipt has a live badge, re-verified daily
+against the chain. Fresh is green, stale is red, a verification
+error is grey `unknown`, never stale:
+
+[![Meridian receipt](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/meridian-network-33/meridian/main/badges/squads-v4.json)](https://github.com/meridian-network-33/meridian)
+
+Want one for your program? [Free receipt trial](docs/receipt-trial.md):
+open an issue with the program ID and cluster, get the receipt,
+summary, badge snippet, and CI workflow back. The
+[receipt-verify Action](docs/action.md) fails your build when an
+upgrade outruns the receipt; read-only RPC, nothing signed.
 
 Intake is regex-based. It scans Anchor/Rust source for patterns such as
 `checked_add`, `has_one = authority`, `seeds =`, and `invoke`, then drafts
@@ -151,7 +165,7 @@ work is the Solana checking code under `proof/`. Deployed site source:
 
 Runtime execution (`proof/validator.py`): LiteSVM execution with account serialization and CPI; LiteSVM is not a validator. Local validator (`proof/test_validator.py`): checked-in settlement ELF deployed through the upgradeable loader, open/settle executed as signed transactions with an over-cap refusal, deployed ELF hash and upgrade authority read back over RPC and tied to the checked-in ELF; then a lifecycle leg upgrades to a same-length variant ELF (one log-string byte, standing in for a new build), executes the upgraded bytes, rotates the upgrade authority, and sets it to none, with real receipts issued and verified inside the lifecycle at confirmed commitment: fresh after deploy, stale after the upgrade, fresh on reissue, stale after authority rotation, fresh and immutable after set-authority-none, and a further upgrade attempt signed by the original deployer rejected by the loader with the deployed bytes unchanged. Verified on a real Agave solana-test-validator 4.4.2 in CI (`.github/workflows/validator.yml`, backend asserted `agave`, receipt artifact uploaded; first green run 2026-12-24), because the build VM blocks Agave (io_uring/UDP). Surfpool offline is the local default and is LiteSVM-based, not Agave consensus. Compiled program (`proof/compiled_program.py`): the Rust settlement program built with cargo-build-sbf (checked-in ELF, hash pinned in `proof/settlement-program/README.md`) executed in LiteSVM through createAccount/open/settle/close with over-cap, replay, closed, and missing-signer refusals; it moves no lamports or tokens. Bytecode differential (`proof/bridge.py`): model vs ELF bytes, receipt with proved/exercised/unchecked. LiteSVM differential (`proof/litesvm_bridge.py`, `proofseat.py bridge --runtime litesvm`): same check executed by LiteSVM, agree/diverge/inconclusive, divergence shrunk, runtime coverage plus interpreter coverage from the in-repo sBPF interpreter (`proof/sbpf.py` load_program/run_program: relocations, region memory, internal calls, named faults), proved empty. Program receipts (`proof/receipts/`): Memo program pinned; Memo bridge (`proof/Memo.lean`, `proof/memo_bridge.py`): Lean model of the acceptance rule (every account a signer, instruction data strict UTF-8), theorems kernel-checked about the model, Python mirror differentially agreed with the pinned deployed ELF in LiteSVM on 256 generated + 23 curated inputs with no divergence, plus a 14-case signer-set matrix (zero, one, duplicate and two signers; unsigned first, second and extra; valid and invalid memo each) agreeing 14/14, with signer grouping/order/duplication and ASCII-prefix transparency proved in the model; three-way model vs in-repo interpreter vs LiteSVM agreed 101/101 on outcome and error kind with log lines byte for byte, interpreter visiting 2,977/7,024 instructions and 109/666 branch sites both ways (was 2/7,024 before the interpreter actually executed the ELF), entrypoint always-accept/always-reject mutants killed; model-to-ELF equivalence is not proved (no formal sBPF semantics yet), receipt in `proof/bridge-receipts/`; SPL Token pinned plus 22 model-checked instruction cases in LiteSVM on the pinned bytes; SPL Token-2022 pinned (1,382,016-byte ELF, live upgrade authority named, canonical metadata absences pinned, verified fresh after issue; mint extension config not read); Squads v4 pinned (1,470,416-byte ELF, no upgrade authority); neither is an audit. Receipts also classify the upgrade authority (none / on-curve keypair / off-curve PDA, never labelled multisig) and pin any verified-build record under the authority, with its recorded deploy slot compared to the current deployment: Token-2022 and Program Metadata both carry records from before their current deployments, so those records do not cover the current bytes and the receipts say so; no rebuild is run or claimed. `receipt.py --verify` re-reads the chain and audits the receipt file itself (statement hash, receipt id, cross-field hashes, census and behavior counts); an edited file reports `inconsistent` even when the chain still matches, and the exit code is nonzero unless the verdict is `fresh`. Receipts also pin the canonical Program Metadata accounts (seeds `idl` and `security`, `proof/metadata.py`): data hash, metadata authority, and mutable flag, with absence pinned. That authority can diverge from the upgrade authority, so an IDL change stales the receipt even when the ELF does not move; stored data is hashed, not parsed or followed, and non-canonical third-party metadata is not read. Checked-in example: the Program Metadata program itself, whose canonical IDL is present and mutable under no metadata authority while an upgrade authority exists.
 
-350 tests: `.venv/bin/python -m unittest discover -s tests`
+357 tests: `.venv/bin/python -m unittest discover -s tests`
 
 The honest limits are real — settlement is not on-chain yet, the local models are small, the network is tiny — and closing those gaps is where contributors come in. See [`CONTRIBUTING.md`](CONTRIBUTING.md). Day-by-day build record: [`DEVLOG.md`](DEVLOG.md).
 
