@@ -1,6 +1,6 @@
 # Meridian — receipt for a deployed Solana program
 
-[![tests](https://img.shields.io/badge/tests-350%20passing-brightgreen)](https://github.com/meridian-network-33/meridian) [![license](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/stargazers)
+[![tests](https://github.com/meridian-network-33/meridian/actions/workflows/tests.yml/badge.svg)](https://github.com/meridian-network-33/meridian/actions/workflows/tests.yml) [![validator](https://github.com/meridian-network-33/meridian/actions/workflows/validator.yml/badge.svg)](https://github.com/meridian-network-33/meridian/actions/workflows/validator.yml) [![release](https://img.shields.io/github/v/release/meridian-network-33/meridian)](https://github.com/meridian-network-33/meridian/releases) [![license: MIT](https://img.shields.io/github/license/meridian-network-33/meridian)](LICENSE) [![python 3.12](https://img.shields.io/badge/python-3.12-blue)](.github/workflows/tests.yml) [![Lean 4 models](https://img.shields.io/badge/Lean%204-models-blueviolet)](proof/Memo.lean) [![stars](https://img.shields.io/github/stars/meridian-network-33/meridian?style=social)](https://github.com/meridian-network-33/meridian/stargazers)
 
 **Live site: https://meridian-slm-e395.vercel.app/**
 
@@ -9,6 +9,42 @@ the program ID, the deployed ELF hash, upgrade authority, account layout
 and the invariants checked against the real bytes. Upgrade the program and
 the receipt goes stale. That is the product. The checks below support it.
 Status labels are meant literally. Code lives under `proof/`; the UI calls it the Proof seat.
+
+## Try it in two minutes
+
+Verify a checked-in receipt against the live chain. This re-reads the
+program over public RPC and reports `fresh` only if the deployed bytes,
+upgrade authority, metadata pins, and authority leg still match:
+
+```bash
+git clone https://github.com/meridian-network-33/meridian
+cd meridian
+python3 proof/receipt.py --verify proof/receipts/squads-v4-2026-12-26.json
+```
+
+Issue a receipt for any deployed program (read-only RPC, nothing signed
+or sent):
+
+```bash
+python3 proof/receipt.py <program-id> --out receipt.json --summary receipt.md
+```
+
+Run the test suite (350 tests):
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m unittest discover -s tests
+```
+
+Receipts checked in so far: Memo, SPL Token, Associated Token,
+Program Metadata, SPL Token-2022, and Squads v4. See
+[`proof/receipts/`](proof/receipts/). Each one states what was checked,
+what was exercised, and what remains unchecked. None is an audit.
+
+If a receipt that goes stale when the deployed program changes is
+useful to you, a star helps other Solana devs find it. Issues and
+small verified pull requests are welcome; see
+[`CONTRIBUTING.md`](CONTRIBUTING.md) and the `good first issue` label.
 
 Intake is regex-based. It scans Anchor/Rust source for patterns such as
 `checked_add`, `has_one = authority`, `seeds =`, and `invoke`, then drafts

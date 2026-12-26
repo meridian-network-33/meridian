@@ -823,3 +823,17 @@ proof/test_validator.py: checked-in settlement ELF (sha256 6472bfd3...) deployed
 
 ## 2026-12-24 lock-in step 1b: Agave test-validator verified in CI
 .github/workflows/validator.yml runs proof/test_validator.py with MERIDIAN_VALIDATOR_BACKEND=agave on a GitHub-hosted runner (no io_uring/UDP block there), Agave pinned 4.4.2, asserts backend agave + ELF hash match + authority is deployer, uploads receipt artifact. First run failed only on receipt readback: default finalized commitment lags a fresh validator, program account read not-found; fixed by reading at confirmed commitment with a poll (proof/chain.py commitment param). Second run green (51660772807): slot 71, solana-core 4.4.2, deploy/createAccount/open/settle ok, over-cap refused, channel spent 400000/1000000, receipt tie match, authority is deployer. One local validator node, no mainnet, throwaway keys, settlement moves no lamports/tokens. README/site labels updated from Surfpool-only to Agave CI verified; Surfpool remains local default.
+
+## 2026-12-26 GitHub surface: badges, quickstart, contributor path
+Stars 0, forks 0 at audit. README badges replaced with real ones (tests
+and validator workflow status, release, MIT license, Python 3.12, Lean
+4 models); two-minute quickstart added (verify Squads v4 receipt live,
+issue a receipt, run 350 tests) and the verify command run by hand:
+verdict fresh. CONTRIBUTING rewritten for the receipt product (setup,
+tests, claim process, exact-claims PR rules; token/settlement out of
+scope), CODE_OF_CONDUCT and issue/PR templates added. Repo
+description/topics updated from local-inference to receipt/sBPF/Lean.
+Pre-rebrand good-first issues closed as superseded; new scoped issues
+opened for bridge, receipt, authority, and docs work. Release v0.3.0
+cut from the Dec 26 iteration so the release badge points at current
+work. No fake engagement; growth is devs finding a working quickstart.
