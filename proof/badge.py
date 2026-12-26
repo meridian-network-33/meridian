@@ -26,7 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import receipt as receipt_mod  # noqa: E402
+import receipt as receipt_mod
 
 # Latest checked-in receipt per program slug. Add a row when a new
 # receipt lands; the slug is the badge filename adopters embed.
@@ -80,7 +80,7 @@ def generate(receipts, out_dir, rpc=None, verifier=None):
         try:
             receipt = json.loads(Path(path).read_text())
             verdict = verifier(receipt)
-        except Exception as exc:  # RPC down, bad file: unknown
+        except Exception as exc:  # noqa: BLE001 - RPC down or bad file must read unknown, never stale
             print(f"{slug}: unknown ({exc})", file=sys.stderr)
             verdict = "unknown"
         payload = badge_payload(verdict)
