@@ -138,7 +138,12 @@ def serialize_input(program_id, accounts, instruction_data=b""):
     seen = {}
     for i, acct in enumerate(accounts):
         if acct["key"] in seen:
+            # Duplicate accounts occupy an 8-byte slot: dup
+            # marker plus 7 pad bytes. Writing only the marker
+            # misaligns every following field for the deployed
+            # program's deserializer.
             out.append(seen[acct["key"]])
+            out += b"\0" * 7
             continue
         seen[acct["key"]] = i
         out.append(NON_DUP_MARKER)
@@ -173,6 +178,8 @@ def deserialize_input(buf):
         if dup != NON_DUP_MARKER:
             if dup >= len(accounts):
                 raise ValueError(f"dup marker {dup} out of range")
+            need(off, 7)  # dup slot is 8 bytes: marker + pad
+            off += 7
             accounts.append({"duplicate_of": dup})
             continue
         need(off, 7 + 64 + 16)

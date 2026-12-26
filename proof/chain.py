@@ -46,6 +46,50 @@ def b58decode(text):
     return b"\0" * pad + body
 
 
+# ed25519 field prime and curve constant d = -121665/121666.
+_P = 2 ** 255 - 19
+_D = (-121665 * pow(121666, _P - 2, _P)) % _P
+
+
+def is_on_curve(raw):
+    """True if the 32 bytes decode to an ed25519 curve point.
+
+    A PDA must land off the curve, and an off-curve upgrade
+    authority cannot be signed for directly by a private key:
+    only a program CPI can sign for it. y is the little-endian
+    value with the x sign bit masked off; x^2 = (y^2-1)/(d*y^2+1)
+    has a solution iff that ratio is a quadratic residue (or 0).
+    """
+    if len(raw) != 32:
+        return False
+    y = int.from_bytes(raw, "little") & ((1 << 255) - 1)
+    if y >= _P:
+        return False
+    y2 = y * y % _P
+    denom = (_D * y2 + 1) % _P
+    if denom == 0:
+        return False
+    x2 = (y2 - 1) * pow(denom, _P - 2, _P) % _P
+    if x2 == 0:
+        return True
+    return pow(x2, (_P - 1) // 2, _P) == 1
+
+
+def find_program_address(seeds, program_id):
+    """Canonical PDA for seeds under program_id, with bump."""
+    program_raw = b58decode(program_id)
+    if len(program_raw) != 32:
+        raise ValueError(f"not a 32-byte program id: {program_id}")
+    base = b"".join(seeds)
+    for bump in range(255, -1, -1):
+        digest = hashlib.sha256(
+            base + bytes([bump]) + program_raw
+            + b"ProgramDerivedAddress").digest()
+        if not is_on_curve(digest):
+            return b58encode(digest), bump
+    raise ValueError("no off-curve bump found")  # unreachable
+
+
 def rpc(method, params, url=RPC_DEFAULT, timeout=30):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
                        "params": params}).encode()

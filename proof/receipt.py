@@ -22,6 +22,13 @@ nothing else:
               change stales the receipt even when the ELF and
               upgrade authority do not move. Absence is pinned.
               Stored data is hashed, not parsed or followed.
+  authority   upgrade-authority classification (on-curve
+              keypair vs off-curve PDA) plus the authority's
+              on-chain verified-build record pinned by hash,
+              with its recorded deploy slot compared against
+              the live deployment (proof/authority.py). No
+              rebuild is run; source correspondence stays
+              unchecked.
   behavior    optional (--behavior): where a model exists for the
               program (proof/behavior.py), the pinned ELF is run
               in LiteSVM through a fixed sequence of real
@@ -56,6 +63,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import attestation
+import authority as authority_mod
 import chain
 import cubench
 import metadata as metadata_mod
@@ -143,15 +151,16 @@ def census_text(text):
     }
 
 
-def fetch_elf(program_id, url=chain.RPC_DEFAULT):
+def fetch_elf(program_id, url=chain.RPC_DEFAULT, commitment=None):
     """Deployed ELF bytes, following the loader account layout."""
-    acct, _slot = chain._account(program_id, url)
+    acct, _slot = chain._account(program_id, url, commitment)
     if acct is None:
         raise ValueError(f"no account at {program_id}")
     data = base64.b64decode(acct["data"][0])
     parsed = chain.parse_program_account(acct["owner"], data)
     if parsed["loader"] == "upgradeable" and parsed.get("programdata"):
-        pd_acct, _ = chain._account(parsed["programdata"], url)
+        pd_acct, _ = chain._account(
+            parsed["programdata"], url, commitment)
         return chain.parse_programdata(
             base64.b64decode(pd_acct["data"][0]))["elf"]
     return data
@@ -178,8 +187,34 @@ def _metadata_claim(metadata):
               "if the ELF does not move.")
 
 
-def statement_for(info, behavior=None, metadata=None):
-    authority = info.get("upgrade_authority") or "none"
+def _authority_claim(authority):
+    if not authority:
+        return ""
+    cls = authority["classification"]
+    vb = authority["verified_build"]
+    parts = [f"authority classification {cls['classification']}"]
+    if vb["status"] == "present":
+        rec = vb["record"]
+        parts.append(
+            f"verified-build record at {vb['address']} pinned "
+            f"at data sha256 {vb['data_sha256']}, recorded "
+            f"deploy slot {rec['recorded_deploy_slot']} vs "
+            f"deployed slot {vb['deployed_slot']} "
+            f"({vb['deploy_slot_relation']})")
+    elif vb["status"] == "absent":
+        parts.append(
+            f"no verified-build record under the current "
+            f"upgrade authority at {vb['address']}")
+    else:
+        parts.append(f"verified-build leg {vb['status']}")
+    return (" Authority leg: " + "; ".join(parts)
+            + ". A classification or verified-build change "
+              "stales this receipt.")
+
+
+def statement_for(info, behavior=None, metadata=None,
+                  authority=None):
+    authority_name = info.get("upgrade_authority") or "none"
     if behavior and behavior.get("level") == "litesvm":
         behavior_claim = (
             f"Behavior was checked on "
@@ -192,16 +227,18 @@ def statement_for(info, behavior=None, metadata=None):
         f"Program {info['program_id']} deployed bytes "
         f"({info['bytecode_len']} bytes, sha256 "
         f"{info['bytecode_sha256']}) under loader "
-        f"{info['loader']} with upgrade authority {authority}, "
+        f"{info['loader']} with upgrade authority {authority_name}, "
         f"as read at slot {info['slot']}. {behavior_claim}"
-        f"{_metadata_claim(metadata)} "
+        f"{_metadata_claim(metadata)}"
+        f"{_authority_claim(authority)} "
         f"Nothing about source correspondence or safety is "
         f"claimed.")
 
 
 def assemble_receipt(info, elf, second_info, issued_at,
                      rpc_url=chain.RPC_DEFAULT, label=None,
-                     behavior=None, metadata=None):
+                     behavior=None, metadata=None,
+                     authority_leg=None):
     """Pure assembly from two live reads and the ELF bytes.
 
     info / second_info are chain.program_bytes-shaped dicts. The
@@ -215,6 +252,11 @@ def assemble_receipt(info, elf, second_info, issued_at,
             metadata.get("program_id") != info["program_id"]:
         raise ValueError(
             "metadata leg names a different program than the "
+            "pinned ELF; refusing to attach it to this receipt")
+    if authority_leg is not None and \
+            authority_leg.get("program_id") != info["program_id"]:
+        raise ValueError(
+            "authority leg names a different program than the "
             "pinned ELF; refusing to attach it to this receipt")
     if behavior is not None and \
             behavior.get("elf_sha256") not in (None, elf_sha):
@@ -237,7 +279,7 @@ def assemble_receipt(info, elf, second_info, issued_at,
                     "path only, not a real instruction")
     att = attestation.issue_receipt(
         pid, info["bytecode_sha256"], info.get("upgrade_authority"),
-        statement_for(info, behavior, metadata), slot=info["slot"],
+        statement_for(info, behavior, metadata, authority_leg), slot=info["slot"],
         checker=CHECKER,
         layout_hash=None)
     second_tie = chain.tie(pid, info["bytecode_sha256"],
@@ -278,6 +320,34 @@ def assemble_receipt(info, elf, second_info, issued_at,
         "whether any authority key is a multisig or "
         "hardware-held",
     ]
+    if authority_leg:
+        unchecked = [
+            item for item in unchecked
+            if "multisig or" not in item]
+        cls = authority_leg["classification"]
+        vb = authority_leg["verified_build"]
+        exercised.append(
+            f"upgrade authority classified "
+            f"{cls['classification']}: {cls['note']}")
+        if vb["status"] == "present":
+            rec = vb["record"]
+            exercised.append(
+                f"verified-build record pinned: data sha256 "
+                f"{vb['data_sha256']}, repo {rec['git_url']} "
+                f"commit {rec['commit']}, recorded deploy "
+                f"slot {rec['recorded_deploy_slot']} vs "
+                f"deployed slot {vb['deployed_slot']} "
+                f"({vb['deploy_slot_relation']}); {vb['note']}")
+        elif vb["status"] == "absent":
+            exercised.append(
+                f"verified-build record: none under the "
+                f"current upgrade authority at "
+                f"{vb['address']}; absence pinned")
+        else:
+            exercised.append(
+                f"verified-build leg {vb['status']}: "
+                f"{vb.get('reason') or vb.get('note')}")
+        unchecked += authority_leg["unchecked"]
     if metadata:
         for pin in metadata["pins"]:
             if pin["exists"]:
@@ -356,6 +426,7 @@ def assemble_receipt(info, elf, second_info, issued_at,
         "staleness_at_issue": staleness,
         "layout_hash": None,
         "metadata": metadata,
+        "authority": authority_leg,
         "behavior": behavior,
         "proved": [],
         "exercised": exercised,
@@ -366,7 +437,7 @@ def assemble_receipt(info, elf, second_info, issued_at,
 
 
 def build_receipt(program_id, url=chain.RPC_DEFAULT, label=None,
-                  with_behavior=False):
+                  with_behavior=False, commitment=None):
     """Live: two reads plus the ELF, assembled into a receipt.
 
     with_behavior runs the modeled behavior leg (proof/
@@ -374,8 +445,8 @@ def build_receipt(program_id, url=chain.RPC_DEFAULT, label=None,
     the second read still has to match the bytes that ran.
     Asking for it on a program with no model is an error, not
     a silent skip."""
-    info = chain.program_bytes(program_id, url)
-    elf = fetch_elf(program_id, url)
+    info = chain.program_bytes(program_id, url, commitment)
+    elf = fetch_elf(program_id, url, commitment)
     behavior = None
     if with_behavior:
         import behavior as behavior_mod
@@ -386,14 +457,19 @@ def build_receipt(program_id, url=chain.RPC_DEFAULT, label=None,
                 + ", ".join(behavior_mod.modeled_programs()))
     metadata = metadata_mod.metadata_leg(
         program_id, url,
-        upgrade_authority=info.get("upgrade_authority"))
-    second_info = chain.program_bytes(program_id, url)
+        upgrade_authority=info.get("upgrade_authority"),
+        commitment=commitment)
+    authority = authority_mod.authority_leg(
+        program_id, info.get("upgrade_authority"),
+        info.get("deployed_slot"), url, commitment=commitment)
+    second_info = chain.program_bytes(program_id, url, commitment)
     issued_at = datetime.now(UTC).strftime(
         "%Y-%m-%dT%H:%M:%SZ")
     return assemble_receipt(info, elf, second_info, issued_at,
                             rpc_url=url, label=label,
                             behavior=behavior,
-                            metadata=metadata)
+                            metadata=metadata,
+                            authority_leg=authority)
 
 
 def audit_receipt(receipt):
@@ -523,6 +599,49 @@ def audit_receipt(receipt):
                           c in "0123456789abcdef"
                           for c in digest),
                       "not a sha256 hex digest")
+    authority = receipt.get("authority")
+    if authority:
+        check("authority.program_id",
+              authority.get("program_id") == pid, "differs")
+        cls = authority.get("classification") or {}
+        check("authority.classification.authority",
+              cls.get("authority") ==
+              prog.get("upgrade_authority"), "differs")
+        if cls.get("authority"):
+            check("authority.classification.on_curve",
+                  cls.get("on_curve") == chain.is_on_curve(
+                      chain.b58decode(cls["authority"])),
+                  "disagrees with curve check")
+        vb = authority.get("verified_build") or {}
+        if vb.get("status") in ("present", "absent",
+                                "unparseable"):
+            try:
+                address, bump = chain.find_program_address(
+                    [authority_mod.VERIFY_SEED,
+                     chain.b58decode(
+                         prog.get("upgrade_authority")),
+                     chain.b58decode(pid)],
+                    authority_mod.VERIFY_PROGRAM)
+            except (ValueError, TypeError):
+                address, bump = None, None
+            check("authority.verified_build.address",
+                  vb.get("address") == address,
+                  "does not re-derive from authority and "
+                  "program id")
+            check("authority.verified_build.bump",
+                  vb.get("bump") == bump, "differs")
+        if vb.get("status") == "present":
+            rec = vb.get("record") or {}
+            check("authority.verified_build.record.address",
+                  rec.get("address") == pid, "differs")
+            check("authority.verified_build.record.signer",
+                  rec.get("signer") ==
+                  prog.get("upgrade_authority"), "differs")
+            digest = vb.get("data_sha256") or ""
+            check("authority.verified_build.data_sha256",
+                  len(digest) == 64 and all(
+                      c in "0123456789abcdef" for c in digest),
+                  "not a sha256 hex digest")
     slots = [receipt.get("read_slot"),
              receipt.get("second_read_slot")]
     check("slots", all(isinstance(x, int) for x in slots)
@@ -535,7 +654,8 @@ def audit_receipt(receipt):
 
 
 
-def verify_against(receipt, current_info, current_metadata=None):
+def verify_against(receipt, current_info, current_metadata=None,
+                   current_authority=None):
     """Receipt vs a fresh chain read: tie verdict + staleness.
 
     A receipt with a metadata leg also goes stale when a
@@ -558,11 +678,15 @@ def verify_against(receipt, current_info, current_metadata=None):
     if receipt.get("metadata") and current_metadata is not None:
         metadata_changes = metadata_mod.leg_changes(
             receipt["metadata"], current_metadata)
+    authority_changes = None
+    if receipt.get("authority") and current_authority is not None:
+        authority_changes = authority_mod.leg_changes(
+            receipt["authority"], current_authority)
     if internal["status"] != "consistent":
         verdict = "inconsistent"
     elif tie["verdict"] == "match" and \
             staleness["status"] == "fresh" and \
-            not metadata_changes:
+            not metadata_changes and not authority_changes:
         verdict = "fresh"
     else:
         verdict = "stale"
@@ -573,6 +697,7 @@ def verify_against(receipt, current_info, current_metadata=None):
         "tie": tie,
         "staleness": staleness,
         "metadata_changes": metadata_changes,
+        "authority_changes": authority_changes,
         "read_slot": current_info.get("slot"),
         "note": "fresh/match means the bytes and authority are "
                 "still the ones this receipt names; verify "
@@ -581,6 +706,10 @@ def verify_against(receipt, current_info, current_metadata=None):
                    if receipt.get("metadata") else
                    " only (this receipt predates the metadata "
                    "leg)")
+                + (" and authority classification / "
+                   "verified-build pin"
+                   if receipt.get("authority") else
+                   " (this receipt predates the authority leg)")
                 + ("; the behavior cases in this receipt ran "
                    "at issue on these bytes — reproduce with "
                    "--behavior" if receipt.get("behavior")
@@ -589,16 +718,27 @@ def verify_against(receipt, current_info, current_metadata=None):
     }
 
 
-def verify_receipt(receipt, url=chain.RPC_DEFAULT):
+def verify_receipt(receipt, url=chain.RPC_DEFAULT,
+                   commitment=None):
     current_metadata = None
     if receipt.get("metadata"):
         current_metadata = metadata_mod.metadata_leg(
             receipt["program_id"], url,
             upgrade_authority=receipt["program"].get(
-                "upgrade_authority"))
+                "upgrade_authority"), commitment=commitment)
+    current_info = chain.program_bytes(
+        receipt["program_id"], url, commitment)
+    current_authority = None
+    if receipt.get("authority"):
+        current_authority = authority_mod.authority_leg(
+            receipt["program_id"],
+            current_info.get("upgrade_authority"),
+            current_info.get("deployed_slot"), url,
+            commitment=commitment)
     return verify_against(
-        receipt, chain.program_bytes(receipt["program_id"], url),
-        current_metadata=current_metadata)
+        receipt, current_info,
+        current_metadata=current_metadata,
+        current_authority=current_authority)
 
 
 def render_summary(receipt):
@@ -695,6 +835,42 @@ def render_summary(receipt):
         meta_lines.append("")
         at = lines.index("## Exercised")
         lines[at:at] = meta_lines
+    authority = receipt.get("authority")
+    if authority:
+        cls = authority["classification"]
+        vb = authority["verified_build"]
+        auth_lines = ["## Authority leg", "",
+                      f"- Classification: "
+                      f"`{cls['classification']}`. "
+                      f"{cls['note']}."]
+        if vb["status"] == "present":
+            rec = vb["record"]
+            auth_lines.append(
+                f"- Verified-build record `{vb['address']}` "
+                f"data sha256 `{vb['data_sha256']}`: repo "
+                f"`{rec['git_url']}`, commit "
+                f"`{rec['commit']}`, args `{rec['args']}`, "
+                f"recorded deploy slot "
+                f"{rec['recorded_deploy_slot']} vs deployed "
+                f"slot {vb['deployed_slot']} "
+                f"(`{vb['deploy_slot_relation']}`). "
+                f"{vb['note']}.")
+        elif vb["status"] == "absent":
+            auth_lines.append(
+                f"- No verified-build record under the "
+                f"current upgrade authority at "
+                f"`{vb['address']}`; absence pinned.")
+        else:
+            auth_lines.append(
+                f"- Verified-build leg `{vb['status']}`: "
+                f"{vb.get('reason') or vb.get('note')}.")
+        auth_lines.append(
+            "- Strings above are read from chain and pinned; "
+            "they are not fetched or run, and no rebuild "
+            "checks them against the deployed bytes.")
+        auth_lines.append("")
+        at = lines.index("## Exercised")
+        lines[at:at] = auth_lines
     behavior = receipt.get("behavior")
     if behavior and behavior.get("level") == "litesvm":
         lines[lines.index("## Exercised"):lines.index("## Exercised")] = \

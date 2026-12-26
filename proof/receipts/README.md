@@ -9,7 +9,11 @@ interpreter run). Where a behavior model exists
 LiteSVM through a fixed sequence of real instructions, each step
 checked against the model's predicted account bytes and
 success/failure; the cases and their limits are in the receipt.
-Receipts take in no source and no IDL, so layout, fund-moving key
+Receipts also classify the upgrade authority (none / on-curve
+keypair / off-curve PDA) and pin any verified-build record
+under it, comparing its recorded deploy slot to the current
+deployment; a record from before the current deployment does
+not cover the current bytes. Receipts take in no source and no IDL, so layout, fund-moving key
 inventory, CPI reach and IDL intake do not run; each receipt
 lists them under `not_run` with the reason. A receipt proves
 nothing about safety, and behavior only on its listed cases; it
@@ -72,3 +76,19 @@ python3 proof/receipt.py <program-id> --label "<name>" --behavior \
   Verified fresh live after issue. Extension config inside
   individual mints is not read by this receipt; it pins the
   program bytes and authority only.
+
+- `spl-token-2022-2026-12-26.json` / `.md` and
+  `program-metadata-2026-12-26.json` / `.md` — reissues with
+  the authority leg. Both upgrade authorities are off-curve
+  PDAs. Both verified-build records were recorded before the
+  current deployments (Token-2022 slot 427147035 vs deployed
+  460497271; Program Metadata 370557174 vs 431987340), so
+  neither record covers the current bytes. No rebuild run or
+  claimed. Token-2022 verified fresh live after issue.
+
+- `squads-v4-2026-12-26.json` / `.md` — Squads v4 program,
+  `SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf`, upgradeable
+  loader with no upgrade authority (deployed slot 302582236),
+  1,470,416-byte ELF sha256
+  `dec8d3e0fae58c7c8f2416e5f67c25e673f047afd6dd2bba4a47e0b29a01d34c`
+  at issue. Sixth program receipted. Behavior unchecked.

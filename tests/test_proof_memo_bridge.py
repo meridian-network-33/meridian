@@ -80,13 +80,15 @@ class LeanModel(unittest.TestCase):
 def fake_runner(elf, cases, fixture):
     results = []
     for case in cases:
-        ok = mb.memo_accepts(fixture.get("signers", (True,)),
-                             case["instruction_data"])
+        model = mb.memo_model_full(
+            fixture.get("signers", (True,)),
+            case["instruction_data"])
+        ok = model["ok"]
         results.append({
             "ok": ok,
             "err": None if ok else
             "TransactionErrorInstructionError { index: 0, "
-            "error: InvalidInstructionData }",
+            f"error: {model['error_kind']} }}",
             "logs": ["Program log: Memo"],
             "compute_units": 15000,
             "return_data_b64": None,
@@ -97,6 +99,59 @@ def fake_runner(elf, cases, fixture):
     return {"level": "litesvm", "payer_address": "Payer111",
             "data_address": fixture["data_address"],
             "results": results}
+
+
+class ErrorKindModel(unittest.TestCase):
+    def test_unsigned_precedence_over_invalid_data(self):
+        self.assertEqual(
+            mb.memo_model_full([False], b"\xff"),
+            {"ok": False,
+             "error_kind": "MissingRequiredSignature"})
+        self.assertEqual(
+            mb.memo_model_full([True, False], b"hi"),
+            {"ok": False,
+             "error_kind": "MissingRequiredSignature"})
+        self.assertEqual(
+            mb.memo_model_full([True], b"\xc0\x80"),
+            {"ok": False,
+             "error_kind": "InvalidInstructionData"})
+        self.assertEqual(mb.memo_model_full([], b"hi"),
+                         {"ok": True, "error_kind": None})
+
+    def test_error_kind_mappings(self):
+        self.assertEqual(
+            mb.interpreter_error_kind(
+                {"halt": "exit", "r0": 8 << 32, "fault": None}),
+            (False, "MissingRequiredSignature"))
+        self.assertEqual(
+            mb.interpreter_error_kind(
+                {"halt": "exit", "r0": 3 << 32, "fault": None}),
+            (False, "InvalidInstructionData"))
+        self.assertEqual(
+            mb.interpreter_error_kind(
+                {"halt": "exit", "r0": 0, "fault": None}),
+            (True, None))
+        self.assertEqual(
+            mb.litesvm_error_kind(
+                {"ok": False, "err": "InstructionError { "
+                 "error: MissingRequiredSignature }"}),
+            (False, "MissingRequiredSignature"))
+        ok, kind = mb.litesvm_error_kind(
+            {"ok": False, "err": "ProgramFailedToComplete"})
+        self.assertFalse(ok)
+        self.assertEqual(kind, "ProgramFailedToComplete")
+
+    def test_duplicate_signer_serialization_aligns(self):
+        # Duplicate accounts occupy an 8-byte slot in the
+        # runtime input; the local serializer pads, so the
+        # instruction data lands where a deserializer reads it.
+        accounts = mb._interp_accounts(
+            ("payer", "payer"), (True, True), {}, None)
+        buf = mb._serialize_input(bytes(32), accounts, b"hi")
+        self.assertTrue(buf.endswith(b"hi" + bytes(32)))
+        single = mb._serialize_input(bytes(32), accounts[:1],
+                                     b"hi")
+        self.assertEqual(len(buf) - len(single), 8)
 
 
 class ReceiptAssembly(unittest.TestCase):
@@ -123,6 +178,24 @@ class ReceiptAssembly(unittest.TestCase):
         self.assertIn("signer-plus-extra-unsigned", labels)
         self.assertTrue(any("formal sBPF semantics" in u
                             for u in receipt["unchecked"]))
+        # Three-way + mutants run against the counter fixture:
+        # shape and sensitivity, not agreement (counter is not
+        # the Memo program).
+        three = receipt["three_way"]
+        self.assertEqual(three["total"],
+                         len(mb.CURATED)
+                         + 2 * len(mb.SIGNER_MATRIX) + 32)
+        self.assertGreater(
+            three["coverage"]["instructions_counted"], 0)
+        self.assertEqual(receipt["mutants"]["total"], 3)
+        self.assertEqual(receipt["mutants"]["killed"], 3)
+        self.assertTrue(all(
+            r["agree_error_kind"]
+            for r in receipt["signer_matrix"]["rows"]))
+        self.assertTrue(any("three-way" in e
+                            for e in receipt["exercised"]))
+        self.assertTrue(any("entrypoint mutants" in e
+                            for e in receipt["exercised"]))
         md = mb.render_markdown(receipt)
         self.assertIn("Proved (model only)", md)
         self.assertIn("not a validator", md)
@@ -158,8 +231,38 @@ class ReceiptAssembly(unittest.TestCase):
         matrix = receipt["signer_matrix"]["rows"]
         self.assertEqual(len(matrix), 14)
         self.assertTrue(all(r["agree"] for r in matrix))
-        self.assertEqual(len(receipt["proved"]),
-                         len(mb.LEAN_THEOREMS))
+        # The theorem list grows as Memo.lean gains theorems;
+        # an older receipt claims a subset of today's list.
+        self.assertTrue(receipt["proved"])
+        self.assertTrue(set(receipt["proved"])
+                        <= set(mb.LEAN_THEOREMS))
+
+    def test_checked_in_three_way_receipt(self):
+        path = (ROOT / "proof" / "bridge-receipts"
+                / "memo-bridge-2026-12-26.json")
+        receipt = json.loads(path.read_text())
+        self.assertEqual(receipt["elf_sha256"],
+                         mb.MEMO_ELF_SHA256)
+        three = receipt["three_way"]
+        self.assertEqual(three["total"], 101)
+        self.assertEqual(three["agree"], 101)
+        self.assertEqual(three["logs_agree"], 101)
+        coverage = three["coverage"]
+        self.assertEqual(coverage["instructions_counted"], 7024)
+        self.assertGreater(coverage["instructions_visited"],
+                           1000)
+        self.assertGreater(
+            coverage["branch_sites_both_outcomes"], 0)
+        self.assertEqual(receipt["mutants"]["killed"], 3)
+        self.assertEqual(receipt["mutants"]["total"], 3)
+        self.assertTrue(all(
+            r["agree_error_kind"]
+            for r in receipt["curated"]["rows"]))
+        self.assertTrue(all(
+            r["agree_error_kind"]
+            for r in receipt["signer_matrix"]["rows"]))
+        self.assertTrue(any("not proved" in u
+                            for u in receipt["unchecked"]))
 
 
 if __name__ == "__main__":

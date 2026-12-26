@@ -38,8 +38,10 @@ what LiteSVM actually exposed: inputs, outcomes, exit codes,
 error kinds, CU spread, distinct log signatures. LiteSVM exposes
 no PC trace here, so instruction/path coverage comes from
 replaying the same serialized inputs through the local sBPF
-interpreter and is labelled a proxy: syscalls are stubbed there,
-so paths after a syscall or CPI may differ from the runtime's.
+interpreter (sbpf.run_program: v0 relocations, region memory,
+internal calls, log/mem/return-data syscalls performed) and is
+labelled a proxy: CPI is not performed and syscalls outside that
+set fault by name there, so paths can differ from the runtime's.
 
 Honest scope: differential testing, not a proof. ``proved`` is
 empty. Agreement covers only the generated inputs, the fixture
@@ -454,55 +456,65 @@ def _proxy_accounts(fixture, data, payer_address, data_address):
     return program_key, accounts
 
 
-def _interpreter_coverage(text, fixture, inputs, payer_address,
+def _serialize_input(program_key, accounts, data):
+    """Runtime input serialization for the interpreter leg.
+
+    Delegates to validator.serialize_input, whose duplicate
+    accounts occupy an 8-byte slot (dup marker + 7 pad bytes),
+    which is what deployed deserializers expect.
+    """
+    return validator.serialize_input(program_key, accounts, data)
+
+
+def _interpreter_coverage(elf, fixture, inputs, payer_address,
                           data_address, max_steps):
-    starts = _instruction_starts(text)
-    # Conditional jumps share the 0x05 class bits with call
-    # (0x85) and exit (0x95); exclude both, and ja (code 0).
-    branch_sites = {pc for pc in starts
-                    if text[pc * 8] & 0x07 == 0x05
-                    and text[pc * 8] >> 4 != 0
-                    and text[pc * 8] not in (0x85, 0x95)}
+    """Replay serialized inputs in sbpf.run_program (relocations,
+    region memory, internal calls, named syscalls performed).
+    Still a proxy: LiteSVM exposes no PC trace, CPI is not
+    performed here, and an unknown syscall faults by name."""
+    try:
+        loaded = sbpf.load_program(elf)
+    except ValueError as exc:
+        return {"available": False, "reason": str(exc)}
+    text = loaded["text"]
+    starts = set(sbpf.instruction_starts(text))
+    branch_sites = set(loaded["branch_sites"])
     visited, edges, paths = set(), set(), set()
     branch_outcomes = {pc: set() for pc in branch_sites}
-    halts, syscall_inputs, steps_total, steps_max = {}, 0, 0, 0
+    halts, faults = {}, {}
+    syscall_inputs, steps_total, steps_max = 0, 0, 0
     for data in inputs:
         program_key, accounts = _proxy_accounts(
             fixture, data, payer_address, data_address)
-        buf = validator.serialize_input(
+        buf = _serialize_input(
             program_key, accounts,
             _case(fixture, data)["instruction_data"])
-        mem_len = 0x20000
-        while mem_len < len(buf) + 0x10000 and mem_len < 0x400000:
-            mem_len *= 2
-        if len(buf) + 0x10000 > mem_len:
-            return {"available": False,
-                    "reason": "serialized input too large for "
-                              "the proxy memory image"}
-        out = sbpf.run_text(text, memory=buf + bytes(
-            mem_len - len(buf)), r1=validator.INPUT_BASE,
-            max_steps=max_steps)
+        out = sbpf.run_program(loaded, buf, max_steps=max_steps,
+                               trace=True)
         trace = out["trace"]
         visited.update(trace)
         edges.update(itertools.pairwise(trace))
         paths.add(hashlib.sha256(
             json.dumps(trace).encode()).hexdigest())
-        for pc, nxt in itertools.pairwise(trace):
+        for pc, seen in out["branch_outcomes"].items():
             if pc in branch_outcomes:
-                branch_outcomes[pc].add(nxt != pc + 1)
+                branch_outcomes[pc].update(seen)
         halts[out["halt"]] = halts.get(out["halt"], 0) + 1
+        if out["fault"]:
+            faults[out["fault"]] = faults.get(out["fault"], 0) + 1
         syscall_inputs += 1 if out["syscalls"] else 0
         steps_total += out["steps"]
         steps_max = max(steps_max, out["steps"])
     both = sum(1 for seen in branch_outcomes.values()
                if len(seen) == 2)
     total = len(starts)
+    visited_count = len(visited & starts)
     return {
         "available": True,
+        "level": "sbpf-interpreter-v0-regions",
         "instructions_total": total,
-        "instructions_visited": len(visited & set(starts)),
-        "visited_pct": round(
-            100.0 * len(visited & set(starts)) / total, 2)
+        "instructions_visited": visited_count,
+        "visited_pct": round(100.0 * visited_count / total, 2)
         if total else 0.0,
         "edges_distinct": len(edges),
         "paths_distinct": len(paths),
@@ -514,14 +526,20 @@ def _interpreter_coverage(text, fixture, inputs, payer_address,
             100.0 * both / len(branch_sites), 2)
         if branch_sites else 0.0,
         "halt_counts": halts,
+        "fault_counts": faults,
         "inputs_hitting_syscall": syscall_inputs,
         "steps_total": steps_total,
         "steps_max": steps_max,
+        "relocations_applied": loaded["relocations_applied"],
+        "unresolved_relocations":
+            loaded["unresolved_relocations"],
         "note": "proxy: same serialized inputs replayed in the "
-                "local sBPF interpreter (syscalls stubbed to 0, "
-                "CPI not performed), so visited instructions and "
-                "paths approximate the runtime's and can differ "
-                "after a syscall; lddw counts once",
+                "local sBPF interpreter (v0 relocations, region "
+                "memory, internal calls, log/mem/return-data "
+                "syscalls performed; CPI not performed, unknown "
+                "syscalls fault by name), so visited instructions "
+                "and paths approximate the runtime's; lddw counts "
+                "once",
     }
 
 
@@ -608,7 +626,7 @@ def bridge_litesvm(elf, model, model_name="custom", rounds=128,
                    data_address=DEFAULT_DATA_ADDRESS,
                    account_owner=None,
                    max_examples=5, shrink_budget=256,
-                   coverage_proxy=True, proxy_max_steps=100000,
+                   coverage_proxy=True, proxy_max_steps=1000000,
                    runner=None):
     """Run model vs ELF bytes in LiteSVM on generated inputs.
 
@@ -707,7 +725,7 @@ def bridge_litesvm(elf, model, model_name="custom", rounds=128,
                 rows, fixture["program_address"]),
             "interpreter_proxy": (
                 _interpreter_coverage(
-                    text, fixture, inputs,
+                    elf, fixture, inputs,
                     batch.get("payer_address")
                     or _fixture_address(
                         "meridian litesvm bridge payer proxy"),
@@ -815,7 +833,9 @@ def bridge_litesvm(elf, model, model_name="custom", rounds=128,
             "instruction/path coverage as the runtime executed "
             "it — LiteSVM exposes no PC trace here; the proxy "
             "replays serialized inputs in the local interpreter "
-            "with syscalls stubbed",
+            "(relocations, region memory, internal calls, "
+            "log/mem/return-data syscalls; no CPI, no CU "
+            "metering, unknown syscalls fault by name)",
             "compute budget above the default transaction limit "
             "and priority-fee / blockhash / slot behaviour",
             "the model itself — agreement with a wrong model "

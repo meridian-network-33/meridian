@@ -13,6 +13,10 @@ on:
       - "proof/test_validator.py"
       - "proof/compiled_program.py"
       - "proof/chain.py"
+      - "proof/receipt.py"
+      - "proof/metadata.py"
+      - "proof/authority.py"
+      - "proof/attestation.py"
       - ".github/workflows/validator.yml"
 
 jobs:
@@ -48,6 +52,11 @@ jobs:
           assert life["receipt_stale_after_upgrade"], life
           assert life["receipt_stale_after_rotation"], life
           assert life["immutable_at_end"], life
+          assert life["upgrade_after_immutable_rejected"], life
+          assert life["elf_unchanged_after_rejected_upgrade"], life
+          assert life["receipt_verdict_sequence"] == ["fresh", "stale", "fresh", "stale", "fresh"], life
+          assert life["final_receipt_authority"] is None, life
+          assert out["sbpf_version"] == 3, out
           print("agave leg ok, slot", out["slot"])
           PY
       - uses: actions/upload-artifact@v4

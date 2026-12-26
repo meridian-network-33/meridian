@@ -53,6 +53,7 @@ from pathlib import Path
 
 import chain
 import compiled_program
+import receipt as receipt_mod
 
 HERE = Path(__file__).resolve().parent
 SYSTEM_PROGRAM = "11111111111111111111111111111111"
@@ -458,6 +459,30 @@ def find_surfpool():
     return None
 
 
+def _receipt_verdict(url, receipt, expected, tries=30):
+    """Poll receipt.py verify at confirmed commitment.
+
+    Confirmed reads can lag a just-landed upgrade or rotation
+    by a slot or two; the verdict sequence is only meaningful
+    once the read catches up, so poll for the expected verdict
+    and return the last result either way.
+    """
+    result = None
+    for _ in range(tries):
+        result = receipt_mod.verify_receipt(
+            receipt, url, commitment="confirmed")
+        if result["verdict"] == expected:
+            break
+        time.sleep(1)
+    return {
+        "verdict": result["verdict"],
+        "tie": result["tie"]["verdict"],
+        "staleness": result["staleness"]["status"],
+        "authority_changes": result.get("authority_changes"),
+        "metadata_changes": result.get("metadata_changes"),
+    }
+
+
 def run(elf_path=None, cap=1_000_000, settle_to=400_000,
         keep_ledger=False, backend=None):
     """Full local run. Returns a JSON-able receipt leg dict.
@@ -484,6 +509,16 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
         else compiled_program.CHECKED_IN_SO
     elf = elf_path.read_bytes()
     elf_sha = hashlib.sha256(elf).hexdigest()
+    # e_flags low byte is the sBPF version. Current clusters
+    # only accept v3 deploys, so fail loudly before deploying
+    # anything else instead of reading a loader rejection as a
+    # lifecycle result.
+    sbpf_version = elf[0x30] if len(elf) > 0x30 else None
+    if sbpf_version != 3:
+        return {"level": "not-run",
+                "reason": f"settlement ELF is sBPF v"
+                          f"{sbpf_version}, not v3; current "
+                          "clusters reject pre-v3 deploys"}
 
     rpc_port, faucet_port, gossip_port = (_free_port() for _ in range(3))
     url = f"http://127.0.0.1:{rpc_port}"
@@ -612,6 +647,17 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
             tie = chain.tie(program_id, elf_sha, url, fetched=info)
             slot = _rpc(url, "getSlot",
                         [{"commitment": "confirmed"}])
+            # Real receipt verdicts, produced by receipt.py
+            # itself against validator state at confirmed
+            # commitment, not hand-compared hash/authority.
+            # The receipt's rpc_url is this local validator;
+            # it is a lifecycle artifact, never a mainnet
+            # receipt.
+            receipt1 = receipt_mod.build_receipt(
+                program_id, url, label="local validator "
+                "settlement (lifecycle)", commitment="confirmed")
+            receipt_verdicts = [_receipt_verdict(
+                url, receipt1, "fresh")]
 
             # Lifecycle: upgrade to a variant ELF, execute the
             # upgraded bytes, rotate the upgrade authority, then
@@ -634,6 +680,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
             upgraded = _read_program(
                 url, program_id,
                 lambda i: i.get("bytecode_sha256") == variant_sha)
+            receipt_verdicts.append(_receipt_verdict(
+                url, receipt1, "stale"))
+            receipt2 = receipt_mod.build_receipt(
+                program_id, url, label="local validator "
+                "settlement (lifecycle)", commitment="confirmed")
+            receipt_verdicts.append(_receipt_verdict(
+                url, receipt2, "fresh"))
             # Execute the upgraded bytes: fresh channel, open.
             channel2_kp = Keypair()
             sig, status = _send(url, payer, [payer, channel2_kp], [(
@@ -664,6 +717,8 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                 url, program_id,
                 lambda i: i.get("upgrade_authority")
                 == new_authority.address)
+            receipt_verdicts.append(_receipt_verdict(
+                url, receipt2, "stale"))
             sig, status = _send(
                 url, payer, [payer, new_authority], [
                     set_authority_instruction(
@@ -674,6 +729,33 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
             final = _read_program(
                 url, program_id,
                 lambda i: i.get("upgrade_authority") is None)
+            receipt3 = receipt_mod.build_receipt(
+                program_id, url, label="local validator "
+                "settlement (lifecycle)", commitment="confirmed")
+            receipt_verdicts.append(_receipt_verdict(
+                url, receipt3, "fresh"))
+            # Enforcement, not just a null read: with the
+            # authority set to none, a fresh buffer holding the
+            # original ELF is offered as an upgrade signed by
+            # the original deployer. The loader must refuse it
+            # and the deployed bytes must stay the variant.
+            buffer2_kp, buffer2_steps = write_buffer(
+                url, payer, elf)
+            enforcement_steps = [{
+                "step": "upgradeBufferAfterImmutable",
+                "err": next(
+                    (s["err"] for s in buffer2_steps
+                     if s["err"] is not None), None)}]
+            sig, status = _send(url, payer, [payer], [
+                upgrade_instruction(program_kp, buffer2_kp,
+                                    payer.pubkey, payer.pubkey)])
+            enforcement_steps.append({
+                "step": "upgradeAfterImmutable", "sig": sig,
+                "err": status.get("err")})
+            after_rejected = _read_program(
+                url, program_id,
+                lambda i: i.get("upgrade_authority") is None
+                and i.get("bytecode_sha256") == variant_sha)
             lifecycle = {
                 "variant_note": "same-length variant ELF, one "
                                 "log-string byte changed; stands "
@@ -697,6 +779,20 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     final.get("upgrade_authority") is None
                     and final.get("bytecode_sha256")
                     == variant_sha,
+                "receipt_verdicts": receipt_verdicts,
+                "receipt_verdict_sequence": [
+                    v["verdict"] for v in receipt_verdicts],
+                "final_receipt_authority":
+                    receipt3["program"]["upgrade_authority"],
+                "enforcement_steps": enforcement_steps,
+                "upgrade_after_immutable_rejected":
+                    enforcement_steps[0]["err"] is None
+                    and enforcement_steps[1]["err"] is not None,
+                "elf_unchanged_after_rejected_upgrade":
+                    after_rejected.get("upgrade_authority")
+                    is None
+                    and after_rejected.get("bytecode_sha256")
+                    == variant_sha,
             }
             return {
                 "level": "test-validator",
@@ -717,6 +813,7 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                 "deployer": payer.address,
                 "elf_sha256_checked_in": elf_sha,
                 "elf_bytes": len(elf),
+                "sbpf_version": sbpf_version,
                 "deploy_steps": deploy_steps,
                 "steps": steps,
                 "channel": channel,
@@ -758,7 +855,12 @@ def main():
         and all(s["err"] is None for s in life.get("steps", [])) \
         and life.get("receipt_stale_after_upgrade") \
         and life.get("receipt_stale_after_rotation") \
-        and life.get("immutable_at_end")
+        and life.get("immutable_at_end") \
+        and life.get("upgrade_after_immutable_rejected") \
+        and life.get("elf_unchanged_after_rejected_upgrade") \
+        and life.get("receipt_verdict_sequence") == [
+            "fresh", "stale", "fresh", "stale", "fresh"] \
+        and life.get("final_receipt_authority") is None
     return 0 if ok else 1
 
 

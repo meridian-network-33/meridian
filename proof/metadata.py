@@ -34,29 +34,7 @@ COMPRESSIONS = {0: "none", 1: "gzip", 2: "zlib"}
 FORMATS = {0: "none", 1: "json", 2: "yaml", 3: "toml"}
 DATA_SOURCES = {0: "direct", 1: "url", 2: "external"}
 
-# ed25519 field prime and curve constant d = -121665/121666.
-_P = 2 ** 255 - 19
-_D = (-121665 * pow(121666, _P - 2, _P)) % _P
-
-
-def _is_on_curve(raw):
-    """True if the 32 bytes decode to an ed25519 curve point.
-
-    A PDA must land off the curve. y is the little-endian value
-    with the x sign bit masked off; x^2 = (y^2-1)/(d*y^2+1) has
-    a solution iff that ratio is a quadratic residue (or zero).
-    """
-    y = int.from_bytes(raw, "little") & ((1 << 255) - 1)
-    if y >= _P:
-        return False
-    y2 = y * y % _P
-    denom = (_D * y2 + 1) % _P
-    if denom == 0:
-        return False
-    x2 = (y2 - 1) * pow(denom, _P - 2, _P) % _P
-    if x2 == 0:
-        return True
-    return pow(x2, (_P - 1) // 2, _P) == 1
+_is_on_curve = chain.is_on_curve
 
 
 def seed_bytes(seed):
@@ -136,7 +114,7 @@ def parse_metadata(data):
 
 
 def pin_seed(program_id, seed, url=chain.RPC_DEFAULT,
-             fetched=None):
+             fetched=None, commitment=None):
     """Pin one canonical metadata account as read right now.
 
     fetched, when given, is a (account-or-None, slot) pair shaped
@@ -144,7 +122,7 @@ def pin_seed(program_id, seed, url=chain.RPC_DEFAULT,
     """
     address, bump = find_canonical_pda(program_id, seed)
     acct, slot = fetched if fetched is not None else \
-        chain._account(address, url)
+        chain._account(address, url, commitment)
     pin = {"seed": seed, "address": address, "bump": bump,
            "exists": acct is not None, "read_slot": slot}
     if acct is None:
@@ -190,7 +168,7 @@ def compare_pins(pinned, current):
 
 def metadata_leg(program_id, url=chain.RPC_DEFAULT,
                  seeds=SEEDS, upgrade_authority=None,
-                 fetcher=None):
+                 fetcher=None, commitment=None):
     """Pin every seed, then re-read and require the same pins.
 
     fetcher(seed) -> (account-or-None, slot) replaces the RPC
@@ -203,7 +181,8 @@ def metadata_leg(program_id, url=chain.RPC_DEFAULT,
         if fetcher is not None:
             return pin_seed(program_id, seed,
                             fetched=fetcher(seed))
-        return pin_seed(program_id, seed, url)
+        return pin_seed(program_id, seed, url,
+                            commitment=commitment)
 
     pins = [read(seed) for seed in seeds]
     second = [read(seed) for seed in seeds]

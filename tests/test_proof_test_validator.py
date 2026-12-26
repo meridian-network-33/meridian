@@ -97,6 +97,13 @@ class TestValidatorIntegrationTest(unittest.TestCase):
         self.assertTrue(life["receipt_stale_after_upgrade"])
         self.assertTrue(life["receipt_stale_after_rotation"])
         self.assertTrue(life["immutable_at_end"])
+        self.assertTrue(life["upgrade_after_immutable_rejected"])
+        self.assertTrue(
+            life["elf_unchanged_after_rejected_upgrade"])
+        self.assertEqual(
+            life["receipt_verdict_sequence"],
+            ["fresh", "stale", "fresh", "stale", "fresh"])
+        self.assertIsNone(life["final_receipt_authority"])
 
 
 if __name__ == "__main__":

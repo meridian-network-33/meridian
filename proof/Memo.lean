@@ -242,6 +242,67 @@ theorem lone_lead_rejected (b : Nat)
   show validFuel ([b].length + 1) [b] = false
   simp [validFuel, hdec]
 
+/-- Invalid data rejects whatever the account list is. -/
+theorem memo_invalid_data_rejected (signers : List Bool)
+    (data : List Nat) (h : validUtf8 data = false) :
+    memoAccepts signers data = false := by
+  simp [memoAccepts, h]
+
+/-- The restricted second-byte ranges, as general rejection
+    rules rather than single witnesses. 0xE0 with a second byte
+    below 0xA0 is an overlong three-byte form; above 0xBF it is
+    not a continuation byte at all. Either way the whole input
+    rejects, whatever follows. -/
+theorem e0_second_byte_rejected (c : Nat) (rest : List Nat)
+    (h : ¬ (0xA0 ≤ c ∧ c ≤ 0xBF)) :
+    validUtf8 (0xE0 :: c :: rest) = false := by
+  have hdec : decodeOne (0xE0 :: c :: rest) = none := by
+    simp [decodeOne, tailOk, h]
+  show validFuel ((0xE0 :: c :: rest).length + 1)
+      (0xE0 :: c :: rest) = false
+  rw [List.length_cons]
+  unfold validFuel
+  rw [hdec]
+
+/-- 0xED with a second byte above 0x9F encodes a UTF-16
+    surrogate (or is not a continuation byte); it rejects. -/
+theorem ed_second_byte_rejected (c : Nat) (rest : List Nat)
+    (h : ¬ (0x80 ≤ c ∧ c ≤ 0x9F)) :
+    validUtf8 (0xED :: c :: rest) = false := by
+  have hdec : decodeOne (0xED :: c :: rest) = none := by
+    simp [decodeOne, tailOk, h]
+  show validFuel ((0xED :: c :: rest).length + 1)
+      (0xED :: c :: rest) = false
+  rw [List.length_cons]
+  unfold validFuel
+  rw [hdec]
+
+/-- 0xF0 with a second byte below 0x90 is an overlong
+    four-byte form; it rejects. -/
+theorem f0_second_byte_rejected (c : Nat) (rest : List Nat)
+    (h : ¬ (0x90 ≤ c ∧ c ≤ 0xBF)) :
+    validUtf8 (0xF0 :: c :: rest) = false := by
+  have hdec : decodeOne (0xF0 :: c :: rest) = none := by
+    simp [decodeOne, tailOk, h]
+  show validFuel ((0xF0 :: c :: rest).length + 1)
+      (0xF0 :: c :: rest) = false
+  rw [List.length_cons]
+  unfold validFuel
+  rw [hdec]
+
+/-- 0xF4 with a second byte above 0x8F is above U+10FFFF
+    (or not a continuation byte); it rejects. -/
+theorem f4_second_byte_rejected (c : Nat) (rest : List Nat)
+    (h : ¬ (0x80 ≤ c ∧ c ≤ 0x8F)) :
+    validUtf8 (0xF4 :: c :: rest) = false := by
+  have hdec : decodeOne (0xF4 :: c :: rest) = none := by
+    simp [decodeOne, tailOk, h]
+  show validFuel ((0xF4 :: c :: rest).length + 1)
+      (0xF4 :: c :: rest) = false
+  rw [List.length_cons]
+  unfold validFuel
+  rw [hdec]
+
 /-- Strictness witnesses, checked by the kernel: overlong,
     surrogate, above U+10FFFF, and truncated sequences reject;
     boundary code points accept. -/

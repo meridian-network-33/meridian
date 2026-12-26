@@ -219,6 +219,16 @@ class FakeRunnerBridge(unittest.TestCase):
         self.assertGreaterEqual(proxy["paths_distinct"], 2)
         self.assertGreater(proxy["branch_sites_total"], 0)
         self.assertIn("proxy", proxy["note"])
+        # Region interpreter, not the flat stub: most of the
+        # counter program is actually visited and branches are
+        # seen both ways across the generated inputs.
+        self.assertEqual(proxy["level"],
+                         "sbpf-interpreter-v0-regions")
+        self.assertGreater(proxy["instructions_visited"],
+                           proxy["instructions_total"] // 2)
+        self.assertGreaterEqual(
+            proxy["branch_sites_both_outcomes"], 1)
+        self.assertEqual(proxy["fault_counts"], {})
 
     def test_bad_fixture_refused(self):
         with self.assertRaises(ValueError):

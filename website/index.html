@@ -776,9 +776,9 @@
     <div class="status-grid">
       <article class="status-card"><span class="tag">Live in repo</span><h3>Invariant intake</h3><p>Regex scan over Anchor/Rust source. Patterns include checked arithmetic, signer constraints, PDA seeds, and CPI calls. Output is a draft list for review. A hit is not a finding.</p></article>
       <article class="status-card"><span class="tag">Live in repo</span><h3>Lean models</h3><p>Vault, voucher settlement, and quantum-migration arithmetic. The audit script scans for proof escapes and invokes Lean when installed. Theorems cover the model definitions. Deployed sBPF is a separate question.</p></article>
-      <article class="status-card"><span class="tag">Live in repo</span><h3>Differential testing</h3><p>Vault model mirror against a separate ledger implementation. Default: 4,000 generated deposit/withdraw sequences. Mismatches are reduced by deleting operations while the mismatch remains.</p></article>
+      <article class="status-card"><span class="tag">Live in repo</span><h3>Differential testing</h3><p>Memo model vs the pinned deployed ELF three ways: Lean-model mirror, in-repo sBPF interpreter executing the real bytes, and LiteSVM. 101/101 agree on outcome and error kind, logs byte for byte, interpreter visiting 2,977 of 7,024 instructions. Differential agreement is not model-to-ELF equivalence; no formal sBPF semantics yet.</p></article>
       <article class="status-card"><span class="tag partial">Partial</span><h3>Account harness</h3><p>Local account-state checks for signer mismatch, substituted accounts, foreign ownership, and withdrawal over shares. No validator. No sBPF execution.</p></article>
-      <article class="status-card"><span class="tag">Live read</span><h3>Bytecode pinning</h3><p>Reads Program and ProgramData accounts over JSON-RPC, extracts ELF bytes, computes SHA-256. Compares the digest with the value in a report. Match or MISMATCH.</p></article>
+      <article class="status-card"><span class="tag">Live read</span><h3>Program receipt</h3><p>Reads Program and ProgramData accounts over JSON-RPC, pins ELF SHA-256, upgrade authority classification (none, on-curve keypair, or off-curve PDA), canonical metadata, and any verified-build record. Six programs receipted. A verified-build record recorded before the current deployment does not cover the current bytes, and the receipt says so. Upgrade, rotation, or metadata change makes it stale.</p></article>
       <article class="status-card"><span class="tag">Live read</span><h3>Quantum migration</h3><p>Upgrade-authority read plus witness-size arithmetic. ML-DSA-44 is modeled at 3,734 witness bytes. Transaction caps: 1,232 live, 8,192 target, 12,288 draft.</p></article>
       <article class="status-card"><span class="tag partial">Partial</span><h3>Checker quorum</h3><p>Signed receipts grouped by distinct public keys. Dissent stays in the output. Bounty release requires an accepted quorum bundle. Key count does not establish operator independence.</p></article>
       <article class="status-card"><span class="tag partial">Partial</span><h3>Settlement</h3><p>Lean spec, Python mirror, native Rust source. Not compiled with the Solana toolchain here. Not deployed. Escrow transfer is not wired. Check price is a test value: 0.25 USDC.</p></article>
@@ -1622,7 +1622,7 @@ curl -s https://meridian-demo-3z7h.onrender.com/v1/demo/health | python3 -c "imp
       <article class="seal">
         <h3>The tests pass<span>CI · every push and pull request</span></h3>
         <p class="seal-img"><a href="https://github.com/meridian-network-33/meridian/actions"><img src="https://github.com/meridian-network-33/meridian/actions/workflows/tests.yml/badge.svg" alt="GitHub Actions tests status"></a></p>
-        <p>Three hundred seventeen tests — script split, vouchers, shrine wizard, detector v2, deploy verification, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
+        <p>Three hundred fifty tests — script split, vouchers, shrine wizard, detector v2, deploy verification, brain + team, the Arena, mobile, verification, failover, demo, prices, earnings, proof, leaderboard, registry, the trial and the ledger — run on every push.</p>
       </article>
 
       <article class="seal">
@@ -2378,7 +2378,7 @@ curl -s -X POST http://127.0.0.1:8101/v1/fingerprint \
     </div>
 
     <div class="codeblock">
-      <div class="cb-head"><span class="dot"></span> the trial of the three hundred seventeen tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
+      <div class="cb-head"><span class="dot"></span> the trial of the three hundred fifty tests — python -m unittest discover -s tests -v<button class="copy-btn" type="button" data-copy="tests">Copy list</button></div>
       <pre id="code-tests">voucher sign / verify roundtrip .................. <span class="g">ok</span>
 voucher tamper detection ......................... <span class="g">ok</span>
 usage chain binds every record ................... <span class="g">ok</span>
@@ -2425,7 +2425,7 @@ brainteam honest negatives stated .................. <span class="g">ok</span>
 mobile polish rules present ........................ <span class="g">ok</span>
 no owner personal info on the page ................. <span class="g">ok</span>
 
-<span class="g">317 / 317 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
+<span class="g">350 / 350 passing</span> <span class="c">— no model, no network, no API keys needed</span></pre>
     </div>
   </section>
 
@@ -2594,7 +2594,7 @@ no owner personal info on the page ................. <span class="g">ok</span>
     <div class="wrap foot-in">
       <div>
         <p style="margin-bottom:10px"><span style="font-family:'Cinzel',serif;font-weight:700;letter-spacing:.2em;color:var(--ink)">MERIDIAN</span> — receipt for a deployed Solana program.</p>
-        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page leads with the Solana proof build; earlier work is archived below. Three hundred thirteen tests. Suite: three hundred seventeen tests.</p>
+        <p>MIT License · Copyright © 2026 Meridian Contributors. Models: Qwen2.5-0.5B-Instruct (GGUF), Qwen2.5-1.5B-Instruct (GGUF) and SmolLM2-360M-Instruct (GGUF), run via llama.cpp. This page leads with the Solana proof build; earlier work is archived below. Three hundred thirteen tests. Suite: three hundred fifty tests.</p>
         <p class="mono" style="margin-top:12px">meridian-voucher/1 · meridian-usage/1 · :7171</p>
       </div>
       <nav class="foot-links" aria-label="Footer">

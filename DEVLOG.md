@@ -3,6 +3,44 @@
 Meridian is built every day now, in public. Newest first. Each entry is one
 shipped, verified change — no roadmaps, no promises.
 
+## 2026-12-26 — All three tracks: real receipt verdicts, interpreter executes, authority leg
+- Validator/BPF: commitment threaded through receipt/metadata/
+  authority reads, so the lifecycle now issues and verifies
+  real receipts inside the run at confirmed commitment: fresh
+  after deploy, stale after upgrade, fresh on reissue, stale
+  after authority rotation, fresh with authority none after
+  set-authority-none. A further upgrade signed by the original
+  deployer is rejected by the loader and the deployed bytes are
+  unchanged. Settlement ELF asserted sBPF v3 from e_flags.
+  Verified locally on Surfpool (LiteSVM-based, not Agave
+  consensus); Agave CI asserts the same verdict sequence.
+  Settlement still moves no lamports/tokens, deploy needs
+  owner's word.
+- Bytecode-to-model bridge: the in-repo sBPF interpreter now
+  actually executes the pinned Memo ELF (relocations, region
+  memory, internal calls, named faults) instead of exiting in
+  2 steps. Three-way model vs interpreter vs LiteSVM: 101/101
+  agree on outcome and error kind, log lines byte for byte,
+  interpreter visiting 2,977/7,024 instructions (42.38%) and
+  109/666 branch sites both ways, up from 2/7,024. Entrypoint
+  always-accept/always-reject mutants killed, labelled as
+  entrypoint mutants. New Lean theorems on invalid-data
+  rejection kernel-checked. Proved is model-only;
+  model-to-ELF equivalence still needs formal sBPF semantics.
+  Receipt `proof/bridge-receipts/memo-bridge-2026-12-26.json`.
+- Real-program receipt: authority leg. Receipts classify the
+  upgrade authority (none / on-curve keypair / off-curve PDA,
+  never labelled multisig) and pin any verified-build record
+  under it, comparing its recorded deploy slot to the current
+  deployment. Token-2022 and Program Metadata reissued
+  2026-12-26: both authorities are off-curve PDAs and both
+  verified-build records predate the current deployments, so
+  they do not cover the current bytes; the receipts say so and
+  no rebuild is claimed. Sixth program receipted: Squads v4,
+  1,470,416-byte ELF, no upgrade authority, behavior
+  unchecked. Token-2022 receipt verified fresh live after
+  issue. 350 tests.
+
 ## 2026-12-25 — All three tracks: lifecycle, signer matrix, Token-2022
 - Validator/BPF: `proof/test_validator.py` lifecycle leg. After
   deploy/execute/receipt read, the program is upgraded through

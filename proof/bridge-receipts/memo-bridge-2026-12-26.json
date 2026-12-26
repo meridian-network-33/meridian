@@ -1,0 +1,4787 @@
+{
+  "kind": "memo-bridge",
+  "program_id": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+  "elf_sha256": "f520eaf096361abbb9639ea4dc3e5388a87b9330e121f476607b87c46ef67954",
+  "elf_len": 74800,
+  "pin": {
+    "program_id": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+    "verdict": "match",
+    "note": "deployed bytes are the bytes the report card names",
+    "bytecode_sha256": "f520eaf096361abbb9639ea4dc3e5388a87b9330e121f476607b87c46ef67954",
+    "expected_sha256": "f520eaf096361abbb9639ea4dc3e5388a87b9330e121f476607b87c46ef67954",
+    "bytecode_len": 74800,
+    "upgrade_authority": null,
+    "slot": 486181390
+  },
+  "slot": 486181390,
+  "upgrade_authority": null,
+  "model": {
+    "lean_file": "proof/Memo.lean",
+    "mirror": "proof/memo_bridge.py valid_utf8",
+    "rule": "accept iff every account is a signer and instruction data is strict UTF-8; zero accounts accepted; no state written"
+  },
+  "lean_audit": {
+    "escapes": [],
+    "kernel": {
+      "toolchain": "/home/hatch/.elan/bin/lean",
+      "checked": true,
+      "ok": true
+    }
+  },
+  "differential_generated": {
+    "verdict": "agree-on-exercised",
+    "results": {
+      "agree": 256,
+      "diverge": 0,
+      "inconclusive": 0,
+      "model-error": 0
+    },
+    "inputs": {
+      "seed": 20261224,
+      "requested": 256,
+      "run": 256,
+      "generated": 256,
+      "max_len": 64,
+      "generator": "edge cases + seeded random/boundary-u64/repeated/small-byte mix, duplicates removed (proof/bridge.py)"
+    },
+    "coverage": {
+      "runtime": {
+        "inputs_run": 256,
+        "input_len_min": 0,
+        "input_len_max": 64,
+        "distinct_input_lengths": 62,
+        "ok": 102,
+        "failed": 154,
+        "distinct_exit_codes": [
+          0
+        ],
+        "error_kinds": {
+          "other-failure": 154,
+          "success": 102
+        },
+        "compute_units": {
+          "min": 14636,
+          "max": 67544,
+          "total": 5865097,
+          "mean": 22910.54,
+          "distinct_values": 107
+        },
+        "distinct_log_signatures": 144,
+        "distinct_return_data": 1,
+        "note": "what LiteSVM exposed per transaction; it exposes no PC trace here, so instruction/path coverage below is an interpreter proxy, not a runtime trace"
+      },
+      "interpreter_proxy": {
+        "available": true,
+        "level": "sbpf-interpreter-v0-regions",
+        "instructions_total": 7024,
+        "instructions_visited": 2656,
+        "visited_pct": 37.81,
+        "edges_distinct": 2782,
+        "paths_distinct": 113,
+        "branch_sites_total": 666,
+        "branch_sites_visited": 243,
+        "branch_sites_both_outcomes": 72,
+        "branch_both_pct": 10.81,
+        "halt_counts": {
+          "exit": 256
+        },
+        "fault_counts": {},
+        "inputs_hitting_syscall": 256,
+        "steps_total": 5808294,
+        "steps_max": 67107,
+        "relocations_applied": {
+          "relative": 277,
+          "syscall": 72,
+          "defined_symbol": 1
+        },
+        "unresolved_relocations": [],
+        "note": "proxy: same serialized inputs replayed in the local sBPF interpreter (v0 relocations, region memory, internal calls, log/mem/return-data syscalls performed; CPI not performed, unknown syscalls fault by name), so visited instructions and paths approximate the runtime's; lddw counts once"
+      }
+    },
+    "divergences": [],
+    "runtime": {
+      "level": "litesvm",
+      "isolation": "fresh LiteSVM instance per input",
+      "program_address": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+      "data_address": "2d9DdQU9AZoVbs6SznrYwP5gPFY6jtgjyskRgcPrp7kQ",
+      "payer_address": "BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+    }
+  },
+  "curated": {
+    "level": "litesvm",
+    "rows": [
+      {
+        "label": "empty",
+        "input_hex": "",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 14918,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "ascii",
+        "input_hex": "68656c6c6f206d6572696469616e",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 20197,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "two-byte",
+        "input_hex": "68c3a96c6c6f",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 16950,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "three-byte",
+        "input_hex": "e282ac75726f",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 25122,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "four-byte",
+        "input_hex": "737175696420f09fa691",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 35806,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "min-two-byte",
+        "input_hex": "c280",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 15914,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "min-three-byte",
+        "input_hex": "e0a080",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 16179,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "max-before-surrogates",
+        "input_hex": "ed9fbf",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 29106,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "min-after-surrogates",
+        "input_hex": "ee8080",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 29107,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "max-codepoint",
+        "input_hex": "f48fbfbf",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 16017,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "overlong-nul",
+        "input_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14637,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "overlong-two-byte",
+        "input_hex": "c1bf",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14637,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "overlong-three-byte",
+        "input_hex": "e08080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14648,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "surrogate",
+        "input_hex": "eda080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14653,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "above-max",
+        "input_hex": "f4908080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14653,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "lead-f5",
+        "input_hex": "f5808080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14637,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "continuation-lead",
+        "input_hex": "80616263",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14637,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "truncated-two",
+        "input_hex": "c2",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14638,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "truncated-three",
+        "input_hex": "e282",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14661,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "truncated-four",
+        "input_hex": "f09fa6",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14661,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "valid-then-invalid",
+        "input_hex": "6f6b20ff206e6f",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "compute_units": 14685,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "nul-bytes",
+        "input_hex": "610062",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 16484,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "long-ascii",
+        "input_hex": "6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "compute_units": 190551,
+        "agree": true,
+        "agree_error_kind": true
+      }
+    ],
+    "legs": {
+      "unsigned_account_rejected": {
+        "actual_ok": false,
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "model_ok": false
+      },
+      "zero_accounts_accepted": {
+        "actual_ok": true,
+        "error": null,
+        "model_ok": true
+      }
+    }
+  },
+  "signer_matrix": {
+    "level": "litesvm",
+    "rows": [
+      {
+        "label": "zero-accounts",
+        "signers": [],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "zero-accounts",
+        "signers": [],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "one-signer",
+        "signers": [
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "one-signer",
+        "signers": [
+          true
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "duplicate-signer",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "duplicate-signer",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "unsigned-first",
+        "signers": [
+          false,
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "MissingRequiredSignature",
+        "actual_error_kind": "MissingRequiredSignature",
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "unsigned-first",
+        "signers": [
+          false,
+          true
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "MissingRequiredSignature",
+        "actual_error_kind": "MissingRequiredSignature",
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "unsigned-second",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "MissingRequiredSignature",
+        "actual_error_kind": "MissingRequiredSignature",
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "unsigned-second",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "MissingRequiredSignature",
+        "actual_error_kind": "MissingRequiredSignature",
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "two-signers",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": true,
+        "actual_ok": true,
+        "model_error_kind": null,
+        "actual_error_kind": null,
+        "error": null,
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "two-signers",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "InvalidInstructionData",
+        "actual_error_kind": "InvalidInstructionData",
+        "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "signer-plus-extra-unsigned",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "MissingRequiredSignature",
+        "actual_error_kind": "MissingRequiredSignature",
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true,
+        "agree_error_kind": true
+      },
+      {
+        "label": "signer-plus-extra-unsigned",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "c080",
+        "model_ok": false,
+        "actual_ok": false,
+        "model_error_kind": "MissingRequiredSignature",
+        "actual_error_kind": "MissingRequiredSignature",
+        "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+        "agree": true,
+        "agree_error_kind": true
+      }
+    ]
+  },
+  "three_way": {
+    "level": "litesvm",
+    "rows": [
+      {
+        "group": "curated",
+        "label": "empty",
+        "signers": [
+          true
+        ],
+        "data_hex": "",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14718,
+          "visited_count": 1990,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 0): \"\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 14918,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 0): \"\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "ascii",
+        "signers": [
+          true
+        ],
+        "data_hex": "68656c6c6f206d6572696469616e",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 19997,
+          "visited_count": 2264,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 14): \"hello meridian\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 20197,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 14): \"hello meridian\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "two-byte",
+        "signers": [
+          true
+        ],
+        "data_hex": "68c3a96c6c6f",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 16750,
+          "visited_count": 2302,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 6): \"h\u00e9llo\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 16950,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 6): \"h\u00e9llo\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "three-byte",
+        "signers": [
+          true
+        ],
+        "data_hex": "e282ac75726f",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 24922,
+          "visited_count": 2359,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 6): \"\u20acuro\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 25122,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 6): \"\u20acuro\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "four-byte",
+        "signers": [
+          true
+        ],
+        "data_hex": "737175696420f09fa691",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 35606,
+          "visited_count": 2413,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 10): \"squid \ud83e\udd91\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 35806,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 10): \"squid \ud83e\udd91\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "min-two-byte",
+        "signers": [
+          true
+        ],
+        "data_hex": "c280",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 15714,
+          "visited_count": 2452,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 2): \"\\u{80}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 15914,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 2): \"\\u{80}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "min-three-byte",
+        "signers": [
+          true
+        ],
+        "data_hex": "e0a080",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 15979,
+          "visited_count": 2342,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 3): \"\u0800\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 16179,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 3): \"\u0800\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "max-before-surrogates",
+        "signers": [
+          true
+        ],
+        "data_hex": "ed9fbf",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 28906,
+          "visited_count": 2487,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 3): \"\\u{d7ff}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 29106,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 3): \"\\u{d7ff}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "min-after-surrogates",
+        "signers": [
+          true
+        ],
+        "data_hex": "ee8080",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 28907,
+          "visited_count": 2492,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 3): \"\\u{e000}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 29107,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 3): \"\\u{e000}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "max-codepoint",
+        "signers": [
+          true
+        ],
+        "data_hex": "f48fbfbf",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 15817,
+          "visited_count": 2420,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 4): \"\\u{10ffff}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 16017,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 4): \"\\u{10ffff}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "overlong-nul",
+        "signers": [
+          true
+        ],
+        "data_hex": "c080",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "overlong-two-byte",
+        "signers": [
+          true
+        ],
+        "data_hex": "c1bf",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "overlong-three-byte",
+        "signers": [
+          true
+        ],
+        "data_hex": "e08080",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14448,
+          "visited_count": 1968,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14648,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "surrogate",
+        "signers": [
+          true
+        ],
+        "data_hex": "eda080",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14453,
+          "visited_count": 1973,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14653,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "above-max",
+        "signers": [
+          true
+        ],
+        "data_hex": "f4908080",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14453,
+          "visited_count": 1973,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14653,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "lead-f5",
+        "signers": [
+          true
+        ],
+        "data_hex": "f5808080",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "continuation-lead",
+        "signers": [
+          true
+        ],
+        "data_hex": "80616263",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "truncated-two",
+        "signers": [
+          true
+        ],
+        "data_hex": "c2",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14438,
+          "visited_count": 1958,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14638,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "truncated-three",
+        "signers": [
+          true
+        ],
+        "data_hex": "e282",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14461,
+          "visited_count": 1981,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14661,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "truncated-four",
+        "signers": [
+          true
+        ],
+        "data_hex": "f09fa6",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14461,
+          "visited_count": 1981,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14661,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "valid-then-invalid",
+        "signers": [
+          true
+        ],
+        "data_hex": "6f6b20ff206e6f",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14485,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 3"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14685,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 3"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "nul-bytes",
+        "signers": [
+          true
+        ],
+        "data_hex": "610062",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 16284,
+          "visited_count": 2435,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 3): \"a\\u{0}b\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 16484,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 3): \"a\\u{0}b\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "curated",
+        "label": "long-ascii",
+        "signers": [
+          true
+        ],
+        "data_hex": "6161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 189933,
+          "visited_count": 2278,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 500): \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 190551,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 500): \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:zero-accounts",
+        "label": "zero-accounts",
+        "signers": [],
+        "data_hex": "6869206d6572696469616e",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 5472,
+          "visited_count": 1323,
+          "syscalls": {
+            "sol_log_": 1
+          },
+          "logs": [
+            "Memo (len 11): \"hi meridian\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 5572,
+          "logs": [
+            "Memo (len 11): \"hi meridian\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:zero-accounts",
+        "label": "zero-accounts",
+        "signers": [],
+        "data_hex": "c080",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 1001,
+          "visited_count": 891,
+          "syscalls": {
+            "sol_log_": 1
+          },
+          "logs": [
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 1101,
+          "logs": [
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:one-signer",
+        "label": "one-signer",
+        "signers": [
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 18908,
+          "visited_count": 2264,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 11): \"hi meridian\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 19108,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 11): \"hi meridian\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:one-signer",
+        "label": "one-signer",
+        "signers": [
+          true
+        ],
+        "data_hex": "c080",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:duplicate-signer",
+        "label": "duplicate-signer",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 32170,
+          "visited_count": 2344,
+          "syscalls": {
+            "sol_log_": 3
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 11): \"hi meridian\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 32470,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 11): \"hi meridian\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:duplicate-signer",
+        "label": "duplicate-signer",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "c080",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 27699,
+          "visited_count": 2037,
+          "syscalls": {
+            "sol_log_": 3
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 27999,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:unsigned-first",
+        "label": "unsigned-first",
+        "signers": [
+          false,
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "r0": 34359738368,
+          "halt": "exit",
+          "fault": null,
+          "steps": 13945,
+          "visited_count": 1769,
+          "syscalls": {
+            "sol_log_": 1
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+          "compute_units": 14045,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:unsigned-first",
+        "label": "unsigned-first",
+        "signers": [
+          false,
+          true
+        ],
+        "data_hex": "c080",
+        "model": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "r0": 34359738368,
+          "halt": "exit",
+          "fault": null,
+          "steps": 13945,
+          "visited_count": 1769,
+          "syscalls": {
+            "sol_log_": 1
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+          "compute_units": 14045,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:unsigned-second",
+        "label": "unsigned-second",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "r0": 34359738368,
+          "halt": "exit",
+          "fault": null,
+          "steps": 13945,
+          "visited_count": 1769,
+          "syscalls": {
+            "sol_log_": 1
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+          "compute_units": 14045,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:unsigned-second",
+        "label": "unsigned-second",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "c080",
+        "model": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "r0": 34359738368,
+          "halt": "exit",
+          "fault": null,
+          "steps": 13945,
+          "visited_count": 1769,
+          "syscalls": {
+            "sol_log_": 1
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+          "compute_units": 14045,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:two-signers",
+        "label": "two-signers",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 32298,
+          "visited_count": 2265,
+          "syscalls": {
+            "sol_log_": 3
+          },
+          "logs": [
+            "Signed by CC4obuhe6mf9AFF3xwByJ1jrbmW9KS1QQeC8htsfvhMz",
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 11): \"hi meridian\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 32598,
+          "logs": [
+            "Signed by CC4obuhe6mf9AFF3xwByJ1jrbmW9KS1QQeC8htsfvhMz",
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 11): \"hi meridian\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:two-signers",
+        "label": "two-signers",
+        "signers": [
+          true,
+          true
+        ],
+        "data_hex": "c080",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 27827,
+          "visited_count": 1958,
+          "syscalls": {
+            "sol_log_": 3
+          },
+          "logs": [
+            "Signed by CC4obuhe6mf9AFF3xwByJ1jrbmW9KS1QQeC8htsfvhMz",
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 28127,
+          "logs": [
+            "Signed by CC4obuhe6mf9AFF3xwByJ1jrbmW9KS1QQeC8htsfvhMz",
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:signer-plus-extra-unsigned",
+        "label": "signer-plus-extra-unsigned",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "6869206d6572696469616e",
+        "model": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "r0": 34359738368,
+          "halt": "exit",
+          "fault": null,
+          "steps": 13945,
+          "visited_count": 1769,
+          "syscalls": {
+            "sol_log_": 1
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+          "compute_units": 14045,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "matrix:signer-plus-extra-unsigned",
+        "label": "signer-plus-extra-unsigned",
+        "signers": [
+          true,
+          false
+        ],
+        "data_hex": "c080",
+        "model": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "r0": 34359738368,
+          "halt": "exit",
+          "fault": null,
+          "steps": 13945,
+          "visited_count": 1769,
+          "syscalls": {
+            "sol_log_": 1
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "MissingRequiredSignature",
+          "error": "TransactionErrorInstructionError { index: 0, error: MissingRequiredSignature }",
+          "compute_units": 14045,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-0",
+        "signers": [
+          true
+        ],
+        "data_hex": "",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14718,
+          "visited_count": 1990,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 0): \"\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 14918,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 0): \"\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-1",
+        "signers": [
+          true
+        ],
+        "data_hex": "00",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 15537,
+          "visited_count": 2416,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 1): \"\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 15737,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 1): \"\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-2",
+        "signers": [
+          true
+        ],
+        "data_hex": "01",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 15537,
+          "visited_count": 2416,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 1): \"\\u{1}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 15737,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 1): \"\\u{1}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-3",
+        "signers": [
+          true
+        ],
+        "data_hex": "ff",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-4",
+        "signers": [
+          true
+        ],
+        "data_hex": "0000000000000000",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 21685,
+          "visited_count": 2439,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 8): \"\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 21885,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 8): \"\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-5",
+        "signers": [
+          true
+        ],
+        "data_hex": "ffffffffffffffff",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-6",
+        "signers": [
+          true
+        ],
+        "data_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 41120,
+          "visited_count": 2441,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 32): \"\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 41397,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 32): \"\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-7",
+        "signers": [
+          true
+        ],
+        "data_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14436,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14636,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-8",
+        "signers": [
+          true
+        ],
+        "data_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 40748,
+          "visited_count": 2457,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 32): \"\\u{0}\\u{1}\\u{2}\\u{3}\\u{4}\\u{5}\\u{6}\\u{7}\\u{8}\\t\\n\\u{b}\\u{c}\\r\\u{e}\\u{f}\\u{10}\\u{11}\\u{12}\\u{13}\\u{14}\\u{15}\\u{16}\\u{17}\\u{18}\\u{19}\\u{1a}\\u{1b}\\u{1c}\\u{1d}\\u{1e}\\u{1f}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 41032,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 32): \"\\u{0}\\u{1}\\u{2}\\u{3}\\u{4}\\u{5}\\u{6}\\u{7}\\u{8}\\t\\n\\u{b}\\u{c}\\r\\u{e}\\u{f}\\u{10}\\u{11}\\u{12}\\u{13}\\u{14}\\u{15}\\u{16}\\u{17}\\u{18}\\u{19}\\u{1a}\\u{1b}\\u{1c}\\u{1d}\\u{1e}\\u{1f}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-9",
+        "signers": [
+          true
+        ],
+        "data_hex": "0100000000000000",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 21685,
+          "visited_count": 2439,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 8): \"\\u{1}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 21885,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 8): \"\\u{1}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-10",
+        "signers": [
+          true
+        ],
+        "data_hex": "0200000000000000",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 21685,
+          "visited_count": 2439,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 8): \"\\u{2}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 21885,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 8): \"\\u{2}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-11",
+        "signers": [
+          true
+        ],
+        "data_hex": "ff00000000000000",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-12",
+        "signers": [
+          true
+        ],
+        "data_hex": "0001000000000000",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 21685,
+          "visited_count": 2439,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 8): \"\\u{0}\\u{1}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 21885,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 8): \"\\u{0}\\u{1}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-13",
+        "signers": [
+          true
+        ],
+        "data_hex": "ffffffff00000000",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-14",
+        "signers": [
+          true
+        ],
+        "data_hex": "0000000001000000",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 21685,
+          "visited_count": 2439,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 8): \"\\u{0}\\u{0}\\u{0}\\u{0}\\u{1}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 21885,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 8): \"\\u{0}\\u{0}\\u{0}\\u{0}\\u{1}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-15",
+        "signers": [
+          true
+        ],
+        "data_hex": "ffffffffffffff7f",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-16",
+        "signers": [
+          true
+        ],
+        "data_hex": "0000000000000080",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14521,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 7"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14721,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 7"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-17",
+        "signers": [
+          true
+        ],
+        "data_hex": "feffffffffffffff",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-18",
+        "signers": [
+          true
+        ],
+        "data_hex": "00000000000000000000000000000000",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 28033,
+          "visited_count": 2441,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 16): \"\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 28233,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 16): \"\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-19",
+        "signers": [
+          true
+        ],
+        "data_hex": "0100000000000000ffffffffffffffff",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14536,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 8"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14736,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 8"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-20",
+        "signers": [
+          true
+        ],
+        "data_hex": "ffffffffffffffff0100000000000000",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14436,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14636,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-21",
+        "signers": [
+          true
+        ],
+        "data_hex": "fc8d0fa0560100692a769c9b687644dfa44042eb1245a2167e53a4c427683b652ed9115da9f5d9295e8873fb6ed7ba4d00d7",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14436,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14636,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-22",
+        "signers": [
+          true
+        ],
+        "data_hex": "2121212121212121212121212121212121212121212121212121212121212121212121212121212121",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 29618,
+          "visited_count": 2266,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 41): \"!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 29818,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 41): \"!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-23",
+        "signers": [
+          true
+        ],
+        "data_hex": "020202020201000200020101020200000103000100030200030102000203020302030203010003020303030302010100030103000002010102030100030300",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 66431,
+          "visited_count": 2441,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 63): \"\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{1}\\u{0}\\u{2}\\u{0}\\u{2}\\u{1}\\u{1}\\u{2}\\u{2}\\u{0}\\u{0}\\u{1}\\u{3}\\u{0}\\u{1}\\u{0}\\u{3}\\u{2}\\u{0}\\u{3}\\u{1}\\u{2}\\u{0}\\u{2}\\u{3}\\u{2}\\u{3}\\u{2}\\u{3}\\u{2}\\u{3}\\u{1}\\u{0}\\u{3}\\u{2}\\u{3}\\u{3}\\u{3}\\u{3}\\u{2}\\u{1}\\u{1}\\u{0}\\u{3}\\u{1}\\u{3}\\u{0}\\u{0}\\u{2}\\u{1}\\u{1}\\u{2}\\u{3}\\u{1}\\u{0}\\u{3}\\u{3}\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 66863,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 63): \"\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{1}\\u{0}\\u{2}\\u{0}\\u{2}\\u{1}\\u{1}\\u{2}\\u{2}\\u{0}\\u{0}\\u{1}\\u{3}\\u{0}\\u{1}\\u{0}\\u{3}\\u{2}\\u{0}\\u{3}\\u{1}\\u{2}\\u{0}\\u{2}\\u{3}\\u{2}\\u{3}\\u{2}\\u{3}\\u{2}\\u{3}\\u{1}\\u{0}\\u{3}\\u{2}\\u{3}\\u{3}\\u{3}\\u{3}\\u{2}\\u{1}\\u{1}\\u{0}\\u{3}\\u{1}\\u{3}\\u{0}\\u{0}\\u{2}\\u{1}\\u{1}\\u{2}\\u{3}\\u{1}\\u{0}\\u{3}\\u{3}\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-24",
+        "signers": [
+          true
+        ],
+        "data_hex": "feffffffffffffff0100000000000000ffffffffffffff7f0000000000000000",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14436,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14636,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-25",
+        "signers": [
+          true
+        ],
+        "data_hex": "00000201010302020002010201030201030301020103010202000300000202010100020103",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 45163,
+          "visited_count": 2441,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 37): \"\\u{0}\\u{0}\\u{2}\\u{1}\\u{1}\\u{3}\\u{2}\\u{2}\\u{0}\\u{2}\\u{1}\\u{2}\\u{1}\\u{3}\\u{2}\\u{1}\\u{3}\\u{3}\\u{1}\\u{2}\\u{1}\\u{3}\\u{1}\\u{2}\\u{2}\\u{0}\\u{3}\\u{0}\\u{0}\\u{2}\\u{2}\\u{1}\\u{1}\\u{0}\\u{2}\\u{1}\\u{3}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 45465,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 37): \"\\u{0}\\u{0}\\u{2}\\u{1}\\u{1}\\u{3}\\u{2}\\u{2}\\u{0}\\u{2}\\u{1}\\u{2}\\u{1}\\u{3}\\u{2}\\u{1}\\u{3}\\u{3}\\u{1}\\u{2}\\u{1}\\u{3}\\u{1}\\u{2}\\u{2}\\u{0}\\u{3}\\u{0}\\u{0}\\u{2}\\u{2}\\u{1}\\u{1}\\u{0}\\u{2}\\u{1}\\u{3}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-26",
+        "signers": [
+          true
+        ],
+        "data_hex": "a2a2a2a2a2a2a2a2a2a2a2a2",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-27",
+        "signers": [
+          true
+        ],
+        "data_hex": "aeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeae",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14436,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14636,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-28",
+        "signers": [
+          true
+        ],
+        "data_hex": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 19541,
+          "visited_count": 2161,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 14): \"\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 19741,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 14): \"\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-29",
+        "signers": [
+          true
+        ],
+        "data_hex": "f3504ab73a4a6a869146f54f21ab93f9132654",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14453,
+          "visited_count": 1973,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14653,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-30",
+        "signers": [
+          true
+        ],
+        "data_hex": "feffffffffffffff000100000000000000000000000000800000000000000000",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14436,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14636,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-31",
+        "signers": [
+          true
+        ],
+        "data_hex": "00020201030003010301",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 23313,
+          "visited_count": 2442,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 10): \"\\u{0}\\u{2}\\u{2}\\u{1}\\u{3}\\u{0}\\u{3}\\u{1}\\u{3}\\u{1}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 23513,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 10): \"\\u{0}\\u{2}\\u{2}\\u{1}\\u{3}\\u{0}\\u{3}\\u{1}\\u{3}\\u{1}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-32",
+        "signers": [
+          true
+        ],
+        "data_hex": "c0b6c3bc",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-33",
+        "signers": [
+          true
+        ],
+        "data_hex": "0101000102010100030002030000010203000300",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 31545,
+          "visited_count": 2441,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 20): \"\\u{1}\\u{1}\\u{0}\\u{1}\\u{2}\\u{1}\\u{1}\\u{0}\\u{3}\\u{0}\\u{2}\\u{3}\\u{0}\\u{0}\\u{1}\\u{2}\\u{3}\\u{0}\\u{3}\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 31762,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 20): \"\\u{1}\\u{1}\\u{0}\\u{1}\\u{2}\\u{1}\\u{1}\\u{0}\\u{3}\\u{0}\\u{2}\\u{3}\\u{0}\\u{0}\\u{1}\\u{2}\\u{3}\\u{0}\\u{3}\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-34",
+        "signers": [
+          true
+        ],
+        "data_hex": "af79c6c3637a5a",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-35",
+        "signers": [
+          true
+        ],
+        "data_hex": "000000000100000000000000000000808ca7fecd682db874feffffffffffffff",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14609,
+          "visited_count": 1959,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 15"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14809,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 15"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-36",
+        "signers": [
+          true
+        ],
+        "data_hex": "00000000010000000001000000000000",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 28033,
+          "visited_count": 2441,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 16): \"\\u{0}\\u{0}\\u{0}\\u{0}\\u{1}\\u{0}\\u{0}\\u{0}\\u{0}\\u{1}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 28233,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 16): \"\\u{0}\\u{0}\\u{0}\\u{0}\\u{1}\\u{0}\\u{0}\\u{0}\\u{0}\\u{1}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-37",
+        "signers": [
+          true
+        ],
+        "data_hex": "020302010301000201030300030202",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 27358,
+          "visited_count": 2442,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 15): \"\\u{2}\\u{3}\\u{2}\\u{1}\\u{3}\\u{1}\\u{0}\\u{2}\\u{1}\\u{3}\\u{3}\\u{0}\\u{3}\\u{2}\\u{2}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 27558,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 15): \"\\u{2}\\u{3}\\u{2}\\u{1}\\u{3}\\u{1}\\u{0}\\u{2}\\u{1}\\u{3}\\u{3}\\u{0}\\u{3}\\u{2}\\u{2}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-38",
+        "signers": [
+          true
+        ],
+        "data_hex": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 31772,
+          "visited_count": 2160,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 51): \"\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 31991,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 51): \"\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-39",
+        "signers": [
+          true
+        ],
+        "data_hex": "0201010301030000000003010002010000010001",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 31545,
+          "visited_count": 2441,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 20): \"\\u{2}\\u{1}\\u{1}\\u{3}\\u{1}\\u{3}\\u{0}\\u{0}\\u{0}\\u{0}\\u{3}\\u{1}\\u{0}\\u{2}\\u{1}\\u{0}\\u{0}\\u{1}\\u{0}\\u{1}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 31762,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 20): \"\\u{2}\\u{1}\\u{1}\\u{3}\\u{1}\\u{3}\\u{0}\\u{0}\\u{0}\\u{0}\\u{3}\\u{1}\\u{0}\\u{2}\\u{1}\\u{0}\\u{0}\\u{1}\\u{0}\\u{1}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-40",
+        "signers": [
+          true
+        ],
+        "data_hex": "2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 20359,
+          "visited_count": 2259,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 15): \"///////////////\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 20559,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 15): \"///////////////\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-41",
+        "signers": [
+          true
+        ],
+        "data_hex": "34fb67a9cd0d421f05e31ba8",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14467,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 1"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14667,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 1"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-42",
+        "signers": [
+          true
+        ],
+        "data_hex": "0000000000000000ff000000000000000000000000000080ffffffffffffff7f",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14536,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 8"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14736,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 8"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-43",
+        "signers": [
+          true
+        ],
+        "data_hex": "0200000000000000b9672b8be48ec591ffffffff00000000",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14536,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 8"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14736,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 8"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-44",
+        "signers": [
+          true
+        ],
+        "data_hex": "43434343434343434343434343434343434343434343434343",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 23755,
+          "visited_count": 2258,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 25): \"CCCCCCCCCCCCCCCCCCCCCCCCC\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 23955,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 25): \"CCCCCCCCCCCCCCCCCCCCCCCCC\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-45",
+        "signers": [
+          true
+        ],
+        "data_hex": "010101000000020202030300000302000002020200010300020303020203020103020303030202020300000100030303010201010302",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 59150,
+          "visited_count": 2441,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 54): \"\\u{1}\\u{1}\\u{1}\\u{0}\\u{0}\\u{0}\\u{2}\\u{2}\\u{2}\\u{3}\\u{3}\\u{0}\\u{0}\\u{3}\\u{2}\\u{0}\\u{0}\\u{2}\\u{2}\\u{2}\\u{0}\\u{1}\\u{3}\\u{0}\\u{2}\\u{3}\\u{3}\\u{2}\\u{2}\\u{3}\\u{2}\\u{1}\\u{3}\\u{2}\\u{3}\\u{3}\\u{3}\\u{2}\\u{2}\\u{2}\\u{3}\\u{0}\\u{0}\\u{1}\\u{0}\\u{3}\\u{3}\\u{3}\\u{1}\\u{2}\\u{1}\\u{1}\\u{3}\\u{2}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 59537,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 54): \"\\u{1}\\u{1}\\u{1}\\u{0}\\u{0}\\u{0}\\u{2}\\u{2}\\u{2}\\u{3}\\u{3}\\u{0}\\u{0}\\u{3}\\u{2}\\u{0}\\u{0}\\u{2}\\u{2}\\u{2}\\u{0}\\u{1}\\u{3}\\u{0}\\u{2}\\u{3}\\u{3}\\u{2}\\u{2}\\u{3}\\u{2}\\u{1}\\u{3}\\u{2}\\u{3}\\u{3}\\u{3}\\u{2}\\u{2}\\u{2}\\u{3}\\u{0}\\u{0}\\u{1}\\u{0}\\u{3}\\u{3}\\u{3}\\u{1}\\u{2}\\u{1}\\u{1}\\u{3}\\u{2}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-46",
+        "signers": [
+          true
+        ],
+        "data_hex": "7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 31057,
+          "visited_count": 2265,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 45): \"}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 31257,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 45): \"}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-47",
+        "signers": [
+          true
+        ],
+        "data_hex": "0003030000010203030303020302000001020001030001000203020103020102000200030201000302030202010002000202030000030100010001000000",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 65622,
+          "visited_count": 2441,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 62): \"\\u{0}\\u{3}\\u{3}\\u{0}\\u{0}\\u{1}\\u{2}\\u{3}\\u{3}\\u{3}\\u{3}\\u{2}\\u{3}\\u{2}\\u{0}\\u{0}\\u{1}\\u{2}\\u{0}\\u{1}\\u{3}\\u{0}\\u{1}\\u{0}\\u{2}\\u{3}\\u{2}\\u{1}\\u{3}\\u{2}\\u{1}\\u{2}\\u{0}\\u{2}\\u{0}\\u{3}\\u{2}\\u{1}\\u{0}\\u{3}\\u{2}\\u{3}\\u{2}\\u{2}\\u{1}\\u{0}\\u{2}\\u{0}\\u{2}\\u{2}\\u{3}\\u{0}\\u{0}\\u{3}\\u{1}\\u{0}\\u{1}\\u{0}\\u{1}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 66049,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 62): \"\\u{0}\\u{3}\\u{3}\\u{0}\\u{0}\\u{1}\\u{2}\\u{3}\\u{3}\\u{3}\\u{3}\\u{2}\\u{3}\\u{2}\\u{0}\\u{0}\\u{1}\\u{2}\\u{0}\\u{1}\\u{3}\\u{0}\\u{1}\\u{0}\\u{2}\\u{3}\\u{2}\\u{1}\\u{3}\\u{2}\\u{1}\\u{2}\\u{0}\\u{2}\\u{0}\\u{3}\\u{2}\\u{1}\\u{0}\\u{3}\\u{2}\\u{3}\\u{2}\\u{2}\\u{1}\\u{0}\\u{2}\\u{0}\\u{2}\\u{2}\\u{3}\\u{0}\\u{0}\\u{3}\\u{1}\\u{0}\\u{1}\\u{0}\\u{1}\\u{0}\\u{0}\\u{0}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-48",
+        "signers": [
+          true
+        ],
+        "data_hex": "00010000000000000100000000000000ffffffff00000000",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14476,
+          "visited_count": 1959,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 16"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14676,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 16"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-49",
+        "signers": [
+          true
+        ],
+        "data_hex": "020201000103020003",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 22494,
+          "visited_count": 2439,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 9): \"\\u{2}\\u{2}\\u{1}\\u{0}\\u{1}\\u{3}\\u{2}\\u{0}\\u{3}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 22694,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 9): \"\\u{2}\\u{2}\\u{1}\\u{0}\\u{1}\\u{3}\\u{2}\\u{0}\\u{3}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-50",
+        "signers": [
+          true
+        ],
+        "data_hex": "ffffffff000000000000000000000080",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14436,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14636,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-51",
+        "signers": [
+          true
+        ],
+        "data_hex": "fcb42cf4a023dd87e0ed3a3da636441af50a768a85",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14436,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14636,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-52",
+        "signers": [
+          true
+        ],
+        "data_hex": "ffffffffffffff7f02000000000000000000000001000000",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14436,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14636,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-53",
+        "signers": [
+          true
+        ],
+        "data_hex": "010201000000030100030001",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 24931,
+          "visited_count": 2442,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 12): \"\\u{1}\\u{2}\\u{1}\\u{0}\\u{0}\\u{0}\\u{3}\\u{1}\\u{0}\\u{3}\\u{0}\\u{1}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 25131,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 12): \"\\u{1}\\u{2}\\u{1}\\u{0}\\u{0}\\u{0}\\u{3}\\u{1}\\u{0}\\u{3}\\u{0}\\u{1}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-54",
+        "signers": [
+          true
+        ],
+        "data_hex": "1194cc5e0a1a140a5e74a3c793449cdfcc7fff07104c5e1ec0c8d03a626631f95f125bd88a5a34830a1514",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14473,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 1"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14673,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 1"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-55",
+        "signers": [
+          true
+        ],
+        "data_hex": "90d50bba6c3a6e2231422318202a72abf8881df749ee49e0420be0257fdc4736b6d2cbe73ff809664be07d9241af0b6b89455a33eea49fb9b3ef1e47",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14436,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14636,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-56",
+        "signers": [
+          true
+        ],
+        "data_hex": "000101030203000100000200000203030102010103000102000000010200020001020302000000030200010003010102",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 54298,
+          "visited_count": 2441,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 48): \"\\u{0}\\u{1}\\u{1}\\u{3}\\u{2}\\u{3}\\u{0}\\u{1}\\u{0}\\u{0}\\u{2}\\u{0}\\u{0}\\u{2}\\u{3}\\u{3}\\u{1}\\u{2}\\u{1}\\u{1}\\u{3}\\u{0}\\u{1}\\u{2}\\u{0}\\u{0}\\u{0}\\u{1}\\u{2}\\u{0}\\u{2}\\u{0}\\u{1}\\u{2}\\u{3}\\u{2}\\u{0}\\u{0}\\u{0}\\u{3}\\u{2}\\u{0}\\u{1}\\u{0}\\u{3}\\u{1}\\u{1}\\u{2}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 54655,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 48): \"\\u{0}\\u{1}\\u{1}\\u{3}\\u{2}\\u{3}\\u{0}\\u{1}\\u{0}\\u{0}\\u{2}\\u{0}\\u{0}\\u{2}\\u{3}\\u{3}\\u{1}\\u{2}\\u{1}\\u{1}\\u{3}\\u{0}\\u{1}\\u{2}\\u{0}\\u{0}\\u{0}\\u{1}\\u{2}\\u{0}\\u{2}\\u{0}\\u{1}\\u{2}\\u{3}\\u{2}\\u{0}\\u{0}\\u{0}\\u{3}\\u{2}\\u{0}\\u{1}\\u{0}\\u{3}\\u{1}\\u{1}\\u{2}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-57",
+        "signers": [
+          true
+        ],
+        "data_hex": "d1711843b7a201eac53a6ef1ccd9db090c1516edf1",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14443,
+          "visited_count": 1963,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14643,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-58",
+        "signers": [
+          true
+        ],
+        "data_hex": "b3db6fc0c5f3813289bbf208c5933d",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14437,
+          "visited_count": 1957,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14637,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-59",
+        "signers": [
+          true
+        ],
+        "data_hex": "0202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 55914,
+          "visited_count": 2441,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 50): \"\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 56281,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 50): \"\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\\u{2}\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-60",
+        "signers": [
+          true
+        ],
+        "data_hex": "b52d7fd8fe9fb08efdedf82226a6644cd894b90f180fd8c3f035ca57a25a3b784a676198fd29b1533079495fbf22d6e387bd90bff8329495",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14436,
+          "visited_count": 1956,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14636,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-61",
+        "signers": [
+          true
+        ],
+        "data_hex": "c9190881dc2512d8e628f9c39e86c86b5cb1094a343784c022bb4731fc08669adb94d574cc0bafe13f4d20beb8d0b92fba19c98fd432f185963a5226d5",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14443,
+          "visited_count": 1963,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14643,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 0"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-62",
+        "signers": [
+          true
+        ],
+        "data_hex": "6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+        "model": {
+          "ok": true,
+          "error_kind": null
+        },
+        "interpreter": {
+          "ok": true,
+          "error_kind": null,
+          "r0": 0,
+          "halt": "exit",
+          "fault": null,
+          "steps": 29577,
+          "visited_count": 2265,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 41): \"jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj\""
+          ]
+        },
+        "litesvm": {
+          "ok": true,
+          "error_kind": null,
+          "error": null,
+          "compute_units": 29777,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Memo (len 41): \"jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj\""
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      },
+      {
+        "group": "generated",
+        "label": "generated-63",
+        "signers": [
+          true
+        ],
+        "data_hex": "c99613b41474a2463c4eac564511786261b0da14e17b5dee2ab6656379874e",
+        "model": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData"
+        },
+        "interpreter": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "r0": 12884901888,
+          "halt": "exit",
+          "fault": null,
+          "steps": 14473,
+          "visited_count": 1967,
+          "syscalls": {
+            "sol_log_": 2
+          },
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 3"
+          ]
+        },
+        "litesvm": {
+          "ok": false,
+          "error_kind": "InvalidInstructionData",
+          "error": "TransactionErrorInstructionError { index: 0, error: InvalidInstructionData }",
+          "compute_units": 14673,
+          "logs": [
+            "Signed by BnCSDeizrpqWPXcqBouiCAi5ggPV2BcHTafZvfxLBdfJ",
+            "Invalid UTF-8, from byte 3"
+          ]
+        },
+        "agree": true,
+        "logs_agree": true
+      }
+    ],
+    "coverage": {
+      "instructions_counted": 7024,
+      "instructions_visited": 2977,
+      "visited_pct": 42.38,
+      "branch_sites_total": 666,
+      "branch_sites_visited": 284,
+      "branch_sites_both_outcomes": 109,
+      "steps_total": 2288688,
+      "steps_max": 189933,
+      "syscalls_hit": {
+        "sol_log_": 198
+      },
+      "relocations_applied": {
+        "relative": 277,
+        "syscall": 72,
+        "defined_symbol": 1
+      },
+      "unresolved_relocations": [],
+      "note": "interpreter union over the three-way rows; lddw counts once; not a LiteSVM PC trace"
+    },
+    "agree": 101,
+    "total": 101,
+    "logs_agree": 101
+  },
+  "mutants": {
+    "mutants": [
+      {
+        "name": "entrypoint-always-accept",
+        "kind": "entrypoint-mutant",
+        "rows": 37,
+        "divergences": 21,
+        "killed": true,
+        "first_divergence": {
+          "group": "curated",
+          "label": "overlong-nul",
+          "signers": [
+            true
+          ],
+          "data_hex": "c080",
+          "model": {
+            "ok": false,
+            "error_kind": "InvalidInstructionData"
+          },
+          "mutant": {
+            "ok": true,
+            "error_kind": null
+          }
+        }
+      },
+      {
+        "name": "entrypoint-always-reject",
+        "kind": "entrypoint-mutant",
+        "rows": 37,
+        "divergences": 22,
+        "killed": true,
+        "first_divergence": {
+          "group": "curated",
+          "label": "empty",
+          "signers": [
+            true
+          ],
+          "data_hex": "",
+          "model": {
+            "ok": true,
+            "error_kind": null
+          },
+          "mutant": {
+            "ok": false,
+            "error_kind": "InvalidInstructionData"
+          }
+        }
+      },
+      {
+        "name": "model-accepts-surrogates",
+        "kind": "mutated-model",
+        "rows": 101,
+        "divergences": 1,
+        "killed": true,
+        "first_divergence": {
+          "group": "curated",
+          "label": "surrogate",
+          "signers": [
+            true
+          ],
+          "data_hex": "eda080",
+          "mutant_model": {
+            "ok": true,
+            "error_kind": null
+          },
+          "interpreter": {
+            "ok": false,
+            "error_kind": "InvalidInstructionData"
+          }
+        }
+      }
+    ],
+    "killed": 3,
+    "total": 3
+  },
+  "proved": [
+    "memo_accepts_iff: acceptance iff every account is a signer and the data is well-formed UTF-8 (model)",
+    "memo_unsigned_rejected: any unsigned account rejects (model)",
+    "memo_no_accounts: zero accounts reduces to the UTF-8 check (model)",
+    "ascii_valid / ascii_memo_accepted: pure ASCII always well-formed, always accepted with signer accounts (model)",
+    "invalid_lead_rejected: continuation/overlong/0xF5+ lead byte rejects the whole input (model)",
+    "memo_step_identity: the model writes no account state",
+    "strictness witnesses by kernel decide: overlong, surrogate, above-U+10FFFF and truncated sequences reject; boundary code points accept (model)",
+    "memo_accepts_append / memo_accepts_reverse / memo_accepts_duplicate: account grouping, order and duplication cannot change the verdict (model)",
+    "valid_utf8_cons_ascii / valid_utf8_ascii_prefix: an ASCII prefix is transparent to the UTF-8 verdict (model)",
+    "lone_lead_rejected: a lone multi-byte lead byte always rejects (model)",
+    "memo_invalid_data_rejected: invalid UTF-8 rejects whatever the account list is (model)",
+    "e0_second_byte_rejected / ed_second_byte_rejected / f0_second_byte_rejected / f4_second_byte_rejected: the restricted second-byte ranges reject as general rules, not only as witnesses (model)"
+  ],
+  "proved_note": "Lean theorems about the model only, kernel-checked in this run. Nothing here proves the ELF implements the model.",
+  "exercised": [
+    "model mirror vs deployed Memo ELF in LiteSVM on 256 generated inputs (seed 20261224): 256 agree, 0 diverge, 0 inconclusive",
+    "curated boundary inputs in LiteSVM: 23/23 agree (overlong, surrogate, above-max, truncated, boundary code points)",
+    "unsigned-account rejection and zero-account acceptance legs in LiteSVM",
+    "signer-set matrix in LiteSVM: 14/14 agree (zero, one, duplicate and two signers; unsigned first, second and extra; valid and invalid memo each)",
+    "three-way model vs local sBPF interpreter vs LiteSVM, ok and error kind: 101/101 agree (curated 23, signer matrix 14, generated subset 64 of the differential inputs, seed 20261224); interpreter logs matched LiteSVM Program-log lines byte for byte on 101/101 rows",
+    "interpreter coverage over the three-way rows: 2977/7024 instructions visited (42.38%), 109/666 branch sites both outcomes, syscalls hit {'sol_log_': 198} (interpreter union, not a LiteSVM PC trace)",
+    "mutant sensitivity: 3/3 killed (entrypoint always-accept and always-reject mutants of the ELF vs the model, and a surrogate-accepting mutated model vs the ELF in the interpreter; entrypoint mutants, not signer-branch mutants)",
+    "ELF pinned by sha256 f520eaf096361abbb9639ea4dc3e5388a87b9330e121f476607b87c46ef67954 (pin verdict: match)"
+  ],
+  "unchecked": [
+    "formal sBPF semantics: the local interpreter (proof/sbpf.py run_program) executes the pinned ELF with v0 relocations, region memory and internal calls, and is differentially pinned to LiteSVM on the three-way inputs, but it is Python, not a proved semantics; model-to-ELF equivalence for all inputs is not proved",
+    "the deployed program's UTF-8 check is assumed to be the strict table in Memo.lean; agreement is exercised on generated/curated inputs and against Python's decoder, not proved for all byte strings against the ELF",
+    "error kind (MissingRequiredSignature before InvalidInstructionData) is exercised on the three-way, curated and signer-matrix rows, not stated in the Lean model yet",
+    "log lines are compared byte for byte only where the three-way receipt counts them; log truncation/escaping beyond those rows is unchecked",
+    "validator execution: LiteSVM is a local VM, not consensus; the interpreter is not LiteSVM (no CPI, no CU metering, stack gaps not faulted, unknown syscalls fault by name)",
+    "compute-unit and heap resource limits: somewhere in signer-count x memo-length space the ELF can fail where the model accepts; that boundary is unchecked",
+    "mutants are entrypoint mutants (always-accept / always-reject patched at the entrypoint) plus a mutated model, not signer-branch or UTF-8-branch mutants of the ELF; they prove harness sensitivity, nothing about the deployed bytes"
+  ],
+  "not_an_audit": true,
+  "receipt_id": "abe328b3d2e8889ccbbbeaf4c8b58f0ef69f582f2eaa9dedfb02bbaf53a46529"
+}
