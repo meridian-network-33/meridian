@@ -163,6 +163,9 @@ RECEIPTS = {
     "metaplex-genesis":
         "proof/receipts/"
         "metaplex-genesis-2026-12-29.json",
+    "metaplex-token-entangler":
+        "proof/receipts/"
+        "metaplex-token-entangler-2026-12-29.json",
 }
 
 COLORS = {
