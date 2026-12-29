@@ -12109,6 +12109,573 @@ class TransactionShapeTest(unittest.TestCase):
         addresses["late_rent"] = 767280
         return addresses
 
+    def _multisig_interest_scaled_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "mint_key",
+                 "new_key", "multisig", "combo",
+                 "combo_reversed", "combo_account",
+                 "interest_mint", "scaled_mint",
+                 "interest_src", "interest_dst",
+                 "scaled_src", "scaled_dst")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=101)}
+
+    def _multisig_interest_scaled_cases(self):
+        # The stub clock answers at the two schedule
+        # points only, so the effective timestamps are
+        # the stub values plus each schedule's delay:
+        # 1020 and 2020.
+        times = iter([1000, 2000])
+        addresses = \
+            self._multisig_interest_scaled_addresses()
+        return list(test_validator
+                    .multisig_interest_scaled_cases(
+                        addresses, lambda: next(times)))
+
+    def test_multisig_interest_scaled_shapes(self):
+        addresses = \
+            self._multisig_interest_scaled_addresses()
+        cases = self._multisig_interest_scaled_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e, _w
+                in cases), 24)
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        self.assertTrue(all(
+            ix[0] == token_2022
+            for _l, ix, _ok, _r, _s, _m, _e, _w in cases))
+        # Refusals leave the model untouched and answer
+        # no return data.
+        for (_l, _ix, ok, _r, _s, model, ret, _w), prev \
+                in zip(cases[1:], cases, strict=False):
+            if not ok:
+                self.assertEqual(model, prev[5])
+                self.assertIsNone(ret)
+        # The combo authorities are rewritten only by the
+        # re-initializes, and the combination refusal
+        # brackets them.
+        self.assertEqual(
+            [cases[i][5]["combo_rate_authority"]
+             for i in (0, 14, 16, 53)],
+            ["multisig", "new_key", "new_key", "new_key"])
+        self.assertEqual(
+            [cases[i][5]["combo_multiplier_authority"]
+             for i in (0, 15, 16, 53)],
+            ["multisig", None, None, None])
+        self.assertEqual(
+            [cases[i][5]["combo_rate"] for i in (0, 14)],
+            [500, 250])
+        self.assertEqual(
+            [cases[i][5]["combo_multiplier"]
+             for i in (0, 15)],
+            [2.5, 4.0])
+        # Each live authority rotates to the plain key
+        # and clears independently, rate first.
+        self.assertEqual(
+            [cases[i][5]["rate_authority"]
+             for i in (0, 38, 45, 53)],
+            ["multisig", "new_key", None, None])
+        self.assertEqual(
+            [cases[i][5]["multiplier_authority"]
+             for i in (0, 42, 47, 53)],
+            ["multisig", "new_key", None, None])
+        self.assertEqual(
+            [cases[i][5]["current_rate"]
+             for i in (0, 26, 40, 53)],
+            [500, 1000, 250, 250])
+        self.assertEqual(
+            [cases[i][5]["rate_stage"]
+             for i in (0, 26, 40, 53)],
+            [0, 1, 2, 2])
+        # The stored multiplier stays 2.5 while 3.3 is
+        # pending and after it takes effect, folds to
+        # 3.3 when 6.25 is scheduled before the clear,
+        # and stays there after 6.25 fires.
+        self.assertEqual(
+            [cases[i][5]["multiplier"]
+             for i in (0, 31, 36, 44, 53)],
+            [2.5, 2.5, 2.5, 3.3, 3.3])
+        self.assertEqual(
+            [cases[i][5]["new_multiplier"]
+             for i in (31, 44, 53)],
+            [3.3, 6.25, 6.25])
+        self.assertEqual(
+            [cases[i][5][
+                "new_multiplier_effective_timestamp"]
+             for i in (31, 44, 53)],
+            [1020, 2020, 2020])
+        # Raw plain transfers move the units named on
+        # both live mints, displays notwithstanding.
+        self.assertEqual(
+            [cases[i][5]["interest_src_amount"]
+             for i in (0, 34, 53)],
+            [1000000, 899997, 899997])
+        self.assertEqual(
+            [cases[i][5]["scaled_dst_amount"]
+             for i in (0, 35, 53)],
+            [7, 100010, 100010])
+        # The waits poll the clock past each boundary
+        # before the after-effective conversions, and
+        # no other case waits.
+        self.assertEqual(
+            [(i, cases[i][7]) for i in range(len(cases))
+             if cases[i][7] is not None],
+            [(36, 1020), (52, 2020)])
+        # InitializeMint2 is [20, decimals] plus the mint
+        # authority and the freeze COption tag, on the
+        # combo mint alone writable, in both orders and
+        # after the re-initializes.
+        for index, role in ((0, "combo"),
+                            (1, "combo_reversed"),
+                            (16, "combo")):
+            self.assertEqual(
+                cases[index][1][1],
+                [(addresses[role], False, True)])
+            self.assertEqual(
+                cases[index][1][2],
+                bytes([20, behavior.DECIMALS])
+                + addresses["mint_key"] + b"\x00")
+        # UpdateRate is [33, 1] plus the i16 rate;
+        # UpdateMultiplier is [43, 1] plus the f64 and
+        # the i64 effective timestamp, the refusal
+        # shapes naming the far-future timestamp.
+        self.assertEqual(
+            cases[26][1][2],
+            bytes([33, 1]) + struct.pack("<h", 1000))
+        self.assertEqual(
+            cases[26][1][1],
+            [(addresses["interest_mint"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[31][1][2],
+            bytes([43, 1]) + struct.pack("<dq", 3.3, 1020))
+        self.assertEqual(
+            cases[27][1][2],
+            bytes([43, 1])
+            + struct.pack("<dq", 3.3, 4102444800))
+        self.assertEqual(
+            cases[30][1][2],
+            bytes([43, 1]) + struct.pack("<dq", 0.0, 0))
+        # The combo re-initializes are the extension
+        # initializes themselves: [33, 0] plus the plain
+        # authority and rate, [43, 0] plus the zero
+        # authority and the multiplier.
+        self.assertEqual(
+            cases[14][1][2],
+            bytes([33, 0]) + addresses["new_key"]
+            + struct.pack("<h", 250))
+        self.assertEqual(
+            cases[15][1][2],
+            bytes([43, 0]) + bytes(32)
+            + struct.pack("<d", 4.0))
+        # Rotations and clears are SetAuthority types 7
+        # (rate) and 15 (multiplier), the clear carrying
+        # the COption tag alone.
+        self.assertEqual(
+            cases[38][1][2],
+            bytes([6, 7, 1]) + addresses["new_key"])
+        self.assertEqual(
+            cases[42][1][2],
+            bytes([6, 15, 1]) + addresses["new_key"])
+        self.assertEqual(cases[45][1][2], bytes([6, 7, 0]))
+        self.assertEqual(cases[47][1][2], bytes([6, 15, 0]))
+        # Conversions answer exact return bytes: the
+        # interest display rounds, the scaled display
+        # truncates, before and after each boundary.
+        self.assertEqual(cases[17][6], b"1")
+        self.assertEqual(cases[18][6], b"2.5")
+        self.assertEqual(
+            cases[19][6], struct.pack("<Q", 1000000))
+        self.assertEqual(
+            cases[20][6], struct.pack("<Q", 999999))
+        self.assertEqual(cases[21][6], b"2.249992")
+        self.assertEqual(cases[36][6], b"3.3")
+        self.assertEqual(cases[52][6], b"6.25")
+
+    def test_multisig_interest_scaled_layout(self):
+        addresses = \
+            self._multisig_interest_scaled_addresses()
+        cases = self._multisig_interest_scaled_cases()
+        pubkeys = {role: addresses[role] for role in
+                   ("multisig", "new_key")}
+        interest = {
+            "initialization_timestamp": 1700000000,
+            "pre_update_average_rate": 500,
+            "last_update_timestamp": 1700000000,
+            "current_rate": 500}
+
+        # Combo initial (0) and after the re-initializes
+        # (16): 282 bytes, zero base, account type 0,
+        # then the type-10 and type-25 TLVs in
+        # initialization order.
+        for index in (0, 16):
+            data = test_validator \
+                .interest_scaled_combo_bytes(
+                    cases[index][5], pubkeys, interest)
+            self.assertEqual(len(data), 282)
+            self.assertEqual(data[:165], bytes(165))
+            self.assertEqual(data[165], 0)
+            self.assertEqual(
+                data[166:170],
+                struct.pack("<HH", 10, 52))
+            self.assertEqual(
+                data[222:226],
+                struct.pack("<HH", 25, 56))
+            decoded = test_validator \
+                .interest_scaled_combo_decode(data)
+            self.assertEqual(
+                decoded["current_rate"], 500)
+            self.assertEqual(
+                decoded["initialization_timestamp"],
+                1700000000)
+        initial = test_validator \
+            .interest_scaled_combo_bytes(
+                cases[0][5], pubkeys, interest)
+        decoded = test_validator \
+            .interest_scaled_combo_decode(initial)
+        self.assertEqual(
+            decoded["rate_authority"],
+            addresses["multisig"])
+        self.assertEqual(
+            decoded["multiplier_authority"],
+            addresses["multisig"])
+        self.assertEqual(decoded["multiplier"], 2.5)
+        rewritten = test_validator \
+            .interest_scaled_combo_bytes(
+                cases[16][5], pubkeys,
+                {**interest, "current_rate": 250,
+                 "pre_update_average_rate": 250})
+        decoded = test_validator \
+            .interest_scaled_combo_decode(rewritten)
+        self.assertEqual(
+            decoded["rate_authority"], addresses["new_key"])
+        self.assertIsNone(decoded["multiplier_authority"])
+        self.assertEqual(decoded["multiplier"], 4.0)
+        self.assertEqual(decoded["current_rate"], 250)
+        # The scaled-first combo mint carries the TLVs
+        # the other way round and decodes only as such.
+        reversed_data = test_validator \
+            .interest_scaled_combo_reversed_bytes(
+                addresses["multisig"], interest)
+        self.assertEqual(len(reversed_data), 282)
+        self.assertEqual(reversed_data[165], 0)
+        self.assertEqual(
+            reversed_data[166:170],
+            struct.pack("<HH", 25, 56))
+        self.assertEqual(
+            reversed_data[226:230],
+            struct.pack("<HH", 10, 52))
+        decoded = test_validator \
+            .interest_scaled_combo_reversed_decode(
+                reversed_data)
+        self.assertEqual(decoded["multiplier"], 2.5)
+        self.assertEqual(decoded["current_rate"], 500)
+        self.assertIsNone(test_validator
+                          .interest_scaled_combo_decode(
+                              reversed_data))
+        self.assertIsNone(test_validator
+                          .interest_scaled_combo_reversed_decode(
+                              initial))
+        # The live mints: 222 and 226 bytes, account
+        # type 1, one TLV each, authorities zeroed once
+        # cleared in the final model.
+        interest_data = test_validator \
+            .interest_only_mint_bytes(
+                addresses["mint_key"], cases[53][5],
+                pubkeys, interest)
+        self.assertEqual(len(interest_data), 222)
+        self.assertEqual(interest_data[165], 1)
+        self.assertEqual(
+            interest_data[166:170],
+            struct.pack("<HH", 10, 52))
+        decoded = test_validator \
+            .interest_only_mint_decode(interest_data)
+        self.assertIsNone(decoded["rate_authority"])
+        scaled_data = test_validator \
+            .scaled_only_mint_bytes(
+                addresses["mint_key"], cases[53][5],
+                pubkeys)
+        self.assertEqual(len(scaled_data), 226)
+        self.assertEqual(scaled_data[165], 1)
+        self.assertEqual(
+            scaled_data[166:170],
+            struct.pack("<HH", 25, 56))
+        decoded = test_validator \
+            .scaled_only_mint_decode(scaled_data)
+        self.assertIsNone(decoded["multiplier_authority"])
+        self.assertEqual(decoded["multiplier"], 3.3)
+        self.assertEqual(decoded["new_multiplier"], 6.25)
+        self.assertEqual(
+            decoded["new_multiplier_effective_timestamp"],
+            2020)
+        # A truncated or mistyped tail decodes as None.
+        self.assertIsNone(test_validator
+                          .interest_scaled_combo_decode(
+                              initial[:281]))
+        self.assertIsNone(test_validator
+                          .interest_only_mint_decode(
+                              scaled_data))
+        self.assertIsNone(test_validator
+                          .scaled_only_mint_decode(
+                              interest_data))
+
+    def _multisig_interest_scaled_leg(self):
+        cases = self._multisig_interest_scaled_cases()
+        missing = "MissingRequiredSignature"
+        kinds = [None] * 54
+        codes = [None] * 54
+        for i, code in ((0, 51), (1, 51), (2, 2), (3, 2),
+                        (4, 2), (16, 51), (25, 4),
+                        (28, 4), (30, 66), (39, 4),
+                        (43, 4), (46, 29), (48, 29),
+                        (49, 15)):
+            kinds[i] = "Custom"
+            codes[i] = code
+        for i in range(5, 12):
+            kinds[i] = "UninitializedAccount"
+        for i in (12, 13):
+            kinds[i] = "InvalidAccountData"
+        for i in (22, 23, 24, 27, 29, 37, 41):
+            kinds[i] = missing
+        pending = {
+            "amount-to-ui-amount-scaled-pending": 1020,
+            "amount-to-ui-amount-interest-pending": 1020,
+            "amount-to-ui-amount-scaled-cleared-pending":
+                2020,
+            "amount-to-ui-amount-interest-after-clear":
+                2020,
+        }
+        members = ["member-a", "member-b", "member-c"]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "combo_mint": "combo",
+            "combo_reversed_mint": "combo-reversed",
+            "combo_mint_len": 282,
+            "interest_mint": "interest-mint",
+            "interest_mint_len": 222,
+            "scaled_mint": "scaled-mint",
+            "scaled_mint_len": 226,
+            "account_len": 165,
+            "holder_account": "holder",
+            "mint_authority_account": "mint-key",
+            "new_key_account": "new-key",
+            "combo_rate_authority_before": "multisig",
+            "combo_multiplier_authority_before":
+                "multisig",
+            "combo_rate_authority_after": "new-key",
+            "combo_multiplier_authority_after": None,
+            "combo_rate_authority_decoded": "new-key",
+            "combo_multiplier_authority_decoded": None,
+            "combo_rate_after": 250,
+            "combo_rate_decoded": 250,
+            "combo_multiplier_after": 4.0,
+            "combo_multiplier_decoded": 4.0,
+            "rate_authority_before": "multisig",
+            "multiplier_authority_before": "multisig",
+            "rate_authority_after": None,
+            "multiplier_authority_after": None,
+            "rate_authority_decoded": None,
+            "multiplier_authority_decoded": None,
+            "initial_rate": 500,
+            "updated_rate": 1000,
+            "final_rate": 250,
+            "initial_multiplier": 2.5,
+            "scheduled_multiplier": 3.3,
+            "cleared_multiplier": 6.25,
+            "first_delay_seconds": 20,
+            "cleared_delay_seconds": 20,
+            "first_effective_timestamp": 1020,
+            "cleared_effective_timestamp": 2020,
+            "clock_at_start": 1000,
+            "clock_at_end": 2020,
+            "waits": [
+                {"label": label,
+                 "target_timestamp": target,
+                 "clock_before_wait": target - 1,
+                 "clock_after_wait": target}
+                for label, target in (
+                    ("amount-to-ui-amount-scaled"
+                     "-after-effective", 1020),
+                    ("amount-to-ui-amount-scaled-cleared"
+                     "-after-effective", 2020))],
+            "multiplier_after": 3.3,
+            "multiplier_decoded": 3.3,
+            "new_multiplier_after": 6.25,
+            "new_multiplier_decoded": 6.25,
+            "effective_timestamp_after": 2020,
+            "effective_timestamp_decoded": 2020,
+            "invalid_combination_error_code": 51,
+            "not_initialized_error_code": 2,
+            "invalid_scale_error_code": 66,
+            "no_authority_error_code": 29,
+            "authority_not_supported_error_code": 15,
+            "supply_after": 1000007,
+            "interest_src_amount_after": 899997,
+            "interest_dst_amount_after": 100010,
+            "scaled_src_amount_after": 899997,
+            "scaled_dst_amount_after": 100010,
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "return_data_hex": (
+                     ret.hex() if ret is not None
+                     else None),
+                 "return_match": True,
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "interest_match": True,
+                 "clock_before_send": (
+                     wait if wait is not None
+                     else pending[label] - 1
+                     if label in pending else 0),
+                 "wait_until": wait,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model,
+                     ret, wait), kind, code in zip(
+                    cases, kinds, codes, strict=True)]}
+
+    def test_multisig_interest_scaled_gate(self):
+        gate = test_validator \
+            ._multisig_interest_scaled_leg_ok
+        leg = self._multisig_interest_scaled_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "multiplier_after": 6.25}))
+        self.assertFalse(gate(
+            {**leg, "new_multiplier_after": 3.3}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1000008}))
+        self.assertFalse(gate(
+            {**leg, "invalid_combination_error_code": 50}))
+        self.assertFalse(gate(
+            {**leg, "not_initialized_error_code": 51}))
+        self.assertFalse(gate(
+            {**leg, "invalid_scale_error_code": 65}))
+        self.assertFalse(gate(
+            {**leg, "no_authority_error_code": 15}))
+        self.assertFalse(gate(
+            {**leg, "combo_mint_len": 283}))
+        self.assertFalse(gate(
+            {**leg, "interest_mint_len": 226}))
+        self.assertFalse(gate(
+            {**leg, "scaled_mint_len": 222}))
+        self.assertFalse(gate(
+            {**leg,
+             "cleared_effective_timestamp": 1020}))
+        self.assertFalse(gate(
+            {**leg, "waits": leg["waits"][:1]}))
+        self.assertFalse(gate(
+            {**leg,
+             "combo_multiplier_authority_decoded":
+                 "new-key"}))
+        self.assertFalse(gate(
+            {**leg, "rate_authority_decoded": "new-key"}))
+
+    def test_multisig_interest_scaled_mutations(self):
+        gate = test_validator \
+            ._multisig_interest_scaled_leg_ok
+        leg = self._multisig_interest_scaled_leg()
+        # A combo InitializeMint, a combo conversion, a
+        # combo update or rotation, a below-threshold or
+        # wrong-authority rate update or schedule, an
+        # invalid multiplier, a former-multisig act after
+        # a rotation, or an act after a clear succeeding
+        # each fails.
+        for index in (0, 1, 2, 4, 5, 7, 10, 12, 16, 22,
+                      25, 27, 28, 30, 37, 39, 41, 43,
+                      46, 48, 49):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # A combo re-initialize, a conversion, a
+        # threshold rate update or schedule, a raw
+        # transfer, a rotation, the schedule before the
+        # clear, or a clear failing each fails.
+        for index in (14, 15, 17, 18, 19, 20, 26, 31,
+                      34, 35, 36, 38, 40, 42, 44, 45,
+                      47, 50, 52, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 51}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The combination reading as the uninitialized
+        # refusal (Custom 2), the combo conversion
+        # reading as the combination (Custom 51), the
+        # combo update reading as the threshold refusal,
+        # the invalid multiplier reading as the cleared
+        # authority (Custom 29), the below-threshold
+        # invalid update reading as the scale refusal
+        # (Custom 66), a pending conversion answering at
+        # the scheduled multiplier, an after-effective
+        # conversion answering at the old one, a wait
+        # that starts past its boundary, a pending
+        # conversion sent at its boundary, or a refusal
+        # that moved state each fail.
+        for index, kind, code in (
+                (0, "Custom", 2), (2, "Custom", 51),
+                (7, "MissingRequiredSignature", None),
+                (30, "Custom", 29),
+                (29, "Custom", 66)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "return_data_hex": "332e33"}
+                if i == 32 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "return_data_hex": "322e35"}
+                if i == 36 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "waits": [
+                {**wait,
+                 "clock_before_wait":
+                     wait["target_timestamp"]}
+                if i == 0 else wait
+                for i, wait in enumerate(leg["waits"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "clock_before_send": 1020}
+                if i == 32 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 46 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
     def test_multisig_pausable_default_state_shapes(self):
         addresses = \
             self._multisig_pausable_default_state_addresses()
