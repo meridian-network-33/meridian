@@ -1867,6 +1867,8 @@ def render_summary(receipt):
         "(callx split and failing count "
         "kernel-decided; visited lists "
         "Python-derived).")
+    span_rows = [(r['lo'], r['hi'], r['base'], r['n'], r['ok'])
+                 for r in bound['span_values']]
     lines.append(
         f"- slice-guard span: "
         f"{bound['span']['reaches_both_extremes_count']} "
@@ -1886,7 +1888,7 @@ def render_summary(receipt):
         "base 0, N 7231 "
         f"({bound['checker_base0_n7231']}); "
         "span boolean "
-        f"{[(r['lo'], r['hi'], r['base'], r['n'], r['ok']) for r in bound['span_values']]} "
+        f"{span_rows} "
         "(kernel-decided).")
     closure = receipt["static_closure"]
     lines.append(
