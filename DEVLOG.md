@@ -1621,3 +1621,26 @@ off-curve PDA authority, no verified build record, IDL/security
 absent, behavior unchecked, verified fresh, not an audit.
 Outreach 0 stars 3 forks, PR 27 merged, starter issues open.
 1119 tests.
+
+## 2026-12-29 iteration 57
+Validator: permanent-delegate CPI out of a CPI-guard-locked
+account multisig leg 45 cases exact bytes refusals unchanged.
+Guard refuses the owner through CPI on the locked source
+(transfer Custom 42, burn Custom 43) and not the permanent
+delegate: at threshold it transfers and burns out of the locked
+and re-locked source, past the approved delegated amount without
+consuming it. Plain Transfer by the permanent delegate refuses
+Custom 4 through CPI and directly, it names no mint so the
+delegate cannot be read. Regular delegate CPI transfer lands and
+consumes delegated amount. Bridge: guard condition shrunk to
+trace span in Lean, last-pc hypothesis dropped, span shape exact
+iff for traced min/max and composed into BridgeDistance, empty
+span covered, census 3358/7024 47.8% over 146 executions
+jumps165/629 opcode 0xaf and 65/67 abort sites unvisited
+equivalence not proved. Receipt Metaplex Fair Launch sixtieth,
+ID verified official metaplex-foundation/florida declare_id,
+legacy retired labelled, on-curve authority, no verified build
+record, IDL/security absent, behavior unchecked, verified
+fresh, not an audit. Outreach 0 stars 3 forks, PR 27 merged,
+starter issues open, SLBiuBiu and georgijecerovic45 forks clean.
+1134 tests.
