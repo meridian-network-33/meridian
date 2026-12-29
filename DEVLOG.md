@@ -1574,3 +1574,30 @@ but recorded before current deployment so it does not cover
 current bytes, IDL/security absent, behavior unchecked, verified
 fresh, not an audit.
 1089 tests.
+
+## 2026-12-29 iteration 55
+Validator: memo delegate / RecoverNested leg, delegate and
+recovery into a memo-gated fee destination, 35 cases exact bytes
+refusals unchanged. Memo does not substitute for the 2-of-3
+delegate threshold, delegate transfers into the gated destination
+refuse Custom 36 without an immediate memo same as owner
+transfers, and RecoverNested into the gated fee destination
+refuses Custom 36 with or without a top-level memo, nested
+balance stranded until the gate is disabled, then recovery lands
+minus fee withheld. Harvest and withdraw of the combined withheld
+total back into the re-gated destination land with no memo.
+Bridge: slice guard condition bounded by trace span in Lean,
+refuted for slot-list-proper slices over the 128 decided
+executions reaching both text extremes and discharged at the
+whole-text boundary, census 3358/7024 47.8% over 140 executions
+jumps165/629 opcode 0xaf and 65/67 abort sites unvisited
+equivalence not proved. Receipt Metaplex Genesis fifty-eighth,
+ID verified official Metaplex official-links, off-curve PDA
+authority, verified-build record present but recorded before
+current deployment so it does not cover current bytes, canonical
+IDL present, security metadata absent, behavior unchecked,
+verified fresh, not an audit. Outreach 0 stars 2 forks starter
+issues unclaimed, awesome PRs open, Up For Grabs merged,
+quantum-escrow no reply, georgijecerovic45 fork clean HEAD
+c701f11.
+1104 tests.
