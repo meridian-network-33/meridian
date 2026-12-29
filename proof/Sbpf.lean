@@ -23344,6 +23344,339 @@ theorem serEntry_bridge_distance_guard_shape
         hloText hloMin hlastMem hshape⟩
 
 
+/- The guard condition shrunk to the trace
+   span, with no last-pc hypothesis.
+   Iteration 56 characterized the condition
+   exactly for a trace reaching the last text
+   pc, in terms of its in-text minimum `lo`.
+   That hypothesis is now dropped: for any
+   trace with in-text minimum `lo` and in-text
+   maximum `hi` (both traced in the text),
+   the condition holds iff the span shape
+   `SliceGuardSpanShape fp lo hi base N`
+   holds: base ≤ lo, hi ≤ base + N, and if
+   base + N is exactly `hi` the guard decode
+   check at `hi` passes
+   (`serEntrySliceGuardCondition_iff_spanShape_
+   of_traced_min_max`). The guard clause needs
+   no separate trace-membership hypothesis:
+   under the span, base + N ≥ hi, so either
+   base + N = hi, where the check is stated,
+   or base + N > hi, where the guard pc
+   cannot be traced in the text at all (it
+   would exceed the maximum), so the clause
+   is vacuous. Iteration 56 is the case
+   hi = slotCount - 1 exactly
+   (`sliceGuardSpanShape_last_iff_
+   sliceGuardShape`), and a trace with no
+   in-text pc at all satisfies the condition
+   for every slice
+   (`serEntrySliceGuardCondition_of_no_
+   inText_traced`), so the span shape and
+   the empty case together cover every trace:
+   what remains for an input not run is only
+   its span (lo, hi), or emptiness, neither
+   of which is claimed here. The shape is a
+   decidable boolean (`sliceGuardSpanShapeOk`,
+   exact by `sliceGuardSpanShapeOk_iff`), so
+   concrete Memo spans are kernel decides in
+   proof/sbpf_slice_guard_span.py, including
+   spans ending at a failing guard pc, where
+   ending exactly at `hi` fails but ending
+   one past it passes. Composed with the
+   standing hypotheses, `BridgeDistance` for
+   the slice comes with the span shape as the
+   exactly stated remainder
+   (`serEntry_bridge_distance_guard_span_
+   shape`). The callx register check is still
+   discharged only over the decided
+   executions, opcode 0xaf at 2985 / 2992 and
+   65 of 67 abort sites stay unvisited, and
+   whole-program equivalence is not proved.
+   This is the model against itself; it does
+   not prove the model matches the ELF, the
+   interpreter or Agave on any input. -/
+
+/-- The exact span shape the named guard
+    condition reduces to for a trace with
+    in-text minimum `lo` and maximum `hi`:
+    the slice starts at or before `lo`, ends
+    at or after `hi`, and if it ends exactly
+    at `hi` the guard decode check there
+    passes. No hypothesis that the trace
+    reaches the last text pc. -/
+def SliceGuardSpanShape (fp : FProg)
+    (lo hi base N : Nat) : Prop :=
+  base ≤ lo
+    ∧ hi ≤ base + N
+    ∧ (base + N = hi
+        → guardDecodeOk fp hi = true)
+
+/-- The span shape as a decidable boolean,
+    for kernel decides over a concrete
+    program. -/
+def sliceGuardSpanShapeOk (fp : FProg)
+    (lo hi base N : Nat) : Bool :=
+  decide (base ≤ lo)
+    && decide (hi ≤ base + N)
+    && decide (base + N = hi
+        → guardDecodeOk fp hi = true)
+
+/-- The boolean is exact for the span shape:
+    no weaker or stronger remainder is hidden
+    in the boolean form. -/
+theorem sliceGuardSpanShapeOk_iff {fp : FProg}
+    {lo hi base N : Nat} :
+    sliceGuardSpanShapeOk fp lo hi base N = true
+      ↔ SliceGuardSpanShape fp lo hi base N := by
+  unfold sliceGuardSpanShapeOk
+    SliceGuardSpanShape
+  simp only [Bool.and_eq_true, decide_eq_true_eq,
+    and_assoc]
+
+/-- Exact characterization with no last-pc
+    hypothesis: for a serialized entry whose
+    trace has in-text minimum `lo` and in-text
+    maximum `hi` (each traced in the text, and
+    bounding every traced in-text pc), the
+    named guard condition holds iff the span
+    shape holds. In particular a slice ending
+    strictly past `hi` needs no guard decode
+    check at all, and a slice ending exactly
+    at `hi` needs exactly that check. -/
+theorem serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hloMem : lo ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hloText : lo < fp.slotCount)
+    (hloMin : ∀ pc, pc ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog) →
+      pc < fp.slotCount → lo ≤ pc)
+    (hhiMem : hi ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hhiText : hi < fp.slotCount)
+    (hhiMax : ∀ pc, pc ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog) →
+      pc < fp.slotCount → pc ≤ hi) :
+    SerEntrySliceGuardCondition fp imageLen
+        entryPc base N n entries ix prog
+      ↔ SliceGuardSpanShape fp lo hi base N := by
+  constructor
+  · intro hcond
+    obtain ⟨hbase, htop⟩ :=
+      serEntrySliceGuardCondition_span hcond
+        hloMem hloText hhiMem hhiText
+    refine ⟨hbase, htop, fun hend => ?_⟩
+    have hok := hcond.2
+      (by rw [hend]; exact hhiMem)
+      (by rw [hend]; exact hhiText)
+    rw [hend] at hok
+    exact hok
+  · rintro ⟨hbase, htop, hguard⟩
+    refine ⟨fun pc hpc htext =>
+      ⟨Nat.le_trans hbase (hloMin pc hpc htext),
+        Nat.le_trans (hhiMax pc hpc htext)
+          htop⟩, ?_⟩
+    intro hmem htext
+    by_cases hend : base + N = hi
+    · rw [hend]
+      exact hguard hend
+    · have hle := hhiMax (base + N) hmem htext
+      omega
+
+/-- The refuted span shapes, exactly: a slice
+    starting after the trace minimum, ending
+    before the trace maximum, or ending
+    exactly at a maximum whose guard decode
+    check fails, does not satisfy the named
+    condition for such a trace. -/
+theorem not_serEntrySliceGuardCondition_of_spanShape_outside
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hloMem : lo ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hloText : lo < fp.slotCount)
+    (hloMin : ∀ pc, pc ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog) →
+      pc < fp.slotCount → lo ≤ pc)
+    (hhiMem : hi ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hhiText : hi < fp.slotCount)
+    (hhiMax : ∀ pc, pc ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog) →
+      pc < fp.slotCount → pc ≤ hi)
+    (hout : lo < base
+      ∨ base + N < hi
+      ∨ (base + N = hi
+          ∧ guardDecodeOk fp hi = false)) :
+    ¬ SerEntrySliceGuardCondition fp imageLen
+        entryPc base N n entries ix prog := by
+  intro hcond
+  obtain ⟨hbase, htop, hguard⟩ :=
+    (serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+      hloMem hloText hloMin hhiMem hhiText
+      hhiMax).mp hcond
+  rcases hout with h | h | ⟨hend, hfail⟩
+  · omega
+  · omega
+  · rw [hguard hend] at hfail
+    exact Bool.noConfusion hfail
+
+/-- A span shape inside the characterization
+    gives the composed correspondence for the
+    slice, including genuinely proper shapes
+    with 0 < base ≤ lo and hi < base + N below
+    the last text pc: under only the standing
+    destination bound and serialized-entry
+    well-formedness. -/
+theorem serEntry_composed_of_sliceGuardSpanShape_of_traced_min_max
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32)
+    (hloMem : lo ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hloText : lo < fp.slotCount)
+    (hloMin : ∀ pc, pc ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog) →
+      pc < fp.slotCount → lo ≤ pc)
+    (hhiMem : hi ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hhiText : hi < fp.slotCount)
+    (hhiMax : ∀ pc, pc ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog) →
+      pc < fp.slotCount → pc ≤ hi)
+    (hshape : SliceGuardSpanShape fp lo hi
+      base N) :
+    SerEntryComposed fp imageLen entryPc base N n
+      entries ix prog :=
+  serEntry_composed_of_sliceGuardCondition
+    hbound hWF hcount hix hprog
+    ((serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+      hloMem hloText hloMin hhiMem hhiText
+      hhiMax).mpr hshape)
+
+/-- `BridgeDistance` with the remainder stated
+    exactly as the span shape: under only the
+    standing destination bound and
+    serialized-entry well-formedness, for a
+    trace with in-text minimum `lo` and
+    maximum `hi`, the bridge distance
+    statement holds for the slice, the named
+    guard condition is exactly the span shape,
+    and the span shape gives the composed
+    correspondence. Nothing about which span
+    an unrun input has is claimed. -/
+theorem serEntry_bridge_distance_guard_span_shape
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32)
+    (hloMem : lo ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hloText : lo < fp.slotCount)
+    (hloMin : ∀ pc, pc ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog) →
+      pc < fp.slotCount → lo ≤ pc)
+    (hhiMem : hi ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hhiText : hi < fp.slotCount)
+    (hhiMax : ∀ pc, pc ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog) →
+      pc < fp.slotCount → pc ≤ hi) :
+    BridgeDistance fp imageLen entryPc base N n
+        entries ix prog
+      ∧ (SerEntrySliceGuardCondition fp imageLen
+            entryPc base N n entries ix prog
+          ↔ SliceGuardSpanShape fp lo hi base N)
+      ∧ (SliceGuardSpanShape fp lo hi base N
+          → SerEntryComposed fp imageLen entryPc
+              base N n entries ix prog) :=
+  ⟨serEntry_bridge_distance hbound hWF hcount
+      hix hprog,
+    serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+      hloMem hloText hloMin hhiMem hhiText
+      hhiMax,
+    fun hshape =>
+      serEntry_composed_of_sliceGuardSpanShape_of_traced_min_max
+        hbound hWF hcount hix hprog hloMem
+        hloText hloMin hhiMem hhiText hhiMax
+        hshape⟩
+
+/-- The empty-span case: a trace with no
+    in-text pc at all satisfies the named
+    condition for every slice, since the
+    in-text bound is vacuous and a traced
+    guard pc is then necessarily out of the
+    text. With the span characterization this
+    covers every trace; which case an unrun
+    input falls in is not claimed. -/
+theorem serEntrySliceGuardCondition_of_no_inText_traced
+    {fp : FProg}
+    {imageLen entryPc base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hempty : ∀ pc, pc ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog) →
+      ¬ pc < fp.slotCount) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc base N n entries ix prog :=
+  ⟨fun pc hpc htext =>
+      absurd htext (hempty pc hpc),
+    fun hmem htext =>
+      absurd htext (hempty (base + N) hmem)⟩
+
+/-- Iteration 56 recovered exactly: at
+    hi = slotCount - 1 the span shape is the
+    slice shape of
+    `serEntrySliceGuardCondition_iff_shape_of_
+    traced_min_last`, no more and no less, so
+    dropping the last-pc hypothesis loses
+    nothing at the boundary. -/
+theorem sliceGuardSpanShape_last_iff_sliceGuardShape
+    {fp : FProg} {lo base N : Nat} :
+    SliceGuardSpanShape fp lo (fp.slotCount - 1)
+        base N
+      ↔ SliceGuardShape fp lo base N := by
+  unfold SliceGuardSpanShape SliceGuardShape
+  constructor
+  · rintro ⟨hbase, htop, hguard⟩
+    refine ⟨hbase, htop, fun hend => ?_⟩
+    rw [hend]
+    exact hguard hend
+  · rintro ⟨hbase, htop, hguard⟩
+    refine ⟨hbase, htop, fun hend => ?_⟩
+    have hok := hguard hend
+    rw [hend] at hok
+    exact hok
+
 
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
