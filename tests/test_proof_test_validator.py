@@ -13680,6 +13680,427 @@ class TransactionShapeTest(unittest.TestCase):
                 for i, case in enumerate(leg["cases"])]}
         ))
 
+    def _multisig_cpi_guard_permanent_delegate_addresses(
+            self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "new_delegate", "multisig", "mint",
+                 "src", "dst", "helper")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=231)}
+
+    def test_multisig_cpi_guard_permanent_delegate_shapes(
+            self):
+        addresses = self \
+            ._multisig_cpi_guard_permanent_delegate_addresses()
+        cases = test_validator \
+            .multisig_cpi_guard_permanent_delegate_cases(
+                addresses)
+        self.assertEqual(len(cases), 45)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m in cases),
+            17)
+        helper = addresses["helper"]
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        # Every instruction targets the helper or
+        # Token-2022; helper cases name Token-2022 in
+        # the slot the helper checks.
+        self.assertTrue(all(
+            ix[0] in (helper, token_2022)
+            for _l, ix, _ok, _r, _s, _m in cases))
+        self.assertTrue(all(
+            ix[1][0][0] == token_2022
+            for _l, ix, _ok, _r, _s, _m in cases
+            if ix[0] == helper))
+        by_label = {label: (ix, model)
+                    for label, ix, _ok, _r, _s, model
+                    in cases}
+        # Helper tags: transfer checked 0, plain 1,
+        # burn 4, burn checked 5, each with its amount;
+        # the direct plain form carries Token-2022
+        # discriminant 3; rotation and clear carry
+        # SetAuthority type 8; re-initializing carries
+        # discriminant 35 plus the multisig.
+        checked = by_label[
+            "cpi-permanent-delegate-transfer-checked-"
+            "from-locked-source-two-members"][0]
+        self.assertEqual(checked[2][0], 0)
+        self.assertEqual(
+            struct.unpack_from("<Q", checked[2], 1)[0],
+            test_validator
+            .CGP_PD_TRANSFER_CHECKED_AMOUNT)
+        self.assertGreater(
+            test_validator.CGP_PD_TRANSFER_CHECKED_AMOUNT,
+            test_validator.CGP_APPROVED_AMOUNT)
+        plain = by_label[
+            "cpi-permanent-delegate-transfer-"
+            "from-locked-source-two-members"][0]
+        self.assertEqual(plain[2][0], 1)
+        burn = by_label[
+            "cpi-permanent-delegate-burn-"
+            "from-locked-source-two-members"][0]
+        self.assertEqual(burn[2][0], 4)
+        burn_checked = by_label[
+            "cpi-permanent-delegate-burn-checked-"
+            "from-locked-source-two-members"][0]
+        self.assertEqual(burn_checked[2][0], 5)
+        direct_plain = by_label[
+            "direct-permanent-delegate-transfer-"
+            "while-locked"][0]
+        self.assertEqual(direct_plain[2][0], 3)
+        self.assertEqual(
+            by_label["rotate-permanent-delegate-"
+                     "two-members"][0][2],
+            bytes([6, 8, 1]) + addresses["new_delegate"])
+        self.assertEqual(
+            by_label["clear-permanent-delegate-"
+                     "by-new-delegate"][0][2],
+            bytes([6, 8, 0]))
+        self.assertEqual(
+            by_label["reinitialize-permanent-"
+                     "delegate"][0][2],
+            bytes([35]) + addresses["multisig"])
+        # Refusals leave the model untouched; the
+        # permanent delegate's landings leave the
+        # delegated amount at the approved value, the
+        # regular delegate's landing is what reduces
+        # it, and the leg ends locked with no permanent
+        # delegate.
+        for (_l, _ix, ok, _r, _s, model), prev in zip(
+                cases[1:], cases, strict=False):
+            if not ok:
+                self.assertEqual(model, prev[5])
+        for label in (
+                "cpi-permanent-delegate-transfer-checked-"
+                "from-locked-source-two-members",
+                "cpi-permanent-delegate-burn-checked-"
+                "from-locked-source-two-members",
+                "cpi-permanent-delegate-burn-"
+                "from-locked-source-two-members"):
+            self.assertEqual(
+                by_label[label][1]["delegated"],
+                test_validator.CGP_APPROVED_AMOUNT, label)
+        self.assertEqual(
+            by_label["cpi-delegate-transfer-from-"
+                     "locked-source"][1]["delegated"],
+            test_validator.CGP_APPROVED_AMOUNT
+            - test_validator.CGP_DELEGATE_TRANSFER_AMOUNT)
+        final = cases[-1][5]
+        self.assertEqual(final["guard"], True)
+        self.assertEqual(final["permanent_delegate"], None)
+        self.assertEqual(final["src_amount"], 626955)
+        self.assertEqual(final["dst_amount"], 279034)
+        self.assertEqual(final["supply"], 905989)
+        self.assertEqual(
+            final["supply"],
+            final["src_amount"] + final["dst_amount"])
+
+    def test_multisig_cpi_guard_permanent_delegate_layout(
+            self):
+        addresses = self \
+            ._multisig_cpi_guard_permanent_delegate_addresses()
+        # The modeled mint: 82-byte base padded to 165,
+        # type 1, PermanentDelegate TLV naming the
+        # multisig, zeroed once cleared; 202 bytes.
+        mint = test_validator \
+            .cpi_guard_permanent_delegate_mint_bytes(
+                addresses["holder"], 905989,
+                addresses["multisig"])
+        self.assertEqual(len(mint), 202)
+        self.assertEqual(mint[165], 1)
+        self.assertEqual(
+            mint[166:],
+            struct.pack("<HH", 12, 32)
+            + addresses["multisig"])
+        cleared = test_validator \
+            .cpi_guard_permanent_delegate_mint_bytes(
+                addresses["holder"], 905989, None)
+        self.assertEqual(cleared[170:], bytes(32))
+        self.assertEqual(
+            cleared[165:].hex(),
+            "010c002000" + "00" * 32)
+        # The modeled source at the end: holder-owned,
+        # delegate slot still naming the regular
+        # delegate, type 2, CpiGuard TLV locked.
+        cases = test_validator \
+            .multisig_cpi_guard_permanent_delegate_cases(
+                addresses)
+        final = cases[-1][5]
+        data = test_validator.memo_cpi_account_bytes(
+            addresses["mint"], addresses["holder"],
+            final["src_amount"], addresses["delegate"],
+            final["delegated"], [(11, final["guard"])])
+        self.assertEqual(len(data), 176)
+        self.assertEqual(data[165], 2)
+        self.assertEqual(
+            data[166:],
+            struct.pack("<HH", 11, 1) + b"\x01" + bytes(5))
+        decoded = behavior.decode_account(data)
+        self.assertEqual(decoded["owner"],
+                         chain.b58encode(
+                             addresses["holder"]))
+        self.assertEqual(decoded["delegate"],
+                         chain.b58encode(
+                             addresses["delegate"]))
+        self.assertEqual(decoded["delegated_amount"], 39999)
+        # The transfer builder forwards token program,
+        # source writable, mint, destination writable,
+        # the permanent-delegate multisig unsigned,
+        # then the member signers, flags as listed.
+        helper = addresses["helper"]
+        ix = test_validator.cpi_helper_transfer_instruction(
+            helper, addresses["src"], addresses["mint"],
+            addresses["dst"], addresses["multisig"],
+            [(addresses["member_a"], True),
+             (addresses["member_b"], True)],
+            test_validator.CGP_PD_TRANSFER_CHECKED_AMOUNT)
+        token = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        self.assertEqual(
+            ix[1],
+            [(token, False, False),
+             (addresses["src"], False, True),
+             (addresses["mint"], False, False),
+             (addresses["dst"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(ix[2][0], 0)
+
+    def _multisig_cpi_guard_permanent_delegate_leg(self):
+        addresses = self \
+            ._multisig_cpi_guard_permanent_delegate_addresses()
+        cases = test_validator \
+            .multisig_cpi_guard_permanent_delegate_cases(
+                addresses)
+        missing = "MissingRequiredSignature"
+        custom = {
+            "reinitialize-permanent-delegate": 6,
+            "enable-guard-wrong-authority": 4,
+            "enable-guard-by-permanent-delegate": 4,
+            "disable-guard-by-permanent-delegate": 4,
+            "cpi-permanent-delegate-transfer-checked-"
+            "wrong-authority": 4,
+            "cpi-permanent-delegate-transfer-"
+            "from-locked-source-two-members": 4,
+            "cpi-permanent-delegate-burn-"
+            "wrong-authority": 4,
+            "direct-permanent-delegate-transfer-"
+            "while-locked": 4,
+            "cpi-permanent-delegate-transfer-"
+            "over-balance": 1,
+            "rotate-permanent-delegate-"
+            "wrong-authority": 4,
+            "cpi-former-permanent-delegate-transfer-"
+            "from-locked-source": 4,
+            "cpi-cleared-permanent-delegate-transfer-"
+            "from-locked-source": 4,
+        }
+        rows = []
+        for label, instruction, ok, _reason, signers, \
+                model in cases:
+            via = instruction[0] == addresses["helper"]
+            if ok:
+                kind, code = None, None
+            elif label.startswith("cpi-owner-transfer"):
+                kind, code = "Custom", 42
+            elif label.startswith("cpi-owner-burn"):
+                kind, code = "Custom", 43
+            elif label in custom:
+                kind, code = "Custom", custom[label]
+            else:
+                kind, code = missing, None
+            rows.append({
+                "label": label, "actual_ok": ok,
+                "error_kind": kind, "error_code": code,
+                "via_cpi": via,
+                "cpi_max_depth": 2 if via else 1,
+                "cpi_inner_program_ids":
+                    [behavior.TOKEN_2022_PROGRAM_ID]
+                    if via else [],
+                "signers": list(signers),
+                "unchanged": not ok,
+                "state_match": True,
+                "lamports_match": True,
+                "model": model})
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "helper_fixture":
+                "proof/cpi-helper-program/deploy/"
+                "meridian_cpi_helper.so",
+            "helper_elf_bytes": 25576,
+            "helper_elf_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_pin_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_fixture_matches_pin": True,
+            "helper_sbpf_version": 3,
+            "helper_program_id": "helper-id",
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": test_validator.MULTISIG_M,
+            "multisig_n": 3,
+            "members": ["m1", "m2", "m3"],
+            "multisig_account": "multisig-id",
+            "mint_len": test_validator.CGP_MINT_LEN,
+            "account_len": test_validator.CGP_ACCOUNT_LEN,
+            "dst_len": test_validator.CGP_DST_LEN,
+            "src_owner": "holder-id",
+            "dst_owner": "dst-owner-id",
+            "delegate_account": "delegate-id",
+            "new_delegate_account": "new-delegate-id",
+            "permanent_delegate_before": "multisig-id",
+            "permanent_delegate_rotated_to":
+                "new-delegate-id",
+            "permanent_delegate_after": None,
+            "cpi_guard_after": True,
+            "permanent_delegate_cpi_guard_blocked": False,
+            "cpi_guard_locked_error_codes":
+                {"transfer": 42, "burn": 43},
+            "owner_mismatch_error_code": 4,
+            "insufficient_funds_error_code": 1,
+            "already_in_use_error_code": 6,
+            "refusal_amount":
+                test_validator.CGP_REFUSAL_AMOUNT,
+            "approved_amount":
+                test_validator.CGP_APPROVED_AMOUNT,
+            "src_amount_before":
+                test_validator.CGP_SRC_AMOUNT,
+            "dst_amount_before":
+                test_validator.CGP_DST_AMOUNT_BEFORE,
+            "src_amount_after": 626955,
+            "dst_amount_after": 279034,
+            "supply_after": 905989,
+            "delegated_amount_after": 39999,
+            "mint_tail_hex": "010c002000" + "00" * 32,
+            "src_tail_hex": "020b000100010000000000",
+            "cases": rows}
+
+    def test_multisig_cpi_guard_permanent_delegate_gate(
+            self):
+        gate = test_validator \
+            ._multisig_cpi_guard_permanent_delegate_leg_ok
+        leg = self \
+            ._multisig_cpi_guard_permanent_delegate_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate({**leg, "all_agree": False}))
+        self.assertFalse(gate(
+            {**leg,
+             "permanent_delegate_cpi_guard_blocked": True}))
+        self.assertFalse(gate(
+            {**leg, "delegated_amount_after": 50000}))
+        self.assertFalse(gate(
+            {**leg, "cpi_guard_locked_error_codes":
+             {"transfer": 42, "burn": 42}}))
+        self.assertFalse(gate(
+            {**leg, "permanent_delegate_after":
+             "new-delegate-id"}))
+        self.assertFalse(gate(
+            {**leg, "src_tail_hex":
+             "020b000100000000000000"}))
+
+    def test_multisig_cpi_guard_permanent_delegate_mutations(
+            self):
+        gate = test_validator \
+            ._multisig_cpi_guard_permanent_delegate_leg_ok
+        leg = self \
+            ._multisig_cpi_guard_permanent_delegate_leg()
+        labels = [c["label"] for c in leg["cases"]]
+        # A locked owner CPI landing, a below-threshold
+        # or wrong-authority permanent-delegate CPI
+        # landing, the plain form landing, and the
+        # former or cleared delegate landing each fail.
+        for label in (
+                "cpi-owner-transfer-checked-"
+                "from-locked-source",
+                "cpi-owner-burn-from-locked-source",
+                "cpi-permanent-delegate-transfer-checked-"
+                "one-member",
+                "cpi-permanent-delegate-burn-"
+                "wrong-authority",
+                "cpi-permanent-delegate-transfer-"
+                "from-locked-source-two-members",
+                "direct-permanent-delegate-transfer-"
+                "while-locked",
+                "cpi-former-permanent-delegate-transfer-"
+                "from-locked-source",
+                "cpi-cleared-permanent-delegate-transfer-"
+                "from-locked-source",
+                "enable-guard-by-permanent-delegate"):
+            index = labels.index(label)
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ), label)
+        # The carve-out refusing -- locked, re-locked,
+        # rotated -- each fail, as do the direct and
+        # unlocked controls refusing.
+        for label in (
+                "cpi-permanent-delegate-transfer-checked-"
+                "from-locked-source-two-members",
+                "cpi-permanent-delegate-burn-"
+                "from-locked-source-two-members",
+                "cpi-delegate-transfer-from-locked-source",
+                "direct-permanent-delegate-transfer-"
+                "checked-while-locked",
+                "cpi-owner-transfer-from-unlocked-source",
+                "cpi-permanent-delegate-transfer-checked-"
+                "from-relocked-source-two-members",
+                "cpi-new-permanent-delegate-transfer-"
+                "checked-from-locked-source",
+                "clear-permanent-delegate-"
+                "by-new-delegate"):
+            index = labels.index(label)
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 42}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ), label)
+        # The order pins: a below-threshold permanent
+        # delegate reading as a guard refusal, the
+        # owner contrast reading as the threshold
+        # refusal, the plain form reading as the guard
+        # code, and a refusal that moved state each
+        # fail.
+        swaps = (
+            ("cpi-permanent-delegate-transfer-checked-"
+             "one-member", "Custom", 42),
+            ("cpi-owner-transfer-checked-"
+             "from-locked-source",
+             "MissingRequiredSignature", None),
+            ("cpi-permanent-delegate-transfer-"
+             "from-locked-source-two-members",
+             "Custom", 42),
+            ("cpi-permanent-delegate-transfer-"
+             "over-balance", "Custom", 42))
+        for label, kind, code in swaps:
+            index = labels.index(label)
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ), label)
+        index = labels.index(
+            "cpi-permanent-delegate-transfer-checked-"
+            "one-member")
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == index else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
     def _multisig_memo_cpi_guard_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "delegate",
