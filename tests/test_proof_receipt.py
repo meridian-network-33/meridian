@@ -2427,5 +2427,65 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_metaplex_token_entangler_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "metaplex-token-entangler-2026-12-29.json")
+        r = json.loads(path.read_text())
+        # ID verified at issuance from declare_id! in the
+        # official Metaplex repo
+        # (metaplex-foundation/metaplex-program-library,
+        # token-entangler/program/src/lib.rs), which maps
+        # Token Entangler to
+        # qntmGodpGkrM42mN68VCZHXnKqDCT8rdY23wFcXCLPd.
+        # The official Metaplex docs call Token Entangler
+        # deprecated and no longer actively maintained, so
+        # the label says legacy, deprecated; it is not on
+        # the official-links page. This pins deployed bytes
+        # and authority only; behavior is unchecked and
+        # this is not an audit.
+        self.assertEqual(
+            r["label"],
+            "Metaplex Token Entangler (legacy, deprecated)")
+        self.assertEqual(
+            r["program_id"],
+            "qntmGodpGkrM42mN68VCZHXnKqDCT8rdY23wFcXCLPd")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         719408)
+        self.assertEqual(r["elf"]["text_len"], 337376)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         139570442)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        # Live upgrade authority is an off-curve PDA: no
+        # private key can sign for it; which program
+        # derives it, and any threshold, members or
+        # timelock behind it, are not read.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "bfQVv6niKVgEURYqQ1beJmiEQQN7MrvLRvk3mZGFubb")
+        self.assertEqual(
+            r["authority"]["classification"]["classification"],
+            "off-curve PDA")
+        # Headline check: no verified-build record exists
+        # under the current upgrade authority; absence is
+        # pinned. A record under a different signer is not
+        # read, and no rebuild is run, so source
+        # correspondence is unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "9u3v1FvtbsiipuaJeUjqgEzGyHVp1ii2imDM56xJWrVF")
+        self.assertEqual(vb["deployed_slot"], 139570442)
+        # Canonical IDL and security metadata both absent;
+        # absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
