@@ -160,6 +160,9 @@ RECEIPTS = {
     "spl-single-pool":
         "proof/receipts/"
         "spl-single-pool-2026-12-29.json",
+    "metaplex-genesis":
+        "proof/receipts/"
+        "metaplex-genesis-2026-12-29.json",
 }
 
 COLORS = {
