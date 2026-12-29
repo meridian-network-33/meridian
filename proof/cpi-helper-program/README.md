@@ -4,8 +4,9 @@ Native Solana program whose only job is forwarding one named
 Token-2022 instruction as a cross-program invocation, so the
 validator legs in `../test_validator.py`
 (`token_2022_multisig_cpi_guard_helper`,
-`token_2022_multisig_cpi_guard_ops`, and
-`token_2022_multisig_cpi_guard_revoke`) can exercise outgoing
+`token_2022_multisig_cpi_guard_ops`,
+`token_2022_multisig_cpi_guard_revoke`, and
+`token_2022_multisig_cpi_guard_permanent_delegate`) can exercise outgoing
 CpiGuard blocking in the pinned Token-2022 bytes. No pinned program
 CPIs a token operation out of an arbitrary account — the Associated
 Token program's RecoverNested source and destination are ATAs with

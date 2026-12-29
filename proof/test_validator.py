@@ -1323,8 +1323,43 @@ CPI lands too. Direct Revoke lands
 under the lock as the control; the delegated amount is
 unchanged on every refusal and cleared exactly when a
 revoke lands, exact modeled bytes and lamports after
-every case. Permanent delegate and confidential
-operations are not exercised.
+every case. Confidential operations are not
+exercised.
+
+Then the Token-2022 CPI-guard permanent-delegate
+leg, the ops/revoke remainder: no helper change, the
+transfer and burn tags already forward the authority
+account as listed, so a 202-byte mint carrying only
+PermanentDelegate naming one 2-of-3 multisig, a
+176-byte holder-owned source guard-locked by the
+holder with a regular delegate approved directly
+under the lock, and a plain destination pin that the
+guard refuses the owner through CPI (transfer Custom
+42, burn Custom 43) and not the permanent delegate:
+at threshold it transfers checked, for more than
+the approved delegated amount, which it does not
+consume, and burns checked and plain out of the
+locked source through CPI, plain Transfer refusing
+Custom 4 because it names no mint to read the
+permanent delegate from, directly as through CPI;
+below threshold the
+refusal is the authority check alone
+(MissingRequiredSignature), a wrong authority Custom
+4, over balance Custom 1, while the regular
+delegate's CPI transfer lands and does consume the
+delegated amount. The permanent delegate cannot
+enable or disable the guard (Custom 4); the holder
+disables and re-locks, the owner's CPI transfer
+lands unlocked and refuses re-locked while the
+permanent delegate's still lands. Rotating the
+permanent delegate (SetAuthority type 8) lands only
+at threshold, strands the former multisig, and the
+new single-key delegate transfers and burns through
+CPI under the lock before clearing the role, after
+which its CPI transfer refuses Custom 4 and the lock
+still refuses the owner. Direct forms land under the
+lock, exact modeled bytes and lamports after every
+case. Confidential operations are not exercised.
 
 Then the Token-2022 scaled-ui-amount multisig leg:
 the last plain extension with no coverage here, and
@@ -2375,6 +2410,7 @@ LEG_NAMES = (
     "token_2022_multisig_cpi_guard_helper",
     "token_2022_multisig_cpi_guard_ops",
     "token_2022_multisig_cpi_guard_revoke",
+    "token_2022_multisig_cpi_guard_permanent_delegate",
     "token_2022_multisig_scaled_ui_amount",
     "token_2022_multisig_scaled_ui_amount_schedule",
     "token_2022_multisig_scaled_ui_amount"
@@ -2499,6 +2535,8 @@ LEG_RESULT_VARS = {
         "multisig_cpi_guard_ops",
     "token_2022_multisig_cpi_guard_revoke":
         "multisig_cpi_guard_revoke",
+    "token_2022_multisig_cpi_guard_permanent_delegate":
+        "multisig_cpi_guard_permanent_delegate",
     "token_2022_multisig_scaled_ui_amount":
         "multisig_scaled_ui_amount",
     "token_2022_multisig_scaled_ui_amount_schedule":
@@ -27529,7 +27567,8 @@ def _multisig_cpi_guard_helper_leg(url, payer):
 # every case, refusals unchanged; rent destinations are
 # exact (the wallet and the owner multisig each collect
 # the closed accounts' rent). Revoke through CPI is the
-# cpi_guard_revoke leg below; permanent delegate and
+# cpi_guard_revoke leg below, permanent delegate the
+# cpi_guard_permanent_delegate leg after it;
 # confidential operations are not exercised.
 CGO_ACCOUNT_LEN = 176
 CGO_APPROVE_AMOUNT = 1_000_000
@@ -29148,6 +29187,844 @@ def _multisig_cpi_guard_revoke_leg(url, payer):
         and final_model["delegate"] is None
         and final_model["delegated"] == 0
         and final_model["supply"] == final_model["amount"])
+    return leg
+
+
+
+# --- Token-2022 CPI-guard permanent-delegate leg ------------------
+# The cpi_guard_ops / cpi_guard_revoke remainder: a
+# permanent delegate moving tokens out of a CPI-guard-
+# locked account through CPI. No helper change is
+# needed -- the checked-in helper already forwards
+# TransferChecked / Transfer (tags 0 / 1) and Burn /
+# BurnChecked (tags 4 / 5) with the authority account
+# and signer flags exactly as listed, so the permanent
+# delegate multisig is named as authority with its
+# member signers after it, the same shape the owner
+# and delegate cases in the earlier legs used.
+#
+# Shape: one 202-byte mint carrying only the
+# PermanentDelegate extension (type 12, the 32-byte
+# delegate slot after the 165-byte padded base and the
+# account-type byte), naming one 2-of-3 multisig as
+# permanent delegate; one 176-byte source owned by a
+# single-key holder, guard-locked by that holder, with
+# a regular delegate approved directly under the lock;
+# one plain 165-byte destination. The finding the leg
+# pins is that the guard refuses the account owner
+# through CPI (transfer Custom 42, burn Custom 43,
+# beside the permanent delegate on the same locked
+# source) and not the permanent delegate: at threshold
+# the permanent delegate transfers checked (for more
+# than the approved delegated amount, which it does
+# not consume) and burns checked and plain out of
+# the locked source through CPI, plain Transfer
+# refusing Custom 4 at threshold because it names no
+# mint to read the permanent delegate from, directly
+# as through CPI; below
+# threshold the refusal is the authority check alone
+# (MissingRequiredSignature, no guard code ahead of
+# it), and a wrong authority is Custom 4. The regular
+# delegate's CPI transfer lands too and does consume
+# the delegated amount, so the two delegate kinds are
+# told apart on the same account. The permanent
+# delegate is not the owner for guard administration
+# either: enabling and disabling under its threshold
+# refuse Custom 4, the holder disables and re-locks,
+# the owner's CPI transfer lands unlocked and refuses
+# again re-locked while the permanent delegate's
+# still lands. Rotating the permanent delegate
+# (SetAuthority type 8) refuses the threshold shapes
+# and a wrong authority, lands at threshold, strands
+# the former multisig (Custom 4), and the new
+# single-key permanent delegate transfers and burns
+# through CPI under the lock before clearing the
+# role, after which its CPI transfer refuses Custom 4
+# and the lock still refuses the owner. Direct
+# permanent-delegate and owner forms land under the
+# lock as controls; an over-balance permanent-
+# delegate CPI transfer refuses on funds, not the
+# guard. Exact modeled bytes and lamports after every
+# case, refusals unchanged. Confidential operations
+# are not exercised.
+CGP_MINT_LEN = 202
+CGP_ACCOUNT_LEN = 176
+CGP_DST_LEN = 165
+CGP_SRC_AMOUNT = 1_000_000
+CGP_DST_AMOUNT_BEFORE = 7
+CGP_APPROVED_AMOUNT = 50_000
+CGP_REFUSAL_AMOUNT = 111_111
+CGP_PD_TRANSFER_CHECKED_AMOUNT = 200_003
+CGP_PD_TRANSFER_AMOUNT = 100_001
+CGP_PD_BURN_CHECKED_AMOUNT = 50_009
+CGP_PD_BURN_AMOUNT = 25_007
+CGP_DELEGATE_TRANSFER_AMOUNT = 10_001
+CGP_DIRECT_PD_TRANSFER_AMOUNT = 30_011
+CGP_DIRECT_PD_BURN_AMOUNT = 13_001
+CGP_DIRECT_OWNER_TRANSFER_AMOUNT = 7_001
+CGP_OVER_BALANCE_AMOUNT = 700_000
+CGP_UNLOCKED_OWNER_TRANSFER_AMOUNT = 9_001
+CGP_RELOCKED_PD_TRANSFER_AMOUNT = 11_003
+CGP_NEW_PD_TRANSFER_AMOUNT = 12_007
+CGP_NEW_PD_BURN_AMOUNT = 6_001
+# Guard refusal codes are per operation (the helper
+# and ops legs): owner transfer through CPI Custom
+# 42, owner burn through CPI Custom 43. The permanent
+# delegate has no guard code; its refusals are the
+# threshold, the authority mismatch (Custom 4), and
+# insufficient funds (Custom 1) sampled here.
+CGP_TRANSFER_LOCKED_CODE = 42
+CGP_BURN_LOCKED_CODE = 43
+CGP_OWNER_MISMATCH_CODE = 4
+CGP_INSUFFICIENT_FUNDS_CODE = 1
+CGP_ALREADY_IN_USE_CODE = 6
+
+
+def cpi_guard_permanent_delegate_mint_bytes(
+        mint_authority, supply, permanent_delegate):
+    """Exact modeled bytes of the 202-byte mint. Pure.
+    The 82-byte base mint, padding to 165, account type
+    1, then the PermanentDelegate TLV (type 12, the
+    delegate pubkey, zeroed once cleared)."""
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": supply,
+                "mint_authority": mint_authority,
+                "freeze_authority": None})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 12, 32)
+            + (permanent_delegate or bytes(32)))
+
+
+def multisig_cpi_guard_permanent_delegate_cases(addresses):
+    """(label, instruction, expect_ok, reason, signers,
+    model) rows. Pure. addresses carries member_a..c,
+    mallory, holder, delegate, new_delegate, multisig,
+    mint, src, dst, and helper (the deployed CPI
+    helper's program id bytes). The multisig is already
+    initialized 2-of-3 and is the mint's permanent
+    delegate; the holder owns the funded 176-byte
+    source, no guard is enabled and no delegate
+    approved before the first case. Model is the exact
+    state after the case: supply, source and
+    destination amounts, which key holds the delegate
+    field, the delegated amount, the guard flag (None
+    before its first enable), and which role holds the
+    permanent delegate (None once cleared). Each
+    refusal differs from a succeeding instruction in
+    one respect -- the lock, the threshold, the signer
+    set, the authority, the balance, or the extension
+    already being initialized -- so the refusal is
+    attributable to that one difference."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig = addresses["multisig"]
+    mint, src, dst = (addresses["mint"], addresses["src"],
+                      addresses["dst"])
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    new_delegate = addresses["new_delegate"]
+    helper = addresses["helper"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    model = {"supply": CGP_SRC_AMOUNT
+                       + CGP_DST_AMOUNT_BEFORE,
+             "src_amount": CGP_SRC_AMOUNT,
+             "dst_amount": CGP_DST_AMOUNT_BEFORE,
+             "delegate": None, "delegated": 0,
+             "guard": None,
+             "permanent_delegate": "multisig"}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason, signers,
+            **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok, reason,
+                     signers, model))
+
+    def moved(amount):
+        return {"src_amount": model["src_amount"] - amount,
+                "dst_amount": model["dst_amount"] + amount}
+
+    def burned(amount):
+        return {"supply": model["supply"] - amount,
+                "src_amount": model["src_amount"] - amount}
+
+    def guard(authority, signer_accounts, enable=True,
+              authority_signer=False):
+        return cpi_guard_instruction(
+            src, authority, signer_accounts, enable,
+            authority_signer=authority_signer)
+
+    def cpi_transfer(authority, signer_accounts, amount,
+                     checked=True, authority_signer=False):
+        return cpi_helper_transfer_instruction(
+            helper, src, mint, dst, authority,
+            signer_accounts, amount, checked=checked,
+            authority_signer=authority_signer)
+
+    def cpi_burn(authority, signer_accounts, amount,
+                 checked=True, authority_signer=False):
+        return cpi_helper_op_instruction(
+            helper, "burn_checked" if checked else "burn",
+            src, mint, None, authority, signer_accounts,
+            amount=amount,
+            authority_signer=authority_signer)
+
+    def rotate(authority, signer_accounts, new_authority,
+               authority_signer=False):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts, 8,
+            new_authority, token_2022,
+            authority_signer=authority_signer)
+
+    two = [(a, True), (b, True)]
+    two_names = ("member_a", "member_b")
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    not_owner = ("the authority is not the account owner; "
+                 "the permanent delegate does not "
+                 "administer the guard")
+    locked_owner_transfer = (
+        "the source is CPI-guard locked; the owner "
+        "transferring through CPI is refused")
+    locked_owner_burn = (
+        "the source is CPI-guard locked; the owner "
+        "burning through CPI is refused")
+    not_blocked = ("the permanent delegate is not "
+                   "guard-blocked, so the refusal is the "
+                   "authority check alone: ")
+
+    # The extension is already initialized, and only
+    # the owner administers the guard: a wrong
+    # authority and the permanent delegate at
+    # threshold both refuse before the holder locks.
+    add("reinitialize-permanent-delegate",
+        initialize_permanent_delegate_instruction(
+            mint, multisig),
+        False, "the permanent delegate cannot be "
+               "initialized after the mint", ())
+    add("enable-guard-wrong-authority",
+        guard(mallory, [], authority_signer=True),
+        False, not_owner, ("mallory",))
+    add("enable-guard-by-permanent-delegate",
+        guard(multisig, two),
+        False, not_owner, two_names)
+    add("enable-guard-by-owner",
+        guard(holder, [], authority_signer=True),
+        True, None, ("holder",), guard=True)
+    # Approve the regular delegate directly under the
+    # lock, then the owner contrast on the same locked
+    # source: every owner form through CPI refuses on
+    # the guard.
+    add("direct-approve-delegate-while-locked",
+        multisig_approve_instruction(
+            src, delegate, holder, CGP_APPROVED_AMOUNT,
+            token_2022),
+        True, None, ("holder",),
+        delegate="delegate", delegated=CGP_APPROVED_AMOUNT)
+    add("cpi-owner-transfer-checked-from-locked-source",
+        cpi_transfer(holder, [], CGP_REFUSAL_AMOUNT,
+                     authority_signer=True),
+        False, locked_owner_transfer, ("holder",))
+    add("cpi-owner-transfer-from-locked-source",
+        cpi_transfer(holder, [], CGP_REFUSAL_AMOUNT,
+                     checked=False, authority_signer=True),
+        False, locked_owner_transfer, ("holder",))
+    add("cpi-owner-burn-checked-from-locked-source",
+        cpi_burn(holder, [], CGP_REFUSAL_AMOUNT,
+                 authority_signer=True),
+        False, locked_owner_burn, ("holder",))
+    add("cpi-owner-burn-from-locked-source",
+        cpi_burn(holder, [], CGP_REFUSAL_AMOUNT,
+                 checked=False, authority_signer=True),
+        False, locked_owner_burn, ("holder",))
+    # The permanent delegate below threshold and under
+    # a wrong authority refuses on the authority check
+    # alone, with no guard code ahead of it.
+    add("cpi-permanent-delegate-transfer-checked-"
+        "one-member",
+        cpi_transfer(multisig, [(a, True)],
+                     CGP_REFUSAL_AMOUNT),
+        False, not_blocked + threshold, ("member_a",))
+    add("cpi-permanent-delegate-transfer-checked-"
+        "duplicate-member",
+        cpi_transfer(multisig, [(a, True), (a, True)],
+                     CGP_REFUSAL_AMOUNT),
+        False, not_blocked + duplicate, ("member_a",))
+    add("cpi-permanent-delegate-transfer-checked-"
+        "member-and-nonmember",
+        cpi_transfer(multisig, [(a, True), (mallory, True)],
+                     CGP_REFUSAL_AMOUNT),
+        False, not_blocked + nonmember,
+        ("member_a", "mallory"))
+    add("cpi-permanent-delegate-transfer-checked-"
+        "unsigned-multisig-beside-one-member",
+        cpi_transfer(multisig, [(multisig, False),
+                                (a, True)],
+                     CGP_REFUSAL_AMOUNT),
+        False, not_blocked + unsigned, ("member_a",))
+    add("cpi-permanent-delegate-transfer-checked-"
+        "wrong-authority",
+        cpi_transfer(mallory, [], CGP_REFUSAL_AMOUNT,
+                     authority_signer=True),
+        False, "the authority is neither the owner, the "
+               "delegate, nor the permanent delegate",
+        ("mallory",))
+    # At threshold the permanent delegate moves out of
+    # the locked source through CPI, checked and
+    # plain, for more than the approved delegated
+    # amount, which it leaves untouched.
+    add("cpi-permanent-delegate-transfer-checked-"
+        "from-locked-source-two-members",
+        cpi_transfer(multisig, two,
+                     CGP_PD_TRANSFER_CHECKED_AMOUNT),
+        True, None, two_names,
+        **moved(CGP_PD_TRANSFER_CHECKED_AMOUNT))
+    add("cpi-permanent-delegate-transfer-"
+        "from-locked-source-two-members",
+        cpi_transfer(multisig, [(b, True), (c, True)],
+                     CGP_PD_TRANSFER_AMOUNT, checked=False),
+        False, "plain Transfer names no mint, so the "
+               "permanent delegate cannot be read and "
+               "the authority is neither the owner nor "
+               "the delegate",
+        ("member_b", "member_c"))
+    add("cpi-permanent-delegate-burn-one-member",
+        cpi_burn(multisig, [(a, True)], CGP_REFUSAL_AMOUNT),
+        False, not_blocked + threshold, ("member_a",))
+    add("cpi-permanent-delegate-burn-duplicate-member",
+        cpi_burn(multisig, [(a, True), (a, True)],
+                 CGP_REFUSAL_AMOUNT),
+        False, not_blocked + duplicate, ("member_a",))
+    add("cpi-permanent-delegate-burn-wrong-authority",
+        cpi_burn(mallory, [], CGP_REFUSAL_AMOUNT,
+                 authority_signer=True),
+        False, "the authority is neither the owner, the "
+               "delegate, nor the permanent delegate",
+        ("mallory",))
+    add("cpi-permanent-delegate-burn-checked-"
+        "from-locked-source-two-members",
+        cpi_burn(multisig, [(a, True), (c, True)],
+                 CGP_PD_BURN_CHECKED_AMOUNT),
+        True, None, ("member_a", "member_c"),
+        **burned(CGP_PD_BURN_CHECKED_AMOUNT))
+    add("cpi-permanent-delegate-burn-"
+        "from-locked-source-two-members",
+        cpi_burn(multisig, two, CGP_PD_BURN_AMOUNT,
+                 checked=False),
+        True, None, two_names,
+        **burned(CGP_PD_BURN_AMOUNT))
+    # The regular delegate beside it lands through CPI
+    # too, and does consume the delegated amount the
+    # permanent delegate left alone.
+    add("cpi-delegate-transfer-from-locked-source",
+        cpi_transfer(delegate, [],
+                     CGP_DELEGATE_TRANSFER_AMOUNT,
+                     authority_signer=True),
+        True, None, ("delegate",),
+        delegated=CGP_APPROVED_AMOUNT
+                  - CGP_DELEGATE_TRANSFER_AMOUNT,
+        **moved(CGP_DELEGATE_TRANSFER_AMOUNT))
+    # Direct forms land under the lock as controls.
+    add("direct-permanent-delegate-transfer-checked-"
+        "while-locked",
+        multisig_transfer_instruction(
+            src, mint, dst, multisig, two,
+            CGP_DIRECT_PD_TRANSFER_AMOUNT, token_2022),
+        True, None, two_names,
+        **moved(CGP_DIRECT_PD_TRANSFER_AMOUNT))
+    add("direct-permanent-delegate-transfer-while-locked",
+        (chain.b58decode(token_2022),
+         [(src, False, True), (dst, False, True),
+          (multisig, False, False)]
+         + [(pubkey, True, False) for pubkey in (a, b)],
+         bytes([3])
+         + struct.pack("<Q", CGP_PD_TRANSFER_AMOUNT)),
+        False, "plain Transfer names no mint, so the "
+               "permanent delegate cannot be read, "
+               "directly as through CPI", two_names)
+    add("direct-permanent-delegate-burn-while-locked",
+        multisig_burn_instruction(
+            src, mint, multisig, [(b, True), (c, True)],
+            CGP_DIRECT_PD_BURN_AMOUNT, token_2022,
+            checked=True),
+        True, None, ("member_b", "member_c"),
+        **burned(CGP_DIRECT_PD_BURN_AMOUNT))
+    add("direct-owner-transfer-while-locked",
+        extension_transfer_checked_instruction(
+            src, mint, dst, holder, [],
+            CGP_DIRECT_OWNER_TRANSFER_AMOUNT,
+            authority_signer=True),
+        True, None, ("holder",),
+        **moved(CGP_DIRECT_OWNER_TRANSFER_AMOUNT))
+    # Over balance the permanent delegate refuses on
+    # funds at threshold, not on the guard.
+    add("cpi-permanent-delegate-transfer-over-balance",
+        cpi_transfer(multisig, two,
+                     CGP_OVER_BALANCE_AMOUNT),
+        False, "the amount exceeds the source balance",
+        two_names)
+    # Disabling is the owner's alone; unlocked, the
+    # owner's CPI transfer lands, and re-locking
+    # refuses it again while the permanent delegate's
+    # still lands.
+    add("disable-guard-by-permanent-delegate",
+        guard(multisig, two, enable=False),
+        False, not_owner, two_names)
+    add("disable-guard-by-owner",
+        guard(holder, [], enable=False,
+              authority_signer=True),
+        True, None, ("holder",), guard=False)
+    add("cpi-owner-transfer-from-unlocked-source",
+        cpi_transfer(holder, [],
+                     CGP_UNLOCKED_OWNER_TRANSFER_AMOUNT,
+                     authority_signer=True),
+        True, None, ("holder",),
+        **moved(CGP_UNLOCKED_OWNER_TRANSFER_AMOUNT))
+    add("enable-guard-again-by-owner",
+        guard(holder, [], authority_signer=True),
+        True, None, ("holder",), guard=True)
+    add("cpi-owner-transfer-from-relocked-source",
+        cpi_transfer(holder, [], CGP_REFUSAL_AMOUNT,
+                     authority_signer=True),
+        False, locked_owner_transfer, ("holder",))
+    add("cpi-permanent-delegate-transfer-checked-"
+        "from-relocked-source-two-members",
+        cpi_transfer(multisig, [(a, True), (c, True)],
+                     CGP_RELOCKED_PD_TRANSFER_AMOUNT),
+        True, None, ("member_a", "member_c"),
+        **moved(CGP_RELOCKED_PD_TRANSFER_AMOUNT))
+    # Rotating the permanent delegate takes the
+    # threshold; the former multisig is then stranded
+    # and the new single-key delegate moves through
+    # CPI under the lock before clearing the role.
+    add("rotate-permanent-delegate-one-member",
+        rotate(multisig, [(a, True)], new_delegate),
+        False, threshold, ("member_a",))
+    add("rotate-permanent-delegate-duplicate-member",
+        rotate(multisig, [(a, True), (a, True)],
+               new_delegate),
+        False, duplicate, ("member_a",))
+    add("rotate-permanent-delegate-member-and-nonmember",
+        rotate(multisig, [(a, True), (mallory, True)],
+               new_delegate),
+        False, nonmember, ("member_a", "mallory"))
+    add("rotate-permanent-delegate-unsigned-multisig-"
+        "beside-one-member",
+        rotate(multisig, [(multisig, False), (a, True)],
+               new_delegate),
+        False, unsigned, ("member_a",))
+    add("rotate-permanent-delegate-wrong-authority",
+        rotate(mallory, [], new_delegate,
+               authority_signer=True),
+        False, "the signer is not the permanent delegate",
+        ("mallory",))
+    add("rotate-permanent-delegate-two-members",
+        rotate(multisig, two, new_delegate),
+        True, None, two_names,
+        permanent_delegate="new_delegate")
+    add("cpi-former-permanent-delegate-transfer-"
+        "from-locked-source",
+        cpi_transfer(multisig, two, CGP_REFUSAL_AMOUNT),
+        False, "the multisig is no longer the permanent "
+               "delegate", two_names)
+    add("cpi-new-permanent-delegate-transfer-checked-"
+        "from-locked-source",
+        cpi_transfer(new_delegate, [],
+                     CGP_NEW_PD_TRANSFER_AMOUNT,
+                     authority_signer=True),
+        True, None, ("new_delegate",),
+        **moved(CGP_NEW_PD_TRANSFER_AMOUNT))
+    add("cpi-new-permanent-delegate-burn-checked-"
+        "from-locked-source",
+        cpi_burn(new_delegate, [], CGP_NEW_PD_BURN_AMOUNT,
+                 authority_signer=True),
+        True, None, ("new_delegate",),
+        **burned(CGP_NEW_PD_BURN_AMOUNT))
+    add("clear-permanent-delegate-by-new-delegate",
+        rotate(new_delegate, [], None,
+               authority_signer=True),
+        True, None, ("new_delegate",),
+        permanent_delegate=None)
+    add("cpi-cleared-permanent-delegate-transfer-"
+        "from-locked-source",
+        cpi_transfer(new_delegate, [], CGP_REFUSAL_AMOUNT,
+                     authority_signer=True),
+        False, "no permanent delegate remains",
+        ("new_delegate",))
+    # The lock outlives the rotation and the clear:
+    # the owner through CPI still refuses on it.
+    add("cpi-owner-transfer-still-locked",
+        cpi_transfer(holder, [], CGP_REFUSAL_AMOUNT,
+                     authority_signer=True),
+        False, locked_owner_transfer, ("holder",))
+    return rows
+
+
+def _multisig_cpi_guard_permanent_delegate_leg(url, payer):
+    """CPI-guard permanent-delegate leg on the validator.
+
+    Setup deploys the checked-in CPI helper ELF (sha256
+    pinned, re-asserted by fixture_pin_mismatches
+    before the validator boots) through the upgradeable
+    loader under a throwaway key, then creates the
+    355-byte multisig, the 202-byte mint (the
+    PermanentDelegate extension naming the multisig
+    initialized before InitializeMint2; the validator
+    payer is mint authority, no freeze authority), the
+    176-byte holder-owned source, and the plain
+    165-byte destination, and mints the modeled
+    balances. The
+    multisig_cpi_guard_permanent_delegate_cases
+    sequence then runs as signed transactions with the
+    validator payer as fee payer only; bytes and
+    lamports of the multisig, mint, source, and
+    destination are read back after every case and
+    compared to the exact modeled state, refusals
+    included, and each case records whether it went
+    through the helper and the CPI depth the
+    transaction logs show. Confidential operations are
+    not exercised; not an audit."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            "meridian-multisig-cpi-guard-permanent-"
+            f"delegate-{name}".encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    new_delegate = throwaway("new-delegate")
+    dst_owner = throwaway("destination-owner")
+    helper_kp = throwaway("helper-program")
+    account_kps = {
+        role: throwaway(role)
+        for role in ("multisig", "mint", "src", "dst")}
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    helper_elf = CGH_HELPER_FIXTURE.read_bytes()
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    for step in deploy_program(url, payer, helper_kp,
+                               helper_elf):
+        setup.append({"step": "deploy-helper-"
+                              + step["step"],
+                      "sig": step.get("sig"),
+                      "err": step.get("err")})
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": CGP_MINT_LEN,
+              "src": CGP_ACCOUNT_LEN, "dst": CGP_DST_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-permanent-delegate", [payer], [
+        initialize_permanent_delegate_instruction(
+            mint, multisig)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, payer.pubkey, None,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-src", [payer], [
+        initialize_account3_instruction(
+            src, mint, holder.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-dst", [payer], [
+        initialize_account3_instruction(
+            dst, mint, dst_owner.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, CGP_SRC_AMOUNT),
+            ("mint-dst-amount", dst,
+             CGP_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer], [(
+            token_key,
+            [(mint, False, True), (dest, False, True),
+             (payer.pubkey, True, False)],
+            bytes([7]) + struct.pack("<Q", amount))])
+
+    pd_pubkeys = {"multisig": multisig,
+                  "new_delegate": new_delegate.pubkey,
+                  None: None}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": cpi_guard_permanent_delegate_mint_bytes(
+                payer.pubkey, model["supply"],
+                pd_pubkeys[model["permanent_delegate"]]),
+            "src": memo_cpi_account_bytes(
+                mint, holder.pubkey, model["src_amount"],
+                delegate.pubkey
+                if model["delegate"] else None,
+                model["delegated"],
+                [(11, model["guard"])]
+                if model["guard"] is not None else []),
+            "dst": behavior.encode_account({
+                "initialized": True, "mint": mint,
+                "owner": dst_owner.pubkey,
+                "amount": model["dst_amount"],
+                "delegate": None, "state": 1,
+                "is_native": None, "delegated_amount": 0,
+                "close_authority": None}),
+        }
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mallory": mallory.pubkey,
+        "holder": holder.pubkey,
+        "delegate": delegate.pubkey,
+        "new_delegate": new_delegate.pubkey,
+        "helper": helper_kp.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "new_delegate": new_delegate}
+    cases = multisig_cpi_guard_permanent_delegate_cases(
+        addresses)
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (rents[role], modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role] for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        evidence = _tx_evidence(url, sig)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "via_cpi": instruction[0] == helper_kp.pubkey,
+            "cpi_max_depth":
+                evidence["cpi"]["max_depth"],
+            "cpi_inner_program_ids":
+                evidence["cpi"]["inner_program_ids"],
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == rents[role]
+                for role in watched),
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    src_decoded = memo_cpi_decode(final["src"][1]) or {}
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; the caller is the checked-in "
+                "CPI helper (proof/cpi-helper-program, "
+                "sha256 pinned and re-asserted before "
+                "deploy), deployed through the "
+                "upgradeable loader under a throwaway "
+                "key on this local validator and "
+                "nowhere else, forwarding one named "
+                "Token-2022 instruction per tag "
+                "(transfer and burn forms here) with "
+                "signer and writable flags as granted "
+                "and the token program account checked "
+                "against the canonical id. One "
+                "202-byte mint carries only the "
+                "PermanentDelegate extension naming "
+                "one 2-of-3 multisig; one 176-byte "
+                "source owned by a single-key holder "
+                "carries the CpiGuard tail (type 11) "
+                "and is guard-locked by the holder "
+                "with a regular delegate approved "
+                "directly under the lock, beside a "
+                "plain 165-byte destination. The guard "
+                "refuses the owner through CPI "
+                "(transfer Custom 42, burn Custom 43) "
+                "and not the permanent delegate: at "
+                "threshold it transfers checked, for "
+                "more than the approved "
+                "delegated amount, which it does not "
+                "consume, and burns checked and plain, "
+                "plain Transfer refusing Custom 4 "
+                "because it names no mint to read "
+                "the permanent delegate from, "
+                "out of the locked source through CPI, "
+                "below threshold the refusal is the "
+                "authority check alone "
+                "(MissingRequiredSignature), a wrong "
+                "authority is Custom 4, and over "
+                "balance Custom 1. The regular "
+                "delegate's CPI transfer lands and "
+                "consumes the delegated amount. The "
+                "permanent delegate cannot enable or "
+                "disable the guard (Custom 4); the "
+                "holder disables and re-locks, the "
+                "owner's CPI transfer lands unlocked "
+                "and refuses re-locked while the "
+                "permanent delegate's still lands. "
+                "Rotating the permanent delegate "
+                "(SetAuthority type 8) lands only at "
+                "threshold, strands the former "
+                "multisig (Custom 4), and the new "
+                "single-key delegate transfers and "
+                "burns through CPI under the lock "
+                "before clearing the role, after "
+                "which its CPI transfer refuses "
+                "Custom 4 and the lock still refuses "
+                "the owner. Direct permanent-delegate "
+                "and owner forms land under the lock. "
+                "The fee payer is a separate key and "
+                "signs no case as a member. "
+                "Confidential operations are not "
+                "exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "helper_program_id": helper_kp.address,
+        "helper_fixture":
+            "proof/cpi-helper-program/deploy/"
+            "meridian_cpi_helper.so",
+        "helper_elf_bytes": len(helper_elf),
+        "helper_elf_sha256":
+            hashlib.sha256(helper_elf).hexdigest(),
+        "helper_pin_sha256": CGH_HELPER_ELF_SHA256,
+        "helper_fixture_matches_pin":
+            hashlib.sha256(helper_elf).hexdigest()
+            == CGH_HELPER_ELF_SHA256,
+        "helper_sbpf_version":
+            helper_elf[0x30] if len(helper_elf) > 0x30
+            else None,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": CGP_MINT_LEN,
+        "account_len": CGP_ACCOUNT_LEN,
+        "dst_len": CGP_DST_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(dst_owner.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "new_delegate_account":
+            chain.b58encode(new_delegate.pubkey),
+        "permanent_delegate_before":
+            chain.b58encode(multisig),
+        "permanent_delegate_rotated_to":
+            chain.b58encode(new_delegate.pubkey),
+        "permanent_delegate_after": None,
+        "cpi_guard_after": src_decoded.get(11),
+        "permanent_delegate_cpi_guard_blocked": False,
+        "cpi_guard_locked_error_codes": {
+            "transfer": CGP_TRANSFER_LOCKED_CODE,
+            "burn": CGP_BURN_LOCKED_CODE},
+        "owner_mismatch_error_code":
+            CGP_OWNER_MISMATCH_CODE,
+        "insufficient_funds_error_code":
+            CGP_INSUFFICIENT_FUNDS_CODE,
+        "already_in_use_error_code":
+            CGP_ALREADY_IN_USE_CODE,
+        "refusal_amount": CGP_REFUSAL_AMOUNT,
+        "approved_amount": CGP_APPROVED_AMOUNT,
+        "src_amount_before": CGP_SRC_AMOUNT,
+        "dst_amount_before": CGP_DST_AMOUNT_BEFORE,
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "supply_after": final_model["supply"],
+        "delegated_amount_after": final_model["delegated"],
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and leg["helper_fixture_matches_pin"]
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["guard"] is True
+        and final_model["permanent_delegate"] is None
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"])
     return leg
 
 
@@ -38832,6 +39709,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_cpi_guard_revoke_leg(url, payer)
                 multisig_cpi_guard_revoke["preload"] = \
                     preload
+            if "token_2022_multisig_cpi_guard" \
+                    "_permanent_delegate" in selected:
+                multisig_cpi_guard_permanent_delegate = \
+                    _multisig_cpi_guard_permanent_delegate_leg(
+                        url, payer)
+                multisig_cpi_guard_permanent_delegate[
+                    "preload"] = preload
             if "token_2022_multisig_scaled_ui_amount" \
                     in selected:
                 multisig_scaled_ui_amount = \
@@ -48243,6 +49127,442 @@ def _multisig_cpi_guard_revoke_leg_ok(leg):
             ['member_b', 'member_c'], ['member_b', 'member_c']])
 
 
+def _multisig_cpi_guard_permanent_delegate_leg_ok(leg):
+    """Main-gate shape for the CPI-guard permanent-
+    delegate leg. Pure. The caller is the checked-in
+    CPI helper (sha256 pinned, sBPF v3) forwarding the
+    transfer and burn tags; one 202-byte mint carries
+    only PermanentDelegate naming one 2-of-3 multisig,
+    one 176-byte holder-owned source carries the
+    CpiGuard tail (type 11) beside a plain destination.
+    Re-initializing the extension is Custom 6; only
+    the owner administers the guard (a wrong authority
+    and the permanent delegate at threshold Custom 4
+    on enable and disable). The guard refuses the
+    owner through CPI (transfer Custom 42, burn
+    Custom 43, checked and plain, re-locked and after
+    the clear) and not the permanent delegate: at
+    threshold it transfers checked and burns checked
+    and plain out of the locked and re-locked source,
+    plain Transfer refusing Custom 4 at threshold
+    because it names no mint to read the permanent
+    delegate from, directly as through CPI,
+    for more than the approved delegated amount,
+    which it does not consume, below threshold the
+    refusal is MissingRequiredSignature with no guard
+    code ahead of it, a wrong authority is Custom 4,
+    and over balance Custom 1. The regular delegate's
+    CPI transfer lands and consumes the delegated
+    amount; direct permanent-delegate and owner forms
+    land under the lock; the owner's CPI transfer
+    lands unlocked. Rotating the permanent delegate
+    refuses the threshold shapes and a wrong
+    authority, lands at threshold, strands the former
+    multisig (Custom 4), and the new single-key
+    delegate transfers and burns through CPI under
+    the lock before clearing the role (its CPI
+    transfer then Custom 4), ending locked with no
+    permanent delegate and the delegated amount the
+    regular delegate left."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("helper_fixture")
+            == "proof/cpi-helper-program/deploy/"
+               "meridian_cpi_helper.so"
+        and leg.get("helper_elf_bytes") == 25576
+        and leg.get("helper_elf_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_pin_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_fixture_matches_pin") is True
+        and leg.get("helper_sbpf_version") == 3
+        and leg.get("helper_program_id")
+        and leg.get("helper_program_id")
+            not in members
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == CGP_MINT_LEN
+        and leg.get("account_len") == CGP_ACCOUNT_LEN
+        and leg.get("dst_len") == CGP_DST_LEN
+        and leg.get("src_owner")
+        and leg.get("src_owner")
+            != leg.get("multisig_account")
+        and leg.get("dst_owner")
+            not in (leg.get("src_owner"),
+                    leg.get("multisig_account"))
+        and leg.get("delegate_account") not in members
+        and leg.get("permanent_delegate_before")
+            == leg.get("multisig_account")
+        and leg.get("permanent_delegate_rotated_to")
+            == leg.get("new_delegate_account")
+        and leg.get("permanent_delegate_rotated_to")
+            not in members
+        and leg.get("permanent_delegate_after") is None
+        and leg.get("cpi_guard_after") is True
+        and leg.get("permanent_delegate_cpi_guard_blocked")
+            is False
+        and leg.get("cpi_guard_locked_error_codes")
+            == {"transfer": CGP_TRANSFER_LOCKED_CODE,
+                "burn": CGP_BURN_LOCKED_CODE}
+        and leg.get("owner_mismatch_error_code")
+            == CGP_OWNER_MISMATCH_CODE
+        and leg.get("insufficient_funds_error_code")
+            == CGP_INSUFFICIENT_FUNDS_CODE
+        and leg.get("already_in_use_error_code")
+            == CGP_ALREADY_IN_USE_CODE
+        and leg.get("refusal_amount")
+            == CGP_REFUSAL_AMOUNT
+        and leg.get("approved_amount")
+            == CGP_APPROVED_AMOUNT
+        and leg.get("src_amount_before") == CGP_SRC_AMOUNT
+        and leg.get("dst_amount_before")
+            == CGP_DST_AMOUNT_BEFORE
+        and leg.get("src_amount_after") == 626955
+        and leg.get("dst_amount_after") == 279034
+        and leg.get("supply_after") == 905989
+        and leg.get("delegated_amount_after") == 39999
+        and leg.get("mint_tail_hex")
+            == "010c002000" + "00" * 32
+        and leg.get("src_tail_hex")
+            == "020b000100010000000000"
+        and final_model.get("guard") is True
+        and final_model.get("permanent_delegate") is None
+        and final_model.get("delegated") == 39999
+        and all(c.get("state_match")
+                and c.get("lamports_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(c.get("cpi_inner_program_ids")
+                == [behavior.TOKEN_2022_PROGRAM_ID]
+                for c in cases
+                if c.get("cpi_max_depth") == 2)
+        and [c.get("label") for c in cases] == ['reinitialize-permanent-delegate',
+             'enable-guard-wrong-authority',
+             'enable-guard-by-permanent-delegate',
+             'enable-guard-by-owner',
+             'direct-approve-delegate-while-locked',
+             'cpi-owner-transfer-checked-from-locked-source',
+             'cpi-owner-transfer-from-locked-source',
+             'cpi-owner-burn-checked-from-locked-source',
+             'cpi-owner-burn-from-locked-source',
+             'cpi-permanent-delegate-transfer-checked-one-member',
+             'cpi-permanent-delegate-transfer-checked-duplicate-member',
+             'cpi-permanent-delegate-transfer-checked-member-and-nonmember',
+             'cpi-permanent-delegate-transfer-checked-unsigned-multisig-beside-one-member',
+             'cpi-permanent-delegate-transfer-checked-wrong-authority',
+             'cpi-permanent-delegate-transfer-checked-from-locked-source-two-members',
+             'cpi-permanent-delegate-transfer-from-locked-source-two-members',
+             'cpi-permanent-delegate-burn-one-member',
+             'cpi-permanent-delegate-burn-duplicate-member',
+             'cpi-permanent-delegate-burn-wrong-authority',
+             'cpi-permanent-delegate-burn-checked-from-locked-source-two-members',
+             'cpi-permanent-delegate-burn-from-locked-source-two-members',
+             'cpi-delegate-transfer-from-locked-source',
+             'direct-permanent-delegate-transfer-checked-while-locked',
+             'direct-permanent-delegate-transfer-while-locked',
+             'direct-permanent-delegate-burn-while-locked',
+             'direct-owner-transfer-while-locked',
+             'cpi-permanent-delegate-transfer-over-balance',
+             'disable-guard-by-permanent-delegate',
+             'disable-guard-by-owner',
+             'cpi-owner-transfer-from-unlocked-source',
+             'enable-guard-again-by-owner',
+             'cpi-owner-transfer-from-relocked-source',
+             'cpi-permanent-delegate-transfer-checked-from-relocked-source-two-members',
+             'rotate-permanent-delegate-one-member',
+             'rotate-permanent-delegate-duplicate-member',
+             'rotate-permanent-delegate-member-and-nonmember',
+             'rotate-permanent-delegate-unsigned-multisig-beside-one-member',
+             'rotate-permanent-delegate-wrong-authority',
+             'rotate-permanent-delegate-two-members',
+             'cpi-former-permanent-delegate-transfer-from-locked-source',
+             'cpi-new-permanent-delegate-transfer-checked-from-locked-source',
+             'cpi-new-permanent-delegate-burn-checked-from-locked-source',
+             'clear-permanent-delegate-by-new-delegate',
+             'cpi-cleared-permanent-delegate-transfer-from-locked-source',
+             'cpi-owner-transfer-still-locked']
+        and [c.get("actual_ok") for c in cases] == [False,
+             False,
+             False,
+             True,
+             True,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             True,
+             False,
+             False,
+             False,
+             False,
+             True,
+             True,
+             True,
+             True,
+             False,
+             True,
+             True,
+             False,
+             False,
+             True,
+             True,
+             True,
+             False,
+             True,
+             False,
+             False,
+             False,
+             False,
+             False,
+             True,
+             False,
+             True,
+             True,
+             True,
+             False,
+             False]
+        and [c.get("error_kind") for c in cases] == ['Custom',
+             'Custom',
+             'Custom',
+             None,
+             None,
+             'Custom',
+             'Custom',
+             'Custom',
+             'Custom',
+             missing,
+             missing,
+             missing,
+             missing,
+             'Custom',
+             None,
+             'Custom',
+             missing,
+             missing,
+             'Custom',
+             None,
+             None,
+             None,
+             None,
+             'Custom',
+             None,
+             None,
+             'Custom',
+             'Custom',
+             None,
+             None,
+             None,
+             'Custom',
+             None,
+             missing,
+             missing,
+             missing,
+             missing,
+             'Custom',
+             None,
+             'Custom',
+             None,
+             None,
+             None,
+             'Custom',
+             'Custom']
+        and [c.get("error_code") for c in cases] == [6,
+             4,
+             4,
+             None,
+             None,
+             42,
+             42,
+             43,
+             43,
+             None,
+             None,
+             None,
+             None,
+             4,
+             None,
+             4,
+             None,
+             None,
+             4,
+             None,
+             None,
+             None,
+             None,
+             4,
+             None,
+             None,
+             1,
+             4,
+             None,
+             None,
+             None,
+             42,
+             None,
+             None,
+             None,
+             None,
+             None,
+             4,
+             None,
+             4,
+             None,
+             None,
+             None,
+             4,
+             42]
+        and [c.get("via_cpi") for c in cases] == [False,
+             False,
+             False,
+             False,
+             False,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             True,
+             False,
+             False,
+             False,
+             False,
+             True,
+             False,
+             False,
+             True,
+             False,
+             True,
+             True,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             True,
+             True,
+             True,
+             False,
+             True,
+             True]
+        and [c.get("cpi_max_depth") for c in cases] == [1,
+             1,
+             1,
+             1,
+             1,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             2,
+             1,
+             1,
+             1,
+             1,
+             2,
+             1,
+             1,
+             2,
+             1,
+             2,
+             2,
+             1,
+             1,
+             1,
+             1,
+             1,
+             1,
+             2,
+             2,
+             2,
+             1,
+             2,
+             2]
+        and [c.get("signers") for c in cases] == [[],
+             ['mallory'],
+             ['member_a', 'member_b'],
+             ['holder'],
+             ['holder'],
+             ['holder'],
+             ['holder'],
+             ['holder'],
+             ['holder'],
+             ['member_a'],
+             ['member_a'],
+             ['member_a', 'mallory'],
+             ['member_a'],
+             ['mallory'],
+             ['member_a', 'member_b'],
+             ['member_b', 'member_c'],
+             ['member_a'],
+             ['member_a'],
+             ['mallory'],
+             ['member_a', 'member_c'],
+             ['member_a', 'member_b'],
+             ['delegate'],
+             ['member_a', 'member_b'],
+             ['member_a', 'member_b'],
+             ['member_b', 'member_c'],
+             ['holder'],
+             ['member_a', 'member_b'],
+             ['member_a', 'member_b'],
+             ['holder'],
+             ['holder'],
+             ['holder'],
+             ['holder'],
+             ['member_a', 'member_c'],
+             ['member_a'],
+             ['member_a'],
+             ['member_a', 'mallory'],
+             ['member_a'],
+             ['mallory'],
+             ['member_a', 'member_b'],
+             ['member_a', 'member_b'],
+             ['new_delegate'],
+             ['new_delegate'],
+             ['new_delegate'],
+             ['new_delegate'],
+             ['holder']])
+
 def _lifecycle_ok(out):
     """Main-gate shape for the lifecycle core. Pure."""
     life = out.get("lifecycle") or {}
@@ -48583,6 +49903,12 @@ def _run_ok(out):
                 out.get(
                     "token_2022_multisig"
                     "_cpi_guard_revoke") or {}),
+        "token_2022_multisig_cpi_guard_permanent_delegate":
+            lambda:
+                _multisig_cpi_guard_permanent_delegate_leg_ok(
+                    out.get(
+                        "token_2022_multisig_cpi_guard"
+                        "_permanent_delegate") or {}),
         "token_2022_multisig_scaled_ui_amount":
             lambda: _multisig_scaled_ui_amount_leg_ok(
                 out.get(

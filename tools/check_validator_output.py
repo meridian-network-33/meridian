@@ -8804,6 +8804,400 @@ def check_token_2022_multisig_cpi_guard_revoke(out):
     ), cg
 
 
+def check_token_2022_multisig_cpi_guard_permanent_delegate(
+        out):
+    cg = out[
+        "token_2022_multisig_cpi_guard_permanent_delegate"]
+    assert (
+        cg["preload"] == "agave genesis --bpf-program"
+    ), cg
+    assert cg["all_agree"] and cg["pre_state_match"], cg
+    assert (
+        cg["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), cg
+    assert (
+        cg["helper_fixture"] ==
+        "proof/cpi-helper-program/deploy/"
+        "meridian_cpi_helper.so" and
+        cg["helper_elf_bytes"] == 25576 and
+        cg["helper_elf_sha256"] == cg["helper_pin_sha256"] and
+        cg["helper_fixture_matches_pin"] is True and
+        cg["helper_sbpf_version"] == 3 and
+        cg["helper_program_id"] not in cg["members"]
+    ), cg
+    assert (
+        cg["multisig_len"] == 355 and
+        len(set(cg["members"])) == 3 and
+        cg["src_owner"] != cg["multisig_account"] and
+        cg["permanent_delegate_before"] ==
+        cg["multisig_account"] and
+        cg["permanent_delegate_rotated_to"] ==
+        cg["new_delegate_account"] and
+        cg["permanent_delegate_after"] is None
+    ), cg
+    assert (
+        cg["mint_len"] == 202 and
+        cg["account_len"] == 176 and cg["dst_len"] == 165
+    ), cg
+    assert (
+        cg["permanent_delegate_cpi_guard_blocked"] is False and
+        cg["cpi_guard_locked_error_codes"] ==
+        {"transfer": 42, "burn": 43} and
+        cg["owner_mismatch_error_code"] == 4 and
+        cg["insufficient_funds_error_code"] == 1 and
+        cg["already_in_use_error_code"] == 6 and
+        cg["cpi_guard_after"] is True
+    ), cg
+    assert (
+        cg["src_amount_before"] == 1000000 and
+        cg["dst_amount_before"] == 7 and
+        cg["src_amount_after"] == 626955 and
+        cg["dst_amount_after"] == 279034 and
+        cg["supply_after"] == 905989 and
+        cg["delegated_amount_after"] == 39999 and
+        cg["mint_tail_hex"] == "010c002000" + "00" * 32 and
+        cg["src_tail_hex"] == "020b000100010000000000"
+    ), cg
+    assert (
+        [c["label"] for c in cg["cases"]] == ['reinitialize-permanent-delegate',
+         'enable-guard-wrong-authority',
+         'enable-guard-by-permanent-delegate',
+         'enable-guard-by-owner',
+         'direct-approve-delegate-while-locked',
+         'cpi-owner-transfer-checked-from-locked-source',
+         'cpi-owner-transfer-from-locked-source',
+         'cpi-owner-burn-checked-from-locked-source',
+         'cpi-owner-burn-from-locked-source',
+         'cpi-permanent-delegate-transfer-checked-one-member',
+         'cpi-permanent-delegate-transfer-checked-duplicate-member',
+         'cpi-permanent-delegate-transfer-checked-member-and-nonmember',
+         'cpi-permanent-delegate-transfer-checked-unsigned-multisig-beside-one-member',
+         'cpi-permanent-delegate-transfer-checked-wrong-authority',
+         'cpi-permanent-delegate-transfer-checked-from-locked-source-two-members',
+         'cpi-permanent-delegate-transfer-from-locked-source-two-members',
+         'cpi-permanent-delegate-burn-one-member',
+         'cpi-permanent-delegate-burn-duplicate-member',
+         'cpi-permanent-delegate-burn-wrong-authority',
+         'cpi-permanent-delegate-burn-checked-from-locked-source-two-members',
+         'cpi-permanent-delegate-burn-from-locked-source-two-members',
+         'cpi-delegate-transfer-from-locked-source',
+         'direct-permanent-delegate-transfer-checked-while-locked',
+         'direct-permanent-delegate-transfer-while-locked',
+         'direct-permanent-delegate-burn-while-locked',
+         'direct-owner-transfer-while-locked',
+         'cpi-permanent-delegate-transfer-over-balance',
+         'disable-guard-by-permanent-delegate',
+         'disable-guard-by-owner',
+         'cpi-owner-transfer-from-unlocked-source',
+         'enable-guard-again-by-owner',
+         'cpi-owner-transfer-from-relocked-source',
+         'cpi-permanent-delegate-transfer-checked-from-relocked-source-two-members',
+         'rotate-permanent-delegate-one-member',
+         'rotate-permanent-delegate-duplicate-member',
+         'rotate-permanent-delegate-member-and-nonmember',
+         'rotate-permanent-delegate-unsigned-multisig-beside-one-member',
+         'rotate-permanent-delegate-wrong-authority',
+         'rotate-permanent-delegate-two-members',
+         'cpi-former-permanent-delegate-transfer-from-locked-source',
+         'cpi-new-permanent-delegate-transfer-checked-from-locked-source',
+         'cpi-new-permanent-delegate-burn-checked-from-locked-source',
+         'clear-permanent-delegate-by-new-delegate',
+         'cpi-cleared-permanent-delegate-transfer-from-locked-source',
+         'cpi-owner-transfer-still-locked']
+    ), cg
+    assert (
+        [c["actual_ok"] for c in cg["cases"]] == [False,
+         False,
+         False,
+         True,
+         True,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         True,
+         False,
+         False,
+         False,
+         False,
+         True,
+         True,
+         True,
+         True,
+         False,
+         True,
+         True,
+         False,
+         False,
+         True,
+         True,
+         True,
+         False,
+         True,
+         False,
+         False,
+         False,
+         False,
+         False,
+         True,
+         False,
+         True,
+         True,
+         True,
+         False,
+         False]
+    ), cg
+    assert (
+        [c["error_kind"] for c in cg["cases"]] == ['Custom',
+         'Custom',
+         'Custom',
+         None,
+         None,
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'Custom',
+         None,
+         'Custom',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'Custom',
+         None,
+         None,
+         None,
+         None,
+         'Custom',
+         None,
+         None,
+         'Custom',
+         'Custom',
+         None,
+         None,
+         None,
+         'Custom',
+         None,
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'Custom',
+         None,
+         'Custom',
+         None,
+         None,
+         None,
+         'Custom',
+         'Custom']
+    ), cg
+    assert (
+        [c["error_code"] for c in cg["cases"]] == [6,
+         4,
+         4,
+         None,
+         None,
+         42,
+         42,
+         43,
+         43,
+         None,
+         None,
+         None,
+         None,
+         4,
+         None,
+         4,
+         None,
+         None,
+         4,
+         None,
+         None,
+         None,
+         None,
+         4,
+         None,
+         None,
+         1,
+         4,
+         None,
+         None,
+         None,
+         42,
+         None,
+         None,
+         None,
+         None,
+         None,
+         4,
+         None,
+         4,
+         None,
+         None,
+         None,
+         4,
+         42]
+    ), cg
+    assert (
+        [c["via_cpi"] for c in cg["cases"]] == [False,
+         False,
+         False,
+         False,
+         False,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         True,
+         False,
+         False,
+         False,
+         False,
+         True,
+         False,
+         False,
+         True,
+         False,
+         True,
+         True,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         True,
+         True,
+         True,
+         False,
+         True,
+         True]
+    ), cg
+    assert (
+        [c["cpi_max_depth"] for c in cg["cases"]] == [1,
+         1,
+         1,
+         1,
+         1,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         2,
+         1,
+         1,
+         1,
+         1,
+         2,
+         1,
+         1,
+         2,
+         1,
+         2,
+         2,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         2,
+         2,
+         2,
+         1,
+         2,
+         2]
+    ), cg
+    assert (
+        [c["signers"] for c in cg["cases"]] == [[],
+         ['mallory'],
+         ['member_a', 'member_b'],
+         ['holder'],
+         ['holder'],
+         ['holder'],
+         ['holder'],
+         ['holder'],
+         ['holder'],
+         ['member_a'],
+         ['member_a'],
+         ['member_a', 'mallory'],
+         ['member_a'],
+         ['mallory'],
+         ['member_a', 'member_b'],
+         ['member_b', 'member_c'],
+         ['member_a'],
+         ['member_a'],
+         ['mallory'],
+         ['member_a', 'member_c'],
+         ['member_a', 'member_b'],
+         ['delegate'],
+         ['member_a', 'member_b'],
+         ['member_a', 'member_b'],
+         ['member_b', 'member_c'],
+         ['holder'],
+         ['member_a', 'member_b'],
+         ['member_a', 'member_b'],
+         ['holder'],
+         ['holder'],
+         ['holder'],
+         ['holder'],
+         ['member_a', 'member_c'],
+         ['member_a'],
+         ['member_a'],
+         ['member_a', 'mallory'],
+         ['member_a'],
+         ['mallory'],
+         ['member_a', 'member_b'],
+         ['member_a', 'member_b'],
+         ['new_delegate'],
+         ['new_delegate'],
+         ['new_delegate'],
+         ['new_delegate'],
+         ['holder']]
+    ), cg
+    assert all(
+        c["state_match"] and c["lamports_match"]
+        for c in cg["cases"]
+    ), cg
+    assert all(
+        c["unchanged"] for c in cg["cases"]
+        if not c["actual_ok"]
+    ), cg
+
+
 def check_token_2022_multisig_scaled_ui_amount(out):
     su = out["token_2022_multisig_scaled_ui_amount"]
     assert (
@@ -9578,6 +9972,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_cpi_guard_ops,
     "token_2022_multisig_cpi_guard_revoke":
         check_token_2022_multisig_cpi_guard_revoke,
+    "token_2022_multisig_cpi_guard_permanent_delegate":
+        check_token_2022_multisig_cpi_guard_permanent_delegate,
     "token_2022_multisig_scaled_ui_amount":
         check_token_2022_multisig_scaled_ui_amount,
     "token_2022_multisig_scaled_ui_amount_schedule":
