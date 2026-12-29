@@ -169,6 +169,9 @@ RECEIPTS = {
     "metaplex-fair-launch":
         "proof/receipts/"
         "metaplex-fair-launch-2026-12-29.json",
+    "spl-feature-proposal":
+        "proof/receipts/"
+        "spl-feature-proposal-2026-12-29.json",
 }
 
 COLORS = {

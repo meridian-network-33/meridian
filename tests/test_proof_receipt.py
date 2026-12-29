@@ -2545,5 +2545,74 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_spl_feature_proposal_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "spl-feature-proposal-2026-12-29.json")
+        r = json.loads(path.read_text())
+        # ID verified at issuance from declare_id! in the
+        # official solana-program repo
+        # (solana-program/feature-proposal,
+        # program/src/lib.rs), which maps SPL Feature
+        # Proposal to
+        # Feat1YXHhH6t1juaWF74WLcfv4XoNocjXA6sPWHNgAse.
+        # Distinct from the native feature-activation
+        # mechanism and from every earlier receipt: this
+        # is the stake-weighted community-vote program,
+        # and no earlier checked-in receipt pins this ID.
+        # This pins deployed bytes and authority only;
+        # behavior is unchecked and this is not an audit.
+        self.assertEqual(r["label"], "SPL Feature Proposal")
+        self.assertEqual(
+            r["program_id"],
+            "Feat1YXHhH6t1juaWF74WLcfv4XoNocjXA6sPWHNgAse")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         191328)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "50894773b17fe9dfae0950d11356a6fb19505338065"
+            "cced404ac2e48f57b8ce9")
+        self.assertEqual(r["elf"]["text_len"], 163424)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        # Immutable loader: there is no upgrade authority,
+        # on-curve or off-curve, so the loader cannot
+        # replace these bytes and no deployed slot is
+        # recorded in a programdata account.
+        self.assertEqual(r["program"]["loader"],
+                         "immutable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoader2111111111111111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r["program"]["deployed_slot"])
+        self.assertIsNone(
+            r["program"]["upgrade_authority"])
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"], "none")
+        self.assertIsNone(cls["authority"])
+        self.assertIsNone(cls["on_curve"])
+        # Headline check: with no upgrade authority the
+        # verified-build record address is not derivable,
+        # so no record is read and absence is not claimed;
+        # whether a record predates deployment therefore
+        # does not arise, and no rebuild is run.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "not-derivable")
+        self.assertNotIn("address", vb)
+        # Canonical IDL and security metadata both absent;
+        # absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["3CFikzZzA7N9V7r5e684EmtnGuQ2mCav6jg9cyjTVHbN",
+             "F8DTW5Mdrpc95Tc3JmtfNyvp5j8KL1hPZumTtoosRWve"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
