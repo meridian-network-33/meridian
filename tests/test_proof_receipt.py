@@ -2353,5 +2353,79 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_metaplex_genesis_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "metaplex-genesis-2026-12-29.json")
+        r = json.loads(path.read_text())
+        # ID verified at issuance on the official Metaplex
+        # official-links page
+        # (https://www.metaplex.com/docs/official-links),
+        # which maps "Genesis" to
+        # GNS1S5J5AspKXgpjz6SvKL66kPaKWAhaGRhCqPRxii2B.
+        # Genesis is the current Metaplex token-launch
+        # program, not a legacy/deprecated one. This pins
+        # deployed bytes and authority only; behavior is
+        # unchecked and this is not an audit.
+        self.assertEqual(r["label"], "Metaplex Genesis")
+        self.assertEqual(
+            r["program_id"],
+            "GNS1S5J5AspKXgpjz6SvKL66kPaKWAhaGRhCqPRxii2B")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         955616)
+        self.assertEqual(r["elf"]["text_len"], 900608)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         481581875)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        # Live upgrade authority is an off-curve PDA: no
+        # private key can sign for it; which program
+        # derives it, and any threshold, members or
+        # timelock behind it, are not read.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "bfQVv6niKVgEURYqQ1beJmiEQQN7MrvLRvk3mZGFubb")
+        self.assertEqual(
+            r["authority"]["classification"]["classification"],
+            "off-curve PDA")
+        # Headline check: a verified-build record is
+        # present under the current upgrade authority and
+        # names the official Metaplex genesis repo, but
+        # its recorded deploy slot predates the current
+        # deployment, so as recorded it does not cover
+        # these bytes. No rebuild is run, so source
+        # correspondence is unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["record"]["git_url"],
+            "https://github.com/metaplex-foundation/"
+            "genesis.git")
+        self.assertEqual(
+            vb["record"]["commit"],
+            "ad1747aebea3b57faa58ca3f9ebf0e6d951908ec")
+        self.assertEqual(
+            vb["record"]["recorded_deploy_slot"], 465975685)
+        self.assertEqual(vb["deployed_slot"], 481581875)
+        self.assertEqual(vb["deploy_slot_relation"],
+                         "recorded-before-deployment")
+        self.assertTrue(vb["signer_matches_authority"])
+        self.assertTrue(vb["address_matches_program"])
+        # Canonical IDL metadata present (mutable, metadata
+        # authority none, differing from the upgrade
+        # authority; contents hashed, not parsed);
+        # canonical security metadata absent, absence
+        # pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [True, False])
+        self.assertEqual(pins[0]["seed"], "idl")
+        self.assertTrue(pins[0]["mutable"])
+        self.assertIsNone(pins[0]["authority"])
+        self.assertFalse(
+            pins[0]["authority_matches_upgrade"])
+        self.assertEqual(pins[1]["seed"], "security")
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
