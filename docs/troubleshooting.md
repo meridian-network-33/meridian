@@ -25,7 +25,7 @@ Meridian is a receipt for a deployed Solana program. It checks the deployed ELF 
 
 - Check the program ID and cluster first. The same program can differ between clusters.
 - Stale means the deployed bytes changed after the receipt was made, which can happen after a program upgrade.
-- Unknown means Meridian could not get the evidence it needed, often because the RPC endpoint timed out or was unreachable. Retry with a reachable RPC endpoint before treating it as a mismatch.
+- Unknown means Meridian could not get the evidence it needed, often because the RPC endpoint timed out or was unreachable. Retry with a reachable RPC endpoint before treating it as a mismatch. See [v0 transaction account lookups](v0-lookups.md) if you are debugging a versioned (`v0`) transaction or Address Lookup Table resolution failure.
 - Look at which fields disagreed, such as the ELF hash, upgrade authority or layout, rather than relying on the headline result alone.
 
 ## Reporting a problem
