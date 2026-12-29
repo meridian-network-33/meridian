@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
 <meta name="description" content="Meridian: a receipt for a deployed Solana program. Binds program ID, deployed ELF hash, upgrade authority, account layout and checked invariants. Goes stale when the program upgrades.">
 <link rel="icon" href="data:,">
 <title>Meridian — receipt for a deployed Solana program</title>
@@ -385,6 +385,27 @@ footer .wordmark{font-size:34px!important}
 @media(max-width:860px){section{padding-top:var(--space-12)}.hero{padding-top:var(--space-8)}.flow .box,.lane,.card,.vs .card,.status-card,.connect,.panel,.cost{padding:var(--space-4)}}
 @media(max-width:480px){.hero h1{font-size:34px}.top nav a{padding:var(--space-3)}.tick-set span{font-size:15px;padding:0 var(--space-4)}}
 @media(prefers-reduced-transparency:reduce){.top{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+/* Receipt paper aesthetic 2026-12-29, HIG spacing/type/targets retained */
+:root{--bg:#f3ead9;--panel:#fffdf6;--panel2:#faf3e3;--deep:#f7efdd;--ink:#22201c;--dim:#4f4a42;--faint:#655f55;--line:#ddd3c0;--line2:#c9bda3;--lime:#176b35;--lime-ink:#ffffff;--lime-soft:#e2efdf;--terra:#b23a1d;--ok:#176b35;--okbg:#e2efdf;--warn:#8a5a00;--warnbg:#f7ead0;--codebg:#26221c;--codeink:#f3ead9;--shadow:0 16px 40px rgba(80,60,30,.18)}
+body{background:var(--bg);background-image:radial-gradient(rgba(120,95,55,.07) 1px,transparent 1px);background-size:24px 24px}
+body::before{display:none}
+.top{background:color-mix(in srgb,var(--bg) 92%,transparent);border-bottom:1px dashed var(--line2)}
+.hero{background:#fffdf6;max-width:680px;margin:var(--space-8) auto 0;padding:var(--space-12) var(--space-8) var(--space-10);box-shadow:var(--shadow);clip-path:polygon(0.00% 0%,2.78% 1.2%,5.56% 0%,8.33% 1.2%,11.11% 0%,13.89% 1.2%,16.67% 0%,19.44% 1.2%,22.22% 0%,25.00% 1.2%,27.78% 0%,30.56% 1.2%,33.33% 0%,36.11% 1.2%,38.89% 0%,41.67% 1.2%,44.44% 0%,47.22% 1.2%,50.00% 0%,52.78% 1.2%,55.56% 0%,58.33% 1.2%,61.11% 0%,63.89% 1.2%,66.67% 0%,69.44% 1.2%,72.22% 0%,75.00% 1.2%,77.78% 0%,80.56% 1.2%,83.33% 0%,86.11% 1.2%,88.89% 0%,91.67% 1.2%,94.44% 0%,97.22% 1.2%,100.00% 0%,100.00% 100%,97.22% 98.8%,94.44% 100%,91.67% 98.8%,88.89% 100%,86.11% 98.8%,83.33% 100%,80.56% 98.8%,77.78% 100%,75.00% 98.8%,72.22% 100%,69.44% 98.8%,66.67% 100%,63.89% 98.8%,61.11% 100%,58.33% 98.8%,55.56% 100%,52.78% 98.8%,50.00% 100%,47.22% 98.8%,44.44% 100%,41.67% 98.8%,38.89% 100%,36.11% 98.8%,33.33% 100%,30.56% 98.8%,27.78% 100%,25.00% 98.8%,22.22% 100%,19.44% 98.8%,16.67% 100%,13.89% 98.8%,11.11% 100%,8.33% 98.8%,5.56% 100%,2.78% 98.8%,0.00% 100%);text-align:center;position:relative}
+.hero h1{font-family:var(--font-mono);font-weight:700;letter-spacing:-.02em}
+.hero-tag{font-family:var(--font-mono);color:var(--dim)}
+.lede{color:var(--dim)}
+.receipt-lines{font-family:var(--font-mono);font-size:15px;line-height:1.5;text-align:left;max-width:480px;margin:var(--space-8) auto 0;border-top:1px dashed var(--line2);padding-top:var(--space-4);display:grid;gap:var(--space-2);font-variant-numeric:tabular-nums}
+.receipt-lines div{display:flex;justify-content:space-between;gap:var(--space-4)}
+.receipt-lines span:first-child{color:var(--faint);text-transform:uppercase;letter-spacing:.06em;font-size:13px}
+.barcode{height:56px;max-width:320px;margin:var(--space-6) auto 0;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 5px,var(--ink) 5px 6px,transparent 6px 10px,var(--ink) 10px 13px,transparent 13px 16px)}
+.fresh-stamp{position:absolute;top:var(--space-8);right:var(--space-6);transform:rotate(8deg);border:3px double var(--terra);color:var(--terra);border-radius:50%;width:96px;height:96px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-weight:700;letter-spacing:.18em;padding:var(--space-2) var(--space-3);border-radius:8px;opacity:.9}
+.flow .box,.lane,.card,.vs .card,.status-card,.connect,.panel,.cost,.honest,.archive,.roadmap li{background:var(--panel);border:1px dashed var(--line2);box-shadow:none}
+.ticker{background:var(--ink);color:#fffdf6}
+.btn.ghost{border-color:var(--line2);color:var(--ink)}
+footer{border-top:1px dashed var(--line2)}
+@media(max-width:640px){.hero{padding:var(--space-10) var(--space-4) var(--space-8)}.fresh-stamp{top:var(--space-4);right:var(--space-4)}}
+@media(prefers-reduced-transparency:reduce){.top{background:var(--bg)}}
 </style>
 <script src="assets/js/01-boot.js"></script>
 </head>
@@ -404,6 +425,15 @@ footer .wordmark{font-size:34px!important}
     <p class="hero-tag">Meridian / Solana</p>
     <h1><span class="hw">Receipt for</span><span class="hw">a deployed</span><span class="hw"><em>Solana program.</em></span></h1>
     <p class="lede">The receipt binds the Solana program ID, the deployed ELF hash, upgrade authority, account layout and the invariants checked against the real bytes. Upgrade the program and the receipt goes stale. Supporting checks sit below that.</p>
+    <div class="fresh-stamp" aria-label="Receipt status fresh">FRESH</div>
+    <div class="receipt-lines" aria-label="Current build counts">
+      <div><span>Tests</span><span>1,089 passing</span></div>
+      <div><span>Program receipts</span><span>57</span></div>
+      <div><span>Iteration</span><span>54</span></div>
+      <div><span>Behavior</span><span>unchecked</span></div>
+      <div><span>Audit</span><span>not an audit</span></div>
+    </div>
+    <div class="barcode" aria-hidden="true"></div>
     <div class="flow" role="img" aria-label="Workflow: paste Anchor or Rust source, review candidate invariants, model approved invariants in Lean, run differential tests">
       <div class="box"><span class="step-n">STEP 1</span><b>Paste source</b><p>Anchor/Rust text.</p></div>
       <div class="arrow" aria-hidden="true">→</div>
