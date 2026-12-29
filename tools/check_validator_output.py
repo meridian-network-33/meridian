@@ -4006,6 +4006,326 @@ def check_token_2022_multisig_memo_transfer_fee(out):
     ), mt
 
 
+def check_token_2022_multisig_memo_delegate_recover_nested(out):
+    md = out["token_2022_multisig_memo_delegate_recover_nested"]
+    assert (
+        md["preload"] == "agave genesis --bpf-program"
+    ), md
+    assert md["all_agree"] and md["pre_state_match"], md
+    assert (
+        md["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+        and md["ata_program_id"] ==
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        and md["memo_program_id"] ==
+        "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
+    ), md
+    assert (
+        md["multisig_len"] == 355
+        and len(set(md["members"])) == 3
+        and md["mint_len"] == 278
+        and md["src_len"] == 178
+        and md["ata_len"] == 182
+        and md["dest_ata_len_after"] == 187
+        and md["owner_ata_len"] == 170
+        and md["fee_basis_points"] == 250
+        and md["fee_maximum"] == 4000
+        and md["epoch_after"] == md["fee_epoch"]
+    ), md
+    assert (
+        md["supply_after"] == 1100010
+        and md["src_amount_after"] == 700000
+        and md["src_withheld_after"] == 0
+        and md["delegate_after"] is False
+        and md["delegated_amount_after"] == 0
+        and md["dest_amount_after"] == 400010
+        and md["dest_withheld_after"] == 0
+        and md["mint_withheld_after"] == 0
+        and md["mint_withheld_decoded"] == 0
+        and md["memo_dest_after"] is False
+        and md["nested_closed"]
+        and md["wallet_lamports_after"] ==
+        md["ata_rent_lamports"] > 0
+        and md["dest_ata_rent_lamports"] >
+        md["ata_rent_lamports"]
+    ), md
+    assert (
+        md["dest_tail_hex"] ==
+        "02070000000200080000000000000000000800010000"
+        and md["src_tail_hex"] ==
+        "02020008000000000000000000"
+        and md["config_authority_after"] ==
+        md["multisig_account"]
+        and md["withdraw_authority_after"] ==
+        md["multisig_account"]
+    ), md
+    assert (
+        [c["label"] for c in md["cases"]] ==
+        [
+          'enable-memo-destination-ata-no-space',
+          'reallocate-destination-ata-wrong-owner',
+          'reallocate-destination-ata',
+          'enable-memo-destination-ata-by-mallory',
+          'enable-memo-destination-ata',
+          'approve-multisig-delegate-by-mallory',
+          'approve-multisig-delegate',
+          'delegate-transfer-one-member-with-memo',
+          'delegate-transfer-duplicate-member-with-memo',
+          'delegate-transfer-member-and-nonmember-with-memo',
+          'delegate-transfer-no-memo',
+          'delegate-transfer-memo-after',
+          'delegate-transfer-memo-not-immediate',
+          'delegate-transfer-over-delegated-amount-with-memo',
+          'delegate-transfer-with-memo-capped-fee',
+          'delegate-transfer-with-fee-no-memo',
+          'delegate-transfer-with-fee-wrong-fee-with-memo',
+          'delegate-transfer-with-fee-zero-account-memo',
+          'plain-delegate-transfer-with-memo',
+          'delegate-transfer-exceeds-remaining-with-memo',
+          'recover-nested-no-memo',
+          'recover-nested-with-immediate-memo',
+          'recover-nested-memo-after',
+          'recover-nested-memo-not-immediate',
+          'disable-memo-destination-ata-by-mallory',
+          'disable-memo-destination-ata',
+          'recover-nested-after-disable',
+          'recover-nested-again',
+          'delegate-transfer-remaining-after-disable',
+          'delegate-transfer-after-exhausted-with-memo',
+          'enable-memo-destination-ata-again',
+          'harvest-destination-withheld-to-mint-no-memo',
+          'withdraw-from-mint-one-member',
+          'withdraw-from-mint-to-gated-destination-no-memo',
+          'disable-memo-destination-ata-again']
+    ), md
+    assert (
+        [c["actual_ok"] for c in md["cases"]] ==
+        [
+          False,
+          False,
+          True,
+          False,
+          True,
+          False,
+          True,
+          False,
+          False,
+          False,
+          False,
+          False,
+          False,
+          False,
+          True,
+          False,
+          False,
+          True,
+          False,
+          False,
+          False,
+          False,
+          False,
+          False,
+          False,
+          True,
+          True,
+          False,
+          True,
+          False,
+          True,
+          True,
+          False,
+          True,
+          True]
+    ), md
+    assert (
+        [c["error_kind"] for c in md["cases"]] ==
+        [
+          'InvalidAccountData',
+          'Custom',
+          None,
+          'Custom',
+          None,
+          'Custom',
+          None,
+          'MissingRequiredSignature',
+          'MissingRequiredSignature',
+          'MissingRequiredSignature',
+          'Custom',
+          'Custom',
+          'Custom',
+          'Custom',
+          None,
+          'Custom',
+          'Custom',
+          None,
+          'Custom',
+          'Custom',
+          'Custom',
+          'Custom',
+          'Custom',
+          'Custom',
+          'Custom',
+          None,
+          None,
+          'IllegalOwner',
+          None,
+          'Custom',
+          None,
+          None,
+          'MissingRequiredSignature',
+          None,
+          None]
+    ), md
+    # Custom 36 is the memo-required refusal (delegate
+    # transfer with no memo, a memo after, or a memo
+    # separated, the with-fee delegate transfer without
+    # a memo, and every RecoverNested placement);
+    # Custom 31 is the plain delegate transfer with a
+    # memo, Custom 32 the wrong stated fee, Custom 1
+    # spending past the delegated amount, and Custom 4
+    # the wrong owner and the exhausted delegate. The
+    # gated harvest and withdraw land with no memo.
+    assert (
+        [c["error_code"] for c in md["cases"]] ==
+        [
+          None,
+          4,
+          None,
+          4,
+          None,
+          4,
+          None,
+          None,
+          None,
+          None,
+          36,
+          36,
+          36,
+          1,
+          None,
+          36,
+          32,
+          None,
+          31,
+          1,
+          36,
+          36,
+          36,
+          36,
+          4,
+          None,
+          None,
+          None,
+          None,
+          4,
+          None,
+          None,
+          None,
+          None,
+          None]
+    ), md
+    assert (
+        [c["signers"] for c in md["cases"]] ==
+        [
+          ['wallet'],
+          ['mallory'],
+          ['wallet'],
+          ['mallory'],
+          ['wallet'],
+          ['mallory'],
+          ['holder'],
+          ['member_a'],
+          ['member_a'],
+          ['member_a', 'mallory'],
+          ['member_a', 'member_b'],
+          ['member_a', 'member_b'],
+          ['member_a', 'member_b'],
+          ['member_a', 'member_b'],
+          ['member_a', 'member_b'],
+          ['member_b', 'member_c'],
+          ['member_b', 'member_c'],
+          ['member_b', 'member_c'],
+          ['member_a', 'member_c'],
+          ['member_a', 'member_c'],
+          ['wallet'],
+          ['wallet'],
+          ['wallet'],
+          ['wallet'],
+          ['mallory'],
+          ['wallet'],
+          ['wallet'],
+          ['wallet'],
+          ['member_b', 'member_c'],
+          ['member_a', 'member_b'],
+          ['wallet'],
+          [],
+          ['member_a'],
+          ['member_a', 'member_b'],
+          ['wallet']]
+    ), md
+    assert (
+        [c["instruction_count"] for c in md["cases"]] ==
+        [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          1,
+          2,
+          3,
+          2,
+          2,
+          1,
+          2,
+          2,
+          2,
+          2,
+          1,
+          2,
+          2,
+          3,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1]
+    ), md
+    assert all(
+        c["state_match"] and c["lamports_match"]
+        for c in md["cases"]
+    ), md
+    assert all(
+        c["unchanged"] for c in md["cases"]
+        if not c["actual_ok"]
+    ), md
+    assert (
+        len(md["bytes_match"]) == 10
+        and all(md["bytes_match"].values())
+    ), md
+    assert (
+        md["mint_decoded"]["supply"] == 1100010
+        and md["mint_decoded"]["decimals"] == 6
+        and md["mint_decoded"]["freeze_authority"] is None
+        and md["src_decoded"]["amount"] == 700000
+        and md["src_decoded"]["delegate"] is None
+        and md["src_decoded"]["delegated_amount"] == 0
+        and md["dest_ata_decoded"]["amount"] == 400010
+        and md["dest_ata_decoded"]["owner"] == md["wallet"]
+    ), md
+
+
 def check_token_2022_multisig_group_member(out):
     gm = out["token_2022_multisig_group_member"]
     assert (
@@ -8956,6 +9276,8 @@ SECTION_CHECKS = {
         check_token_2022_memo_destination,
     "token_2022_multisig_memo_transfer_fee":
         check_token_2022_multisig_memo_transfer_fee,
+    "token_2022_multisig_memo_delegate_recover_nested":
+        check_token_2022_multisig_memo_delegate_recover_nested,
     "token_2022_multisig_group_member":
         check_token_2022_multisig_group_member,
     "token_2022_multisig_group_member_init":

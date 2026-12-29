@@ -801,6 +801,44 @@ default-state mint, delegate transfers into the gated
 fee destination, and RecoverNested into a gated fee
 destination are not exercised.
 
+Then the Token-2022 memo delegate / RecoverNested leg,
+the memo-transfer / transfer-fee leg's remainder:
+delegate transfers into the gated fee destination and
+RecoverNested into a gated fee destination, sharing one
+destination -- the wallet's ATA for a TransferFeeConfig
+mint, 182 bytes until Reallocate grows it to 187 for the
+MemoTransfer tail and the wallet enables required
+incoming memos. The holder approves one 2-of-3 multisig,
+also both fee authorities, as delegate over the funded
+source. Delegate transfers in refuse one member, a
+duplicate, and a member plus a nonmember even with a
+memo immediately before them, refuse two members with
+no memo, a memo after, and a memo separated from them,
+and land with an empty memo and a zero-account memo
+before a with-fee transfer, withholding the capped and
+basis-points fees exactly and decrementing the delegated
+amount; a plain delegate transfer, a wrong stated fee,
+and spending past the approved or remaining delegated
+amount refuse even with a memo. RecoverNested into the
+same gated fee destination refuses with no memo, a memo
+immediately before it, a memo after it, and a memo
+separated by an idempotent enable, each Custom 36: the
+top-level memo does not reach the ATA program's
+transfer CPI, so the nested balance is stranded until
+the wallet disables the gate, after which the recovery
+lands minus the fee withheld on top of the delegate
+fees. The delegate spends its exact remainder with no
+memo, clearing itself, and is refused afterwards even
+with a memo; re-enabling the gate, harvesting the
+combined withheld total to the mint, and withdrawing
+it back into the gated destination land with no memo,
+the withdraw only at threshold. Every refusal leaves
+every watched account's bytes and lamports unchanged,
+exact modeled bytes after every case. A memo-gated
+destination on a default-state mint and a nested
+account holding withheld fee into a gated destination
+are not exercised.
+
 Then the Token-2022 group/member multisig leg: one
 mint carries GroupPointer and TokenGroup, two member
 mints carry GroupMemberPointer and TokenGroupMember,
@@ -2287,6 +2325,7 @@ LEG_NAMES = (
     "token_2022_multisig_cpi_guard_freeze_close",
     "token_2022_memo_destination",
     "token_2022_multisig_memo_transfer_fee",
+    "token_2022_multisig_memo_delegate_recover_nested",
     "token_2022_multisig_group_member",
     "token_2022_multisig_group_member_init",
     "token_2022_multisig_transfer_fee_lifecycle",
@@ -2391,6 +2430,8 @@ LEG_RESULT_VARS = {
     "token_2022_memo_destination": "memo_destination",
     "token_2022_multisig_memo_transfer_fee":
         "multisig_memo_transfer_fee",
+    "token_2022_multisig_memo_delegate_recover_nested":
+        "multisig_memo_delegate_recover",
     "token_2022_multisig_group_member":
         "multisig_group_member",
     "token_2022_multisig_group_member_init":
@@ -32114,6 +32155,824 @@ def _multisig_memo_transfer_fee_leg(url, payer):
     return leg
 
 
+
+# --- pinned Token-2022 memo delegate / RecoverNested leg ---------
+# The memo-transfer / transfer-fee leg's explicit remainder:
+# delegate transfers into the gated fee destination and
+# RecoverNested into a gated fee destination, in one leg
+# sharing one destination. The destination is the wallet's
+# ATA for a TransferFeeConfig-only mint, so it starts 182
+# bytes (ImmutableOwner and TransferFeeAmount tails) and
+# Reallocate grows it to 187 for the MemoTransfer TLV; the
+# wallet enables required incoming memos on it. The holder
+# approves one 2-of-3 multisig as delegate over the funded
+# source, and the same multisig is both fee authorities, so
+# every delegate transfer in is threshold-checked and
+# fee-charged at once: one member, a duplicate, and a member
+# plus a nonmember refuse even with a memo immediately
+# before the transfer, two members refuse with no memo, a
+# memo after, and a memo separated from it, and land with
+# an empty memo (capped fee) and a zero-account memo before
+# a with-fee transfer, withholding exactly in the gated
+# destination and decrementing the delegated amount. A
+# plain delegate transfer and a with-fee transfer stating
+# the wrong fee refuse even with a memo, and spending past
+# the approved or remaining delegated amount refuses with
+# one. RecoverNested into the same gated fee destination
+# refuses with no memo, a memo immediately before it, a
+# memo after it, and a memo separated by an idempotent
+# enable, each Custom 36 like the delegate no-memo
+# transfer: the top-level memo does not reach the ATA
+# program's transfer CPI, so the nested balance is
+# stranded, fee and all, until the wallet disables the
+# gate, after which the recovery lands minus the fee
+# withheld in the destination on top of the delegate fees.
+# The delegate then spends its exact remainder with no
+# memo, clearing itself, and is refused afterwards even
+# with a memo; re-enabling the gate, harvesting the
+# combined withheld total to the mint, and withdrawing it
+# back into the gated destination all land with no memo,
+# the withdraw only at threshold. Exact modeled bytes and
+# lamports after every case, refusals unchanged. A
+# memo-gated destination on a default-state mint and a
+# nested account holding withheld fee into a gated
+# destination are not exercised.
+MDR_MINT_LEN = 278
+MDR_SRC_LEN = 178
+MDR_ATA_LEN = 182
+MDR_DEST_ATA_LEN_AFTER = 187
+MDR_OWNER_ATA_LEN = 170
+MDR_SRC_AMOUNT = 1_000_000
+MDR_DEST_AMOUNT_BEFORE = 7
+MDR_NESTED_AMOUNT = 100_003
+MDR_NESTED_FEE = 2_501
+MDR_OWNER_ATA_AMOUNT = 111
+MDR_APPROVED_AMOUNT = 300_000
+MDR_REFUSAL_AMOUNT = 111_111
+MDR_CAPPED_TRANSFER = 200_000
+MDR_CAPPED_FEE = 4_000
+MDR_WITH_FEE_TRANSFER = 40_000
+MDR_WITH_FEE_FEE = 1_000
+MDR_WITH_FEE_WRONG_FEE = 1_001
+MDR_REMAINING_TRANSFER = 60_000
+MDR_REMAINING_FEE = 1_500
+
+
+def memo_delegate_recover_src_bytes(mint, owner, amount,
+                                    delegate,
+                                    delegated_amount):
+    """Exact modeled bytes of the 178-byte delegate
+    source. Pure. The 165-byte base account (delegate
+    the multisig or None once cleared, Token-2022
+    zeroing the slot), account type 2, and the
+    TransferFeeAmount TLV, nothing withheld in the
+    source itself."""
+    return (behavior.encode_account({
+                "initialized": True, "mint": mint,
+                "owner": owner, "amount": amount,
+                "delegate": delegate, "state": 1,
+                "is_native": None,
+                "delegated_amount": delegated_amount,
+                "close_authority": None})
+            + bytes([2]) + struct.pack("<HH", 2, 8)
+            + struct.pack("<Q", 0))
+
+
+def memo_delegate_recover_dest_bytes(mint, owner, amount,
+                                     withheld, memo,
+                                     length):
+    """Exact modeled bytes of the gated fee destination
+    ATA. Pure. The 165-byte base account, account type
+    2, the ImmutableOwner TLV the Associated Token
+    program initializes first, the TransferFeeAmount
+    TLV the mint requires, then the MemoTransfer TLV
+    once the gate is first enabled (memo None before
+    that), zero-padded to length (182 before Reallocate,
+    187 after)."""
+    out = (behavior.encode_account({
+               "initialized": True, "mint": mint,
+               "owner": owner, "amount": amount,
+               "delegate": None, "state": 1,
+               "is_native": None, "delegated_amount": 0,
+               "close_authority": None})
+           + bytes([2]) + struct.pack("<HH", 7, 0)
+           + struct.pack("<HH", 2, 8)
+           + struct.pack("<Q", withheld))
+    if memo is not None:
+        out += (struct.pack("<HH", 8, 1)
+                + bytes([1 if memo else 0]))
+    return out + bytes(length - len(out))
+
+
+def multisig_memo_delegate_recover_cases(addresses):
+    """(label, instructions, expect_ok, reason, signers,
+    model) rows. Pure. instructions is a tuple sent as
+    one signed transaction, because the memo cases are
+    about what precedes the transfer or the
+    RecoverNested inside the transaction. addresses
+    carries member_a..c, mallory, holder, wallet, payer,
+    multisig, mint, src, owner_mint, owner_ata, nested,
+    and dest_ata. The multisig is already initialized
+    2-of-3 and is both fee authorities; the payer is
+    mint authority for both mints, holder owns the
+    funded source, the nested ATA is funded and the
+    wallet destination ATA pre-created at a small
+    balance. Model is the exact state after the case:
+    supply, source amount and withheld fee, whether the
+    multisig delegate is set and its remaining delegated
+    amount, destination amount, withheld fee, length
+    and memo flag (None before the first enable writes
+    the TLV), nested amount and closure, wallet rent,
+    and the mint's harvested withheld total. Each
+    refusal differs from a succeeding instruction in one
+    respect -- account space, authority account,
+    threshold, repetition, signer set, memo placement,
+    instruction form, the stated fee, the delegated
+    cap, or the exhausted delegate."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dest_ata = addresses["src"], addresses["dest_ata"]
+    nested, owner_ata = (addresses["nested"],
+                         addresses["owner_ata"])
+    owner_mint = addresses["owner_mint"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    wallet, payer = addresses["wallet"], addresses["payer"]
+    token2022 = behavior.TOKEN_2022_PROGRAM_ID
+    token_key = chain.b58decode(token2022)
+
+    before = {
+        "supply": (MDR_SRC_AMOUNT + MDR_DEST_AMOUNT_BEFORE
+                   + MDR_NESTED_AMOUNT),
+        "src_amount": MDR_SRC_AMOUNT, "src_withheld": 0,
+        "delegate": False, "delegated_amount": 0,
+        "dest_amount": MDR_DEST_AMOUNT_BEFORE,
+        "dest_withheld": 0, "dest_len": MDR_ATA_LEN,
+        "memo_dest": None,
+        "nested_amount": MDR_NESTED_AMOUNT,
+        "nested_closed": False, "wallet_rent": False,
+        "mint_withheld": 0}
+    reallocated = {**before,
+                   "dest_len": MDR_DEST_ATA_LEN_AFTER}
+    memo_on = {**reallocated, "memo_dest": True}
+    approved = {**memo_on, "delegate": True,
+                "delegated_amount": MDR_APPROVED_AMOUNT}
+    after_capped = {
+        **approved,
+        "src_amount": MDR_SRC_AMOUNT - MDR_CAPPED_TRANSFER,
+        "dest_amount": MDR_DEST_AMOUNT_BEFORE
+                       + MDR_CAPPED_TRANSFER
+                       - MDR_CAPPED_FEE,
+        "dest_withheld": MDR_CAPPED_FEE,
+        "delegated_amount": MDR_APPROVED_AMOUNT
+                            - MDR_CAPPED_TRANSFER}
+    after_with_fee = {
+        **after_capped,
+        "src_amount": after_capped["src_amount"]
+                      - MDR_WITH_FEE_TRANSFER,
+        "dest_amount": after_capped["dest_amount"]
+                       + MDR_WITH_FEE_TRANSFER
+                       - MDR_WITH_FEE_FEE,
+        "dest_withheld": MDR_CAPPED_FEE + MDR_WITH_FEE_FEE,
+        "delegated_amount": after_capped["delegated_amount"]
+                            - MDR_WITH_FEE_TRANSFER}
+    memo_off = {**after_with_fee, "memo_dest": False}
+    recovered = {
+        **memo_off, "nested_amount": 0,
+        "dest_amount": after_with_fee["dest_amount"]
+                       + MDR_NESTED_AMOUNT - MDR_NESTED_FEE,
+        "dest_withheld": after_with_fee["dest_withheld"]
+                         + MDR_NESTED_FEE,
+        "nested_closed": True, "wallet_rent": True}
+    after_remaining = {
+        **recovered,
+        "src_amount": recovered["src_amount"]
+                      - MDR_REMAINING_TRANSFER,
+        "dest_amount": recovered["dest_amount"]
+                       + MDR_REMAINING_TRANSFER
+                       - MDR_REMAINING_FEE,
+        "dest_withheld": recovered["dest_withheld"]
+                         + MDR_REMAINING_FEE,
+        "delegate": False, "delegated_amount": 0}
+    memo_on_again = {**after_remaining, "memo_dest": True}
+    after_harvest = {
+        **memo_on_again, "dest_withheld": 0,
+        "mint_withheld": after_remaining["dest_withheld"]}
+    after_withdraw = {
+        **after_harvest, "mint_withheld": 0,
+        "dest_amount": after_remaining["dest_amount"]
+                       + after_remaining["dest_withheld"]}
+    final = {**after_withdraw, "memo_dest": False}
+
+    def enable(enable=True, authority=None,
+               authority_signer=True):
+        return memo_transfer_instruction(
+            dest_ata, wallet if authority is None
+            else authority, [], enable,
+            authority_signer=authority_signer)
+
+    def delegate_transfer(signer_accounts, amount):
+        return extension_transfer_checked_instruction(
+            src, mint, dest_ata, multisig, signer_accounts,
+            amount)
+
+    def with_fee(signer_accounts, amount, fee):
+        return transfer_checked_with_fee_instruction(
+            src, mint, dest_ata, multisig, signer_accounts,
+            amount, fee)
+
+    def plain(signer_accounts, amount):
+        return (token_key,
+                [(src, False, True), (dest_ata, False, True),
+                 (multisig, False, False)]
+                + [(pubkey, signer, False)
+                   for pubkey, signer in signer_accounts],
+                bytes([3]) + struct.pack("<Q", amount))
+
+    def recover():
+        return recover_nested_instruction(
+            nested, mint, dest_ata, owner_ata,
+            owner_mint, wallet, token2022)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    no_memo = ("the destination requires an immediately "
+               "preceding memo instruction")
+    return [
+        ("enable-memo-destination-ata-no-space",
+         (enable(),),
+         False, "the 182-byte ATA carries no space for "
+                "the MemoTransfer TLV and the enable "
+                "does not reallocate",
+         ("wallet",), before),
+        ("reallocate-destination-ata-wrong-owner",
+         (reallocate_instruction(
+             dest_ata, payer, mallory, [], [8],
+             owner_signer=True),),
+         False, "the signer is not the account owner",
+         ("mallory",), before),
+        ("reallocate-destination-ata",
+         (reallocate_instruction(
+             dest_ata, payer, wallet, [], [8],
+             owner_signer=True),),
+         True, None, ("wallet",), reallocated),
+        ("enable-memo-destination-ata-by-mallory",
+         (enable(authority=mallory),),
+         False, "the signer is not the account owner",
+         ("mallory",), reallocated),
+        ("enable-memo-destination-ata",
+         (enable(),), True, None, ("wallet",), memo_on),
+        ("approve-multisig-delegate-by-mallory",
+         (multisig_approve_instruction(
+             src, multisig, mallory, MDR_APPROVED_AMOUNT,
+             token2022),),
+         False, "the signer is not the source owner",
+         ("mallory",), memo_on),
+        ("approve-multisig-delegate",
+         (multisig_approve_instruction(
+             src, multisig, holder, MDR_APPROVED_AMOUNT,
+             token2022),),
+         True, None, ("holder",), approved),
+        ("delegate-transfer-one-member-with-memo",
+         (memo_instruction(b"delegate", [(a, True)]),
+          delegate_transfer([(a, True)],
+                            MDR_REFUSAL_AMOUNT)),
+         False, threshold, ("member_a",), approved),
+        ("delegate-transfer-duplicate-member-with-memo",
+         (memo_instruction(b"delegate", [(a, True)]),
+          delegate_transfer([(a, True), (a, True)],
+                            MDR_REFUSAL_AMOUNT)),
+         False, duplicate, ("member_a",), approved),
+        ("delegate-transfer-member-and-nonmember-with-memo",
+         (memo_instruction(b"delegate", [(a, True)]),
+          delegate_transfer([(a, True), (mallory, True)],
+                            MDR_REFUSAL_AMOUNT)),
+         False, nonmember, ("member_a", "mallory"),
+         approved),
+        ("delegate-transfer-no-memo",
+         (delegate_transfer([(a, True), (b, True)],
+                            MDR_REFUSAL_AMOUNT),),
+         False, no_memo, ("member_a", "member_b"),
+         approved),
+        ("delegate-transfer-memo-after",
+         (delegate_transfer([(a, True), (b, True)],
+                            MDR_REFUSAL_AMOUNT),
+          memo_instruction(b"too late", [(a, True)])),
+         False, no_memo, ("member_a", "member_b"),
+         approved),
+        ("delegate-transfer-memo-not-immediate",
+         (memo_instruction(b"separated", [(a, True)]),
+          (chain.b58decode(SYSTEM_PROGRAM),
+           [(payer, True, True), (mallory, False, True)],
+           struct.pack("<IQ", 2, 1)),
+          delegate_transfer([(a, True), (b, True)],
+                            MDR_REFUSAL_AMOUNT)),
+         False, no_memo, ("member_a", "member_b"),
+         approved),
+        ("delegate-transfer-over-delegated-amount-with-memo",
+         (memo_instruction(b"delegate", [(a, True)]),
+          delegate_transfer([(a, True), (b, True)],
+                            MDR_APPROVED_AMOUNT + 1)),
+         False, "amount exceeds the delegated amount, "
+                "though the balance covers it and a memo "
+                "immediately precedes it",
+         ("member_a", "member_b"), approved),
+        ("delegate-transfer-with-memo-capped-fee",
+         (memo_instruction(b"", [(a, True)]),
+          delegate_transfer([(a, True), (b, True)],
+                            MDR_CAPPED_TRANSFER)),
+         True, None, ("member_a", "member_b"),
+         after_capped),
+        ("delegate-transfer-with-fee-no-memo",
+         (with_fee([(b, True), (c, True)],
+                   MDR_WITH_FEE_TRANSFER, MDR_WITH_FEE_FEE),),
+         False, no_memo, ("member_b", "member_c"),
+         after_capped),
+        ("delegate-transfer-with-fee-wrong-fee-with-memo",
+         (memo_instruction(b"wrong fee", [(b, True)]),
+          with_fee([(b, True), (c, True)],
+                   MDR_WITH_FEE_TRANSFER,
+                   MDR_WITH_FEE_WRONG_FEE)),
+         False, "the stated fee is not the fee the "
+                "mint charges",
+         ("member_b", "member_c"), after_capped),
+        ("delegate-transfer-with-fee-zero-account-memo",
+         (memo_instruction(b"incoming"),
+          with_fee([(b, True), (c, True)],
+                   MDR_WITH_FEE_TRANSFER, MDR_WITH_FEE_FEE)),
+         True, None, ("member_b", "member_c"),
+         after_with_fee),
+        ("plain-delegate-transfer-with-memo",
+         (memo_instruction(b"plain", [(a, True)]),
+          plain([(a, True), (c, True)],
+                MDR_REFUSAL_AMOUNT)),
+         False, "a memo satisfies the gate but plain "
+                "Transfer still names no mint to charge",
+         ("member_a", "member_c"), after_with_fee),
+        ("delegate-transfer-exceeds-remaining-with-memo",
+         (memo_instruction(b"delegate", [(a, True)]),
+          delegate_transfer(
+              [(a, True), (c, True)],
+              after_with_fee["delegated_amount"] + 1)),
+         False, "amount exceeds the remaining delegated "
+                "amount, though a memo immediately "
+                "precedes it",
+         ("member_a", "member_c"), after_with_fee),
+        ("recover-nested-no-memo",
+         (recover(),), False, no_memo, ("wallet",),
+         after_with_fee),
+        ("recover-nested-with-immediate-memo",
+         (memo_instruction(b"recover", [(wallet, True)]),
+          recover()),
+         False, "a memo immediately before RecoverNested "
+                "does not reach the transfer CPI, so the "
+                "gate still refuses",
+         ("wallet",), after_with_fee),
+        ("recover-nested-memo-after",
+         (recover(),
+          memo_instruction(b"too late", [(wallet, True)])),
+         False, no_memo, ("wallet",), after_with_fee),
+        ("recover-nested-memo-not-immediate",
+         (memo_instruction(b"separated", [(wallet, True)]),
+          enable(),
+          recover()),
+         False, no_memo, ("wallet",), after_with_fee),
+        ("disable-memo-destination-ata-by-mallory",
+         (enable(enable=False, authority=mallory),),
+         False, "the signer is not the account owner",
+         ("mallory",), after_with_fee),
+        ("disable-memo-destination-ata",
+         (enable(enable=False),),
+         True, None, ("wallet",), memo_off),
+        ("recover-nested-after-disable",
+         (recover(),), True, None, ("wallet",), recovered),
+        ("recover-nested-again",
+         (recover(),),
+         False, "the nested account is already closed",
+         ("wallet",), recovered),
+        ("delegate-transfer-remaining-after-disable",
+         (delegate_transfer([(b, True), (c, True)],
+                            MDR_REMAINING_TRANSFER),),
+         True, None, ("member_b", "member_c"),
+         after_remaining),
+        ("delegate-transfer-after-exhausted-with-memo",
+         (memo_instruction(b"delegate", [(a, True)]),
+          delegate_transfer([(a, True), (b, True)], 1)),
+         False, "spending the exact remainder cleared "
+                "the delegate, so the multisig is "
+                "neither owner nor delegate",
+         ("member_a", "member_b"), after_remaining),
+        ("enable-memo-destination-ata-again",
+         (enable(),), True, None, ("wallet",),
+         memo_on_again),
+        ("harvest-destination-withheld-to-mint-no-memo",
+         (harvest_withheld_instruction(mint, [dest_ata]),),
+         True, None, (), after_harvest),
+        ("withdraw-from-mint-one-member",
+         (withdraw_withheld_from_mint_instruction(
+             mint, dest_ata, multisig, [(a, True)]),),
+         False, threshold, ("member_a",), after_harvest),
+        ("withdraw-from-mint-to-gated-destination-no-memo",
+         (withdraw_withheld_from_mint_instruction(
+             mint, dest_ata, multisig,
+             [(a, True), (b, True)]),),
+         True, None, ("member_a", "member_b"),
+         after_withdraw),
+        ("disable-memo-destination-ata-again",
+         (enable(enable=False),),
+         True, None, ("wallet",), final),
+    ]
+
+
+def _multisig_memo_delegate_recover_leg(url, payer):
+    """Token-2022 delegate transfer and RecoverNested
+    into a memo-gated fee destination under a 2-of-3
+    multisig delegate.
+
+    Setup creates and initializes the multisig, creates
+    the 278-byte TransferFeeConfig-only mint naming the
+    multisig as both fee authorities before
+    InitializeMint2 (the validator payer is mint
+    authority, no freeze authority), an extension-free
+    owner mint, the 178-byte holder source, and the
+    owner, nested, and destination ATAs through the
+    pinned programs, and funds each with a distinct
+    modeled balance. The
+    multisig_memo_delegate_recover_cases sequence then
+    runs as signed transactions with the validator
+    payer as fee payer; bytes and lamports of every
+    watched account are read back after every case and
+    compared to the exact modeled state, refusals
+    included. The fee fields are stamped with the epoch
+    read before the mint initializes and the epoch is
+    read again after the last case. Genesis preload of
+    the pinned Token-2022, Associated Token, and Memo
+    bytes, as in the other legs; not an audit."""
+    token_key = chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+    ata_key = chain.b58decode(ATA_PROGRAM_ID)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-memo-delegate-recover-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    holder = throwaway("holder")
+    mallory = throwaway("mallory")
+    wallet = throwaway("wallet")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src",
+                     "owner_mint")}
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    owner_mint = account_kps["owner_mint"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    owner_ata, _bump = ata_address(
+        wallet.pubkey, owner_mint,
+        behavior.TOKEN_2022_PROGRAM_ID)
+    nested, _bump = ata_address(
+        owner_ata, mint, behavior.TOKEN_2022_PROGRAM_ID)
+    dest_ata, _bump = ata_address(
+        wallet.pubkey, mint, behavior.TOKEN_2022_PROGRAM_ID)
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN, "mint": MDR_MINT_LEN,
+              "src": MDR_SRC_LEN,
+              "owner_mint": behavior.MINT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True), (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    epoch = _rpc(url, "getEpochInfo", [])["epoch"]
+    send_step("initialize-transfer-fee-config", [payer], [
+        initialize_transfer_fee_config_instruction(
+            mint, multisig, multisig)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, payer.pubkey, None,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-owner-mint", [payer], [
+        initialize_mint2_instruction(
+            owner_mint, behavior.DECIMALS, payer.pubkey,
+            None, behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-src", [payer], [
+        initialize_account3_instruction(
+            src, mint, holder.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, address, owner, ata_mint in (
+            ("create-owner-ata", owner_ata, wallet.pubkey,
+             owner_mint),
+            ("create-nested-ata", nested, owner_ata, mint),
+            ("create-destination-ata", dest_ata,
+             wallet.pubkey, mint)):
+        send_step(step, [payer], [(
+            ata_key,
+            [(payer.pubkey, True, True),
+             (address, False, True), (owner, False, False),
+             (ata_mint, False, False),
+             (system_key, False, False),
+             (token_key, False, False)],
+            b"\x00")])
+    for step, mint_pubkey, dest, amount in (
+            ("mint-src-amount", mint, src, MDR_SRC_AMOUNT),
+            ("mint-owner-ata-amount", owner_mint, owner_ata,
+             MDR_OWNER_ATA_AMOUNT),
+            ("mint-nested-amount", mint, nested,
+             MDR_NESTED_AMOUNT),
+            ("mint-destination-ata-amount", mint, dest_ata,
+             MDR_DEST_AMOUNT_BEFORE)):
+        send_step(step, [payer], [(
+            token_key,
+            [(mint_pubkey, False, True), (dest, False, True),
+             (payer.pubkey, True, False)],
+            bytes([7]) + struct.pack("<Q", amount))])
+    owner_ata_rent = _rpc(
+        url, "getMinimumBalanceForRentExemption",
+        [MDR_OWNER_ATA_LEN])
+    ata_rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [MDR_ATA_LEN])
+    dest_ata_rent = _rpc(
+        url, "getMinimumBalanceForRentExemption",
+        [MDR_DEST_ATA_LEN_AFTER])
+
+    def owner_ata_bytes():
+        return (behavior.encode_account({
+                    "initialized": True, "mint": owner_mint,
+                    "owner": wallet.pubkey,
+                    "amount": MDR_OWNER_ATA_AMOUNT,
+                    "delegate": None, "state": 1,
+                    "is_native": None, "delegated_amount": 0,
+                    "close_authority": None})
+                + bytes([2]) + struct.pack("<HH", 7, 0))
+
+    def modeled_state(model):
+        fee = (epoch, EXT_FEE_MAXIMUM, EXT_FEE_BASIS_POINTS)
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": transfer_fee_lifecycle_mint_bytes(
+                payer.pubkey, multisig, model["supply"],
+                model["mint_withheld"], fee, fee),
+            "owner_mint": behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": MDR_OWNER_ATA_AMOUNT,
+                "mint_authority": payer.pubkey,
+                "freeze_authority": None}),
+            "src": memo_delegate_recover_src_bytes(
+                mint, holder.pubkey, model["src_amount"],
+                multisig if model["delegate"] else None,
+                model["delegated_amount"]),
+            "owner_ata": owner_ata_bytes(),
+            "nested": None if model["nested_closed"]
+                      else extension_ata_bytes(
+                          mint, owner_ata,
+                          model["nested_amount"], 0),
+            "dest_ata": memo_delegate_recover_dest_bytes(
+                mint, wallet.pubkey, model["dest_amount"],
+                model["dest_withheld"], model["memo_dest"],
+                model["dest_len"]),
+            "wallet": b"" if model["wallet_rent"] else None,
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "owner_ata": owner_ata_rent,
+                "nested": 0 if model["nested_closed"]
+                          else ata_rent,
+                "dest_ata": ata_rent
+                    if model["dest_len"] == MDR_ATA_LEN
+                    else dest_ata_rent,
+                "wallet": ata_rent if model["wallet_rent"]
+                          else 0,
+                "holder": 0,
+                "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "owner_mint": owner_mint, "src": src,
+               "owner_ata": owner_ata, "nested": nested,
+               "dest_ata": dest_ata, "wallet": wallet.pubkey,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "payer": payer.pubkey,
+        **{role: kp.pubkey for role, kp in member_kps.items()}}
+    signer_kps = {**member_kps, "holder": holder,
+                  "mallory": mallory, "wallet": wallet}
+    cases = multisig_memo_delegate_recover_cases(addresses)
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instructions, expect_ok, reason, signers, \
+            model in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role] for role in signers],
+            list(instructions))
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "instruction_count": len(instructions),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "model": model,
+            "evidence": _tx_evidence(url, sig),
+        })
+        previous = after
+        final_model = model
+    final = previous
+    epoch_after = _rpc(url, "getEpochInfo", [])["epoch"]
+    decoded = transfer_fee_config_decode(
+        final["mint"][1]) or {}
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022, Associated Token, and "
+                "Memo bytes preloaded at their canonical "
+                "ids, as in the token legs; the wallet "
+                "destination ATA for a 278-byte "
+                "TransferFeeConfig-only mint starts 182 "
+                "bytes (ImmutableOwner and "
+                "TransferFeeAmount tails), refuses the "
+                "MemoTransfer (type 8) enable for lack "
+                "of space, and Reallocate grows it to "
+                "187 bytes so the wallet can enable "
+                "required incoming memos on it. The "
+                "holder approves one 2-of-3 multisig, "
+                "also both fee authorities, as delegate "
+                "over the funded source: delegate "
+                "transfers into the gated fee "
+                "destination refuse one member, a "
+                "duplicate, and a member plus a "
+                "nonmember even with a memo immediately "
+                "before them, refuse two members with "
+                "no memo, a memo after, and a memo "
+                "separated from them, and land with an "
+                "empty memo and a zero-account memo "
+                "before a with-fee transfer, "
+                "withholding the capped and "
+                "basis-points fees exactly in the "
+                "destination and decrementing the "
+                "delegated amount; a plain delegate "
+                "transfer, a with-fee transfer stating "
+                "the wrong fee, and spending past the "
+                "approved or remaining delegated amount "
+                "refuse even with a memo. RecoverNested "
+                "into the same gated fee destination "
+                "refuses with no memo, a memo "
+                "immediately before it, a memo after "
+                "it, and a memo separated by an "
+                "idempotent enable, each Custom 36 "
+                "like the delegate no-memo transfer: a "
+                "top-level memo does not reach the ATA "
+                "program's transfer CPI, so the nested "
+                "balance is stranded until the wallet "
+                "disables the gate, after which the "
+                "recovery lands minus the fee withheld "
+                "in the destination on top of the "
+                "delegate fees. The delegate spends its "
+                "exact remainder with no memo, clearing "
+                "itself, and is refused afterwards even "
+                "with a memo; re-enabling the gate, "
+                "harvesting the combined withheld total "
+                "to the mint, and withdrawing it back "
+                "into the gated destination land with "
+                "no memo, the withdraw only at "
+                "threshold. Every refusal leaves every "
+                "watched account unchanged, exact "
+                "modeled bytes and lamports after every "
+                "case. A memo-gated destination on a "
+                "default-state mint and a nested "
+                "account holding withheld fee into a "
+                "gated destination are not exercised; "
+                "not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "ata_program_id": ATA_PROGRAM_ID,
+        "memo_program_id": memo_bridge.MEMO_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "src": chain.b58encode(src),
+        "dest_ata": chain.b58encode(dest_ata),
+        "nested_ata": chain.b58encode(nested),
+        "owner_ata": chain.b58encode(owner_ata),
+        "wallet": wallet.address,
+        "mint_len": MDR_MINT_LEN,
+        "src_len": MDR_SRC_LEN,
+        "ata_len": MDR_ATA_LEN,
+        "dest_ata_len_after": final_model["dest_len"],
+        "owner_ata_len": MDR_OWNER_ATA_LEN,
+        "fee_basis_points": EXT_FEE_BASIS_POINTS,
+        "fee_maximum": EXT_FEE_MAXIMUM,
+        "fee_epoch": epoch,
+        "epoch_after": epoch_after,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "src_withheld_after": final_model["src_withheld"],
+        "delegate_after": final_model["delegate"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "dest_amount_after": final_model["dest_amount"],
+        "dest_withheld_after": final_model["dest_withheld"],
+        "mint_withheld_after": final_model["mint_withheld"],
+        "memo_dest_after": final_model["memo_dest"],
+        "nested_closed": final_model["nested_closed"],
+        "wallet_lamports_after": final["wallet"][0],
+        "ata_rent_lamports": ata_rent,
+        "dest_ata_rent_lamports": dest_ata_rent,
+        "dest_tail_hex": (final["dest_ata"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "config_authority_after": b58_or_none(
+            decoded.get("config_authority")),
+        "withdraw_authority_after": b58_or_none(
+            decoded.get("withdraw_authority")),
+        "mint_withheld_decoded": decoded.get("withheld"),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(final["mint"][1]),
+        "src_decoded": behavior.decode_account(final["src"][1]),
+        "dest_ata_decoded":
+            behavior.decode_account(final["dest_ata"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and epoch_after == epoch
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values()))
+    return leg
+
+
 # --- pinned RecoverNested extension-mint leg ----------------------
 # The RecoverNested legs above run extension-free mints; this
 # leg carries the interaction they cannot express: both mints
@@ -36677,6 +37536,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                         url, payer)
                 multisig_memo_transfer_fee["preload"] = \
                     preload
+            if "token_2022_multisig_memo_delegate" \
+                    "_recover_nested" in selected:
+                multisig_memo_delegate_recover = \
+                    _multisig_memo_delegate_recover_leg(
+                        url, payer)
+                multisig_memo_delegate_recover["preload"] \
+                    = preload
             if "token_2022_multisig_group_member" \
                     in selected:
                 multisig_group_member = \
@@ -41885,6 +42751,306 @@ def _multisig_memo_transfer_fee_leg_ok(leg):
             == leg.get("multisig_account"))
 
 
+def _multisig_memo_delegate_recover_leg_ok(leg):
+    """Main-gate shape for the Token-2022 memo delegate /
+    RecoverNested leg. Pure. The 187-byte destination ATA
+    ends with its memo gate disabled after the recovery it
+    stranded, the nested ATA closed with its rent in the
+    wallet, the delegate cleared by spending its exact
+    remainder, and the combined withheld total harvested
+    and withdrawn back into the gated destination, so
+    nothing stays withheld. The delegate and RecoverNested
+    memo refusals carry Custom 36, the plain delegate
+    transfer Custom 31 and the wrong stated fee Custom 32
+    even with a memo, spending past the delegated amount
+    Custom 1, and the exhausted delegate and wrong-owner
+    cases Custom 4."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    mint = leg.get("mint_decoded") or {}
+    src = leg.get("src_decoded") or {}
+    dest = leg.get("dest_ata_decoded") or {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("ata_program_id") == ATA_PROGRAM_ID
+        and leg.get("memo_program_id")
+            == memo_bridge.MEMO_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == MDR_MINT_LEN
+        and leg.get("src_len") == MDR_SRC_LEN
+        and leg.get("ata_len") == MDR_ATA_LEN
+        and leg.get("dest_ata_len_after")
+            == MDR_DEST_ATA_LEN_AFTER
+        and leg.get("owner_ata_len") == MDR_OWNER_ATA_LEN
+        and leg.get("fee_basis_points")
+            == EXT_FEE_BASIS_POINTS
+        and leg.get("fee_maximum") == EXT_FEE_MAXIMUM
+        and isinstance(leg.get("fee_epoch"), int)
+        and leg.get("epoch_after") == leg.get("fee_epoch")
+        and leg.get("supply_after") == 1100010
+        and leg.get("src_amount_after") == 700000
+        and leg.get("src_withheld_after") == 0
+        and leg.get("delegate_after") is False
+        and leg.get("delegated_amount_after") == 0
+        and leg.get("dest_amount_after") == 400010
+        and leg.get("dest_withheld_after") == 0
+        and leg.get("mint_withheld_after") == 0
+        and leg.get("memo_dest_after") is False
+        and leg.get("nested_closed")
+        and isinstance(leg.get("ata_rent_lamports"), int)
+        and leg.get("wallet_lamports_after")
+            == leg.get("ata_rent_lamports") > 0
+        and isinstance(leg.get("dest_ata_rent_lamports"),
+                       int)
+        and leg.get("dest_ata_rent_lamports")
+            > leg.get("ata_rent_lamports")
+        and leg.get("dest_tail_hex")
+            == "02070000000200080000000000000000"
+               "000800010000"
+        and leg.get("src_tail_hex")
+            == "02020008000000000000000000"
+        and leg.get("config_authority_after")
+            == leg.get("multisig_account")
+        and leg.get("withdraw_authority_after")
+            == leg.get("multisig_account")
+        and leg.get("mint_withheld_decoded") == 0
+        and [c.get("label") for c in cases] == [
+            'enable-memo-destination-ata-no-space',
+            'reallocate-destination-ata-wrong-owner',
+            'reallocate-destination-ata',
+            'enable-memo-destination-ata-by-mallory',
+            'enable-memo-destination-ata',
+            'approve-multisig-delegate-by-mallory',
+            'approve-multisig-delegate',
+            'delegate-transfer-one-member-with-memo',
+            'delegate-transfer-duplicate-member-with-memo',
+            'delegate-transfer-member-and-nonmember-with-memo',
+            'delegate-transfer-no-memo',
+            'delegate-transfer-memo-after',
+            'delegate-transfer-memo-not-immediate',
+            'delegate-transfer-over-delegated-amount-with-memo',
+            'delegate-transfer-with-memo-capped-fee',
+            'delegate-transfer-with-fee-no-memo',
+            'delegate-transfer-with-fee-wrong-fee-with-memo',
+            'delegate-transfer-with-fee-zero-account-memo',
+            'plain-delegate-transfer-with-memo',
+            'delegate-transfer-exceeds-remaining-with-memo',
+            'recover-nested-no-memo',
+            'recover-nested-with-immediate-memo',
+            'recover-nested-memo-after',
+            'recover-nested-memo-not-immediate',
+            'disable-memo-destination-ata-by-mallory',
+            'disable-memo-destination-ata',
+            'recover-nested-after-disable',
+            'recover-nested-again',
+            'delegate-transfer-remaining-after-disable',
+            'delegate-transfer-after-exhausted-with-memo',
+            'enable-memo-destination-ata-again',
+            'harvest-destination-withheld-to-mint-no-memo',
+            'withdraw-from-mint-one-member',
+            'withdraw-from-mint-to-gated-destination-no-memo',
+            'disable-memo-destination-ata-again']
+        and [c.get("actual_ok") for c in cases] == [
+            False,
+            False,
+            True,
+            False,
+            True,
+            False,
+            True,
+            False,
+            False,
+            False,
+            False,
+            False,
+            False,
+            False,
+            True,
+            False,
+            False,
+            True,
+            False,
+            False,
+            False,
+            False,
+            False,
+            False,
+            False,
+            True,
+            True,
+            False,
+            True,
+            False,
+            True,
+            True,
+            False,
+            True,
+            True]
+        and [c.get("error_kind") for c in cases] == [
+            'InvalidAccountData',
+            'Custom',
+            None,
+            'Custom',
+            None,
+            'Custom',
+            None,
+            'MissingRequiredSignature',
+            'MissingRequiredSignature',
+            'MissingRequiredSignature',
+            'Custom',
+            'Custom',
+            'Custom',
+            'Custom',
+            None,
+            'Custom',
+            'Custom',
+            None,
+            'Custom',
+            'Custom',
+            'Custom',
+            'Custom',
+            'Custom',
+            'Custom',
+            'Custom',
+            None,
+            None,
+            'IllegalOwner',
+            None,
+            'Custom',
+            None,
+            None,
+            'MissingRequiredSignature',
+            None,
+            None]
+        and [c.get("error_code") for c in cases] == [
+            None,
+            4,
+            None,
+            4,
+            None,
+            4,
+            None,
+            None,
+            None,
+            None,
+            36,
+            36,
+            36,
+            1,
+            None,
+            36,
+            32,
+            None,
+            31,
+            1,
+            36,
+            36,
+            36,
+            36,
+            4,
+            None,
+            None,
+            None,
+            None,
+            4,
+            None,
+            None,
+            None,
+            None,
+            None]
+        and [c.get("signers") for c in cases] == [
+            ['wallet'],
+            ['mallory'],
+            ['wallet'],
+            ['mallory'],
+            ['wallet'],
+            ['mallory'],
+            ['holder'],
+            ['member_a'],
+            ['member_a'],
+            ['member_a', 'mallory'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'],
+            ['member_b', 'member_c'],
+            ['member_b', 'member_c'],
+            ['member_b', 'member_c'],
+            ['member_a', 'member_c'],
+            ['member_a', 'member_c'],
+            ['wallet'],
+            ['wallet'],
+            ['wallet'],
+            ['wallet'],
+            ['mallory'],
+            ['wallet'],
+            ['wallet'],
+            ['wallet'],
+            ['member_b', 'member_c'],
+            ['member_a', 'member_b'],
+            ['wallet'],
+            [],
+            ['member_a'],
+            ['member_a', 'member_b'],
+            ['wallet']]
+        and [c.get("instruction_count") for c in cases] == [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            2,
+            1,
+            2,
+            3,
+            2,
+            2,
+            1,
+            2,
+            2,
+            2,
+            2,
+            1,
+            2,
+            2,
+            3,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1]
+        and all(c.get("state_match")
+                and c.get("lamports_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all((leg.get("bytes_match") or {}).values())
+        and len(leg.get("bytes_match") or {}) == 10
+        and mint.get("supply") == 1100010
+        and mint.get("decimals") == behavior.DECIMALS
+        and mint.get("freeze_authority") is None
+        and src.get("amount") == 700000
+        and src.get("delegate") is None
+        and src.get("delegated_amount") == 0
+        and dest.get("amount") == 400010
+        and dest.get("owner") == leg.get("wallet"))
+
+
 def _multisig_transfer_fee_lifecycle_leg_ok(leg):
     """Main-gate shape for the Token-2022 transfer-fee
     lifecycle multisig leg. Pure. The 278-byte mint
@@ -45841,6 +47007,11 @@ def _run_ok(out):
                 out.get(
                     "token_2022_multisig"
                     "_memo_transfer_fee") or {}),
+        "token_2022_multisig_memo_delegate_recover_nested":
+            lambda: _multisig_memo_delegate_recover_leg_ok(
+                out.get(
+                    "token_2022_multisig_memo_delegate"
+                    "_recover_nested") or {}),
         "token_2022_multisig_group_member":
             lambda: _multisig_group_member_leg_ok(
                 out.get(

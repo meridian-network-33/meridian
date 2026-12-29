@@ -14305,6 +14305,440 @@ class TransactionShapeTest(unittest.TestCase):
         self.assertFalse(gate(
             {**leg, "fee_dst_amount_after": 6513}))
 
+    def _multisig_memo_delegate_recover_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "wallet", "payer",
+                 "multisig", "mint", "src", "owner_mint",
+                 "owner_ata", "nested", "dest_ata")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=160)}
+
+    def test_multisig_memo_delegate_recover_shapes(self):
+        addresses = \
+            self._multisig_memo_delegate_recover_addresses()
+        cases = test_validator \
+            .multisig_memo_delegate_recover_cases(addresses)
+        self.assertEqual(len(cases), 35)
+        self.assertEqual(
+            [ok for _l, _ix, ok, _r, _s, _m in cases],
+            [False,
+             False,
+             True,
+             False,
+             True,
+             False,
+             True,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             True,
+             False,
+             False,
+             True,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             True,
+             True,
+             False,
+             True,
+             False,
+             True,
+             True,
+             False,
+             True,
+             True])
+        # MemoTransfer enable/disable data [30, 0/1] on
+        # the wallet destination ATA; Reallocate [29]
+        # plus the MemoTransfer type 8; Approve [4] plus
+        # the amount naming the multisig delegate; the
+        # delegate TransferChecked [12] plus amount and
+        # decimals with the multisig authority unsigned
+        # and the members after it; RecoverNested is the
+        # ATA program's data [2].
+        self.assertEqual(cases[0][1][0][2], bytes([30, 0]))
+        self.assertEqual(cases[34][1][0][2], bytes([30, 1]))
+        self.assertEqual(cases[2][1][0][2], bytes([29, 8, 0]))
+        self.assertEqual(
+            cases[6][1][0][2],
+            bytes([4]) + struct.pack(
+                "<Q",
+                test_validator.MDR_APPROVED_AMOUNT))
+        self.assertEqual(
+            [account for account, _s, _w
+             in cases[6][1][0][1]],
+            [addresses["src"], addresses["multisig"],
+             addresses["holder"]])
+        memo_id = chain.b58decode(
+            memo_bridge.MEMO_PROGRAM_ID)
+        self.assertEqual(cases[14][1][0][0], memo_id)
+        self.assertEqual(cases[14][1][0][2], b"")
+        self.assertEqual(
+            cases[14][1][1][2],
+            bytes([12]) + struct.pack(
+                "<Q", test_validator.MDR_CAPPED_TRANSFER)
+            + bytes([behavior.DECIMALS]))
+        self.assertEqual(
+            [account for account, _s, _w
+             in cases[14][1][1][1]],
+            [addresses["src"], addresses["mint"],
+             addresses["dest_ata"], addresses["multisig"],
+             addresses["member_a"], addresses["member_b"]])
+        self.assertEqual(cases[17][1][0][1], [])
+        self.assertEqual(
+            cases[17][1][1][2],
+            bytes([26, 1])
+            + struct.pack(
+                "<Q", test_validator.MDR_WITH_FEE_TRANSFER)
+            + bytes([behavior.DECIMALS])
+            + struct.pack(
+                "<Q", test_validator.MDR_WITH_FEE_FEE))
+        self.assertEqual(cases[18][1][1][2][0], 3)
+        self.assertEqual(
+            cases[21][1][1][0],
+            chain.b58decode(test_validator.ATA_PROGRAM_ID))
+        self.assertEqual(cases[21][1][1][2], b"\x02")
+        # Harvest data [26, 4] with no authority account
+        # and withdraw-from-mint [26, 2] into the gated
+        # destination.
+        self.assertEqual(cases[31][1][0][2], bytes([26, 4]))
+        self.assertEqual(
+            [account for account, _s, _w
+             in cases[31][1][0][1]],
+            [addresses["mint"], addresses["dest_ata"]])
+        self.assertEqual(cases[33][1][0][2], bytes([26, 2]))
+        # The fees are the extension leg's rate: the cap
+        # binds the first delegate transfer, the basis
+        # points price the rest, recovery included.
+        for amount, fee in (
+                (test_validator.MDR_CAPPED_TRANSFER,
+                 test_validator.MDR_CAPPED_FEE),
+                (test_validator.MDR_WITH_FEE_TRANSFER,
+                 test_validator.MDR_WITH_FEE_FEE),
+                (test_validator.MDR_NESTED_AMOUNT,
+                 test_validator.MDR_NESTED_FEE),
+                (test_validator.MDR_REMAINING_TRANSFER,
+                 test_validator.MDR_REMAINING_FEE)):
+            self.assertEqual(
+                test_validator.extension_fee(amount), fee)
+        # Refusals leave the model untouched; the
+        # delegate fees and the recovery fee stack in
+        # the destination's withheld total, the exact
+        # remainder clears the delegate, and only the
+        # harvested total withdrawn back stays spendable.
+        for (_l, _ix, ok, _r, _s, model), prev in zip(
+                cases[1:], cases, strict=False):
+            if not ok:
+                self.assertEqual(model, prev[5])
+        self.assertEqual(cases[14][5]["dest_withheld"], 4000)
+        self.assertEqual(
+            cases[14][5]["delegated_amount"], 100000)
+        self.assertEqual(cases[17][5]["dest_withheld"], 5000)
+        stranded = cases[21][5]
+        self.assertIs(stranded["memo_dest"], True)
+        self.assertFalse(stranded["nested_closed"])
+        self.assertEqual(
+            stranded["nested_amount"],
+            test_validator.MDR_NESTED_AMOUNT)
+        self.assertEqual(cases[26][5]["dest_amount"], 332509)
+        self.assertEqual(cases[26][5]["dest_withheld"], 7501)
+        self.assertTrue(cases[26][5]["nested_closed"])
+        self.assertFalse(cases[28][5]["delegate"])
+        self.assertEqual(cases[28][5]["delegated_amount"], 0)
+        self.assertEqual(cases[31][5]["mint_withheld"], 9001)
+        self.assertEqual(cases[31][5]["dest_withheld"], 0)
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 1100010)
+        self.assertEqual(final["src_amount"], 700000)
+        self.assertEqual(final["dest_amount"], 400010)
+        self.assertEqual(final["dest_withheld"], 0)
+        self.assertEqual(final["mint_withheld"], 0)
+        self.assertIs(final["memo_dest"], False)
+        self.assertTrue(final["wallet_rent"])
+
+    def test_multisig_memo_delegate_recover_layout(self):
+        addresses = \
+            self._multisig_memo_delegate_recover_addresses()
+        mint, multisig = (addresses["mint"],
+                          addresses["multisig"])
+        wallet, holder = (addresses["wallet"],
+                          addresses["holder"])
+        # The 182-byte destination ATA is the
+        # ImmutableOwner and TransferFeeAmount TLVs;
+        # Reallocate pads it to 187, and the first
+        # enable writes the MemoTransfer TLV in the pad.
+        before = test_validator \
+            .memo_delegate_recover_dest_bytes(
+                mint, wallet, 7, 0, None,
+                test_validator.MDR_ATA_LEN)
+        self.assertEqual(
+            len(before), test_validator.MDR_ATA_LEN)
+        self.assertEqual(
+            before[behavior.ACCOUNT_LEN:].hex(),
+            "0207000000020008000000000000000000")
+        reallocated = test_validator \
+            .memo_delegate_recover_dest_bytes(
+                mint, wallet, 7, 0, None,
+                test_validator.MDR_DEST_ATA_LEN_AFTER)
+        self.assertEqual(
+            reallocated[behavior.ACCOUNT_LEN:].hex(),
+            "0207000000020008000000000000000000"
+            + "00" * 5)
+        gated = test_validator \
+            .memo_delegate_recover_dest_bytes(
+                mint, wallet, 400010, 0, False,
+                test_validator.MDR_DEST_ATA_LEN_AFTER)
+        self.assertEqual(
+            gated[behavior.ACCOUNT_LEN:].hex(),
+            "0207000000020008000000000000000000"
+            "0800010000")
+        decoded = behavior.decode_account(gated)
+        self.assertEqual(decoded["amount"], 400010)
+        self.assertEqual(decoded["owner"],
+                         chain.b58encode(wallet))
+        # The source carries the multisig delegate and
+        # remaining amount in its base account, cleared
+        # to None and zero once exhausted.
+        approved = test_validator \
+            .memo_delegate_recover_src_bytes(
+                mint, holder, 1000000, multisig, 300000)
+        self.assertEqual(
+            len(approved), test_validator.MDR_SRC_LEN)
+        decoded = behavior.decode_account(approved)
+        self.assertEqual(decoded["delegate"],
+                         chain.b58encode(multisig))
+        self.assertEqual(decoded["delegated_amount"], 300000)
+        cleared = test_validator \
+            .memo_delegate_recover_src_bytes(
+                mint, holder, 700000, None, 0)
+        decoded = behavior.decode_account(cleared)
+        self.assertIsNone(decoded["delegate"])
+        self.assertEqual(decoded["delegated_amount"], 0)
+        # The mint is the lifecycle leg's 278-byte
+        # TransferFeeConfig-only shape, both authorities
+        # the multisig.
+        fee = (0, test_validator.EXT_FEE_MAXIMUM,
+               test_validator.EXT_FEE_BASIS_POINTS)
+        mint_bytes = test_validator \
+            .transfer_fee_lifecycle_mint_bytes(
+                addresses["payer"], multisig, 1100010, 0,
+                fee, fee)
+        self.assertEqual(
+            len(mint_bytes), test_validator.MDR_MINT_LEN)
+        config = test_validator.transfer_fee_config_decode(
+            mint_bytes)
+        self.assertEqual(
+            config["config_authority"], multisig)
+        self.assertEqual(
+            config["withdraw_authority"], multisig)
+        self.assertEqual(config["withheld"], 0)
+
+    def _multisig_memo_delegate_recover_leg(self):
+        cases = test_validator \
+            .multisig_memo_delegate_recover_cases(
+                self._multisig_memo_delegate_recover_addresses())
+        kinds = [
+                  'InvalidAccountData',
+                  'Custom',
+                  None,
+                  'Custom',
+                  None,
+                  'Custom',
+                  None,
+                  'MissingRequiredSignature',
+                  'MissingRequiredSignature',
+                  'MissingRequiredSignature',
+                  'Custom',
+                  'Custom',
+                  'Custom',
+                  'Custom',
+                  None,
+                  'Custom',
+                  'Custom',
+                  None,
+                  'Custom',
+                  'Custom',
+                  'Custom',
+                  'Custom',
+                  'Custom',
+                  'Custom',
+                  'Custom',
+                  None,
+                  None,
+                  'IllegalOwner',
+                  None,
+                  'Custom',
+                  None,
+                  None,
+                  'MissingRequiredSignature',
+                  None,
+                  None]
+        codes = [
+                  None,
+                  4,
+                  None,
+                  4,
+                  None,
+                  4,
+                  None,
+                  None,
+                  None,
+                  None,
+                  36,
+                  36,
+                  36,
+                  1,
+                  None,
+                  36,
+                  32,
+                  None,
+                  31,
+                  1,
+                  36,
+                  36,
+                  36,
+                  36,
+                  4,
+                  None,
+                  None,
+                  None,
+                  None,
+                  4,
+                  None,
+                  None,
+                  None,
+                  None,
+                  None]
+        members = [chain.b58encode(bytes([n]) * 32)
+                   for n in (160, 161, 162)]
+        multisig = chain.b58encode(bytes([167]) * 32)
+        wallet = chain.b58encode(bytes([165]) * 32)
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "ata_program_id": test_validator.ATA_PROGRAM_ID,
+            "memo_program_id": memo_bridge.MEMO_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "members": members,
+            "multisig_account": multisig,
+            "wallet": wallet,
+            "mint_len": 278, "src_len": 178,
+            "ata_len": 182, "dest_ata_len_after": 187,
+            "owner_ata_len": 170,
+            "fee_basis_points": 250, "fee_maximum": 4000,
+            "fee_epoch": 0, "epoch_after": 0,
+            "supply_after": 1100010,
+            "src_amount_after": 700000,
+            "src_withheld_after": 0,
+            "delegate_after": False,
+            "delegated_amount_after": 0,
+            "dest_amount_after": 400010,
+            "dest_withheld_after": 0,
+            "mint_withheld_after": 0,
+            "memo_dest_after": False,
+            "nested_closed": True,
+            "wallet_lamports_after": 798250,
+            "ata_rent_lamports": 798250,
+            "dest_ata_rent_lamports": 811125,
+            "dest_tail_hex":
+                "0207000000020008000000000000000000"
+                "0800010000",
+            "src_tail_hex":
+                "02020008000000000000000000",
+            "config_authority_after": multisig,
+            "withdraw_authority_after": multisig,
+            "mint_withheld_decoded": 0,
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "instruction_count": len(instructions),
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True}
+                for (label, instructions, ok, _r, signers,
+                     _m), kind, code
+                in zip(cases, kinds, codes, strict=True)],
+            "bytes_match": {f"role-{i}": True
+                            for i in range(10)},
+            "mint_decoded": {
+                "supply": 1100010, "decimals": 6,
+                "freeze_authority": None},
+            "src_decoded": {"amount": 700000,
+                            "delegate": None,
+                            "delegated_amount": 0},
+            "dest_ata_decoded": {"amount": 400010,
+                                 "owner": wallet}}
+
+    def test_multisig_memo_delegate_recover_gate(self):
+        leg = self._multisig_memo_delegate_recover_leg()
+        gate = test_validator \
+            ._multisig_memo_delegate_recover_leg_ok
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "token_program_id":
+             behavior.TOKEN_PROGRAM_ID}))
+        self.assertFalse(gate(
+            {**leg, "memo_dest_after": True}))
+        self.assertFalse(gate(
+            {**leg, "nested_closed": False}))
+        self.assertFalse(gate(
+            {**leg, "delegate_after": True}))
+        self.assertFalse(gate(
+            {**leg, "epoch_after": 1}))
+
+    def test_multisig_memo_delegate_recover_mutations(self):
+        leg = self._multisig_memo_delegate_recover_leg()
+        gate = test_validator \
+            ._multisig_memo_delegate_recover_leg_ok
+        # A threshold, memo, delegated-cap, plain,
+        # wrong-fee, RecoverNested-placement (immediate
+        # memo included), or exhausted-delegate refusal
+        # landing each fail.
+        for index in (7, 10, 13, 16, 18, 19, 20, 21, 29):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in
+                    enumerate(leg["cases"])]}))
+        # The recovery after disable, the gated harvest,
+        # or the gated withdraw failing, a refusal that
+        # moved state, a tail drift, or a withheld drift
+        # each fail.
+        for index in (26, 31, 33):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 36}
+                    if i == index else case
+                    for i, case in
+                    enumerate(leg["cases"])]}))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 21 else case
+                for i, case in enumerate(leg["cases"])]}))
+        self.assertFalse(gate(
+            {**leg,
+             "dest_tail_hex":
+             "0207000000020008000000000000000000"
+             "0800010001"}))
+        self.assertFalse(gate(
+            {**leg, "dest_amount_after": 391009}))
+
     def test_token_2022_extension_model_layout(self):
         payer = bytes([11]) * 32
         mallory = bytes([12]) * 32
