@@ -6495,6 +6495,459 @@ def check_token_2022_multisig_clear_freeze_close(out):
             assert model == spl_model, case
 
 
+def check_token_2022_multisig_interest_scaled_ui_amount(out):
+    st = out[
+        "token_2022_multisig_interest_scaled_ui_amount"]
+    assert (
+        st["preload"] == "agave genesis --bpf-program"
+    ), st
+    assert st["all_agree"] and st["pre_state_match"], st
+    assert (
+        st["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), st
+    assert (
+        st["multisig_len"] == 355 and
+        len(set(st["members"])) == 3
+    ), st
+    assert (
+        st["combo_mint_len"] == 282 and
+        st["interest_mint_len"] == 222 and
+        st["scaled_mint_len"] == 226 and
+        st["account_len"] == 165
+    ), st
+    assert (
+        st["combo_rate_authority_before"] ==
+        st["multisig_account"] and
+        st["combo_multiplier_authority_before"] ==
+        st["multisig_account"] and
+        st["combo_rate_authority_after"] ==
+        st["new_key_account"] and
+        st["combo_multiplier_authority_after"] is None and
+        st["combo_rate_authority_decoded"] ==
+        st["new_key_account"] and
+        st["combo_multiplier_authority_decoded"] is None and
+        st["combo_rate_after"] == 250 and
+        st["combo_rate_decoded"] == 250 and
+        st["combo_multiplier_after"] == 4.0 and
+        st["combo_multiplier_decoded"] == 4.0
+    ), st
+    assert (
+        st["rate_authority_before"] ==
+        st["multisig_account"] and
+        st["multiplier_authority_before"] ==
+        st["multisig_account"] and
+        st["rate_authority_after"] is None and
+        st["multiplier_authority_after"] is None and
+        st["rate_authority_decoded"] is None and
+        st["multiplier_authority_decoded"] is None
+    ), st
+    assert (
+        st["initial_rate"] == 500 and
+        st["updated_rate"] == 1000 and
+        st["final_rate"] == 250 and
+        st["initial_multiplier"] == 2.5 and
+        st["scheduled_multiplier"] == 3.3 and
+        st["cleared_multiplier"] == 6.25 and
+        st["first_delay_seconds"] == 20 and
+        st["cleared_delay_seconds"] == 20 and
+        st["multiplier_after"] == 3.3 and
+        st["multiplier_decoded"] == 3.3 and
+        st["new_multiplier_after"] == 6.25 and
+        st["new_multiplier_decoded"] == 6.25 and
+        st["effective_timestamp_after"] ==
+        st["cleared_effective_timestamp"] and
+        st["effective_timestamp_decoded"] ==
+        st["cleared_effective_timestamp"]
+    ), st
+    assert (
+        st["clock_at_start"] <
+        st["first_effective_timestamp"] <
+        st["cleared_effective_timestamp"] <=
+        st["clock_at_end"]
+    ), st
+    assert (
+        [w["label"] for w in st["waits"]] == [
+            "amount-to-ui-amount-scaled-after-effective",
+            "amount-to-ui-amount-scaled-cleared-"
+            "after-effective"]
+        and [w["target_timestamp"] for w in st["waits"]] == [
+            st["first_effective_timestamp"],
+            st["cleared_effective_timestamp"]]
+        and all(
+            w["clock_before_wait"] < w["target_timestamp"]
+            <= w["clock_after_wait"] for w in st["waits"])
+    ), st
+    by_label = {c["label"]: c for c in st["cases"]}
+    assert all(
+        by_label[label]["clock_before_send"] < target
+        for label, target in {
+            "amount-to-ui-amount-scaled-pending":
+                st["first_effective_timestamp"],
+            "amount-to-ui-amount-interest-pending":
+                st["first_effective_timestamp"],
+            "amount-to-ui-amount-scaled-cleared-pending":
+                st["cleared_effective_timestamp"],
+            "amount-to-ui-amount-interest-after-clear":
+                st["cleared_effective_timestamp"],
+        }.items()
+    ), st
+    assert all(
+        c["clock_before_send"] >= c["wait_until"]
+        for c in st["cases"] if c["wait_until"] is not None
+    ), st
+    assert (
+        st["invalid_combination_error_code"] == 51 and
+        st["not_initialized_error_code"] == 2 and
+        st["invalid_scale_error_code"] == 66 and
+        st["no_authority_error_code"] == 29 and
+        st["authority_not_supported_error_code"] == 15
+    ), st
+    assert (
+        st["supply_after"] == 1000007 and
+        st["interest_src_amount_after"] == 899997 and
+        st["interest_dst_amount_after"] == 100010 and
+        st["scaled_src_amount_after"] == 899997 and
+        st["scaled_dst_amount_after"] == 100010
+    ), st
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["interest_match"] and c["return_match"]
+        for c in st["cases"]
+    ), st
+    assert all(
+        c["unchanged"] for c in st["cases"]
+        if not c["actual_ok"]
+    ), st
+    assert [c["label"] for c in st["cases"]] == ['initialize-mint-combo-interest-first',
+ 'initialize-mint-combo-scaled-first',
+ 'amount-to-ui-amount-combo',
+ 'ui-amount-to-amount-combo',
+ 'initialize-account-combo',
+ 'update-rate-combo-one-member',
+ 'update-rate-combo-wrong-authority',
+ 'update-rate-combo-two-members',
+ 'update-multiplier-combo-one-member',
+ 'update-multiplier-combo-invalid-one-member',
+ 'update-multiplier-combo-invalid-two-members',
+ 'update-multiplier-combo-wrong-authority',
+ 'rotate-rate-authority-combo-two-members',
+ 'rotate-multiplier-authority-combo-two-members',
+ 'reinitialize-interest-combo',
+ 'reinitialize-scaled-combo',
+ 'initialize-mint-combo-after-reinitialize',
+ 'amount-to-ui-amount-interest',
+ 'amount-to-ui-amount-scaled',
+ 'ui-amount-to-amount-interest',
+ 'ui-amount-to-amount-scaled',
+ 'amount-to-ui-amount-scaled-truncated',
+ 'update-rate-one-member',
+ 'update-rate-duplicate-member',
+ 'update-rate-member-and-nonmember',
+ 'update-rate-wrong-authority',
+ 'update-rate-two-members',
+ 'schedule-multiplier-one-member',
+ 'schedule-multiplier-wrong-authority',
+ 'update-multiplier-invalid-one-member',
+ 'update-multiplier-invalid-two-members',
+ 'schedule-multiplier-two-members',
+ 'amount-to-ui-amount-scaled-pending',
+ 'amount-to-ui-amount-interest-pending',
+ 'transfer-plain-interest',
+ 'transfer-plain-scaled',
+ 'amount-to-ui-amount-scaled-after-effective',
+ 'rotate-rate-authority-one-member',
+ 'rotate-rate-authority-two-members',
+ 'update-rate-by-former-multisig',
+ 'update-rate-by-new-authority',
+ 'rotate-multiplier-authority-one-member',
+ 'rotate-multiplier-authority-two-members',
+ 'schedule-multiplier-by-former-multisig',
+ 'schedule-multiplier-by-new-authority',
+ 'clear-rate-authority-by-new-authority',
+ 'update-rate-after-clear',
+ 'clear-multiplier-authority-by-new-authority',
+ 'update-multiplier-after-clear',
+ 'rotate-multiplier-authority-after-clear',
+ 'amount-to-ui-amount-scaled-cleared-pending',
+ 'amount-to-ui-amount-interest-after-clear',
+ 'amount-to-ui-amount-scaled-cleared-after-effective',
+ 'ui-amount-to-amount-interest-after-clear'], st
+    assert [c["actual_ok"] for c in st["cases"]] == [False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False,
+ True,
+ True,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ False,
+ True,
+ False,
+ True,
+ False,
+ True,
+ False,
+ True,
+ True,
+ False,
+ True,
+ False,
+ False,
+ True,
+ True,
+ True,
+ True], st
+    assert [c["error_kind"] for c in st["cases"]] == ['Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'UninitializedAccount',
+ 'UninitializedAccount',
+ 'UninitializedAccount',
+ 'UninitializedAccount',
+ 'UninitializedAccount',
+ 'UninitializedAccount',
+ 'UninitializedAccount',
+ 'InvalidAccountData',
+ 'InvalidAccountData',
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ 'Custom',
+ 'MissingRequiredSignature',
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ None], st
+    assert [c["error_code"] for c in st["cases"]] == [51,
+ 51,
+ 2,
+ 2,
+ 2,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 51,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ None,
+ 4,
+ None,
+ 66,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ None,
+ 29,
+ None,
+ 29,
+ 15,
+ None,
+ None,
+ None,
+ None], st
+    assert [c["signers"] for c in st["cases"]] == [[],
+ [],
+ [],
+ [],
+ [],
+ ['member_a'],
+ ['mallory'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ [],
+ [],
+ [],
+ [],
+ [],
+ [],
+ [],
+ [],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['mallory'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ [],
+ [],
+ ['holder'],
+ ['holder'],
+ [],
+ ['member_c'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['new_key'],
+ ['member_a'],
+ ['member_a', 'member_c'],
+ ['member_a', 'member_b'],
+ ['new_key'],
+ ['new_key'],
+ ['new_key'],
+ ['new_key'],
+ ['new_key'],
+ ['new_key'],
+ [],
+ [],
+ [],
+ []], st
+    assert (
+        [c["return_data_hex"] for c in st["cases"]] ==
+        [None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ '31',
+ '322e35',
+ '40420f0000000000',
+ '3f420f0000000000',
+ '322e323439393932',
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ '322e35',
+ '31',
+ None,
+ None,
+ '332e33',
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ '332e33',
+ '31',
+ '362e3235',
+ '40420f0000000000']
+    ), st
+
+
 def check_address_lookup_table(out):
     lookup = out["address_lookup_table"]
     assert lookup["fixture_matches_pin"], lookup
@@ -9980,6 +10433,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_scaled_ui_amount_schedule,
     "token_2022_multisig_scaled_ui_amount_transfer_fee":
         check_token_2022_multisig_scaled_ui_amount_transfer_fee,
+    "token_2022_multisig_interest_scaled_ui_amount":
+        check_token_2022_multisig_interest_scaled_ui_amount,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,

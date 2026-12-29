@@ -1476,6 +1476,47 @@ refusal leaves every watched account's bytes and
 lamports unchanged, exact modeled bytes after every
 case. Other extensions are not exercised.
 
+Then the Token-2022 interest-bearing + scaled-ui-amount
+combo leg: the two display extensions cannot combine, and
+the leg pins the refusal and everything around it. Two
+282-byte combo mints initialize InterestBearingConfig
+(type 10) and ScaledUiAmount (type 25) in both orders
+naming one 2-of-3 multisig as rate and multiplier
+authority, and InitializeMint refuses both orders Custom
+51 (InvalidExtensionCombination). On the uninitialized
+combo mint the base mint refuses first: conversions and
+account initialization are Custom 2, UpdateRate and
+UpdateMultiplier are UninitializedAccount at one member,
+at threshold, under a wrong authority, and with an
+invalid multiplier, and rotating either authority is
+InvalidAccountData at threshold; re-initializing each
+extension in place lands (a plain key at a new rate, no
+authority at 4.0) and InitializeMint still refuses
+Custom 51, the combination being the extensions'
+presence, not their authorities. Beside them the same
+multisig is rate authority of a live interest-only mint
+at 500 basis points and multiplier authority of a live
+scaled-only mint at 2.5: the same raw 1000000 displays
+"1" under interest and "2.5" under the multiplier,
+converting back to 1000000 and a truncated 999999.
+Updating the rate and scheduling the multiplier refuse
+the threshold shapes and a wrong authority (Custom 4),
+an invalid multiplier refuses on the threshold first and
+Custom 66 at threshold, and both land at threshold; the
+scheduled 3.3 answers after its timestamp, raw plain
+transfers move the units named on both mints, rotating
+each authority strands the former multisig for that
+authority alone, clearing the rate locks it (Custom 29)
+while 6.25 is pending, and clearing the multiplier does
+not cancel the schedule (update Custom 29, rotate Custom
+15, 3.3 pending and 6.25 after). Interest timestamps are
+read back and checked monotonic with the pre-update
+average recomputed by the time-weighted formula; every
+other byte and every lamport is exact modeled state
+after every case, refusals unchanged. A negative rate,
+subnormal multipliers, and other extensions are not
+exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2415,6 +2456,7 @@ LEG_NAMES = (
     "token_2022_multisig_scaled_ui_amount_schedule",
     "token_2022_multisig_scaled_ui_amount"
     "_transfer_fee",
+    "token_2022_multisig_interest_scaled_ui_amount",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2543,6 +2585,8 @@ LEG_RESULT_VARS = {
         "multisig_scaled_ui_amount_schedule",
     "token_2022_multisig_scaled_ui_amount_transfer_fee":
         "multisig_scaled_ui_amount_transfer_fee",
+    "token_2022_multisig_interest_scaled_ui_amount":
+        "multisig_interest_scaled_ui_amount",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -33040,6 +33084,1340 @@ def _multisig_scaled_transfer_fee_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 interest + scaled-ui combo leg ------------
+# The interest legs ran InterestBearingConfig beside
+# NonTransferable and the scaled-ui-amount legs ran
+# ScaledUiAmount alone or beside TransferFeeConfig; no leg
+# puts the two display extensions together, because the
+# program refuses the combination: both rewrite how a raw
+# amount displays (accrued interest against a multiplier),
+# and check_for_invalid_mint_extension_combinations in the
+# SPL Token-2022 interface rejects a mint carrying both at
+# InitializeMint with InvalidExtensionCombination, Custom
+# 51 (0x33). This leg pins that refusal and everything
+# around it. Two 282-byte combo mints initialize both
+# extensions before InitializeMint naming one 2-of-3
+# multisig as rate and multiplier authority, one
+# interest-first (type 10, 52-byte value, then type 25,
+# 56-byte value) and one scaled-first; InitializeMint2
+# refuses both orders Custom 51 unchanged. On the
+# uninitialized combo mint the refusal precedence is the
+# uninitialized base mint, not the extension checks:
+# conversions and initializing a token account are Custom
+# 2, UpdateRate and UpdateMultiplier are
+# UninitializedAccount at one member, at threshold, under
+# a wrong authority, and with an invalid multiplier (the
+# threshold, authority, and InvalidScale checks never
+# run), and rotating either authority is
+# InvalidAccountData at threshold. The one write that
+# lands is re-initializing an extension in place, as on
+# the scaled leg's spare mint: the interest config is
+# overwritten naming a plain key at a new rate and the
+# scaled config overwritten with no authority at 4.0, and
+# InitializeMint still refuses Custom 51 -- the
+# combination is the extensions' presence, not their
+# authorities. Beside the combo mints, the same multisig
+# is rate authority of a live 222-byte interest-only mint
+# at 500 basis points and multiplier authority of a live
+# 226-byte scaled-only mint at 2.5, plain mint authority
+# and no freeze authority on both, plain 165-byte
+# accounts throughout (neither extension adds an account
+# tail). The same raw 1000000 displays "1" under interest
+# (seconds of accrual at 5% a year round away at six
+# decimals, and converting "1" back rounds to the full
+# 1000000) and "2.5" under the multiplier (converting
+# "2.5" back truncates to 999999, and the raw 899997
+# displays the truncated "2.249992"). Updating the rate
+# and scheduling the multiplier each refuse one member, a
+# duplicate or nonmember shape, and a wrong authority,
+# an invalid multiplier refuses on the threshold first
+# and Custom 66 at threshold, and both land at
+# threshold: the scheduled 3.3 stays pending in the
+# display while the rate update is already stored, raw
+# plain transfers move the units named on both mints,
+# and 3.3 answers after its timestamp. Rotating each
+# authority to a plain key strands the former multisig
+# for that authority alone and the plain key then updates
+# the rate and schedules 6.25; clearing the rate locks it
+# (update after the clear is Custom 29) while the
+# schedule is still pending, clearing the multiplier does
+# not cancel that schedule (update Custom 29, rotate
+# Custom 15), conversions answer 3.3 pending and 6.25
+# after its timestamp, and the interest display still
+# answers "1" with its authority cleared. Interest
+# timestamps are read back and checked monotonic with the
+# pre-update average recomputed by the time-weighted
+# formula, as in the non-transferable interest leg; every
+# other byte and every lamport is exact modeled state
+# after every case, refusals unchanged, return data byte
+# for byte. A negative rate, subnormal multipliers, and
+# other extensions are not exercised.
+ISC_COMBO_MINT_LEN = 282
+ISC_INTEREST_MINT_LEN = 222
+ISC_SCALED_MINT_LEN = 226
+ISC_ACCOUNT_LEN = 165
+ISC_SRC_AMOUNT = 1_000_000
+ISC_DST_AMOUNT_BEFORE = 7
+ISC_TRANSFER_AMOUNT = 100_003
+ISC_INITIAL_RATE = 500
+ISC_UPDATED_RATE = 1_000
+ISC_FINAL_RATE = 250
+ISC_COMBO_REINITIALIZED_RATE = 250
+ISC_INITIAL_MULTIPLIER = 2.5
+ISC_COMBO_REINITIALIZED_MULTIPLIER = 4.0
+ISC_SCHEDULED_MULTIPLIER = 3.3
+ISC_CLEARED_MULTIPLIER = 6.25
+ISC_FIRST_DELAY = 20
+ISC_CLEARED_DELAY = 20
+ISC_INVALID_COMBINATION_CODE = 51
+ISC_NOT_INITIALIZED_CODE = 2
+
+
+def _interest_tlv(authority, interest):
+    """InterestBearingConfig TLV bytes. Pure. Type 10,
+    52-byte value: rate authority OptionalNonZeroPubkey,
+    initialization timestamp, pre-update average rate,
+    last update timestamp, current rate."""
+    return (struct.pack("<HH", 10, 52)
+            + (authority or bytes(32))
+            + struct.pack(
+                "<qhqh",
+                interest["initialization_timestamp"],
+                interest["pre_update_average_rate"],
+                interest["last_update_timestamp"],
+                interest["current_rate"]))
+
+
+def _scaled_tlv(authority, multiplier, timestamp,
+                new_multiplier):
+    """ScaledUiAmount TLV bytes. Pure. Type 25, 56-byte
+    value: multiplier authority OptionalNonZeroPubkey,
+    multiplier f64, new-multiplier effective timestamp
+    i64, new multiplier f64."""
+    return (struct.pack("<HH", 25, 56)
+            + (authority or bytes(32))
+            + struct.pack("<dqd", multiplier, timestamp,
+                          new_multiplier))
+
+
+def interest_scaled_combo_bytes(model, pubkeys, interest):
+    """Exact modeled bytes of the interest-first combo
+    mint. Pure. The uninitialized 165-byte base, account
+    type 0, the InterestBearingConfig TLV, then the
+    ScaledUiAmount TLV, in initialization order. The
+    interest timestamps are the ones read back from the
+    mint, checked monotonic by the runner."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    return (bytes(behavior.ACCOUNT_LEN) + bytes([0])
+            + _interest_tlv(
+                slot(model["combo_rate_authority"]),
+                interest)
+            + _scaled_tlv(
+                slot(model["combo_multiplier_authority"]),
+                model["combo_multiplier"], 0,
+                model["combo_multiplier"]))
+
+
+def interest_scaled_combo_reversed_bytes(multisig,
+                                         interest):
+    """Exact modeled bytes of the scaled-first combo
+    mint. Pure. The uninitialized base, account type 0,
+    the ScaledUiAmount TLV, then the
+    InterestBearingConfig TLV; neither extension is ever
+    rewritten on this mint."""
+    return (bytes(behavior.ACCOUNT_LEN) + bytes([0])
+            + _scaled_tlv(multisig,
+                          ISC_INITIAL_MULTIPLIER, 0,
+                          ISC_INITIAL_MULTIPLIER)
+            + _interest_tlv(multisig, interest))
+
+
+def interest_only_mint_bytes(mint_authority, model,
+                             pubkeys, interest):
+    """Exact modeled bytes of the live interest-only
+    mint. Pure. The 82-byte base mint (plain mint
+    authority, no freeze authority) zero-padded to 165
+    bytes, account type 1, then the InterestBearingConfig
+    TLV."""
+    authority = model["rate_authority"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": (ISC_SRC_AMOUNT
+                           + ISC_DST_AMOUNT_BEFORE),
+                "mint_authority": mint_authority,
+                "freeze_authority": None})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + _interest_tlv(
+                pubkeys[authority] if authority
+                else bytes(32), interest))
+
+
+def scaled_only_mint_bytes(mint_authority, model, pubkeys):
+    """Exact modeled bytes of the live scaled-only mint.
+    Pure. The base mint as above, account type 1, then
+    the ScaledUiAmount TLV with the modeled multiplier
+    fields."""
+    authority = model["multiplier_authority"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": (ISC_SRC_AMOUNT
+                           + ISC_DST_AMOUNT_BEFORE),
+                "mint_authority": mint_authority,
+                "freeze_authority": None})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + _scaled_tlv(
+                pubkeys[authority] if authority
+                else bytes(32), model["multiplier"],
+                model["new_multiplier_effective_timestamp"],
+                model["new_multiplier"]))
+
+
+def _decode_interest_tlv(data, pos):
+    """Decoded InterestBearingConfig at a TLV offset, or
+    None if the header is not type 10 length 52. Pure."""
+    if struct.unpack_from("<HH", data, pos) != (10, 52):
+        return None
+    authority = data[pos + 4:pos + 36]
+    init_ts, pre_rate, last_ts, current_rate = \
+        struct.unpack_from("<qhqh", data, pos + 36)
+    return {
+        "rate_authority": (None if authority == bytes(32)
+                           else authority),
+        "initialization_timestamp": init_ts,
+        "pre_update_average_rate": pre_rate,
+        "last_update_timestamp": last_ts,
+        "current_rate": current_rate,
+    }
+
+
+def _decode_scaled_tlv(data, pos):
+    """Decoded ScaledUiAmount at a TLV offset, or None
+    if the header is not type 25 length 56. Pure."""
+    if struct.unpack_from("<HH", data, pos) != (25, 56):
+        return None
+    authority = data[pos + 4:pos + 36]
+    multiplier, timestamp, new_multiplier = \
+        struct.unpack_from("<dqd", data, pos + 36)
+    return {
+        "multiplier_authority": (
+            None if authority == bytes(32) else authority),
+        "multiplier": multiplier,
+        "new_multiplier_effective_timestamp": timestamp,
+        "new_multiplier": new_multiplier,
+    }
+
+
+def interest_scaled_combo_decode(data):
+    """Decoded extension fields of the interest-first
+    combo mint, or None if the tail is not account type
+    0, the type-10 TLV, then the type-25 TLV. Pure."""
+    if not data or len(data) != ISC_COMBO_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 0:
+        return None
+    interest = _decode_interest_tlv(
+        data, behavior.ACCOUNT_LEN + 1)
+    scaled = _decode_scaled_tlv(
+        data, behavior.ACCOUNT_LEN + 1 + 56)
+    if interest is None or scaled is None:
+        return None
+    return {**interest, **scaled}
+
+
+def interest_scaled_combo_reversed_decode(data):
+    """Decoded extension fields of the scaled-first
+    combo mint, or None if the tail is not account type
+    0, the type-25 TLV, then the type-10 TLV. Pure."""
+    if not data or len(data) != ISC_COMBO_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 0:
+        return None
+    scaled = _decode_scaled_tlv(
+        data, behavior.ACCOUNT_LEN + 1)
+    interest = _decode_interest_tlv(
+        data, behavior.ACCOUNT_LEN + 1 + 60)
+    if interest is None or scaled is None:
+        return None
+    return {**interest, **scaled}
+
+
+def interest_only_mint_decode(data):
+    """Decoded InterestBearingConfig of the live
+    interest-only mint, or None if the tail is not
+    account type 1 then the type-10 TLV. Pure."""
+    if not data or len(data) != ISC_INTEREST_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    return _decode_interest_tlv(
+        data, behavior.ACCOUNT_LEN + 1)
+
+
+def scaled_only_mint_decode(data):
+    """Decoded ScaledUiAmount of the live scaled-only
+    mint, or None if the tail is not account type 1
+    then the type-25 TLV. Pure."""
+    if not data or len(data) != ISC_SCALED_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    return _decode_scaled_tlv(
+        data, behavior.ACCOUNT_LEN + 1)
+
+
+def multisig_interest_scaled_cases(addresses, clock):
+    """Generator of (label, instruction, expect_ok,
+    reason, signers, model, expected_return, wait_until)
+    rows. Pure. addresses carries member_a..c, mallory,
+    holder, mint_key, new_key, multisig, combo,
+    combo_reversed, combo_account, interest_mint,
+    scaled_mint, interest_src, interest_dst, scaled_src,
+    and scaled_dst; clock is a callable returning the
+    current Clock unix_timestamp, called only when a
+    schedule case is built, which -- because this is a
+    generator the runner consumes as it executes -- is
+    just before that case is sent, so each effective
+    timestamp is a fixed delay ahead of the validator
+    clock at send time on either backend. wait_until is
+    the timestamp the runner must poll the clock past
+    before sending the row, or None. The multisig is
+    already initialized 2-of-3 and is both authorities
+    of both uninitialized combo mints and of the live
+    interest-only and scaled-only mints; holder owns the
+    funded sources and destinations. Model is the exact
+    state after the case: the combo mint's authority
+    roles, rate, and multiplier, the live mints'
+    authority roles, current rate and rate stage (0
+    initial, 1 after the multisig update, 2 after the
+    rotated authority's update; the runner derives the
+    pre-update average from the read-back timestamps),
+    the multiplier fields, and each account's raw
+    amount. expected_return is the exact return-data
+    bytes a conversion answers, or None where nothing is
+    answered. Each refusal differs from a succeeding
+    instruction in one respect -- the extension
+    combination, the base mint being uninitialized,
+    threshold, repetition, signer set, authority
+    account, the multiplier shape, or a cleared
+    authority."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig = addresses["multisig"]
+    combo = addresses["combo"]
+    combo_reversed = addresses["combo_reversed"]
+    combo_account = addresses["combo_account"]
+    interest_mint = addresses["interest_mint"]
+    scaled_mint = addresses["scaled_mint"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    mint_key = addresses["mint_key"]
+    new_key = addresses["new_key"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    model = {
+        "combo_rate_authority": "multisig",
+        "combo_rate": ISC_INITIAL_RATE,
+        "combo_multiplier_authority": "multisig",
+        "combo_multiplier": ISC_INITIAL_MULTIPLIER,
+        "rate_authority": "multisig",
+        "current_rate": ISC_INITIAL_RATE,
+        "rate_stage": 0,
+        "multiplier_authority": "multisig",
+        "multiplier": ISC_INITIAL_MULTIPLIER,
+        "new_multiplier": ISC_INITIAL_MULTIPLIER,
+        "new_multiplier_effective_timestamp": 0,
+        "interest_src_amount": ISC_SRC_AMOUNT,
+        "interest_dst_amount": ISC_DST_AMOUNT_BEFORE,
+        "scaled_src_amount": ISC_SRC_AMOUNT,
+        "scaled_dst_amount": ISC_DST_AMOUNT_BEFORE}
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, wait_until=None,
+            **updates):
+        nonlocal model
+        model = {**model, **updates}
+        return (label, instruction, expect_ok, reason,
+                signers, model, expected_return, wait_until)
+
+    def initialize_mint(mint):
+        return initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key, None,
+            token_2022)
+
+    def update_rate(mint, authority, signer_accounts, rate,
+                    **kwargs):
+        return update_rate_instruction(
+            mint, authority, signer_accounts, rate, **kwargs)
+
+    def update_multiplier(mint, authority, signer_accounts,
+                          multiplier, timestamp, **kwargs):
+        return update_scaled_ui_amount_instruction(
+            mint, authority, signer_accounts, multiplier,
+            timestamp, **kwargs)
+
+    def set_authority(mint, authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts, authority_type,
+            new_authority, token_2022, **kwargs)
+
+    def amount_to_ui(mint, amount):
+        return amount_to_ui_amount_instruction(
+            mint, amount, token_2022)
+
+    def ui_to_amount(mint, text):
+        return ui_amount_to_amount_instruction(
+            mint, text, token_2022)
+
+    def plain_transfer(src, dst, amount):
+        return (chain.b58decode(token_2022),
+                [(src, False, True), (dst, False, True),
+                 (holder, True, False)],
+                bytes([3]) + struct.pack("<Q", amount))
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    combination = ("the mint carries both display "
+                   "extensions, which the program refuses "
+                   "to combine")
+    uninitialized = ("the combo mint's base mint is "
+                     "uninitialized, so the extension "
+                     "checks never run")
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    # The combination refuses in both initialization
+    # orders, and on the uninitialized combo mint every
+    # extension operation refuses on the base mint first.
+    yield add("initialize-mint-combo-interest-first",
+              initialize_mint(combo), False, combination, ())
+    yield add("initialize-mint-combo-scaled-first",
+              initialize_mint(combo_reversed), False,
+              combination, ())
+    yield add("amount-to-ui-amount-combo",
+              amount_to_ui(combo, ISC_SRC_AMOUNT), False,
+              uninitialized, ())
+    yield add("ui-amount-to-amount-combo",
+              ui_to_amount(combo, "2.5"), False,
+              uninitialized, ())
+    yield add("initialize-account-combo",
+              initialize_account3_instruction(
+                  combo_account, combo, holder, token_2022),
+              False, uninitialized, ())
+    yield add("update-rate-combo-one-member",
+              update_rate(combo, multisig, [(a, True)],
+                          ISC_UPDATED_RATE),
+              False, uninitialized, ("member_a",))
+    yield add("update-rate-combo-wrong-authority",
+              update_rate(combo, mallory, [],
+                          ISC_UPDATED_RATE,
+                          authority_signer=True),
+              False, uninitialized, ("mallory",))
+    yield add("update-rate-combo-two-members",
+              update_rate(combo, multisig,
+                          [(a, True), (b, True)],
+                          ISC_UPDATED_RATE),
+              False, uninitialized,
+              ("member_a", "member_b"))
+    yield add("update-multiplier-combo-one-member",
+              update_multiplier(combo, multisig, [(a, True)],
+                                ISC_SCHEDULED_MULTIPLIER, 0),
+              False, uninitialized, ("member_a",))
+    yield add("update-multiplier-combo-invalid-one-member",
+              update_multiplier(combo, multisig, [(a, True)],
+                                0.0, 0),
+              False, uninitialized, ("member_a",))
+    yield add("update-multiplier-combo-invalid-two-members",
+              update_multiplier(combo, multisig,
+                                [(a, True), (b, True)],
+                                0.0, 0),
+              False, uninitialized,
+              ("member_a", "member_b"))
+    yield add("update-multiplier-combo-wrong-authority",
+              update_multiplier(combo, holder,
+                                [(a, True), (b, True)],
+                                ISC_SCHEDULED_MULTIPLIER, 0),
+              False, uninitialized,
+              ("member_a", "member_b"))
+    yield add("rotate-rate-authority-combo-two-members",
+              set_authority(combo, multisig,
+                            [(a, True), (b, True)], 7,
+                            new_key),
+              False, uninitialized,
+              ("member_a", "member_b"))
+    yield add("rotate-multiplier-authority-combo-two-members",
+              set_authority(combo, multisig,
+                            [(b, True), (c, True)], 15,
+                            new_key),
+              False, uninitialized,
+              ("member_b", "member_c"))
+    # Re-initializing an extension overwrites it in place
+    # while the base mint is uninitialized, and the
+    # combination still refuses with the authorities
+    # rewritten away.
+    yield add("reinitialize-interest-combo",
+              initialize_interest_bearing_instruction(
+                  combo, new_key,
+                  ISC_COMBO_REINITIALIZED_RATE),
+              True, None, (),
+              combo_rate_authority="new_key",
+              combo_rate=ISC_COMBO_REINITIALIZED_RATE)
+    yield add("reinitialize-scaled-combo",
+              initialize_scaled_ui_amount_instruction(
+                  combo, None,
+                  ISC_COMBO_REINITIALIZED_MULTIPLIER),
+              True, None, (),
+              combo_multiplier_authority=None,
+              combo_multiplier=
+              ISC_COMBO_REINITIALIZED_MULTIPLIER)
+    yield add("initialize-mint-combo-after-reinitialize",
+              initialize_mint(combo), False, combination, ())
+    # The same raw amount under each live display: the
+    # interest display rounds, the scaled display
+    # truncates.
+    yield add("amount-to-ui-amount-interest",
+              amount_to_ui(interest_mint, ISC_SRC_AMOUNT),
+              True, None, (), b"1")
+    yield add("amount-to-ui-amount-scaled",
+              amount_to_ui(scaled_mint, ISC_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("ui-amount-to-amount-interest",
+              ui_to_amount(interest_mint, "1"),
+              True, None, (), u64(ISC_SRC_AMOUNT))
+    yield add("ui-amount-to-amount-scaled",
+              ui_to_amount(scaled_mint, "2.5"),
+              True, None, (), u64(ISC_SRC_AMOUNT - 1))
+    yield add("amount-to-ui-amount-scaled-truncated",
+              amount_to_ui(scaled_mint,
+                           ISC_SRC_AMOUNT
+                           - ISC_TRANSFER_AMOUNT),
+              True, None, (), b"2.249992")
+    # Updating the rate takes the threshold and the right
+    # authority account, then lands at two members.
+    yield add("update-rate-one-member",
+              update_rate(interest_mint, multisig,
+                          [(a, True)], ISC_UPDATED_RATE),
+              False, threshold, ("member_a",))
+    yield add("update-rate-duplicate-member",
+              update_rate(interest_mint, multisig,
+                          [(a, True), (a, True)],
+                          ISC_UPDATED_RATE),
+              False, duplicate, ("member_a",))
+    yield add("update-rate-member-and-nonmember",
+              update_rate(interest_mint, multisig,
+                          [(a, True), (mallory, True)],
+                          ISC_UPDATED_RATE),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("update-rate-wrong-authority",
+              update_rate(interest_mint, mallory, [],
+                          ISC_UPDATED_RATE,
+                          authority_signer=True),
+              False, "the signer is not the rate authority",
+              ("mallory",))
+    yield add("update-rate-two-members",
+              update_rate(interest_mint, multisig,
+                          [(a, True), (b, True)],
+                          ISC_UPDATED_RATE),
+              True, None, ("member_a", "member_b"),
+              current_rate=ISC_UPDATED_RATE, rate_stage=1)
+    # Scheduling the multiplier takes the same threshold;
+    # the invalid shape pins the ordering, then the
+    # schedule lands at threshold.
+    far = SCALED_UI_SCHEDULE_FAR_TIMESTAMP
+    yield add("schedule-multiplier-one-member",
+              update_multiplier(scaled_mint, multisig,
+                                [(a, True)],
+                                ISC_SCHEDULED_MULTIPLIER, far),
+              False, threshold, ("member_a",))
+    yield add("schedule-multiplier-wrong-authority",
+              update_multiplier(scaled_mint, holder,
+                                [(a, True), (b, True)],
+                                ISC_SCHEDULED_MULTIPLIER, far),
+              False, "the authority account is not the "
+                     "mint's multiplier authority",
+              ("member_a", "member_b"))
+    yield add("update-multiplier-invalid-one-member",
+              update_multiplier(scaled_mint, multisig,
+                                [(a, True)], 0.0, 0),
+              False, "the multiplier is invalid and the "
+                     "signer set is also below threshold; "
+                     "the threshold refusal wins",
+              ("member_a",))
+    yield add("update-multiplier-invalid-two-members",
+              update_multiplier(scaled_mint, multisig,
+                                [(a, True), (b, True)],
+                                0.0, 0),
+              False, "the multiplier is not a positive "
+                     "normal f64",
+              ("member_a", "member_b"))
+    first_effective = clock() + ISC_FIRST_DELAY
+    yield add("schedule-multiplier-two-members",
+              update_multiplier(scaled_mint, multisig,
+                                [(a, True), (b, True)],
+                                ISC_SCHEDULED_MULTIPLIER,
+                                first_effective),
+              True, None, ("member_a", "member_b"),
+              new_multiplier=ISC_SCHEDULED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              first_effective)
+    # While 3.3 is pending both displays keep answering
+    # as before, and raw plain transfers move the units
+    # named on both mints.
+    yield add("amount-to-ui-amount-scaled-pending",
+              amount_to_ui(scaled_mint, ISC_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("amount-to-ui-amount-interest-pending",
+              amount_to_ui(interest_mint, ISC_SRC_AMOUNT),
+              True, None, (), b"1")
+    yield add("transfer-plain-interest",
+              plain_transfer(addresses["interest_src"],
+                             addresses["interest_dst"],
+                             ISC_TRANSFER_AMOUNT),
+              True, None, ("holder",),
+              interest_src_amount=ISC_SRC_AMOUNT
+              - ISC_TRANSFER_AMOUNT,
+              interest_dst_amount=ISC_DST_AMOUNT_BEFORE
+              + ISC_TRANSFER_AMOUNT)
+    yield add("transfer-plain-scaled",
+              plain_transfer(addresses["scaled_src"],
+                             addresses["scaled_dst"],
+                             ISC_TRANSFER_AMOUNT),
+              True, None, ("holder",),
+              scaled_src_amount=ISC_SRC_AMOUNT
+              - ISC_TRANSFER_AMOUNT,
+              scaled_dst_amount=ISC_DST_AMOUNT_BEFORE
+              + ISC_TRANSFER_AMOUNT)
+    yield add("amount-to-ui-amount-scaled-after-effective",
+              amount_to_ui(scaled_mint, ISC_SRC_AMOUNT),
+              True, None, (), b"3.3",
+              wait_until=first_effective)
+    # Rotating each authority strands the former multisig
+    # for that authority alone; the plain key updates the
+    # rate and schedules the next multiplier.
+    yield add("rotate-rate-authority-one-member",
+              set_authority(interest_mint, multisig,
+                            [(c, True)], 7, new_key),
+              False, threshold, ("member_c",))
+    yield add("rotate-rate-authority-two-members",
+              set_authority(interest_mint, multisig,
+                            [(b, True), (c, True)], 7,
+                            new_key),
+              True, None, ("member_b", "member_c"),
+              rate_authority="new_key")
+    yield add("update-rate-by-former-multisig",
+              update_rate(interest_mint, multisig,
+                          [(a, True), (b, True)],
+                          ISC_FINAL_RATE),
+              False, "the multisig is no longer the rate "
+                     "authority",
+              ("member_a", "member_b"))
+    yield add("update-rate-by-new-authority",
+              update_rate(interest_mint, new_key, [],
+                          ISC_FINAL_RATE,
+                          authority_signer=True),
+              True, None, ("new_key",),
+              current_rate=ISC_FINAL_RATE, rate_stage=2)
+    yield add("rotate-multiplier-authority-one-member",
+              set_authority(scaled_mint, multisig,
+                            [(a, True)], 15, new_key),
+              False, threshold, ("member_a",))
+    yield add("rotate-multiplier-authority-two-members",
+              set_authority(scaled_mint, multisig,
+                            [(a, True), (c, True)], 15,
+                            new_key),
+              True, None, ("member_a", "member_c"),
+              multiplier_authority="new_key")
+    yield add("schedule-multiplier-by-former-multisig",
+              update_multiplier(scaled_mint, multisig,
+                                [(a, True), (b, True)],
+                                ISC_CLEARED_MULTIPLIER, far),
+              False, "the multisig is no longer the "
+                     "multiplier authority",
+              ("member_a", "member_b"))
+    cleared_effective = clock() + ISC_CLEARED_DELAY
+    yield add("schedule-multiplier-by-new-authority",
+              update_multiplier(scaled_mint, new_key, [],
+                                ISC_CLEARED_MULTIPLIER,
+                                cleared_effective,
+                                authority_signer=True),
+              True, None, ("new_key",),
+              multiplier=ISC_SCHEDULED_MULTIPLIER,
+              new_multiplier=ISC_CLEARED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              cleared_effective)
+    # Clearing each authority locks that authority alone;
+    # the pending schedule survives the multiplier clear,
+    # and both displays keep answering.
+    yield add("clear-rate-authority-by-new-authority",
+              set_authority(interest_mint, new_key, [], 7,
+                            None, authority_signer=True),
+              True, None, ("new_key",), rate_authority=None)
+    yield add("update-rate-after-clear",
+              update_rate(interest_mint, new_key, [],
+                          ISC_INITIAL_RATE,
+                          authority_signer=True),
+              False, "the rate authority is cleared, so "
+                     "the rate is locked",
+              ("new_key",))
+    yield add("clear-multiplier-authority-by-new-authority",
+              set_authority(scaled_mint, new_key, [], 15,
+                            None, authority_signer=True),
+              True, None, ("new_key",),
+              multiplier_authority=None)
+    yield add("update-multiplier-after-clear",
+              update_multiplier(scaled_mint, new_key, [],
+                                ISC_INITIAL_MULTIPLIER, 0,
+                                authority_signer=True),
+              False, "the multiplier authority is cleared; "
+                     "no account can update it",
+              ("new_key",))
+    yield add("rotate-multiplier-authority-after-clear",
+              set_authority(scaled_mint, new_key, [], 15,
+                            mallory, authority_signer=True),
+              False, "the multiplier authority is cleared; "
+                     "it cannot be rotated back",
+              ("new_key",))
+    yield add("amount-to-ui-amount-scaled-cleared-pending",
+              amount_to_ui(scaled_mint, ISC_SRC_AMOUNT),
+              True, None, (), b"3.3")
+    yield add("amount-to-ui-amount-interest-after-clear",
+              amount_to_ui(interest_mint, ISC_SRC_AMOUNT),
+              True, None, (), b"1")
+    yield add("amount-to-ui-amount-scaled-cleared-after-effective",
+              amount_to_ui(scaled_mint, ISC_SRC_AMOUNT),
+              True, None, (), b"6.25",
+              wait_until=cleared_effective)
+    yield add("ui-amount-to-amount-interest-after-clear",
+              ui_to_amount(interest_mint, "1"),
+              True, None, (), u64(ISC_SRC_AMOUNT))
+
+
+def _multisig_interest_scaled_leg(url, payer):
+    """Interest-bearing + scaled-ui-amount combo leg.
+
+    Setup creates the 355-byte multisig, two 282-byte
+    combo mints carrying both display extensions naming
+    the multisig (interest-first and scaled-first, both
+    before any InitializeMint), a blank 165-byte account
+    for the combo mint, a live 222-byte interest-only
+    mint and a live 226-byte scaled-only mint naming the
+    multisig beside a plain mint authority, and plain
+    165-byte source and destination accounts for each
+    live mint, funded in setup. The
+    multisig_interest_scaled_cases generator then runs
+    as signed transactions with the validator payer as
+    fee payer only, each schedule set a fixed delay
+    ahead of the Clock sysvar read at send time and the
+    runner polling the sysvar past each effective
+    timestamp before the after-effective conversions;
+    bytes and lamports of every watched account are read
+    back after every case and compared to the exact
+    modeled state, refusals included, the return data
+    parsed from getTransaction is compared byte for
+    byte, and the clock before every case and every wait
+    is recorded. The three interest configs' timestamps
+    are read back: each starts with initialization and
+    last update equal, a successful UpdateRate stamps a
+    last update no earlier than the previous one and
+    folds the average by the time-weighted formula, the
+    combo re-initialize resets its config, and no other
+    case may move them. Other extensions are not
+    exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-interest-scaled-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "combo", "combo_reversed",
+                     "combo_account", "interest_mint",
+                     "scaled_mint", "interest_src",
+                     "interest_dst", "scaled_src",
+                     "scaled_dst")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "combo": ISC_COMBO_MINT_LEN,
+              "combo_reversed": ISC_COMBO_MINT_LEN,
+              "combo_account": ISC_ACCOUNT_LEN,
+              "interest_mint": ISC_INTEREST_MINT_LEN,
+              "scaled_mint": ISC_SCALED_MINT_LEN,
+              "interest_src": ISC_ACCOUNT_LEN,
+              "interest_dst": ISC_ACCOUNT_LEN,
+              "scaled_src": ISC_ACCOUNT_LEN,
+              "scaled_dst": ISC_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    combo = account_kps["combo"].pubkey
+    combo_reversed = account_kps["combo_reversed"].pubkey
+    interest_mint = account_kps["interest_mint"].pubkey
+    scaled_mint = account_kps["scaled_mint"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-combo-interest", [payer], [
+        initialize_interest_bearing_instruction(
+            combo, multisig, ISC_INITIAL_RATE)])
+    send_step("initialize-combo-scaled", [payer], [
+        initialize_scaled_ui_amount_instruction(
+            combo, multisig, ISC_INITIAL_MULTIPLIER)])
+    send_step("initialize-combo-reversed-scaled", [payer], [
+        initialize_scaled_ui_amount_instruction(
+            combo_reversed, multisig,
+            ISC_INITIAL_MULTIPLIER)])
+    send_step("initialize-combo-reversed-interest", [payer], [
+        initialize_interest_bearing_instruction(
+            combo_reversed, multisig, ISC_INITIAL_RATE)])
+    send_step("initialize-interest", [payer], [
+        initialize_interest_bearing_instruction(
+            interest_mint, multisig, ISC_INITIAL_RATE)])
+    send_step("initialize-interest-mint", [payer], [
+        initialize_mint2_instruction(
+            interest_mint, behavior.DECIMALS,
+            mint_key.pubkey, None,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-scaled", [payer], [
+        initialize_scaled_ui_amount_instruction(
+            scaled_mint, multisig, ISC_INITIAL_MULTIPLIER)])
+    send_step("initialize-scaled-mint", [payer], [
+        initialize_mint2_instruction(
+            scaled_mint, behavior.DECIMALS,
+            mint_key.pubkey, None,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for role, mint in (("interest_src", interest_mint),
+                       ("interest_dst", interest_mint),
+                       ("scaled_src", scaled_mint),
+                       ("scaled_dst", scaled_mint)):
+        send_step(f"initialize-{role.replace('_', '-')}",
+                  [payer], [
+                      initialize_account3_instruction(
+                          account_kps[role].pubkey, mint,
+                          holder.pubkey,
+                          behavior.TOKEN_2022_PROGRAM_ID)])
+    for role, mint, amount in (
+            ("interest_src", interest_mint, ISC_SRC_AMOUNT),
+            ("interest_dst", interest_mint,
+             ISC_DST_AMOUNT_BEFORE),
+            ("scaled_src", scaled_mint, ISC_SRC_AMOUNT),
+            ("scaled_dst", scaled_mint,
+             ISC_DST_AMOUNT_BEFORE)):
+        send_step(f"mint-{role.replace('_', '-')}",
+                  [payer, mint_key], [
+                      multisig_mint_instruction(
+                          mint, account_kps[role].pubkey,
+                          mint_key.pubkey, [], amount,
+                          behavior.TOKEN_2022_PROGRAM_ID,
+                          authority_signer=True)])
+
+    pubkeys = {"multisig": multisig,
+               "new_key": new_key.pubkey}
+
+    def plain_account(mint, amount):
+        return behavior.encode_account({
+            "initialized": True, "mint": mint,
+            "owner": holder.pubkey, "amount": amount,
+            "delegate": None, "state": 1,
+            "is_native": None, "delegated_amount": 0,
+            "close_authority": None})
+
+    def modeled_state(model, interests):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "combo": interest_scaled_combo_bytes(
+                model, pubkeys, interests["combo"]),
+            "combo_reversed":
+                interest_scaled_combo_reversed_bytes(
+                    multisig, interests["combo_reversed"]),
+            "combo_account": bytes(ISC_ACCOUNT_LEN),
+            "interest_mint": interest_only_mint_bytes(
+                mint_key.pubkey, model, pubkeys,
+                interests["interest_mint"]),
+            "scaled_mint": scaled_only_mint_bytes(
+                mint_key.pubkey, model, pubkeys),
+            "interest_src": plain_account(
+                interest_mint, model["interest_src_amount"]),
+            "interest_dst": plain_account(
+                interest_mint, model["interest_dst_amount"]),
+            "scaled_src": plain_account(
+                scaled_mint, model["scaled_src_amount"]),
+            "scaled_dst": plain_account(
+                scaled_mint, model["scaled_dst_amount"]),
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents, "holder": 0, "mallory": 0}
+
+    watched = {role: kp.pubkey
+               for role, kp in account_kps.items()}
+    watched["holder"] = holder.pubkey
+    watched["mallory"] = mallory.pubkey
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_interest_scaled_cases(
+        addresses, lambda: clock_unix_timestamp(url))
+    first = next(cases)
+    # The first case is a refusal, so the pre-state is
+    # its model exactly.
+    pre_model = first[5]
+    previous = snapshot()
+
+    def decoded_interests(state):
+        combo_decoded = interest_scaled_combo_decode(
+            state["combo"][1]) or {}
+        reversed_decoded = \
+            interest_scaled_combo_reversed_decode(
+                state["combo_reversed"][1]) or {}
+        interest_decoded = interest_only_mint_decode(
+            state["interest_mint"][1]) or {}
+        return {
+            "combo": combo_decoded,
+            "combo_reversed": reversed_decoded,
+            "interest_mint": interest_decoded}
+
+    def interest_fields(decoded):
+        return {
+            key: decoded.get(key) for key in (
+                "initialization_timestamp",
+                "pre_update_average_rate",
+                "last_update_timestamp", "current_rate")}
+
+    interests = {role: interest_fields(decoded)
+                 for role, decoded in
+                 decoded_interests(previous).items()}
+    initial_interests = {role: dict(fields)
+                         for role, fields in
+                         interests.items()}
+    pre_state_match = bool(
+        all(fields["initialization_timestamp"]
+            == fields["last_update_timestamp"]
+            and fields["pre_update_average_rate"]
+            == ISC_INITIAL_RATE
+            and fields["current_rate"] == ISC_INITIAL_RATE
+            for fields in interests.values())
+        and all(previous[role]
+                == (modeled_lamports(pre_model)[role],
+                    modeled_state(pre_model,
+                                  interests)[role])
+                for role in watched))
+    update_labels = ("update-rate-two-members",
+                     "update-rate-by-new-authority")
+    rows = []
+    waits = []
+    final_model = pre_model
+
+    def case_rows():
+        yield first
+        yield from cases
+
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return, wait_until in \
+            case_rows():
+        if wait_until is not None:
+            wait = _wait_clock_at_least(url, wait_until)
+            wait["label"] = label
+            waits.append(wait)
+        clock_before = clock_unix_timestamp(url)
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        decoded = decoded_interests(after)
+        interest_match = True
+        for role in interests:
+            fields = interest_fields(decoded[role])
+            if label in update_labels \
+                    and role == "interest_mint" \
+                    and err is None:
+                expected_pre = time_weighted_average_rate(
+                    interests[role]
+                    ["initialization_timestamp"],
+                    interests[role]
+                    ["pre_update_average_rate"],
+                    interests[role]["last_update_timestamp"],
+                    interests[role]["current_rate"],
+                    fields["last_update_timestamp"] or -1)
+                interest_match = bool(
+                    interest_match
+                    and fields["initialization_timestamp"]
+                    == interests[role]
+                    ["initialization_timestamp"]
+                    and (fields["last_update_timestamp"]
+                         or -1)
+                    >= interests[role]
+                    ["last_update_timestamp"]
+                    and fields["pre_update_average_rate"]
+                    == expected_pre
+                    and fields["current_rate"]
+                    == model["current_rate"])
+                interests[role] = {
+                    **interests[role],
+                    "pre_update_average_rate": expected_pre,
+                    "last_update_timestamp":
+                        fields["last_update_timestamp"],
+                    "current_rate": model["current_rate"]}
+            elif label == "reinitialize-interest-combo" \
+                    and role == "combo" and err is None:
+                interest_match = bool(
+                    interest_match
+                    and fields["initialization_timestamp"]
+                    == fields["last_update_timestamp"]
+                    and fields["initialization_timestamp"]
+                    >= interests[role]
+                    ["initialization_timestamp"]
+                    and fields["pre_update_average_rate"]
+                    == ISC_COMBO_REINITIALIZED_RATE
+                    and fields["current_rate"]
+                    == ISC_COMBO_REINITIALIZED_RATE)
+                interests[role] = fields
+            else:
+                interest_match = bool(
+                    interest_match and fields == interests[role])
+        expected = modeled_state(model, interests)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "interest_match": interest_match,
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": wait_until,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = decoded_interests(final)
+    scaled_decoded = scaled_only_mint_decode(
+        final["scaled_mint"][1]) or {}
+    combo_decoded = decoded["combo"]
+    by_label = {r["label"]: r for r in rows}
+    effective = {
+        "first": by_label["schedule-multiplier-two-members"]
+            ["model"]["new_multiplier_effective_timestamp"],
+        "cleared": by_label[
+            "schedule-multiplier-by-new-authority"]
+            ["model"]["new_multiplier_effective_timestamp"],
+    }
+    pending = {
+        "amount-to-ui-amount-scaled-pending":
+            effective["first"],
+        "amount-to-ui-amount-interest-pending":
+            effective["first"],
+        "amount-to-ui-amount-scaled-cleared-pending":
+            effective["cleared"],
+        "amount-to-ui-amount-interest-after-clear":
+            effective["cleared"],
+    }
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is rate and "
+                "multiplier authority of two 282-byte "
+                "combo mints carrying InterestBearingConfig "
+                "(type 10) and ScaledUiAmount (type 25) "
+                "in both initialization orders, and of a "
+                "live 222-byte interest-only mint at 500 "
+                "basis points and a live 226-byte "
+                "scaled-only mint at 2.5 beside a plain "
+                "mint authority, with plain 165-byte "
+                "accounts throughout. InitializeMint "
+                "refuses the combination Custom 51 "
+                "(InvalidExtensionCombination) in both "
+                "orders and after the combo extensions "
+                "are re-initialized in place naming a "
+                "plain key and no authority; on the "
+                "uninitialized combo mint conversions "
+                "and account initialization are Custom "
+                "2, UpdateRate and UpdateMultiplier are "
+                "UninitializedAccount at one member, at "
+                "threshold, under a wrong authority, and "
+                "with an invalid multiplier, and "
+                "rotating either authority is "
+                "InvalidAccountData. The same raw "
+                "1000000 displays \"1\" under interest, "
+                "converting back to the full 1000000, "
+                "and \"2.5\" under the multiplier, "
+                "converting back truncated to 999999. "
+                "Updating the rate and scheduling the "
+                "multiplier refuse the threshold shapes "
+                "and a wrong authority (Custom 4), an "
+                "invalid multiplier refuses on the "
+                "threshold first and Custom 66 at "
+                "threshold, and both land at threshold; "
+                "the scheduled 3.3 answers after its "
+                "timestamp, raw plain transfers move "
+                "the units named on both live mints, "
+                "rotating each authority strands the "
+                "former multisig for that authority "
+                "alone, clearing the rate locks it "
+                "(Custom 29) while 6.25 is pending, "
+                "and clearing the multiplier does not "
+                "cancel the schedule (update Custom "
+                "29, rotate Custom 15, 3.3 pending and "
+                "6.25 after). Interest timestamps are "
+                "read back and checked monotonic with "
+                "the pre-update average recomputed by "
+                "the time-weighted formula; every other "
+                "byte and every lamport is exact "
+                "modeled state after every case. The "
+                "fee payer is a separate key and signs "
+                "no case as a member. A negative rate, "
+                "subnormal multipliers, and other "
+                "extensions are not exercised; not an "
+                "audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "combo_mint": chain.b58encode(combo),
+        "combo_reversed_mint":
+            chain.b58encode(combo_reversed),
+        "combo_mint_len": ISC_COMBO_MINT_LEN,
+        "interest_mint": chain.b58encode(interest_mint),
+        "interest_mint_len": ISC_INTEREST_MINT_LEN,
+        "scaled_mint": chain.b58encode(scaled_mint),
+        "scaled_mint_len": ISC_SCALED_MINT_LEN,
+        "account_len": ISC_ACCOUNT_LEN,
+        "holder_account": chain.b58encode(holder.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "combo_rate_authority_before":
+            chain.b58encode(multisig),
+        "combo_multiplier_authority_before":
+            chain.b58encode(multisig),
+        "combo_rate_authority_after":
+            chain.b58encode(new_key.pubkey),
+        "combo_multiplier_authority_after": None,
+        "combo_rate_authority_decoded": b58_or_none(
+            combo_decoded.get("rate_authority")),
+        "combo_multiplier_authority_decoded": b58_or_none(
+            combo_decoded.get("multiplier_authority")),
+        "combo_rate_after": final_model["combo_rate"],
+        "combo_rate_decoded":
+            combo_decoded.get("current_rate"),
+        "combo_multiplier_after":
+            final_model["combo_multiplier"],
+        "combo_multiplier_decoded":
+            combo_decoded.get("multiplier"),
+        "rate_authority_before": chain.b58encode(multisig),
+        "multiplier_authority_before":
+            chain.b58encode(multisig),
+        "rate_authority_after": None,
+        "multiplier_authority_after": None,
+        "rate_authority_decoded": b58_or_none(
+            decoded["interest_mint"].get("rate_authority")),
+        "multiplier_authority_decoded": b58_or_none(
+            scaled_decoded.get("multiplier_authority")),
+        "initial_rate": ISC_INITIAL_RATE,
+        "updated_rate": ISC_UPDATED_RATE,
+        "final_rate": ISC_FINAL_RATE,
+        "combo_reinitialized_rate":
+            ISC_COMBO_REINITIALIZED_RATE,
+        "initial_multiplier": ISC_INITIAL_MULTIPLIER,
+        "combo_reinitialized_multiplier":
+            ISC_COMBO_REINITIALIZED_MULTIPLIER,
+        "scheduled_multiplier": ISC_SCHEDULED_MULTIPLIER,
+        "cleared_multiplier": ISC_CLEARED_MULTIPLIER,
+        "first_delay_seconds": ISC_FIRST_DELAY,
+        "cleared_delay_seconds": ISC_CLEARED_DELAY,
+        "first_effective_timestamp": effective["first"],
+        "cleared_effective_timestamp": effective["cleared"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": waits,
+        "multiplier_after": final_model["multiplier"],
+        "multiplier_decoded": scaled_decoded.get(
+            "multiplier"),
+        "new_multiplier_after":
+            final_model["new_multiplier"],
+        "new_multiplier_decoded": scaled_decoded.get(
+            "new_multiplier"),
+        "effective_timestamp_after": final_model[
+            "new_multiplier_effective_timestamp"],
+        "effective_timestamp_decoded": scaled_decoded.get(
+            "new_multiplier_effective_timestamp"),
+        "invalid_combination_error_code":
+            ISC_INVALID_COMBINATION_CODE,
+        "not_initialized_error_code":
+            ISC_NOT_INITIALIZED_CODE,
+        "invalid_scale_error_code":
+            SCALED_UI_INVALID_SCALE_CODE,
+        "no_authority_error_code":
+            SCALED_UI_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE,
+        "interest_initialization_timestamp":
+            initial_interests["interest_mint"]
+            ["initialization_timestamp"],
+        "interest_last_update_timestamp_after":
+            interests["interest_mint"]
+            ["last_update_timestamp"],
+        "interest_pre_update_average_rate_after":
+            interests["interest_mint"]
+            ["pre_update_average_rate"],
+        "combo_initialization_timestamp":
+            interests["combo"]["initialization_timestamp"],
+        "src_amount_before": ISC_SRC_AMOUNT,
+        "dst_amount_before": ISC_DST_AMOUNT_BEFORE,
+        "transfer_amount": ISC_TRANSFER_AMOUNT,
+        "supply_after": ISC_SRC_AMOUNT
+        + ISC_DST_AMOUNT_BEFORE,
+        "interest_src_amount_after":
+            final_model["interest_src_amount"],
+        "interest_dst_amount_after":
+            final_model["interest_dst_amount"],
+        "scaled_src_amount_after":
+            final_model["scaled_src_amount"],
+        "scaled_dst_amount_after":
+            final_model["scaled_dst_amount"],
+        "combo_tail_hex": (final["combo"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "combo_reversed_tail_hex": (
+            final["combo_reversed"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "interest_tail_hex": (
+            final["interest_mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "scaled_tail_hex": (final["scaled_mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model, interests)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "interest_mint_decoded": behavior.decode_mint(
+            final["interest_mint"][1]),
+        "scaled_mint_decoded": behavior.decode_mint(
+            final["scaled_mint"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["interest_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and len(waits) == 2
+        and all(w["clock_before_wait"]
+                < w["target_timestamp"]
+                <= w["clock_after_wait"] for w in waits)
+        and all(by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(r["clock_before_send"] >= r["wait_until"]
+                for r in rows
+                if r["wait_until"] is not None)
+        and final_model["rate_authority"] is None
+        and final_model["multiplier_authority"] is None
+        and final_model["combo_multiplier_authority"]
+            is None
+        and final_model["multiplier"]
+            == ISC_SCHEDULED_MULTIPLIER
+        and final_model["new_multiplier"]
+            == ISC_CLEARED_MULTIPLIER
+        and final_model["interest_src_amount"]
+            + final_model["interest_dst_amount"]
+            == leg["supply_after"]
+        and final_model["scaled_src_amount"]
+            + final_model["scaled_dst_amount"]
+            == leg["supply_after"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -39736,6 +41114,12 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_scaled_transfer_fee_leg(
                         url, payer)
                 multisig_scaled_ui_amount_transfer_fee[
+                    "preload"] = preload
+            if "token_2022_multisig_interest_scaled_ui_amount" \
+                    in selected:
+                multisig_interest_scaled_ui_amount = \
+                    _multisig_interest_scaled_leg(url, payer)
+                multisig_interest_scaled_ui_amount[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -46937,6 +48321,302 @@ def _multisig_scaled_transfer_fee_leg_ok(leg):
             None, None, None, None, None])
 
 
+def _multisig_interest_scaled_leg_ok(leg):
+    """Main-gate shape for the interest-bearing +
+    scaled-ui-amount combo multisig leg. Pure. One
+    2-of-3 multisig is rate and multiplier authority of
+    two 282-byte combo mints carrying both display
+    extensions in both initialization orders and of a
+    live interest-only and scaled-only mint:
+    InitializeMint refuses the combination Custom 51 in
+    both orders and after re-initializing the combo
+    extensions in place, conversions and account
+    initialization on the combo mint are Custom 2,
+    UpdateRate and UpdateMultiplier there are
+    UninitializedAccount whatever the signer set,
+    authority account, or multiplier shape, and rotating
+    either authority there is InvalidAccountData. The
+    same raw amount displays "1" under interest and
+    "2.5" under the multiplier, converting back to
+    1000000 and a truncated 999999; updating the rate
+    and scheduling the multiplier refuse the threshold
+    shapes and a wrong authority (Custom 4), an invalid
+    multiplier refuses on the threshold first and Custom
+    66 at threshold, and both land at threshold, the
+    scheduled 3.3 answering after its timestamp and raw
+    transfers moving the units named. Rotating each
+    authority strands the former multisig for that
+    authority alone, clearing the rate locks it (Custom
+    29) while 6.25 is pending, and clearing the
+    multiplier does not cancel the schedule (update
+    Custom 29, rotate Custom 15)."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    waits = leg.get("waits") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    by_label = {c.get("label"): c for c in cases}
+    effective = {
+        "first": leg.get("first_effective_timestamp"),
+        "cleared": leg.get("cleared_effective_timestamp"),
+    }
+    pending = {
+        "amount-to-ui-amount-scaled-pending":
+            effective["first"],
+        "amount-to-ui-amount-interest-pending":
+            effective["first"],
+        "amount-to-ui-amount-scaled-cleared-pending":
+            effective["cleared"],
+        "amount-to-ui-amount-interest-after-clear":
+            effective["cleared"],
+    }
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("combo_mint_len") == ISC_COMBO_MINT_LEN
+        and leg.get("interest_mint_len")
+            == ISC_INTEREST_MINT_LEN
+        and leg.get("scaled_mint_len") == ISC_SCALED_MINT_LEN
+        and leg.get("account_len") == ISC_ACCOUNT_LEN
+        and leg.get("holder_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("combo_rate_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("combo_multiplier_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("combo_rate_authority_after")
+            == leg.get("new_key_account")
+        and leg.get("combo_multiplier_authority_after")
+            is None
+        and leg.get("combo_rate_authority_decoded")
+            == leg.get("new_key_account")
+        and leg.get("combo_multiplier_authority_decoded")
+            is None
+        and leg.get("combo_rate_after")
+            == ISC_COMBO_REINITIALIZED_RATE
+        and leg.get("combo_rate_decoded")
+            == ISC_COMBO_REINITIALIZED_RATE
+        and leg.get("combo_multiplier_after")
+            == ISC_COMBO_REINITIALIZED_MULTIPLIER
+        and leg.get("combo_multiplier_decoded")
+            == ISC_COMBO_REINITIALIZED_MULTIPLIER
+        and leg.get("rate_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("multiplier_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("rate_authority_after") is None
+        and leg.get("multiplier_authority_after") is None
+        and leg.get("rate_authority_decoded") is None
+        and leg.get("multiplier_authority_decoded") is None
+        and leg.get("initial_rate") == ISC_INITIAL_RATE
+        and leg.get("updated_rate") == ISC_UPDATED_RATE
+        and leg.get("final_rate") == ISC_FINAL_RATE
+        and leg.get("initial_multiplier")
+            == ISC_INITIAL_MULTIPLIER
+        and leg.get("scheduled_multiplier")
+            == ISC_SCHEDULED_MULTIPLIER
+        and leg.get("cleared_multiplier")
+            == ISC_CLEARED_MULTIPLIER
+        and leg.get("first_delay_seconds") == ISC_FIRST_DELAY
+        and leg.get("cleared_delay_seconds")
+            == ISC_CLEARED_DELAY
+        and leg.get("clock_at_start")
+            < effective["first"]
+            < effective["cleared"]
+            <= leg.get("clock_at_end")
+        and [w.get("label") for w in waits] == [
+            "amount-to-ui-amount-scaled-after-effective",
+            "amount-to-ui-amount-scaled-cleared-"
+            "after-effective"]
+        and [w.get("target_timestamp") for w in waits]
+            == [effective["first"], effective["cleared"]]
+        and all(w.get("clock_before_wait")
+                < w.get("target_timestamp")
+                <= w.get("clock_after_wait")
+                for w in waits)
+        and all((by_label.get(label) or {}).get(
+                "clock_before_send") is not None
+                and by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(c.get("clock_before_send") is not None
+                and c["clock_before_send"]
+                >= c["wait_until"]
+                for c in cases
+                if c.get("wait_until") is not None)
+        and leg.get("multiplier_after")
+            == ISC_SCHEDULED_MULTIPLIER
+        and leg.get("multiplier_decoded")
+            == ISC_SCHEDULED_MULTIPLIER
+        and leg.get("new_multiplier_after")
+            == ISC_CLEARED_MULTIPLIER
+        and leg.get("new_multiplier_decoded")
+            == ISC_CLEARED_MULTIPLIER
+        and leg.get("effective_timestamp_after")
+            == effective["cleared"]
+        and leg.get("effective_timestamp_decoded")
+            == effective["cleared"]
+        and leg.get("invalid_combination_error_code")
+            == ISC_INVALID_COMBINATION_CODE
+        and leg.get("not_initialized_error_code")
+            == ISC_NOT_INITIALIZED_CODE
+        and leg.get("invalid_scale_error_code")
+            == SCALED_UI_INVALID_SCALE_CODE
+        and leg.get("no_authority_error_code")
+            == SCALED_UI_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("supply_after") == 1000007
+        and leg.get("interest_src_amount_after") == 899997
+        and leg.get("interest_dst_amount_after") == 100010
+        and leg.get("scaled_src_amount_after") == 899997
+        and leg.get("scaled_dst_amount_after") == 100010
+        and final_model.get("rate_authority") is None
+        and final_model.get("multiplier_authority") is None
+        and final_model.get("combo_rate_authority")
+            == "new_key"
+        and final_model.get("combo_multiplier_authority")
+            is None
+        and final_model.get("current_rate")
+            == ISC_FINAL_RATE
+        and final_model.get("multiplier")
+            == ISC_SCHEDULED_MULTIPLIER
+        and final_model.get("new_multiplier")
+            == ISC_CLEARED_MULTIPLIER
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("interest_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] == [
+            'initialize-mint-combo-interest-first',
+            'initialize-mint-combo-scaled-first',
+            'amount-to-ui-amount-combo',
+            'ui-amount-to-amount-combo',
+            'initialize-account-combo',
+            'update-rate-combo-one-member',
+            'update-rate-combo-wrong-authority',
+            'update-rate-combo-two-members',
+            'update-multiplier-combo-one-member',
+            'update-multiplier-combo-invalid-one-member',
+            'update-multiplier-combo-invalid-two-members',
+            'update-multiplier-combo-wrong-authority',
+            'rotate-rate-authority-combo-two-members',
+            'rotate-multiplier-authority-combo-two-members',
+            'reinitialize-interest-combo',
+            'reinitialize-scaled-combo',
+            'initialize-mint-combo-after-reinitialize',
+            'amount-to-ui-amount-interest',
+            'amount-to-ui-amount-scaled',
+            'ui-amount-to-amount-interest',
+            'ui-amount-to-amount-scaled',
+            'amount-to-ui-amount-scaled-truncated',
+            'update-rate-one-member',
+            'update-rate-duplicate-member',
+            'update-rate-member-and-nonmember',
+            'update-rate-wrong-authority',
+            'update-rate-two-members',
+            'schedule-multiplier-one-member',
+            'schedule-multiplier-wrong-authority',
+            'update-multiplier-invalid-one-member',
+            'update-multiplier-invalid-two-members',
+            'schedule-multiplier-two-members',
+            'amount-to-ui-amount-scaled-pending',
+            'amount-to-ui-amount-interest-pending',
+            'transfer-plain-interest',
+            'transfer-plain-scaled',
+            'amount-to-ui-amount-scaled-after-effective',
+            'rotate-rate-authority-one-member',
+            'rotate-rate-authority-two-members',
+            'update-rate-by-former-multisig',
+            'update-rate-by-new-authority',
+            'rotate-multiplier-authority-one-member',
+            'rotate-multiplier-authority-two-members',
+            'schedule-multiplier-by-former-multisig',
+            'schedule-multiplier-by-new-authority',
+            'clear-rate-authority-by-new-authority',
+            'update-rate-after-clear',
+            'clear-multiplier-authority-by-new-authority',
+            'update-multiplier-after-clear',
+            'rotate-multiplier-authority-after-clear',
+            'amount-to-ui-amount-scaled-cleared-pending',
+            'amount-to-ui-amount-interest-after-clear',
+            'amount-to-ui-amount-scaled-cleared-'
+            'after-effective',
+            'ui-amount-to-amount-interest-after-clear']
+        and [c.get("actual_ok") for c in cases] == [
+            False, False, False, False, False, False, False,
+            False, False, False, False, False, False, False,
+            True, True, False, True, True, True, True, True,
+            False, False, False, False, True, False, False,
+            False, False, True, True, True, True, True,
+            True, False, True, False, True, False, True,
+            False, True, True, False, True, False, False,
+            True, True, True, True]
+        and [c.get("error_kind") for c in cases] == [
+            'Custom', 'Custom', 'Custom', 'Custom', 'Custom',
+            'UninitializedAccount', 'UninitializedAccount',
+            'UninitializedAccount', 'UninitializedAccount',
+            'UninitializedAccount', 'UninitializedAccount',
+            'UninitializedAccount', 'InvalidAccountData',
+            'InvalidAccountData', None, None, 'Custom',
+            None, None, None, None, None, missing, missing,
+            missing, 'Custom', None, missing, 'Custom',
+            missing, 'Custom', None, None, None, None, None,
+            None, missing, None, 'Custom', None, missing,
+            None, 'Custom', None, None, 'Custom', None,
+            'Custom', 'Custom', None, None, None, None]
+        and [c.get("error_code") for c in cases] == [
+            51, 51, 2, 2, 2, None, None, None, None, None,
+            None, None, None, None, None, None, 51, None,
+            None, None, None, None, None, None, None, 4,
+            None, None, 4, None, 66, None, None, None, None,
+            None, None, None, None, 4, None, None, None, 4,
+            None, None, 29, None, 29, 15, None, None, None,
+            None]
+        and [c.get("signers") for c in cases] == [
+            [], [], [], [], [], ['member_a'], ['mallory'],
+            ['member_a', 'member_b'], ['member_a'],
+            ['member_a'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'],
+            ['member_b', 'member_c'], [], [], [], [], [],
+            [], [], [], ['member_a'], ['member_a'],
+            ['member_a', 'mallory'], ['mallory'],
+            ['member_a', 'member_b'], ['member_a'],
+            ['member_a', 'member_b'], ['member_a'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'], [], [], ['holder'],
+            ['holder'], [], ['member_c'],
+            ['member_b', 'member_c'],
+            ['member_a', 'member_b'], ['new_key'],
+            ['member_a'], ['member_a', 'member_c'],
+            ['member_a', 'member_b'], ['new_key'],
+            ['new_key'], ['new_key'], ['new_key'],
+            ['new_key'], ['new_key'], [], [], [], []]
+        and [c.get("return_data_hex") for c in cases] == [
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, '31', '322e35', '40420f0000000000',
+            '3f420f0000000000', '322e323439393932', None,
+            None, None, None, None, None, None, None, None,
+            None, '322e35', '31', None, None, '332e33',
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, '332e33', '31',
+            '362e3235', '40420f0000000000'])
+
+
 def _lookup_table_leg_ok(leg):
     """Main-gate shape for the Address Lookup Table leg.
     Pure. All 27 cases agree with the model byte for byte,
@@ -49925,6 +51605,12 @@ def _run_ok(out):
                 out.get(
                     "token_2022_multisig"
                     "_scaled_ui_amount_transfer_fee")
+                or {}),
+        "token_2022_multisig_interest_scaled_ui_amount":
+            lambda: _multisig_interest_scaled_leg_ok(
+                out.get(
+                    "token_2022_multisig"
+                    "_interest_scaled_ui_amount")
                 or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
