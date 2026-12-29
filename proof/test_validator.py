@@ -1410,6 +1410,37 @@ bytes and lamports after every case, refusals
 unchanged. The exact boundary second and other
 extensions are not exercised.
 
+Then the Token-2022 scaled-ui-amount + transfer-fee
+combo leg: the scaled-ui-amount legs' mint carried
+ScaledUiAmount alone with plain 165-byte accounts and
+the transfer-fee legs' TransferFeeConfig alone with no
+display multiplier, so this leg combines them on one
+338-byte mint (TransferFeeConfig type 1 initialized
+first, then ScaledUiAmount type 25) with one 2-of-3
+multisig as multiplier authority and both fee
+authorities and 178-byte accounts carrying only the
+TransferFeeAmount tail. The fee charges on raw units
+whatever the display multiplier is doing and the
+conversions answer at the multiplier whatever fees are
+withheld: a plain transfer is Custom 31, a wrong stated
+fee Custom 32 while a schedule is pending and after it
+fires past a clear, and an invalid multiplier Custom 66
+at threshold while the same update below threshold
+refuses on the threshold first. Scheduling,
+SetTransferFee, and withdrawing refuse the threshold
+shapes and a wrong authority account, then land at
+threshold; the scheduled 3.3 takes effect
+mid-sequence with fees accruing before and after, and
+harvesting and withdrawing land on both sides of it.
+Rotating each authority to a plain key strands the
+former multisig for that authority alone, clearing the
+multiplier with 6.25 pending does not cancel the
+schedule, and clearing the fee config and withdraw
+authorities after it fires locks each alone. Every
+refusal leaves every watched account's bytes and
+lamports unchanged, exact modeled bytes after every
+case. Other extensions are not exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2346,6 +2377,8 @@ LEG_NAMES = (
     "token_2022_multisig_cpi_guard_revoke",
     "token_2022_multisig_scaled_ui_amount",
     "token_2022_multisig_scaled_ui_amount_schedule",
+    "token_2022_multisig_scaled_ui_amount"
+    "_transfer_fee",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2470,6 +2503,8 @@ LEG_RESULT_VARS = {
         "multisig_scaled_ui_amount",
     "token_2022_multisig_scaled_ui_amount_schedule":
         "multisig_scaled_ui_amount_schedule",
+    "token_2022_multisig_scaled_ui_amount_transfer_fee":
+        "multisig_scaled_ui_amount_transfer_fee",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -30986,6 +31021,1148 @@ def _multisig_scaled_ui_amount_schedule_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 scaled-ui + transfer-fee leg -------------
+# The scaled-ui-amount legs ran a ScaledUiAmount-only mint
+# (plain 165-byte accounts, plain transfers landing) and
+# the transfer-fee legs a TransferFeeConfig-only mint (no
+# display multiplier); no leg combines them. This leg puts
+# both on one mint: TransferFeeConfig (type 1, 108-byte
+# value) initialized first, then ScaledUiAmount (type 25,
+# 56-byte value), both before InitializeMint, so the mint
+# is 165 + 1 + 112 + 60 = 338 bytes and its accounts carry
+# only the TransferFeeAmount tail (178 bytes -- the scaled
+# extension is mint-only and adds no account tail). One
+# 2-of-3 multisig is the multiplier authority and both fee
+# authorities; a plain key is mint authority, no freeze
+# authority. The interaction pinned is independence: the
+# fee charges on raw units whatever the display multiplier
+# is doing -- pending, taking effect mid-sequence, or
+# scheduled past a clear of the multiplier authority --
+# and the conversions answer at the multiplier whatever
+# fees are withheld, harvested, or withdrawn. Scheduling,
+# SetTransferFee, and withdrawing each refuse the
+# threshold shapes and a wrong authority account, then
+# land at threshold. The refusal codes stay distinct in
+# combination: a plain transfer is Custom 31 (it names no
+# mint to charge the fee from, multiplier or not), a
+# wrong stated fee is Custom 32 before and after the
+# schedule fires and after the clear, and an invalid
+# multiplier at threshold is Custom 66 while the same
+# invalid update below threshold refuses on the threshold
+# first. Harvesting and withdrawing land before the
+# scheduled multiplier takes effect and after it fires
+# past the clear. Rotating each of the three authorities
+# to a plain key strands the former multisig for that
+# authority alone, and clearing each in turn -- the
+# multiplier with a schedule pending, then the fee config
+# and withdraw authorities after it fires -- leaves the
+# others working until their own clear. Every refusal
+# leaves every watched account's bytes and lamports
+# unchanged, exact modeled bytes after every case. Other
+# extensions are not exercised.
+STF_MINT_LEN = 338
+STF_ACCOUNT_LEN = 178
+STF_SRC_AMOUNT = 1_000_000
+STF_DST_AMOUNT_BEFORE = 7
+STF_FEE_DST_AMOUNT_BEFORE = 13
+STF_REFUSAL_AMOUNT = 111_111
+STF_CAPPED_TRANSFER = 200_000
+STF_CAPPED_FEE = 4_000
+STF_PENDING_TRANSFER = 100_000
+STF_PENDING_FEE = 2_500
+STF_PENDING_WRONG_FEE = 3_000
+STF_AFTER_TRANSFER = 40_000
+STF_AFTER_FEE = 1_000
+STF_CLEARED_PENDING_TRANSFER = 10_000
+STF_CLEARED_PENDING_FEE = 250
+STF_FINAL_TRANSFER = 10_003
+STF_FINAL_FEE = 251
+STF_FINAL_WRONG_FEE = 300
+STF_INITIAL_MULTIPLIER = 2.5
+STF_SCHEDULED_MULTIPLIER = 3.3
+STF_CLEARED_MULTIPLIER = 6.25
+STF_FIRST_DELAY = 20
+STF_CLEARED_DELAY = 20
+STF_NEW_FEE_BASIS_POINTS = 500
+STF_NEW_FEE_MAXIMUM = 9_000
+STF_NEW_FEE_STATED = 2_000
+STF_ROTATED_FEE_BASIS_POINTS = 400
+STF_ROTATED_FEE_MAXIMUM = 7_000
+STF_MINT_REQUIRED_CODE = 31
+STF_FEE_MISMATCH_CODE = 32
+
+
+def scaled_transfer_fee_mint_bytes(
+        mint_authority, epoch, model, pubkeys):
+    """Exact modeled bytes of the 338-byte mint. Pure.
+    The 82-byte base mint zero-padded to 165 bytes,
+    account type 1, the TransferFeeConfig TLV (the
+    modeled config and withdraw authority roles, the
+    withheld total harvested to the mint, the older fee
+    stamped with the initialization epoch and the newer
+    fee from the model), then the ScaledUiAmount TLV
+    (the modeled multiplier authority role, multiplier,
+    effective timestamp, and new multiplier), in the
+    order the leg initializes them. Authority roles
+    resolve through pubkeys, None is the zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    def fee(triple):
+        fee_epoch, maximum, basis_points = triple
+        return struct.pack("<QQH", fee_epoch, maximum,
+                           basis_points)
+
+    older = (epoch, EXT_FEE_MAXIMUM, EXT_FEE_BASIS_POINTS)
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": mint_authority,
+                "freeze_authority": None})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 1, 108)
+            + slot(model["config_authority"])
+            + slot(model["withdraw_authority"])
+            + struct.pack("<Q", model["mint_withheld"])
+            + fee(older) + fee(model["newer"])
+            + struct.pack("<HH", 25, 56)
+            + slot(model["multiplier_authority"])
+            + struct.pack(
+                "<dqd", model["multiplier"],
+                model["new_multiplier_effective_timestamp"],
+                model["new_multiplier"]))
+
+
+def scaled_transfer_fee_mint_decode(data):
+    """Decoded extension fields of a modeled combo mint,
+    or None if the tail is not account type 1, the
+    108-byte type-1 TLV, then the 56-byte type-25 TLV.
+    Pure. Authorities decode as raw pubkeys, None for
+    the all-zero OptionalNonZeroPubkey; each fee is an
+    (epoch, maximum fee, basis points) triple."""
+    if not data or len(data) != STF_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 1)
+    if (kind, size) != (1, 108):
+        return None
+    pos = behavior.ACCOUNT_LEN + 5
+    config_authority = data[pos:pos + 32]
+    withdraw_authority = data[pos + 32:pos + 64]
+    withheld = struct.unpack_from("<Q", data, pos + 64)[0]
+    older = struct.unpack_from("<QQH", data, pos + 72)
+    newer = struct.unpack_from("<QQH", data, pos + 90)
+    tail = pos + 108
+    kind, size = struct.unpack_from("<HH", data, tail)
+    if (kind, size) != (25, 56):
+        return None
+    multiplier_authority = data[tail + 4:tail + 36]
+    multiplier, timestamp, new_multiplier = \
+        struct.unpack_from("<dqd", data, tail + 36)
+    return {
+        "config_authority": (None if config_authority
+                             == bytes(32)
+                             else config_authority),
+        "withdraw_authority": (None if withdraw_authority
+                               == bytes(32)
+                               else withdraw_authority),
+        "withheld": withheld,
+        "older": older,
+        "newer": newer,
+        "multiplier_authority": (
+            None if multiplier_authority == bytes(32)
+            else multiplier_authority),
+        "multiplier": multiplier,
+        "new_multiplier_effective_timestamp": timestamp,
+        "new_multiplier": new_multiplier,
+    }
+
+
+def multisig_scaled_transfer_fee_cases(
+        addresses, epoch, clock):
+    """Generator of (label, instruction, expect_ok,
+    reason, signers, model, expected_return, wait_until)
+    rows. addresses carries member_a..c, mallory, holder,
+    mint_key, new_key, multisig, mint, src, dst, and
+    fee_dst; epoch is the epoch the mint initialized in,
+    which the leg does not cross; clock is a callable
+    returning the current Clock unix_timestamp, called
+    only when a schedule case is built, which -- because
+    this is a generator the runner consumes as it
+    executes -- is just before that case is sent, so
+    each effective timestamp is a fixed delay ahead of
+    the validator clock at send time on either backend.
+    wait_until is the timestamp the runner must poll the
+    clock past before sending the row, or None. The
+    multisig is already initialized 2-of-3 and is the
+    multiplier authority at 2.5 and both fee
+    authorities; holder owns the funded source, the
+    destination, and the fee destination. Model is the
+    exact state after the case: supply, each amount and
+    withheld fee, the mint's harvested withheld total,
+    the newer fee triple, which role holds each of the
+    three authorities (None once cleared), and the
+    multiplier, new multiplier, and effective timestamp
+    fields. expected_return is the exact return-data
+    bytes a conversion answers, or None where nothing
+    is answered. Each refusal differs from a succeeding
+    instruction in one respect -- threshold, repetition,
+    signer set, authority account, instruction form,
+    the stated fee, or the multiplier shape."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    fee_dst = addresses["fee_dst"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    new_key = addresses["new_key"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    initial_fee = (epoch, EXT_FEE_MAXIMUM,
+                   EXT_FEE_BASIS_POINTS)
+    model = {
+        "supply": (STF_SRC_AMOUNT + STF_DST_AMOUNT_BEFORE
+                   + STF_FEE_DST_AMOUNT_BEFORE),
+        "src_amount": STF_SRC_AMOUNT, "src_withheld": 0,
+        "dst_amount": STF_DST_AMOUNT_BEFORE,
+        "dst_withheld": 0,
+        "fee_dst_amount": STF_FEE_DST_AMOUNT_BEFORE,
+        "fee_dst_withheld": 0, "mint_withheld": 0,
+        "newer": initial_fee,
+        "config_authority": "multisig",
+        "withdraw_authority": "multisig",
+        "multiplier_authority": "multisig",
+        "multiplier": STF_INITIAL_MULTIPLIER,
+        "new_multiplier": STF_INITIAL_MULTIPLIER,
+        "new_multiplier_effective_timestamp": 0}
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, wait_until=None,
+            **updates):
+        nonlocal model
+        model = {**model, **updates}
+        return (label, instruction, expect_ok, reason,
+                signers, model, expected_return, wait_until)
+
+    def update(authority, signer_accounts, multiplier,
+               timestamp, **kwargs):
+        return update_scaled_ui_amount_instruction(
+            mint, authority, signer_accounts, multiplier,
+            timestamp, **kwargs)
+
+    def set_fee(authority, signer_accounts, basis_points,
+                maximum, **kwargs):
+        return set_transfer_fee_instruction(
+            mint, authority, signer_accounts, basis_points,
+            maximum, **kwargs)
+
+    def withdraw_mint(authority, signer_accounts, **kwargs):
+        return withdraw_withheld_from_mint_instruction(
+            mint, fee_dst, authority, signer_accounts,
+            **kwargs)
+
+    def set_authority(authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts, authority_type,
+            new_authority, token_2022, **kwargs)
+
+    def checked(amount):
+        return extension_transfer_checked_instruction(
+            src, mint, dst, holder, [], amount,
+            authority_signer=True)
+
+    def with_fee(amount, fee):
+        return transfer_checked_with_fee_instruction(
+            src, mint, dst, holder, [], amount, fee,
+            authority_signer=True)
+
+    def plain(amount):
+        return (chain.b58decode(token_2022),
+                [(src, False, True), (dst, False, True),
+                 (holder, True, False)],
+                bytes([3]) + struct.pack("<Q", amount))
+
+    def amount_to_ui(amount):
+        return amount_to_ui_amount_instruction(
+            mint, amount, token_2022)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    wrong_fee = "the stated fee is not the fee the mint charges"
+    plain_reason = ("the plain form carries no mint "
+                    "account to charge the fee from; the "
+                    "display multiplier does not change "
+                    "that")
+    refusal = STF_REFUSAL_AMOUNT
+    far = SCALED_UI_SCHEDULE_FAR_TIMESTAMP
+    # Display and raw movement start independent: the
+    # conversion answers at 2.5, the plain form refuses
+    # for want of the mint, and a checked transfer
+    # withholds the capped fee on the raw units named,
+    # the destination's raw balance then converting
+    # truncated at the same multiplier.
+    yield add("amount-to-ui-amount-initial",
+              amount_to_ui(STF_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("transfer-plain-initial", plain(refusal),
+              False, plain_reason, ("holder",))
+    yield add("transfer-checked-capped-fee-initial",
+              checked(STF_CAPPED_TRANSFER),
+              True, None, ("holder",),
+              src_amount=STF_SRC_AMOUNT - STF_CAPPED_TRANSFER,
+              dst_amount=(STF_DST_AMOUNT_BEFORE
+                          + STF_CAPPED_TRANSFER
+                          - STF_CAPPED_FEE),
+              dst_withheld=STF_CAPPED_FEE)
+    yield add("amount-to-ui-amount-dst-initial",
+              amount_to_ui(STF_DST_AMOUNT_BEFORE
+                           + STF_CAPPED_TRANSFER
+                           - STF_CAPPED_FEE),
+              True, None, (), b"0.490017")
+    # Scheduling takes the threshold and the right
+    # authority account; the invalid-multiplier shapes
+    # pin the ordering -- below threshold the threshold
+    # refusal wins, at threshold the scale refusal
+    # lands -- then the schedule lands at threshold.
+    yield add("schedule-one-member",
+              update(multisig, [(a, True)],
+                     STF_SCHEDULED_MULTIPLIER, far),
+              False, threshold, ("member_a",))
+    yield add("schedule-duplicate-member",
+              update(multisig, [(a, True), (a, True)],
+                     STF_SCHEDULED_MULTIPLIER, far),
+              False, duplicate, ("member_a",))
+    yield add("schedule-member-and-nonmember",
+              update(multisig, [(a, True), (mallory, True)],
+                     STF_SCHEDULED_MULTIPLIER, far),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("schedule-unsigned-beside-one-member",
+              update(multisig, [(multisig, False), (a, True)],
+                     STF_SCHEDULED_MULTIPLIER, far),
+              False, unsigned, ("member_a",))
+    yield add("schedule-wrong-authority",
+              update(holder, [(a, True), (b, True)],
+                     STF_SCHEDULED_MULTIPLIER, far),
+              False, "the authority account is not the "
+                     "mint's multiplier authority",
+              ("member_a", "member_b"))
+    yield add("update-invalid-multiplier-one-member",
+              update(multisig, [(a, True)], 0.0, 0),
+              False, "the multiplier is invalid and the "
+                     "signer set is also below threshold; "
+                     "the threshold refusal wins",
+              ("member_a",))
+    yield add("update-invalid-multiplier-two-members",
+              update(multisig, [(a, True), (b, True)], 0.0, 0),
+              False, "the multiplier is not a positive "
+                     "normal f64",
+              ("member_a", "member_b"))
+    first_effective = clock() + STF_FIRST_DELAY
+    yield add("schedule-two-members",
+              update(multisig, [(a, True), (b, True)],
+                     STF_SCHEDULED_MULTIPLIER,
+                     first_effective),
+              True, None, ("member_a", "member_b"),
+              new_multiplier=STF_SCHEDULED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              first_effective)
+    # While 3.3 is pending the conversion still answers
+    # at 2.5, fees keep accruing on raw units at the
+    # older fee, a wrong stated fee still refuses, and
+    # harvesting the withheld total lands before the
+    # schedule fires.
+    yield add("amount-to-ui-amount-pending",
+              amount_to_ui(STF_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("transfer-with-fee-pending",
+              with_fee(STF_PENDING_TRANSFER, STF_PENDING_FEE),
+              True, None, ("holder",),
+              src_amount=(STF_SRC_AMOUNT - STF_CAPPED_TRANSFER
+                          - STF_PENDING_TRANSFER),
+              dst_amount=(STF_DST_AMOUNT_BEFORE
+                          + STF_CAPPED_TRANSFER
+                          - STF_CAPPED_FEE
+                          + STF_PENDING_TRANSFER
+                          - STF_PENDING_FEE),
+              dst_withheld=STF_CAPPED_FEE + STF_PENDING_FEE)
+    yield add("transfer-with-fee-wrong-fee-pending",
+              with_fee(STF_PENDING_TRANSFER,
+                       STF_PENDING_WRONG_FEE),
+              False, wrong_fee, ("holder",))
+    yield add("harvest-dst-withheld-before-effective",
+              harvest_withheld_instruction(mint, [dst]),
+              True, None, (),
+              dst_withheld=0,
+              mint_withheld=STF_CAPPED_FEE + STF_PENDING_FEE)
+    # After the boundary the conversion answers at 3.3
+    # with the stored multiplier field still 2.5, and
+    # the fee on the next transfer is the same raw-unit
+    # fee as before the schedule fired.
+    yield add("amount-to-ui-amount-after-effective",
+              amount_to_ui(STF_SRC_AMOUNT),
+              True, None, (), b"3.3",
+              wait_until=first_effective)
+    yield add("transfer-with-fee-after-effective",
+              with_fee(STF_AFTER_TRANSFER, STF_AFTER_FEE),
+              True, None, ("holder",),
+              src_amount=(STF_SRC_AMOUNT - STF_CAPPED_TRANSFER
+                          - STF_PENDING_TRANSFER
+                          - STF_AFTER_TRANSFER),
+              dst_amount=(STF_DST_AMOUNT_BEFORE
+                          + STF_CAPPED_TRANSFER
+                          - STF_CAPPED_FEE
+                          + STF_PENDING_TRANSFER
+                          - STF_PENDING_FEE
+                          + STF_AFTER_TRANSFER
+                          - STF_AFTER_FEE),
+              dst_withheld=STF_AFTER_FEE)
+    # Withdrawing the harvested total takes the same
+    # threshold and authority, then lands; the
+    # multiplier schedule does not gate it.
+    yield add("withdraw-from-mint-one-member",
+              withdraw_mint(multisig, [(a, True)]),
+              False, threshold, ("member_a",))
+    yield add("withdraw-from-mint-duplicate-member",
+              withdraw_mint(multisig, [(a, True), (a, True)]),
+              False, duplicate, ("member_a",))
+    yield add("withdraw-from-mint-member-and-nonmember",
+              withdraw_mint(multisig,
+                            [(a, True), (mallory, True)]),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("withdraw-from-mint-unsigned-beside-one-member",
+              withdraw_mint(multisig,
+                            [(multisig, False), (a, True)]),
+              False, unsigned, ("member_a",))
+    yield add("withdraw-from-mint-wrong-authority",
+              withdraw_mint(holder, [(a, True), (b, True)]),
+              False, "the authority account is not the "
+                     "mint's withdraw-withheld authority",
+              ("member_a", "member_b"))
+    yield add("withdraw-from-mint-two-members",
+              withdraw_mint(multisig, [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              mint_withheld=0,
+              fee_dst_amount=(STF_FEE_DST_AMOUNT_BEFORE
+                              + STF_CAPPED_FEE
+                              + STF_PENDING_FEE))
+    # SetTransferFee takes the threshold too, then
+    # lands stamped two epochs out: the older fee still
+    # charges, so stating the newer fee refuses, at
+    # whatever the display multiplier now is.
+    yield add("set-transfer-fee-one-member",
+              set_fee(multisig, [(c, True)],
+                      STF_NEW_FEE_BASIS_POINTS,
+                      STF_NEW_FEE_MAXIMUM),
+              False, threshold, ("member_c",))
+    yield add("set-transfer-fee-duplicate-member",
+              set_fee(multisig, [(c, True), (c, True)],
+                      STF_NEW_FEE_BASIS_POINTS,
+                      STF_NEW_FEE_MAXIMUM),
+              False, duplicate, ("member_c",))
+    yield add("set-transfer-fee-member-and-nonmember",
+              set_fee(multisig, [(c, True), (mallory, True)],
+                      STF_NEW_FEE_BASIS_POINTS,
+                      STF_NEW_FEE_MAXIMUM),
+              False, nonmember, ("member_c", "mallory"))
+    yield add("set-transfer-fee-unsigned-beside-one-member",
+              set_fee(multisig, [(multisig, False), (c, True)],
+                      STF_NEW_FEE_BASIS_POINTS,
+                      STF_NEW_FEE_MAXIMUM),
+              False, unsigned, ("member_c",))
+    yield add("set-transfer-fee-wrong-authority",
+              set_fee(holder, [(b, True), (c, True)],
+                      STF_NEW_FEE_BASIS_POINTS,
+                      STF_NEW_FEE_MAXIMUM),
+              False, "the authority account is not the "
+                     "mint's transfer-fee config authority",
+              ("member_b", "member_c"))
+    yield add("set-transfer-fee-two-members",
+              set_fee(multisig, [(b, True), (c, True)],
+                      STF_NEW_FEE_BASIS_POINTS,
+                      STF_NEW_FEE_MAXIMUM),
+              True, None, ("member_b", "member_c"),
+              newer=(epoch + 2, STF_NEW_FEE_MAXIMUM,
+                     STF_NEW_FEE_BASIS_POINTS))
+    yield add("transfer-with-fee-newer-fee-stated",
+              with_fee(STF_AFTER_TRANSFER, STF_NEW_FEE_STATED),
+              False, "the fee just set is stamped two "
+                     "epochs out, so the older fee still "
+                     "charges and the newer stated fee "
+                     "is wrong",
+              ("holder",))
+    # Rotating each authority to the plain key strands
+    # the former multisig for that authority alone: the
+    # fee config first (the rotated-in key sets the
+    # newer fee again), then the withdraw authority
+    # (the rotated-in key withdraws the destination's
+    # withheld fee directly).
+    yield add("rotate-fee-config-two-members",
+              set_authority(multisig, [(a, True), (c, True)],
+                            4, new_key),
+              True, None, ("member_a", "member_c"),
+              config_authority="new_key")
+    yield add("set-transfer-fee-by-former-multisig",
+              set_fee(multisig, [(a, True), (b, True)],
+                      STF_ROTATED_FEE_BASIS_POINTS,
+                      STF_ROTATED_FEE_MAXIMUM),
+              False, "the multisig is no longer the "
+                     "transfer-fee config authority",
+              ("member_a", "member_b"))
+    yield add("set-transfer-fee-by-new-authority",
+              set_fee(new_key, [],
+                      STF_ROTATED_FEE_BASIS_POINTS,
+                      STF_ROTATED_FEE_MAXIMUM,
+                      authority_signer=True),
+              True, None, ("new_key",),
+              newer=(epoch + 2, STF_ROTATED_FEE_MAXIMUM,
+                     STF_ROTATED_FEE_BASIS_POINTS))
+    yield add("rotate-withdraw-two-members",
+              set_authority(multisig, [(b, True), (c, True)],
+                            5, new_key),
+              True, None, ("member_b", "member_c"),
+              withdraw_authority="new_key")
+    yield add("withdraw-dst-withheld-by-former-multisig",
+              withdraw_withheld_instruction(
+                  mint, fee_dst, multisig, [dst],
+                  [(a, True), (b, True)]),
+              False, "the multisig is no longer the "
+                     "withdraw-withheld authority",
+              ("member_a", "member_b"))
+    yield add("withdraw-dst-withheld-by-new-authority",
+              withdraw_withheld_instruction(
+                  mint, fee_dst, new_key, [dst], [],
+                  authority_signer=True),
+              True, None, ("new_key",),
+              dst_withheld=0,
+              fee_dst_amount=(STF_FEE_DST_AMOUNT_BEFORE
+                              + STF_CAPPED_FEE
+                              + STF_PENDING_FEE
+                              + STF_AFTER_FEE))
+    # The multiplier authority rotates last: the former
+    # multisig is refused, the plain key schedules 6.25
+    # (folding the effective 3.3 into the stored field)
+    # and then clears the authority with the schedule
+    # still pending. The pending schedule does not
+    # cancel: conversions keep 3.3, fees keep charging
+    # on raw units, and the plain form still refuses.
+    yield add("rotate-multiplier-two-members",
+              set_authority(multisig, [(a, True), (b, True)],
+                            15, new_key),
+              True, None, ("member_a", "member_b"),
+              multiplier_authority="new_key")
+    yield add("update-by-former-multisig",
+              update(multisig, [(a, True), (b, True)],
+                     STF_CLEARED_MULTIPLIER, far),
+              False, "the former multisig is no longer "
+                     "the multiplier authority",
+              ("member_a", "member_b"))
+    cleared_effective = clock() + STF_CLEARED_DELAY
+    yield add("schedule-before-clear-by-new-authority",
+              update(new_key, [], STF_CLEARED_MULTIPLIER,
+                     cleared_effective,
+                     authority_signer=True),
+              True, None, ("new_key",),
+              multiplier=STF_SCHEDULED_MULTIPLIER,
+              new_multiplier=STF_CLEARED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              cleared_effective)
+    yield add("clear-multiplier-by-new-authority",
+              set_authority(new_key, [], 15, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              multiplier_authority=None)
+    yield add("amount-to-ui-amount-cleared-pending",
+              amount_to_ui(STF_SRC_AMOUNT),
+              True, None, (), b"3.3")
+    yield add("transfer-with-fee-cleared-pending",
+              with_fee(STF_CLEARED_PENDING_TRANSFER,
+                       STF_CLEARED_PENDING_FEE),
+              True, None, ("holder",),
+              src_amount=(STF_SRC_AMOUNT - STF_CAPPED_TRANSFER
+                          - STF_PENDING_TRANSFER
+                          - STF_AFTER_TRANSFER
+                          - STF_CLEARED_PENDING_TRANSFER),
+              dst_amount=(STF_DST_AMOUNT_BEFORE
+                          + STF_CAPPED_TRANSFER
+                          - STF_CAPPED_FEE
+                          + STF_PENDING_TRANSFER
+                          - STF_PENDING_FEE
+                          + STF_AFTER_TRANSFER
+                          - STF_AFTER_FEE
+                          + STF_CLEARED_PENDING_TRANSFER
+                          - STF_CLEARED_PENDING_FEE),
+              dst_withheld=STF_CLEARED_PENDING_FEE)
+    yield add("transfer-plain-cleared-pending",
+              plain(refusal),
+              False, plain_reason, ("holder",))
+    # The pending schedule fires after the clear:
+    # conversions answer at 6.25, the fee still charges
+    # on raw units and a wrong stated fee still
+    # refuses, updating refuses with no authority left,
+    # and harvesting and withdrawing still land under
+    # the rotated-in fee authorities.
+    yield add("amount-to-ui-amount-cleared-after-effective",
+              amount_to_ui(STF_SRC_AMOUNT),
+              True, None, (), b"6.25",
+              wait_until=cleared_effective)
+    yield add("transfer-with-fee-after-cleared-effective",
+              with_fee(STF_FINAL_TRANSFER, STF_FINAL_FEE),
+              True, None, ("holder",),
+              src_amount=(STF_SRC_AMOUNT - STF_CAPPED_TRANSFER
+                          - STF_PENDING_TRANSFER
+                          - STF_AFTER_TRANSFER
+                          - STF_CLEARED_PENDING_TRANSFER
+                          - STF_FINAL_TRANSFER),
+              dst_amount=(STF_DST_AMOUNT_BEFORE
+                          + STF_CAPPED_TRANSFER
+                          - STF_CAPPED_FEE
+                          + STF_PENDING_TRANSFER
+                          - STF_PENDING_FEE
+                          + STF_AFTER_TRANSFER
+                          - STF_AFTER_FEE
+                          + STF_CLEARED_PENDING_TRANSFER
+                          - STF_CLEARED_PENDING_FEE
+                          + STF_FINAL_TRANSFER
+                          - STF_FINAL_FEE),
+              dst_withheld=(STF_CLEARED_PENDING_FEE
+                            + STF_FINAL_FEE))
+    yield add("transfer-with-fee-wrong-fee-after-clear",
+              with_fee(STF_CLEARED_PENDING_TRANSFER,
+                       STF_FINAL_WRONG_FEE),
+              False, wrong_fee, ("holder",))
+    yield add("update-after-clear-two-members",
+              update(multisig, [(a, True), (b, True)],
+                     9.0, 0),
+              False, "the multiplier authority was "
+                     "cleared; no account can update it",
+              ("member_a", "member_b"))
+    yield add("harvest-dst-withheld-after-cleared-effective",
+              harvest_withheld_instruction(mint, [dst]),
+              True, None, (),
+              dst_withheld=0,
+              mint_withheld=(STF_CLEARED_PENDING_FEE
+                             + STF_FINAL_FEE))
+    yield add("withdraw-from-mint-by-new-authority",
+              withdraw_mint(new_key, [],
+                            authority_signer=True),
+              True, None, ("new_key",),
+              mint_withheld=0,
+              fee_dst_amount=(STF_FEE_DST_AMOUNT_BEFORE
+                              + STF_CAPPED_FEE
+                              + STF_PENDING_FEE
+                              + STF_AFTER_FEE
+                              + STF_CLEARED_PENDING_FEE
+                              + STF_FINAL_FEE))
+    # Clearing the two fee authorities in turn locks
+    # each alone: the fee is locked once the config
+    # authority clears, and withdrawing refuses once
+    # the withdraw authority clears, with the display
+    # multiplier already frozen at 6.25.
+    yield add("clear-fee-config-by-new-authority",
+              set_authority(new_key, [], 4, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              config_authority=None)
+    yield add("set-transfer-fee-after-clear",
+              set_fee(new_key, [],
+                      STF_ROTATED_FEE_BASIS_POINTS,
+                      STF_ROTATED_FEE_MAXIMUM,
+                      authority_signer=True),
+              False, "the transfer-fee config authority "
+                     "is cleared, so the fee is locked",
+              ("new_key",))
+    yield add("clear-withdraw-by-new-authority",
+              set_authority(new_key, [], 5, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              withdraw_authority=None)
+    yield add("withdraw-from-mint-after-clear",
+              withdraw_mint(new_key, [],
+                            authority_signer=True),
+              False, "the withdraw-withheld authority "
+                     "is cleared, so no account can "
+                     "withdraw",
+              ("new_key",))
+
+
+def _multisig_scaled_transfer_fee_leg(url, payer):
+    """Scaled-ui-amount + transfer-fee combo leg.
+
+    Setup creates the 355-byte multisig, a 338-byte
+    mint whose TransferFeeConfig and ScaledUiAmount
+    extensions both name the multisig (initialized in
+    that order before InitializeMint, which names a
+    plain mint authority and no freeze authority), and
+    178-byte source, destination, and fee destination
+    accounts owned by a separate holder; the mint key
+    mints the modeled balances in setup. The
+    multisig_scaled_transfer_fee_cases generator then
+    runs as signed transactions with the validator
+    payer as fee payer only, each schedule set a fixed
+    delay ahead of the Clock sysvar read at send time
+    and the runner polling the sysvar past each
+    effective timestamp before the after-effective
+    conversions; bytes and lamports of the multisig,
+    mint, source, destination, and fee destination
+    are read back after every case and compared to the
+    exact modeled state, refusals included, the return
+    data parsed from getTransaction is compared byte
+    for byte, and the clock before every case and every
+    wait is recorded. The fee fields are stamped with
+    the epoch read before the mint initializes and the
+    epoch is read again after the last case. Other
+    extensions are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-scaled-transfer-fee-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst",
+                     "fee_dst")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": STF_MINT_LEN,
+              "src": STF_ACCOUNT_LEN,
+              "dst": STF_ACCOUNT_LEN,
+              "fee_dst": STF_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    fee_dst = account_kps["fee_dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    epoch = _rpc(url, "getEpochInfo", [])["epoch"]
+    send_step("initialize-transfer-fee-config", [payer], [
+        initialize_transfer_fee_config_instruction(
+            mint, multisig, multisig)])
+    send_step("initialize-scaled-ui-amount", [payer], [
+        initialize_scaled_ui_amount_instruction(
+            mint, multisig, STF_INITIAL_MULTIPLIER)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey, None,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst),
+                          ("initialize-fee-dst", fee_dst)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, STF_SRC_AMOUNT),
+            ("mint-dst-amount", dst, STF_DST_AMOUNT_BEFORE),
+            ("mint-fee-dst-amount", fee_dst,
+             STF_FEE_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+
+    pubkeys = {"multisig": multisig,
+               "new_key": new_key.pubkey}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": scaled_transfer_fee_mint_bytes(
+                mint_key.pubkey, epoch, model, pubkeys),
+            "src": extension_account_bytes(
+                mint, holder.pubkey, model["src_amount"],
+                model["src_withheld"]),
+            "dst": extension_account_bytes(
+                mint, holder.pubkey, model["dst_amount"],
+                model["dst_withheld"]),
+            "fee_dst": extension_account_bytes(
+                mint, holder.pubkey, model["fee_dst_amount"],
+                model["fee_dst_withheld"]),
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents, "holder": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst, "fee_dst": fee_dst,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_scaled_transfer_fee_cases(
+        addresses, epoch,
+        lambda: clock_unix_timestamp(url))
+    first = next(cases)
+    # The first case is a conversion, so the pre-state
+    # is its model exactly.
+    pre_model = first[5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    waits = []
+    final_model = pre_model
+
+    def case_rows():
+        yield first
+        yield from cases
+
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return, wait_until in \
+            case_rows():
+        if wait_until is not None:
+            wait = _wait_clock_at_least(url, wait_until)
+            wait["label"] = label
+            waits.append(wait)
+        clock_before = clock_unix_timestamp(url)
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": wait_until,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    epoch_after = _rpc(url, "getEpochInfo", [])["epoch"]
+    decoded = scaled_transfer_fee_mint_decode(
+        final["mint"][1]) or {}
+    by_label = {r["label"]: r for r in rows}
+    effective = {
+        "first": by_label["schedule-two-members"]
+            ["model"]["new_multiplier_effective_timestamp"],
+        "cleared": by_label[
+            "schedule-before-clear-by-new-authority"]
+            ["model"]["new_multiplier_effective_timestamp"],
+    }
+    pending = {
+        "amount-to-ui-amount-pending": effective["first"],
+        "transfer-with-fee-pending": effective["first"],
+        "transfer-with-fee-wrong-fee-pending":
+            effective["first"],
+        "harvest-dst-withheld-before-effective":
+            effective["first"],
+        "amount-to-ui-amount-cleared-pending":
+            effective["cleared"],
+        "transfer-with-fee-cleared-pending":
+            effective["cleared"],
+        "transfer-plain-cleared-pending":
+            effective["cleared"],
+    }
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is the "
+                "multiplier authority and both fee "
+                "authorities of a 338-byte mint "
+                "carrying TransferFeeConfig (type 1) "
+                "then ScaledUiAmount (type 25), "
+                "initialized in that order before "
+                "InitializeMint, with a plain mint "
+                "authority and no freeze authority, "
+                "and the holder owns 178-byte source, "
+                "destination, and fee destination "
+                "accounts carrying only the "
+                "TransferFeeAmount tail. The fee "
+                "charges on raw units whatever the "
+                "display multiplier is doing and the "
+                "conversions answer at the multiplier "
+                "whatever fees are withheld: a plain "
+                "transfer is Custom 31, a wrong stated "
+                "fee Custom 32 while a schedule is "
+                "pending and after it fires past a "
+                "clear, and an invalid multiplier "
+                "Custom 66 at threshold while the same "
+                "update below threshold refuses on "
+                "the threshold first. Scheduling, "
+                "SetTransferFee, and withdrawing "
+                "refuse the threshold shapes and a "
+                "wrong authority account, then land "
+                "at threshold; the scheduled 3.3 "
+                "takes effect mid-sequence with fees "
+                "accruing before and after, and "
+                "harvesting and withdrawing land on "
+                "both sides of it. Rotating each "
+                "authority to a plain key strands the "
+                "former multisig for that authority "
+                "alone, clearing the multiplier with "
+                "6.25 pending does not cancel the "
+                "schedule, and clearing the fee "
+                "config and withdraw authorities "
+                "after it fires locks each alone. "
+                "The fee payer is a separate key and "
+                "signs no case as a member. Other "
+                "extensions are not exercised; not "
+                "an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": STF_MINT_LEN,
+        "account_len": STF_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "fee_dst": chain.b58encode(fee_dst),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "fee_dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "multiplier_authority_before":
+            chain.b58encode(multisig),
+        "config_authority_before":
+            chain.b58encode(multisig),
+        "withdraw_authority_before":
+            chain.b58encode(multisig),
+        "multiplier_authority_after": None,
+        "config_authority_after": None,
+        "withdraw_authority_after": None,
+        "multiplier_authority_decoded": b58_or_none(
+            decoded.get("multiplier_authority")),
+        "config_authority_decoded": b58_or_none(
+            decoded.get("config_authority")),
+        "withdraw_authority_decoded": b58_or_none(
+            decoded.get("withdraw_authority")),
+        "initial_multiplier": STF_INITIAL_MULTIPLIER,
+        "scheduled_multiplier": STF_SCHEDULED_MULTIPLIER,
+        "cleared_multiplier": STF_CLEARED_MULTIPLIER,
+        "first_delay_seconds": STF_FIRST_DELAY,
+        "cleared_delay_seconds": STF_CLEARED_DELAY,
+        "first_effective_timestamp": effective["first"],
+        "cleared_effective_timestamp": effective["cleared"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": waits,
+        "multiplier_after": final_model["multiplier"],
+        "multiplier_decoded": decoded.get("multiplier"),
+        "new_multiplier_after":
+            final_model["new_multiplier"],
+        "new_multiplier_decoded":
+            decoded.get("new_multiplier"),
+        "effective_timestamp_after": final_model[
+            "new_multiplier_effective_timestamp"],
+        "effective_timestamp_decoded": decoded.get(
+            "new_multiplier_effective_timestamp"),
+        "mint_required_error_code": STF_MINT_REQUIRED_CODE,
+        "fee_mismatch_error_code": STF_FEE_MISMATCH_CODE,
+        "invalid_scale_error_code":
+            SCALED_UI_INVALID_SCALE_CODE,
+        "no_authority_error_code":
+            SCALED_UI_NO_AUTHORITY_CODE,
+        "fee_basis_points": EXT_FEE_BASIS_POINTS,
+        "fee_maximum": EXT_FEE_MAXIMUM,
+        "fee_epoch": epoch,
+        "epoch_after": epoch_after,
+        "new_fee_basis_points": STF_NEW_FEE_BASIS_POINTS,
+        "new_fee_maximum": STF_NEW_FEE_MAXIMUM,
+        "rotated_fee_basis_points":
+            STF_ROTATED_FEE_BASIS_POINTS,
+        "rotated_fee_maximum": STF_ROTATED_FEE_MAXIMUM,
+        "new_fee_epoch": epoch + 2,
+        "refusal_amount": STF_REFUSAL_AMOUNT,
+        "capped_transfer_amount": STF_CAPPED_TRANSFER,
+        "capped_fee": STF_CAPPED_FEE,
+        "pending_transfer_amount": STF_PENDING_TRANSFER,
+        "pending_fee": STF_PENDING_FEE,
+        "pending_wrong_fee": STF_PENDING_WRONG_FEE,
+        "after_transfer_amount": STF_AFTER_TRANSFER,
+        "after_fee": STF_AFTER_FEE,
+        "new_fee_stated": STF_NEW_FEE_STATED,
+        "cleared_pending_transfer_amount":
+            STF_CLEARED_PENDING_TRANSFER,
+        "cleared_pending_fee": STF_CLEARED_PENDING_FEE,
+        "final_transfer_amount": STF_FINAL_TRANSFER,
+        "final_fee": STF_FINAL_FEE,
+        "final_wrong_fee": STF_FINAL_WRONG_FEE,
+        "src_amount_before": STF_SRC_AMOUNT,
+        "dst_amount_before": STF_DST_AMOUNT_BEFORE,
+        "fee_dst_amount_before": STF_FEE_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "src_withheld_after": final_model["src_withheld"],
+        "dst_amount_after": final_model["dst_amount"],
+        "dst_withheld_after": final_model["dst_withheld"],
+        "fee_dst_amount_after":
+            final_model["fee_dst_amount"],
+        "fee_dst_withheld_after":
+            final_model["fee_dst_withheld"],
+        "mint_withheld_after": final_model["mint_withheld"],
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "fee_dst_tail_hex": (final["fee_dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_withheld_decoded": decoded.get("withheld"),
+        "older_fee_decoded": (list(decoded["older"])
+                              if "older" in decoded
+                              else None),
+        "newer_fee_decoded": (list(decoded["newer"])
+                              if "newer" in decoded
+                              else None),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+        "fee_dst_decoded": behavior.decode_account(
+            final["fee_dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and epoch_after == epoch
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and len(waits) == 2
+        and all(w["clock_before_wait"]
+                < w["target_timestamp"]
+                <= w["clock_after_wait"] for w in waits)
+        and all(by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(r["clock_before_send"] >= r["wait_until"]
+                for r in rows
+                if r["wait_until"] is not None)
+        and final_model["multiplier_authority"] is None
+        and final_model["config_authority"] is None
+        and final_model["withdraw_authority"] is None
+        and final_model["multiplier"]
+            == STF_SCHEDULED_MULTIPLIER
+        and final_model["new_multiplier"]
+            == STF_CLEARED_MULTIPLIER
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["fee_dst_amount"]
+            + final_model["dst_withheld"]
+            + final_model["mint_withheld"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -37668,6 +38845,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_scaled_ui_amount_schedule_leg(
                         url, payer)
                 multisig_scaled_ui_amount_schedule[
+                    "preload"] = preload
+            if "token_2022_multisig_scaled_ui_amount" \
+                    "_transfer_fee" in selected:
+                multisig_scaled_ui_amount_transfer_fee = \
+                    _multisig_scaled_transfer_fee_leg(
+                        url, payer)
+                multisig_scaled_ui_amount_transfer_fee[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -44570,6 +45754,305 @@ def _multisig_scaled_ui_amount_schedule_leg_ok(leg):
             None, None, None, '352e363234393831'])
 
 
+def _multisig_scaled_transfer_fee_leg_ok(leg):
+    """Main-gate shape for the scaled-ui-amount +
+    transfer-fee combo multisig leg. Pure. One 2-of-3
+    multisig is the 338-byte mint's multiplier authority
+    (ScaledUiAmount type 25) and both fee authorities
+    (TransferFeeConfig type 1), the holder owns 178-byte
+    accounts carrying only the TransferFeeAmount tail,
+    and the fee charges on raw units whatever the
+    display multiplier is doing: a plain transfer is
+    Custom 31, a wrong stated fee Custom 32 while a
+    schedule is pending and after it fires past a clear,
+    and an invalid multiplier Custom 66 at threshold
+    while the same update below threshold refuses on
+    the threshold first. Scheduling, SetTransferFee, and
+    withdrawing refuse the threshold shapes and a wrong
+    authority (Custom 4), then land at threshold; the
+    scheduled 3.3 takes effect mid-sequence with fees
+    accruing and harvesting and withdrawing landing on
+    both sides of it. Rotating each authority to a
+    plain key strands the former multisig for that
+    authority alone, clearing the multiplier with 6.25
+    pending does not cancel the schedule, and clearing
+    the fee config and withdraw authorities after it
+    fires locks each alone (Custom 29)."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    waits = leg.get("waits") or []
+    missing = "MissingRequiredSignature"
+    epoch = leg.get("fee_epoch")
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    by_label = {c.get("label"): c for c in cases}
+    effective = {
+        "first": leg.get("first_effective_timestamp"),
+        "cleared": leg.get("cleared_effective_timestamp"),
+    }
+    pending = {
+        "amount-to-ui-amount-pending": effective["first"],
+        "transfer-with-fee-pending": effective["first"],
+        "transfer-with-fee-wrong-fee-pending":
+            effective["first"],
+        "harvest-dst-withheld-before-effective":
+            effective["first"],
+        "amount-to-ui-amount-cleared-pending":
+            effective["cleared"],
+        "transfer-with-fee-cleared-pending":
+            effective["cleared"],
+        "transfer-plain-cleared-pending":
+            effective["cleared"],
+    }
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == STF_MINT_LEN
+        and leg.get("account_len") == STF_ACCOUNT_LEN
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("fee_dst_owner")
+            == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("multiplier_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("config_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("withdraw_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("multiplier_authority_after") is None
+        and leg.get("config_authority_after") is None
+        and leg.get("withdraw_authority_after") is None
+        and leg.get("multiplier_authority_decoded") is None
+        and leg.get("config_authority_decoded") is None
+        and leg.get("withdraw_authority_decoded") is None
+        and leg.get("initial_multiplier")
+            == STF_INITIAL_MULTIPLIER
+        and leg.get("scheduled_multiplier")
+            == STF_SCHEDULED_MULTIPLIER
+        and leg.get("cleared_multiplier")
+            == STF_CLEARED_MULTIPLIER
+        and leg.get("first_delay_seconds") == STF_FIRST_DELAY
+        and leg.get("cleared_delay_seconds")
+            == STF_CLEARED_DELAY
+        and isinstance(epoch, int)
+        and leg.get("epoch_after") == epoch
+        and leg.get("clock_at_start")
+            < effective["first"]
+            < effective["cleared"]
+            <= leg.get("clock_at_end")
+        and [w.get("label") for w in waits] == [
+            "amount-to-ui-amount-after-effective",
+            "amount-to-ui-amount-cleared-after-effective"]
+        and [w.get("target_timestamp") for w in waits]
+            == [effective["first"], effective["cleared"]]
+        and all(w.get("clock_before_wait")
+                < w.get("target_timestamp")
+                <= w.get("clock_after_wait")
+                for w in waits)
+        and all((by_label.get(label) or {}).get(
+                "clock_before_send") is not None
+                and by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(c.get("clock_before_send") is not None
+                and c["clock_before_send"]
+                >= c["wait_until"]
+                for c in cases
+                if c.get("wait_until") is not None)
+        and leg.get("multiplier_after")
+            == STF_SCHEDULED_MULTIPLIER
+        and leg.get("multiplier_decoded")
+            == STF_SCHEDULED_MULTIPLIER
+        and leg.get("new_multiplier_after")
+            == STF_CLEARED_MULTIPLIER
+        and leg.get("new_multiplier_decoded")
+            == STF_CLEARED_MULTIPLIER
+        and leg.get("effective_timestamp_after")
+            == effective["cleared"]
+        and leg.get("effective_timestamp_decoded")
+            == effective["cleared"]
+        and leg.get("mint_required_error_code")
+            == STF_MINT_REQUIRED_CODE
+        and leg.get("fee_mismatch_error_code")
+            == STF_FEE_MISMATCH_CODE
+        and leg.get("invalid_scale_error_code")
+            == SCALED_UI_INVALID_SCALE_CODE
+        and leg.get("no_authority_error_code")
+            == SCALED_UI_NO_AUTHORITY_CODE
+        and leg.get("fee_basis_points")
+            == EXT_FEE_BASIS_POINTS
+        and leg.get("fee_maximum") == EXT_FEE_MAXIMUM
+        and leg.get("new_fee_basis_points")
+            == STF_NEW_FEE_BASIS_POINTS
+        and leg.get("new_fee_maximum") == STF_NEW_FEE_MAXIMUM
+        and leg.get("rotated_fee_basis_points")
+            == STF_ROTATED_FEE_BASIS_POINTS
+        and leg.get("rotated_fee_maximum")
+            == STF_ROTATED_FEE_MAXIMUM
+        and leg.get("new_fee_epoch") == epoch + 2
+        and leg.get("older_fee_decoded")
+            == [epoch, EXT_FEE_MAXIMUM, EXT_FEE_BASIS_POINTS]
+        and leg.get("newer_fee_decoded")
+            == [epoch + 2, STF_ROTATED_FEE_MAXIMUM,
+                STF_ROTATED_FEE_BASIS_POINTS]
+        and leg.get("mint_withheld_decoded") == 0
+        and leg.get("supply_after") == 1000020
+        and leg.get("src_amount_after") == 639997
+        and leg.get("dst_amount_after") == 352009
+        and leg.get("dst_withheld_after") == 0
+        and leg.get("fee_dst_amount_after") == 8014
+        and leg.get("mint_withheld_after") == 0
+        and leg.get("mint_tail_hex")
+            == "01" + "01006c00" + "00" * 64
+            + struct.pack("<Q", 0).hex()
+            + struct.pack(
+                "<QQH", epoch, EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS).hex()
+            + struct.pack(
+                "<QQH", epoch + 2,
+                STF_ROTATED_FEE_MAXIMUM,
+                STF_ROTATED_FEE_BASIS_POINTS).hex()
+            + "19003800" + "00" * 32 + struct.pack(
+                "<dqd", STF_SCHEDULED_MULTIPLIER,
+                effective["cleared"],
+                STF_CLEARED_MULTIPLIER).hex()
+        and final_model.get("multiplier_authority") is None
+        and final_model.get("config_authority") is None
+        and final_model.get("withdraw_authority") is None
+        and final_model.get("multiplier")
+            == STF_SCHEDULED_MULTIPLIER
+        and final_model.get("new_multiplier")
+            == STF_CLEARED_MULTIPLIER
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] == ['amount-to-ui-amount-initial',
+            'transfer-plain-initial',
+            'transfer-checked-capped-fee-initial',
+            'amount-to-ui-amount-dst-initial',
+            'schedule-one-member',
+            'schedule-duplicate-member',
+            'schedule-member-and-nonmember',
+            'schedule-unsigned-beside-one-member',
+            'schedule-wrong-authority',
+            'update-invalid-multiplier-one-member',
+            'update-invalid-multiplier-two-members',
+            'schedule-two-members',
+            'amount-to-ui-amount-pending',
+            'transfer-with-fee-pending',
+            'transfer-with-fee-wrong-fee-pending',
+            'harvest-dst-withheld-before-effective',
+            'amount-to-ui-amount-after-effective',
+            'transfer-with-fee-after-effective',
+            'withdraw-from-mint-one-member',
+            'withdraw-from-mint-duplicate-member',
+            'withdraw-from-mint-member-and-nonmember',
+            'withdraw-from-mint-unsigned-beside-one-member',
+            'withdraw-from-mint-wrong-authority',
+            'withdraw-from-mint-two-members',
+            'set-transfer-fee-one-member',
+            'set-transfer-fee-duplicate-member',
+            'set-transfer-fee-member-and-nonmember',
+            'set-transfer-fee-unsigned-beside-one-member',
+            'set-transfer-fee-wrong-authority',
+            'set-transfer-fee-two-members',
+            'transfer-with-fee-newer-fee-stated',
+            'rotate-fee-config-two-members',
+            'set-transfer-fee-by-former-multisig',
+            'set-transfer-fee-by-new-authority',
+            'rotate-withdraw-two-members',
+            'withdraw-dst-withheld-by-former-multisig',
+            'withdraw-dst-withheld-by-new-authority',
+            'rotate-multiplier-two-members',
+            'update-by-former-multisig',
+            'schedule-before-clear-by-new-authority',
+            'clear-multiplier-by-new-authority',
+            'amount-to-ui-amount-cleared-pending',
+            'transfer-with-fee-cleared-pending',
+            'transfer-plain-cleared-pending',
+            'amount-to-ui-amount-cleared-after-effective',
+            'transfer-with-fee-after-cleared-effective',
+            'transfer-with-fee-wrong-fee-after-clear',
+            'update-after-clear-two-members',
+            'harvest-dst-withheld-after-cleared-effective',
+            'withdraw-from-mint-by-new-authority',
+            'clear-fee-config-by-new-authority',
+            'set-transfer-fee-after-clear',
+            'clear-withdraw-by-new-authority',
+            'withdraw-from-mint-after-clear']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, False, True, True, False, False, False,
+            False, False, False, False, True, True, True,
+            False, True, True, True, False, False, False,
+            False, False, True, False, False, False, False,
+            False, True, False, True, False, True, True,
+            False, True, True, False, True, True, True, True,
+            False, True, True, False, False, True, True, True,
+            False, True, False]
+        and [c.get("error_kind") for c in cases] ==
+            [None, 'Custom', None, None, missing, missing,
+            missing, missing, 'Custom', missing, 'Custom',
+            None, None, None, 'Custom', None, None, None,
+            missing, missing, missing, missing, 'Custom',
+            None, missing, missing, missing, missing,
+            'Custom', None, 'Custom', None, 'Custom', None,
+            None, 'Custom', None, None, 'Custom', None, None,
+            None, None, 'Custom', None, None, 'Custom',
+            'Custom', None, None, None, 'Custom', None,
+            'Custom']
+        and [c.get("error_code") for c in cases] ==
+            [None, 31, None, None, None, None, None, None, 4,
+            None, 66, None, None, None, 32, None, None, None,
+            None, None, None, None, 4, None, None, None, None,
+            None, 4, None, 32, None, 4, None, None, 4, None,
+            None, 4, None, None, None, None, 31, None, None,
+            32, 29, None, None, None, 29, None, 29]
+        and [c.get("signers") for c in cases] ==
+            [[], ['holder'], ['holder'], [], ['member_a'],
+            ['member_a'], ['member_a', 'mallory'],
+            ['member_a'], ['member_a', 'member_b'],
+            ['member_a'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], [], ['holder'],
+            ['holder'], [], [], ['holder'], ['member_a'],
+            ['member_a'], ['member_a', 'mallory'],
+            ['member_a'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_c'],
+            ['member_c'], ['member_c', 'mallory'],
+            ['member_c'], ['member_b', 'member_c'],
+            ['member_b', 'member_c'], ['holder'], ['member_a',
+            'member_c'], ['member_a', 'member_b'],
+            ['new_key'], ['member_b', 'member_c'],
+            ['member_a', 'member_b'], ['new_key'],
+            ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['new_key'], ['new_key'], [],
+            ['holder'], ['holder'], [], ['holder'],
+            ['holder'], ['member_a', 'member_b'], [],
+            ['new_key'], ['new_key'], ['new_key'],
+            ['new_key'], ['new_key']]
+        and [c.get("return_data_hex") for c in cases]
+            == ['322e35', None, None, '302e343930303137', None,
+            None, None, None, None, None, None, None,
+            '322e35', None, None, None, '332e33', None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, '332e33',
+            None, None, '362e3235', None, None, None, None,
+            None, None, None, None, None])
+
+
 def _lookup_table_leg_ok(leg):
     """Main-gate shape for the Address Lookup Table leg.
     Pure. All 27 cases agree with the model byte for byte,
@@ -47110,6 +48593,13 @@ def _run_ok(out):
                 out.get(
                     "token_2022_multisig"
                     "_scaled_ui_amount_schedule") or {}),
+        "token_2022_multisig_scaled_ui_amount"
+        "_transfer_fee":
+            lambda: _multisig_scaled_transfer_fee_leg_ok(
+                out.get(
+                    "token_2022_multisig"
+                    "_scaled_ui_amount_transfer_fee")
+                or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
