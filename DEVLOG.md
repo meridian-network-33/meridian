@@ -1601,3 +1601,23 @@ issues unclaimed, awesome PRs open, Up For Grabs merged,
 quantum-escrow no reply, georgijecerovic45 fork clean HEAD
 c701f11.
 1104 tests.
+
+## 2026-12-29 iteration 56
+Validator: ScaledUiAmount + TransferFee combo multisig leg 54
+cases exact bytes refusals unchanged. Fee charged on raw units
+while scaled display truncates independently, fees accrue
+identically pending, after effective, and after clear; scheduled
+multiplier fires after authority clear with fees still charging;
+each authority rotates and clears independently; plain Custom 31,
+wrong fee Custom 32, invalid multiplier Custom 66 with threshold
+check first. Bridge: exact remaining slice shapes composed into
+BridgeDistance in Lean, guard condition holds iff shape holds for
+traces reaching last pc, shapes outside refuted, census
+3358/7024 47.8% over 143 executions jumps165/629 opcode 0xaf
+and 65/67 abort sites unvisited equivalence not proved. Receipt
+Metaplex Token Entangler fifty-ninth, ID verified official
+metaplex-program-library declare_id, legacy deprecated labelled,
+off-curve PDA authority, no verified build record, IDL/security
+absent, behavior unchecked, verified fresh, not an audit.
+Outreach 0 stars 3 forks, PR 27 merged, starter issues open.
+1119 tests.
