@@ -9228,6 +9228,270 @@ def check_token_2022_multisig_scaled_ui_amount_schedule(out):
     ), su
 
 
+def check_token_2022_multisig_scaled_ui_amount_transfer_fee(out):
+    st = out[
+        "token_2022_multisig_scaled_ui_amount_transfer_fee"]
+    assert (
+        st["preload"] == "agave genesis --bpf-program"
+    ), st
+    assert st["all_agree"] and st["pre_state_match"], st
+    assert (
+        st["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), st
+    assert (
+        st["multisig_len"] == 355 and
+        len(set(st["members"])) == 3
+    ), st
+    assert (
+        st["mint_len"] == 338 and st["account_len"] == 178
+    ), st
+    assert (
+        st["multiplier_authority_before"] ==
+        st["multisig_account"] and
+        st["config_authority_before"] ==
+        st["multisig_account"] and
+        st["withdraw_authority_before"] ==
+        st["multisig_account"] and
+        st["multiplier_authority_after"] is None and
+        st["config_authority_after"] is None and
+        st["withdraw_authority_after"] is None and
+        st["multiplier_authority_decoded"] is None and
+        st["config_authority_decoded"] is None and
+        st["withdraw_authority_decoded"] is None
+    ), st
+    assert (
+        st["initial_multiplier"] == 2.5 and
+        st["scheduled_multiplier"] == 3.3 and
+        st["cleared_multiplier"] == 6.25 and
+        st["first_delay_seconds"] == 20 and
+        st["cleared_delay_seconds"] == 20 and
+        st["multiplier_after"] == 3.3 and
+        st["multiplier_decoded"] == 3.3 and
+        st["new_multiplier_after"] == 6.25 and
+        st["new_multiplier_decoded"] == 6.25 and
+        st["effective_timestamp_after"] ==
+        st["cleared_effective_timestamp"] and
+        st["effective_timestamp_decoded"] ==
+        st["cleared_effective_timestamp"]
+    ), st
+    assert (
+        st["clock_at_start"] <
+        st["first_effective_timestamp"] <
+        st["cleared_effective_timestamp"] <=
+        st["clock_at_end"]
+    ), st
+    assert (
+        [w["label"] for w in st["waits"]] == [
+            "amount-to-ui-amount-after-effective",
+            "amount-to-ui-amount-cleared-after-effective"]
+        and [w["target_timestamp"] for w in st["waits"]] == [
+            st["first_effective_timestamp"],
+            st["cleared_effective_timestamp"]]
+        and all(
+            w["clock_before_wait"] < w["target_timestamp"]
+            <= w["clock_after_wait"] for w in st["waits"])
+    ), st
+    by_label = {c["label"]: c for c in st["cases"]}
+    assert all(
+        by_label[label]["clock_before_send"] < target
+        for label, target in {
+            "amount-to-ui-amount-pending":
+                st["first_effective_timestamp"],
+            "transfer-with-fee-pending":
+                st["first_effective_timestamp"],
+            "transfer-with-fee-wrong-fee-pending":
+                st["first_effective_timestamp"],
+            "harvest-dst-withheld-before-effective":
+                st["first_effective_timestamp"],
+            "amount-to-ui-amount-cleared-pending":
+                st["cleared_effective_timestamp"],
+            "transfer-with-fee-cleared-pending":
+                st["cleared_effective_timestamp"],
+            "transfer-plain-cleared-pending":
+                st["cleared_effective_timestamp"],
+        }.items()
+    ), st
+    assert all(
+        c["clock_before_send"] >= c["wait_until"]
+        for c in st["cases"] if c["wait_until"] is not None
+    ), st
+    assert (
+        st["mint_required_error_code"] == 31 and
+        st["fee_mismatch_error_code"] == 32 and
+        st["invalid_scale_error_code"] == 66 and
+        st["no_authority_error_code"] == 29
+    ), st
+    assert (
+        st["fee_basis_points"] == 250 and
+        st["fee_maximum"] == 4000 and
+        st["epoch_after"] == st["fee_epoch"] and
+        st["new_fee_basis_points"] == 500 and
+        st["new_fee_maximum"] == 9000 and
+        st["rotated_fee_basis_points"] == 400 and
+        st["rotated_fee_maximum"] == 7000 and
+        st["new_fee_epoch"] == st["fee_epoch"] + 2 and
+        st["older_fee_decoded"] ==
+        [st["fee_epoch"], 4000, 250] and
+        st["newer_fee_decoded"] ==
+        [st["fee_epoch"] + 2, 7000, 400] and
+        st["mint_withheld_decoded"] == 0
+    ), st
+    assert (
+        st["supply_after"] == 1000020 and
+        st["src_amount_after"] == 639997 and
+        st["dst_amount_after"] == 352009 and
+        st["dst_withheld_after"] == 0 and
+        st["fee_dst_amount_after"] == 8014 and
+        st["mint_withheld_after"] == 0
+    ), st
+    assert (
+        st["mint_tail_hex"] ==
+        "01" + "01006c00" + "00" * 64
+        + struct.pack("<Q", 0).hex()
+        + struct.pack(
+            "<QQH", st["fee_epoch"], 4000, 250).hex()
+        + struct.pack(
+            "<QQH", st["fee_epoch"] + 2, 7000, 400).hex()
+        + "19003800" + "00" * 32 + struct.pack(
+            "<dqd", 3.3,
+            st["cleared_effective_timestamp"], 6.25).hex()
+    ), st
+    assert (
+        [c["label"] for c in st["cases"]] == ['amount-to-ui-amount-initial',
+        'transfer-plain-initial',
+        'transfer-checked-capped-fee-initial',
+        'amount-to-ui-amount-dst-initial',
+        'schedule-one-member', 'schedule-duplicate-member',
+        'schedule-member-and-nonmember',
+        'schedule-unsigned-beside-one-member',
+        'schedule-wrong-authority',
+        'update-invalid-multiplier-one-member',
+        'update-invalid-multiplier-two-members',
+        'schedule-two-members', 'amount-to-ui-amount-pending',
+        'transfer-with-fee-pending',
+        'transfer-with-fee-wrong-fee-pending',
+        'harvest-dst-withheld-before-effective',
+        'amount-to-ui-amount-after-effective',
+        'transfer-with-fee-after-effective',
+        'withdraw-from-mint-one-member',
+        'withdraw-from-mint-duplicate-member',
+        'withdraw-from-mint-member-and-nonmember',
+        'withdraw-from-mint-unsigned-beside-one-member',
+        'withdraw-from-mint-wrong-authority',
+        'withdraw-from-mint-two-members',
+        'set-transfer-fee-one-member',
+        'set-transfer-fee-duplicate-member',
+        'set-transfer-fee-member-and-nonmember',
+        'set-transfer-fee-unsigned-beside-one-member',
+        'set-transfer-fee-wrong-authority',
+        'set-transfer-fee-two-members',
+        'transfer-with-fee-newer-fee-stated',
+        'rotate-fee-config-two-members',
+        'set-transfer-fee-by-former-multisig',
+        'set-transfer-fee-by-new-authority',
+        'rotate-withdraw-two-members',
+        'withdraw-dst-withheld-by-former-multisig',
+        'withdraw-dst-withheld-by-new-authority',
+        'rotate-multiplier-two-members',
+        'update-by-former-multisig',
+        'schedule-before-clear-by-new-authority',
+        'clear-multiplier-by-new-authority',
+        'amount-to-ui-amount-cleared-pending',
+        'transfer-with-fee-cleared-pending',
+        'transfer-plain-cleared-pending',
+        'amount-to-ui-amount-cleared-after-effective',
+        'transfer-with-fee-after-cleared-effective',
+        'transfer-with-fee-wrong-fee-after-clear',
+        'update-after-clear-two-members',
+        'harvest-dst-withheld-after-cleared-effective',
+        'withdraw-from-mint-by-new-authority',
+        'clear-fee-config-by-new-authority',
+        'set-transfer-fee-after-clear',
+        'clear-withdraw-by-new-authority',
+        'withdraw-from-mint-after-clear']
+    ), st
+    assert (
+        [c["actual_ok"] for c in st["cases"]] ==
+            [True, False, True, True, False, False, False, False,
+        False, False, False, True, True, True, False, True,
+        True, True, False, False, False, False, False, True,
+        False, False, False, False, False, True, False, True,
+        False, True, True, False, True, True, False, True,
+        True, True, True, False, True, True, False, False,
+        True, True, True, False, True, False]
+    ), st
+    assert (
+        [c["error_kind"] for c in st["cases"]] == [None, 'Custom', None, None,
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom',
+        'MissingRequiredSignature', 'Custom', None, None,
+        None, 'Custom', None, None, None,
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None,
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, 'Custom',
+        None, 'Custom', None, None, 'Custom', None, None,
+        'Custom', None, None, None, None, 'Custom', None,
+        None, 'Custom', 'Custom', None, None, None, 'Custom',
+        None, 'Custom']
+    ), st
+    assert (
+        [c["error_code"] for c in st["cases"]] ==
+            [None, 31, None, None, None, None, None, None, 4,
+        None, 66, None, None, None, 32, None, None, None,
+        None, None, None, None, 4, None, None, None, None,
+        None, 4, None, 32, None, 4, None, None, 4, None, None,
+        4, None, None, None, None, 31, None, None, 32, 29,
+        None, None, None, 29, None, 29]
+    ), st
+    assert (
+        [c["signers"] for c in st["cases"]] ==
+            [[], ['holder'], ['holder'], [], ['member_a'],
+        ['member_a'], ['member_a', 'mallory'], ['member_a'],
+        ['member_a', 'member_b'], ['member_a'], ['member_a',
+        'member_b'], ['member_a', 'member_b'], [], ['holder'],
+        ['holder'], [], [], ['holder'], ['member_a'],
+        ['member_a'], ['member_a', 'mallory'], ['member_a'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'],
+        ['member_c'], ['member_c'], ['member_c', 'mallory'],
+        ['member_c'], ['member_b', 'member_c'], ['member_b',
+        'member_c'], ['holder'], ['member_a', 'member_c'],
+        ['member_a', 'member_b'], ['new_key'], ['member_b',
+        'member_c'], ['member_a', 'member_b'], ['new_key'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'],
+        ['new_key'], ['new_key'], [], ['holder'], ['holder'],
+        [], ['holder'], ['holder'], ['member_a', 'member_b'],
+        [], ['new_key'], ['new_key'], ['new_key'],
+        ['new_key'], ['new_key']]
+    ), st
+    assert (
+        [c["return_data_hex"] for c in st["cases"]]
+        == ['322e35', None, None, '302e343930303137', None, None,
+        None, None, None, None, None, None, '322e35', None,
+        None, None, '332e33', None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None,
+        None, '332e33', None, None, '362e3235', None, None,
+        None, None, None, None, None, None, None]
+    ), st
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["return_match"]
+        for c in st["cases"]
+    ), st
+    assert all(
+        c["unchanged"] for c in st["cases"]
+        if not c["actual_ok"]
+    ), st
+
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -9318,6 +9582,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_scaled_ui_amount,
     "token_2022_multisig_scaled_ui_amount_schedule":
         check_token_2022_multisig_scaled_ui_amount_schedule,
+    "token_2022_multisig_scaled_ui_amount_transfer_fee":
+        check_token_2022_multisig_scaled_ui_amount_transfer_fee,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,
