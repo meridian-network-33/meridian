@@ -10339,6 +10339,224 @@ def check_token_2022_multisig_scaled_ui_amount_transfer_fee(out):
     ), st
 
 
+
+def check_token_2022_multisig_pausable_scaled_ui_amount(out):
+    ps = out[
+        "token_2022_multisig_pausable_scaled_ui_amount"]
+    assert (
+        ps["preload"] == "agave genesis --bpf-program"
+    ), ps
+    assert ps["all_agree"] and ps["pre_state_match"], ps
+    assert (
+        ps["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), ps
+    assert (
+        ps["multisig_len"] == 355 and
+        len(set(ps["members"])) == 3
+    ), ps
+    assert (
+        ps["mint_len"] == 263 and ps["account_len"] == 170
+    ), ps
+    assert (
+        ps["pause_authority_before"] ==
+        ps["multisig_account"] and
+        ps["multiplier_authority_before"] ==
+        ps["multisig_account"] and
+        ps["pause_authority_after"] is None and
+        ps["multiplier_authority_after"] is None and
+        ps["pause_authority_decoded"] is None and
+        ps["multiplier_authority_decoded"] is None and
+        ps["paused_after"] is True and
+        ps["paused_decoded"] == 1
+    ), ps
+    assert (
+        ps["initial_multiplier"] == 2.5 and
+        ps["scheduled_multiplier"] == 3.3 and
+        ps["updated_multiplier"] == 4.0 and
+        ps["cleared_multiplier"] == 6.25 and
+        ps["first_delay_seconds"] == 20 and
+        ps["cleared_delay_seconds"] == 20 and
+        ps["multiplier_after"] == 4.0 and
+        ps["multiplier_decoded"] == 4.0 and
+        ps["new_multiplier_after"] == 6.25 and
+        ps["new_multiplier_decoded"] == 6.25 and
+        ps["effective_timestamp_after"] ==
+        ps["cleared_effective_timestamp"] and
+        ps["effective_timestamp_decoded"] ==
+        ps["cleared_effective_timestamp"]
+    ), ps
+    assert (
+        ps["clock_at_start"] <
+        ps["first_effective_timestamp"] <
+        ps["cleared_effective_timestamp"] <=
+        ps["clock_at_end"]
+    ), ps
+    assert (
+        [w["label"] for w in ps["waits"]] == [
+            "amount-to-ui-amount-after-effective-while-paused",
+            "amount-to-ui-amount-cleared-after-effective"
+            "-while-paused"]
+        and [w["target_timestamp"] for w in ps["waits"]] == [
+            ps["first_effective_timestamp"],
+            ps["cleared_effective_timestamp"]]
+        and all(
+            w["clock_before_wait"] < w["target_timestamp"]
+            <= w["clock_after_wait"] for w in ps["waits"])
+    ), ps
+    by_label = {c["label"]: c for c in ps["cases"]}
+    assert all(
+        by_label[label]["clock_before_send"] < target
+        for label, target in {
+            "amount-to-ui-amount-pending-while-paused":
+                ps["first_effective_timestamp"],
+            "transfer-checked-pending-while-paused":
+                ps["first_effective_timestamp"],
+            "pause-by-new-authority":
+                ps["cleared_effective_timestamp"],
+            "clear-multiplier-authority-while-paused":
+                ps["cleared_effective_timestamp"],
+            "amount-to-ui-amount-cleared-pending-while-paused":
+                ps["cleared_effective_timestamp"],
+            "transfer-checked-cleared-pending-while-paused":
+                ps["cleared_effective_timestamp"],
+        }.items()
+    ), ps
+    assert all(
+        c["clock_before_send"] >= c["wait_until"]
+        for c in ps["cases"] if c["wait_until"] is not None
+    ), ps
+    assert (
+        ps["mint_paused_error_code"] == 67 and
+        ps["mint_required_error_code"] == 31 and
+        ps["invalid_scale_error_code"] == 66 and
+        ps["no_authority_error_code"] == 29 and
+        ps["authority_not_supported_error_code"] == 15
+    ), ps
+    assert (
+        ps["supply_after"] == 1000007 and
+        ps["src_amount_after"] == 889994 and
+        ps["dst_amount_after"] == 110013 and
+        ps["src_tail_hex"] == "021b000000" and
+        ps["dst_tail_hex"] == "021b000000" and
+        ps["mint_tail_hex"] ==
+        "01" + "19003800" + "00" * 32 + struct.pack(
+            "<dqd", 4.0,
+            ps["cleared_effective_timestamp"], 6.25).hex()
+        + "1a002100" + "00" * 32 + "01"
+    ), ps
+    assert (
+        [c["label"] for c in ps["cases"]] ==
+        ['amount-to-ui-amount-initial', 'ui-amount-to-amount-initial',
+        'get-account-data-size', 'transfer-plain-before-pause',
+        'transfer-checked-before-pause',
+        'amount-to-ui-amount-truncated', 'pause-one-member',
+        'pause-duplicate-member', 'pause-member-and-nonmember',
+        'pause-unsigned-beside-one-member', 'pause-wrong-authority',
+        'pause-two-members', 'pause-again-three-members',
+        'transfer-checked-while-paused', 'transfer-plain-while-paused',
+        'mint-to-while-paused', 'burn-checked-while-paused',
+        'amount-to-ui-amount-while-paused',
+        'ui-amount-to-amount-while-paused', 'schedule-one-member',
+        'schedule-duplicate-member', 'schedule-member-and-nonmember',
+        'schedule-unsigned-beside-one-member',
+        'schedule-wrong-authority',
+        'update-invalid-multiplier-one-member',
+        'update-invalid-multiplier-two-members',
+        'schedule-two-members-while-paused',
+        'amount-to-ui-amount-pending-while-paused',
+        'transfer-checked-pending-while-paused',
+        'amount-to-ui-amount-after-effective-while-paused',
+        'transfer-checked-after-effective-while-paused',
+        'resume-one-member', 'resume-wrong-authority',
+        'resume-two-members', 'transfer-checked-after-resume',
+        'rotate-pause-authority-two-members',
+        'pause-by-former-multisig',
+        'update-multiplier-by-multisig-after-pause-rotate',
+        'amount-to-ui-amount-updated-after-pause-rotate',
+        'rotate-multiplier-authority-two-members',
+        'update-by-former-multisig',
+        'schedule-before-clear-by-new-authority',
+        'pause-by-new-authority',
+        'clear-multiplier-authority-while-paused',
+        'amount-to-ui-amount-cleared-pending-while-paused',
+        'transfer-checked-cleared-pending-while-paused',
+        'amount-to-ui-amount-cleared-after-effective-while-paused',
+        'clear-pause-authority-while-paused', 'resume-after-clear',
+        'update-after-clear', 'rotate-multiplier-authority-after-clear',
+        'amount-to-ui-amount-after-both-clears',
+        'transfer-plain-after-both-clears',
+        'transfer-checked-after-both-clears-while-paused']
+    ), ps
+    assert (
+        [c["actual_ok"] for c in ps["cases"]] ==
+            [True, True, True, False, True, True, False, False, False, False, False,
+        True, True, False, False, False, False, True, True, False,
+        False, False, False, False, False, False, True, True, False,
+        True, False, False, False, True, True, True, False, True, True,
+        True, False, True, True, True, True, False, True, True, False,
+        False, False, True, False, False]
+    ), ps
+    assert (
+        [c["error_kind"] for c in ps["cases"]] ==
+        [None, None, None, 'Custom', None, None, 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, None, 'Custom',
+        'Custom', 'Custom', 'Custom', None, None,
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'Custom', 'MissingRequiredSignature', 'Custom', None, None,
+        'Custom', None, 'Custom', 'MissingRequiredSignature', 'Custom',
+        None, None, None, 'Custom', None, None, None, 'Custom', None,
+        None, None, None, 'Custom', None, None, 'Custom', 'Custom',
+        'Custom', None, 'Custom', 'Custom']
+    ), ps
+    assert (
+        [c["error_code"] for c in ps["cases"]] ==
+            [None, None, None, 31, None, None, None, None, None, None, 4, None,
+        None, 67, 31, 67, 67, None, None, None, None, None, None, 4,
+        None, 66, None, None, 67, None, 67, None, 4, None, None, None,
+        4, None, None, None, 4, None, None, None, None, 67, None, None,
+        15, 29, 15, None, 31, 67]
+    ), ps
+    assert (
+        [c["signers"] for c in ps["cases"]] ==
+            [[], [], [], ['holder'], ['holder'], [], ['member_a'], ['member_a'],
+        ['member_a', 'mallory'], ['member_a'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['member_a', 'member_b', 'member_c'],
+        ['holder'], ['holder'], ['mint_key'], ['holder'], [], [],
+        ['member_a'], ['member_a'], ['member_a', 'mallory'],
+        ['member_a'], ['member_a', 'member_b'], ['member_a'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'], [],
+        ['holder'], [], ['holder'], ['member_b'], ['member_b',
+        'member_c'], ['member_b', 'member_c'], ['holder'], ['member_a',
+        'member_c'], ['member_a', 'member_c'], ['member_a', 'member_b'],
+        [], ['member_a', 'member_b'], ['member_a', 'member_b'],
+        ['new_key'], ['new_key'], ['new_key'], [], ['holder'], [],
+        ['new_key'], ['new_key'], ['new_key'], ['new_key'], [],
+        ['holder'], ['holder']]
+    ), ps
+    assert (
+        [c["return_data_hex"] for c in ps["cases"]]
+        == ['322e35', '3f420f0000000000', 'aa00000000000000', None, None,
+        '322e323439393932', None, None, None, None, None, None, None,
+        None, None, None, None, '322e323439393932', '3f420f0000000000',
+        None, None, None, None, None, None, None, None, '322e35', None,
+        '332e33', None, None, None, None, None, None, None, None, '34',
+        None, None, None, None, None, '34', None, '362e3235', None,
+        None, None, None, '362e3235', None, None]
+    ), ps
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["return_match"]
+        for c in ps["cases"]
+    ), ps
+    assert all(
+        c["unchanged"] for c in ps["cases"]
+        if not c["actual_ok"]
+    ), ps
+
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -10435,6 +10653,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_scaled_ui_amount_transfer_fee,
     "token_2022_multisig_interest_scaled_ui_amount":
         check_token_2022_multisig_interest_scaled_ui_amount,
+    "token_2022_multisig_pausable_scaled_ui_amount":
+        check_token_2022_multisig_pausable_scaled_ui_amount,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,

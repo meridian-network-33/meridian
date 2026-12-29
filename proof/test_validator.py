@@ -1517,6 +1517,38 @@ after every case, refusals unchanged. A negative rate,
 subnormal multipliers, and other extensions are not
 exercised.
 
+Then the Token-2022 pausable + scaled-ui-amount combo
+leg: the pausable legs' mint carried Pausable alone and
+the scaled-ui-amount legs' ScaledUiAmount alone, and
+Pausable is not a display extension, so unlike interest
+it combines -- one 263-byte mint (ScaledUiAmount type 25
+initialized first, then Pausable type 26) with one 2-of-3
+multisig as both pause and multiplier authority at 2.5
+and 170-byte accounts carrying only the PausableAccount
+tail, so GetAccountDataSize answers 170. The pause gates
+movement, minting, and burning (Custom 67, plain still
+Custom 31) but not the display: conversions answer while
+paused, scheduling while paused refuses the threshold
+shapes and a wrong authority (Custom 4), an invalid
+multiplier refuses on the threshold first and Custom 66
+at it, and the scheduled 3.3 takes effect while still
+paused with the stored field still 2.5. Resuming lands
+at threshold and raw transfers move the units named.
+Rotating the pause authority to a plain key strands the
+former multisig for pausing alone -- it still updates
+the multiplier to 4.0 -- and rotating the multiplier
+authority strands it for updating alone; the plain key
+schedules 6.25, pauses alone, and clears the multiplier
+authority while paused, which does not cancel the
+schedule (4.0 pending, 6.25 after, still paused).
+Clearing the pause authority while paused strands the
+mint paused (resume Custom 15) with the multiplier
+frozen (update Custom 29, rotate Custom 15) and both
+transfer forms still refusing. Every refusal leaves
+every watched account's bytes and lamports unchanged,
+exact modeled bytes after every case. Other extensions
+are not exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2457,6 +2489,7 @@ LEG_NAMES = (
     "token_2022_multisig_scaled_ui_amount"
     "_transfer_fee",
     "token_2022_multisig_interest_scaled_ui_amount",
+    "token_2022_multisig_pausable_scaled_ui_amount",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2587,6 +2620,8 @@ LEG_RESULT_VARS = {
         "multisig_scaled_ui_amount_transfer_fee",
     "token_2022_multisig_interest_scaled_ui_amount":
         "multisig_interest_scaled_ui_amount",
+    "token_2022_multisig_pausable_scaled_ui_amount":
+        "multisig_pausable_scaled_ui_amount",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -34418,6 +34453,929 @@ def _multisig_interest_scaled_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 pausable + scaled-ui leg ------------------
+# The pausable legs ran a Pausable-only mint (no display
+# multiplier) and the scaled-ui-amount legs a
+# ScaledUiAmount-only mint (plain 165-byte accounts, plain
+# transfers landing); the interest + scaled-ui leg above
+# pinned that the two display extensions cannot combine.
+# Pausable is not a display extension, so this leg combines
+# it with ScaledUiAmount on one mint: ScaledUiAmount (type
+# 25, 56-byte value) initialized first, then Pausable (type
+# 26, 33-byte value), both before InitializeMint, so the
+# mint is 165 + 1 + 60 + 37 = 263 bytes and its accounts
+# carry only the zero-length PausableAccount tail (170
+# bytes -- the scaled extension is mint-only and adds no
+# account tail, so GetAccountDataSize answers 170). One
+# 2-of-3 multisig is both the pause authority and the
+# multiplier authority at 2.5; a plain key is mint
+# authority, no freeze authority. The interaction pinned
+# is independence across the paused flag: the pause gates
+# movement, minting, and burning (Custom 67, the plain
+# form still Custom 31 for want of the mint account) but
+# not the display -- conversions answer while paused,
+# scheduling a multiplier while paused lands at threshold
+# and takes effect while still paused (the stored field
+# still 2.5, movement still refused), and clearing the
+# multiplier authority while paused with a schedule
+# pending does not cancel it, so 6.25 answers after its
+# timestamp on a mint that is still paused. Pausing,
+# resuming, and scheduling each refuse the threshold
+# shapes and a wrong authority account (Custom 4), an
+# invalid multiplier refuses on the threshold first below
+# it and Custom 66 at it, and each lands at threshold.
+# Rotating the pause authority to a plain key strands the
+# former multisig for pausing alone -- it still updates
+# the multiplier -- and rotating the multiplier authority
+# then strands it for updating alone. Clearing the pause
+# authority while paused strands the mint paused (resume
+# Custom 15) with the multiplier already frozen at 6.25
+# (update Custom 29, rotate Custom 15), and the plain and
+# checked transfers still refuse 31 and 67. Every refusal
+# leaves every watched account's bytes and lamports
+# unchanged, exact modeled bytes after every case. Other
+# extensions are not exercised.
+PSU_MINT_LEN = 263
+PSU_ACCOUNT_LEN = 170
+PSU_SRC_AMOUNT = 1_000_000
+PSU_DST_AMOUNT_BEFORE = 7
+PSU_REFUSAL_AMOUNT = 111_111
+PSU_TRANSFER_AMOUNT = 100_003
+PSU_AFTER_RESUME_TRANSFER_AMOUNT = 10_003
+PSU_INITIAL_MULTIPLIER = 2.5
+PSU_SCHEDULED_MULTIPLIER = 3.3
+PSU_UPDATED_MULTIPLIER = 4.0
+PSU_CLEARED_MULTIPLIER = 6.25
+PSU_FIRST_DELAY = 20
+PSU_CLEARED_DELAY = 20
+PSU_MINT_PAUSED_CODE = 67
+PSU_MINT_REQUIRED_CODE = 31
+
+
+def pausable_scaled_mint_bytes(model, pubkeys):
+    """Exact modeled bytes of the 263-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, no
+    freeze authority) zero-padded to 165 bytes, account
+    type 1, the ScaledUiAmount TLV (the modeled
+    multiplier authority role, multiplier, effective
+    timestamp, and new multiplier), then the Pausable
+    TLV (the modeled pause authority role and paused
+    flag), in the order the leg initializes them.
+    Authority roles resolve through pubkeys, None is
+    the zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": None})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 25, 56)
+            + slot(model["multiplier_authority"])
+            + struct.pack(
+                "<dqd", model["multiplier"],
+                model["new_multiplier_effective_timestamp"],
+                model["new_multiplier"])
+            + struct.pack("<HH", 26, 33)
+            + slot(model["pause_authority"])
+            + bytes([1 if model["paused"] else 0]))
+
+
+def pausable_scaled_mint_decode(data):
+    """Decoded extension fields of a modeled combo mint,
+    or None if the tail is not account type 1, the
+    56-byte type-25 TLV, then the 33-byte type-26 TLV.
+    Pure. Authorities decode as raw pubkeys, None for
+    the all-zero OptionalNonZeroPubkey."""
+    if not data or len(data) != PSU_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 1)
+    if (kind, size) != (25, 56):
+        return None
+    pos = behavior.ACCOUNT_LEN + 5
+    multiplier_authority = data[pos:pos + 32]
+    multiplier, timestamp, new_multiplier = \
+        struct.unpack_from("<dqd", data, pos + 32)
+    tail = pos + 56
+    kind, size = struct.unpack_from("<HH", data, tail)
+    if (kind, size) != (26, 33):
+        return None
+    pause_authority = data[tail + 4:tail + 36]
+    return {
+        "multiplier_authority": (
+            None if multiplier_authority == bytes(32)
+            else multiplier_authority),
+        "multiplier": multiplier,
+        "new_multiplier_effective_timestamp": timestamp,
+        "new_multiplier": new_multiplier,
+        "pause_authority": (
+            None if pause_authority == bytes(32)
+            else pause_authority),
+        "paused": data[tail + 36],
+    }
+
+
+def multisig_pausable_scaled_cases(addresses, clock):
+    """Generator of (label, instruction, expect_ok,
+    reason, signers, model, expected_return, wait_until)
+    rows. addresses carries member_a..c, mallory, holder,
+    mint_key, new_key, multisig, mint, src, and dst;
+    clock is a callable returning the current Clock
+    unix_timestamp, called only when a schedule case is
+    built, which -- because this is a generator the
+    runner consumes as it executes -- is just before
+    that case is sent, so each effective timestamp is a
+    fixed delay ahead of the validator clock at send
+    time on either backend. wait_until is the timestamp
+    the runner must poll the clock past before sending
+    the row, or None. The multisig is already
+    initialized 2-of-3 and is both the pause authority
+    and the multiplier authority at 2.5; holder owns
+    the funded source and the destination. Model is the
+    exact state after the case: supply, source and
+    destination raw amounts, the paused flag, which
+    role holds each authority (None once cleared), and
+    the multiplier, new multiplier, and effective
+    timestamp fields. expected_return is the exact
+    return-data bytes a conversion answers, or None
+    where nothing is answered. Each refusal differs
+    from a succeeding instruction in one respect --
+    threshold, repetition, signer set, authority
+    account, instruction form, the paused flag, or the
+    multiplier shape."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    model = {
+        "supply": PSU_SRC_AMOUNT + PSU_DST_AMOUNT_BEFORE,
+        "src_amount": PSU_SRC_AMOUNT,
+        "dst_amount": PSU_DST_AMOUNT_BEFORE,
+        "paused": False,
+        "pause_authority": "multisig",
+        "multiplier_authority": "multisig",
+        "multiplier": PSU_INITIAL_MULTIPLIER,
+        "new_multiplier": PSU_INITIAL_MULTIPLIER,
+        "new_multiplier_effective_timestamp": 0}
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, wait_until=None,
+            **updates):
+        nonlocal model
+        model = {**model, **updates}
+        return (label, instruction, expect_ok, reason,
+                signers, model, expected_return, wait_until)
+
+    def pause(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts, **kwargs)
+
+    def resume(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts, pause=False,
+            **kwargs)
+
+    def update(authority, signer_accounts, multiplier,
+               timestamp, **kwargs):
+        return update_scaled_ui_amount_instruction(
+            mint, authority, signer_accounts, multiplier,
+            timestamp, **kwargs)
+
+    def set_authority(authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts, authority_type,
+            new_authority, token_2022, **kwargs)
+
+    def transfer(amount):
+        return multisig_transfer_instruction(
+            src, mint, dst, holder, [(holder, True)],
+            amount, token_2022)
+
+    def plain(amount):
+        return multisig_plain_transfer_instruction(
+            src, dst, holder, [(holder, True)], amount,
+            token_2022)
+
+    def amount_to_ui(amount):
+        return amount_to_ui_amount_instruction(
+            mint, amount, token_2022)
+
+    def ui_to_amount(text):
+        return ui_amount_to_amount_instruction(
+            mint, text, token_2022)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    paused_reason = ("the mint is paused; transferring, "
+                     "minting, and burning are refused")
+    plain_reason = ("the source carries a PausableAccount "
+                    "tail, so a plain transfer without "
+                    "the mint account is refused; the "
+                    "display multiplier does not change "
+                    "that")
+    refusal = PSU_REFUSAL_AMOUNT
+    far = SCALED_UI_SCHEDULE_FAR_TIMESTAMP
+    # Display and raw movement start independent: the
+    # conversion answers at 2.5 truncating back, the
+    # account size is the pausable tail's 170, the plain
+    # form refuses for want of the mint, and a checked
+    # transfer moves the raw units named, the remainder
+    # then converting truncated at the same multiplier.
+    yield add("amount-to-ui-amount-initial",
+              amount_to_ui(PSU_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("ui-amount-to-amount-initial",
+              ui_to_amount("2.5"),
+              True, None, (), u64(PSU_SRC_AMOUNT - 1))
+    yield add("get-account-data-size",
+              get_account_data_size_instruction(
+                  mint, token_2022),
+              True, None, (), u64(PSU_ACCOUNT_LEN))
+    yield add("transfer-plain-before-pause", plain(refusal),
+              False, plain_reason, ("holder",))
+    yield add("transfer-checked-before-pause",
+              transfer(PSU_TRANSFER_AMOUNT),
+              True, None, ("holder",),
+              src_amount=PSU_SRC_AMOUNT - PSU_TRANSFER_AMOUNT,
+              dst_amount=(PSU_DST_AMOUNT_BEFORE
+                          + PSU_TRANSFER_AMOUNT))
+    yield add("amount-to-ui-amount-truncated",
+              amount_to_ui(PSU_SRC_AMOUNT
+                           - PSU_TRANSFER_AMOUNT),
+              True, None, (), b"2.249992")
+    # Pausing takes the threshold and the right
+    # authority account, then lands and idempotently
+    # again.
+    yield add("pause-one-member",
+              pause(multisig, [(a, True)]),
+              False, threshold, ("member_a",))
+    yield add("pause-duplicate-member",
+              pause(multisig, [(a, True), (a, True)]),
+              False, duplicate, ("member_a",))
+    yield add("pause-member-and-nonmember",
+              pause(multisig, [(a, True), (mallory, True)]),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("pause-unsigned-beside-one-member",
+              pause(multisig, [(multisig, False), (a, True)]),
+              False, unsigned, ("member_a",))
+    yield add("pause-wrong-authority",
+              pause(holder, [(a, True), (b, True)]),
+              False, "the authority account is not the "
+                     "mint's pause authority",
+              ("member_a", "member_b"))
+    yield add("pause-two-members",
+              pause(multisig, [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              paused=True)
+    yield add("pause-again-three-members",
+              pause(multisig,
+                    [(a, True), (b, True), (c, True)]),
+              True, None,
+              ("member_a", "member_b", "member_c"))
+    # While paused, movement, minting, and burning
+    # refuse -- the plain form still for want of the
+    # mint first -- but the conversions keep answering.
+    yield add("transfer-checked-while-paused",
+              transfer(refusal),
+              False, paused_reason, ("holder",))
+    yield add("transfer-plain-while-paused",
+              plain(refusal),
+              False, plain_reason, ("holder",))
+    yield add("mint-to-while-paused",
+              multisig_mint_instruction(
+                  mint, src, mint_key, [], refusal,
+                  token_2022, authority_signer=True),
+              False, paused_reason, ("mint_key",))
+    yield add("burn-checked-while-paused",
+              multisig_burn_instruction(
+                  src, mint, holder, [], refusal,
+                  token_2022, authority_signer=True,
+                  checked=True),
+              False, paused_reason, ("holder",))
+    yield add("amount-to-ui-amount-while-paused",
+              amount_to_ui(PSU_SRC_AMOUNT
+                           - PSU_TRANSFER_AMOUNT),
+              True, None, (), b"2.249992")
+    yield add("ui-amount-to-amount-while-paused",
+              ui_to_amount("2.5"),
+              True, None, (), u64(PSU_SRC_AMOUNT - 1))
+    # Scheduling while paused takes the threshold and
+    # the right authority account; the invalid shapes
+    # pin the ordering -- below threshold the threshold
+    # refusal wins, at threshold the scale refusal
+    # lands -- then the schedule lands while paused.
+    yield add("schedule-one-member",
+              update(multisig, [(a, True)],
+                     PSU_SCHEDULED_MULTIPLIER, far),
+              False, threshold, ("member_a",))
+    yield add("schedule-duplicate-member",
+              update(multisig, [(a, True), (a, True)],
+                     PSU_SCHEDULED_MULTIPLIER, far),
+              False, duplicate, ("member_a",))
+    yield add("schedule-member-and-nonmember",
+              update(multisig, [(a, True), (mallory, True)],
+                     PSU_SCHEDULED_MULTIPLIER, far),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("schedule-unsigned-beside-one-member",
+              update(multisig, [(multisig, False), (a, True)],
+                     PSU_SCHEDULED_MULTIPLIER, far),
+              False, unsigned, ("member_a",))
+    yield add("schedule-wrong-authority",
+              update(holder, [(a, True), (b, True)],
+                     PSU_SCHEDULED_MULTIPLIER, far),
+              False, "the authority account is not the "
+                     "mint's multiplier authority",
+              ("member_a", "member_b"))
+    yield add("update-invalid-multiplier-one-member",
+              update(multisig, [(a, True)], 0.0, 0),
+              False, "the multiplier is invalid and the "
+                     "signer set is also below threshold; "
+                     "the threshold refusal wins",
+              ("member_a",))
+    yield add("update-invalid-multiplier-two-members",
+              update(multisig, [(a, True), (b, True)], 0.0, 0),
+              False, "the multiplier is not a positive "
+                     "normal f64",
+              ("member_a", "member_b"))
+    first_effective = clock() + PSU_FIRST_DELAY
+    yield add("schedule-two-members-while-paused",
+              update(multisig, [(a, True), (b, True)],
+                     PSU_SCHEDULED_MULTIPLIER,
+                     first_effective),
+              True, None, ("member_a", "member_b"),
+              new_multiplier=PSU_SCHEDULED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              first_effective)
+    # While 3.3 is pending the conversion still answers
+    # at 2.5 and movement still refuses paused; after
+    # the boundary the conversion answers at 3.3 with
+    # the stored multiplier field still 2.5, and the
+    # schedule firing does not unpause.
+    yield add("amount-to-ui-amount-pending-while-paused",
+              amount_to_ui(PSU_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("transfer-checked-pending-while-paused",
+              transfer(refusal),
+              False, paused_reason, ("holder",))
+    yield add("amount-to-ui-amount-after-effective-while-paused",
+              amount_to_ui(PSU_SRC_AMOUNT),
+              True, None, (), b"3.3",
+              wait_until=first_effective)
+    yield add("transfer-checked-after-effective-while-paused",
+              transfer(refusal),
+              False, paused_reason, ("holder",))
+    # Resuming takes the same threshold and authority;
+    # raw movement then lands again at the effective
+    # multiplier, unscaled.
+    yield add("resume-one-member",
+              resume(multisig, [(b, True)]),
+              False, threshold, ("member_b",))
+    yield add("resume-wrong-authority",
+              resume(holder, [(b, True), (c, True)]),
+              False, "the authority account is not the "
+                     "mint's pause authority",
+              ("member_b", "member_c"))
+    yield add("resume-two-members",
+              resume(multisig, [(b, True), (c, True)]),
+              True, None, ("member_b", "member_c"),
+              paused=False)
+    yield add("transfer-checked-after-resume",
+              transfer(PSU_AFTER_RESUME_TRANSFER_AMOUNT),
+              True, None, ("holder",),
+              src_amount=(PSU_SRC_AMOUNT
+                          - PSU_TRANSFER_AMOUNT
+                          - PSU_AFTER_RESUME_TRANSFER_AMOUNT),
+              dst_amount=(PSU_DST_AMOUNT_BEFORE
+                          + PSU_TRANSFER_AMOUNT
+                          + PSU_AFTER_RESUME_TRANSFER_AMOUNT))
+    # Rotating the pause authority to the plain key
+    # strands the former multisig for pausing alone: it
+    # still updates the multiplier, at once to 4.0.
+    yield add("rotate-pause-authority-two-members",
+              set_authority(multisig, [(a, True), (c, True)],
+                            16, new_key),
+              True, None, ("member_a", "member_c"),
+              pause_authority="new_key")
+    yield add("pause-by-former-multisig",
+              pause(multisig, [(a, True), (c, True)]),
+              False, "the multisig is no longer the "
+                     "pause authority",
+              ("member_a", "member_c"))
+    yield add("update-multiplier-by-multisig-after-pause-rotate",
+              update(multisig, [(a, True), (b, True)],
+                     PSU_UPDATED_MULTIPLIER, 0),
+              True, None, ("member_a", "member_b"),
+              multiplier=PSU_UPDATED_MULTIPLIER,
+              new_multiplier=PSU_UPDATED_MULTIPLIER,
+              new_multiplier_effective_timestamp=0)
+    yield add("amount-to-ui-amount-updated-after-pause-rotate",
+              amount_to_ui(PSU_SRC_AMOUNT),
+              True, None, (), b"4")
+    # Rotating the multiplier authority then strands
+    # the former multisig for updating alone; the plain
+    # key schedules 6.25, pauses alone while it is
+    # pending, and clears the multiplier authority
+    # while paused. The pending schedule does not
+    # cancel: conversions keep 4.0 while paused and
+    # movement still refuses.
+    yield add("rotate-multiplier-authority-two-members",
+              set_authority(multisig, [(a, True), (b, True)],
+                            15, new_key),
+              True, None, ("member_a", "member_b"),
+              multiplier_authority="new_key")
+    yield add("update-by-former-multisig",
+              update(multisig, [(a, True), (b, True)],
+                     PSU_CLEARED_MULTIPLIER, far),
+              False, "the former multisig is no longer "
+                     "the multiplier authority",
+              ("member_a", "member_b"))
+    cleared_effective = clock() + PSU_CLEARED_DELAY
+    yield add("schedule-before-clear-by-new-authority",
+              update(new_key, [], PSU_CLEARED_MULTIPLIER,
+                     cleared_effective,
+                     authority_signer=True),
+              True, None, ("new_key",),
+              new_multiplier=PSU_CLEARED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              cleared_effective)
+    yield add("pause-by-new-authority",
+              pause(new_key, [], authority_signer=True),
+              True, None, ("new_key",), paused=True)
+    yield add("clear-multiplier-authority-while-paused",
+              set_authority(new_key, [], 15, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              multiplier_authority=None)
+    yield add("amount-to-ui-amount-cleared-pending-while-paused",
+              amount_to_ui(PSU_SRC_AMOUNT),
+              True, None, (), b"4")
+    yield add("transfer-checked-cleared-pending-while-paused",
+              transfer(refusal),
+              False, paused_reason, ("holder",))
+    # The pending schedule fires past the clear while
+    # still paused: conversions answer at 6.25.
+    # Clearing the pause authority while paused then
+    # strands the mint paused with the multiplier
+    # frozen: resuming, updating, and rotating refuse,
+    # the conversion keeps answering, and both
+    # transfer forms still refuse.
+    yield add(
+        "amount-to-ui-amount-cleared-after-effective-while-paused",
+        amount_to_ui(PSU_SRC_AMOUNT),
+        True, None, (), b"6.25",
+        wait_until=cleared_effective)
+    yield add("clear-pause-authority-while-paused",
+              set_authority(new_key, [], 16, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              pause_authority=None)
+    yield add("resume-after-clear",
+              resume(new_key, [], authority_signer=True),
+              False, "the pause authority was cleared; "
+                     "no account can resume the mint",
+              ("new_key",))
+    yield add("update-after-clear",
+              update(new_key, [], 9.0, 0,
+                     authority_signer=True),
+              False, "the multiplier authority was "
+                     "cleared; no account can update it",
+              ("new_key",))
+    yield add("rotate-multiplier-authority-after-clear",
+              set_authority(new_key, [], 15, multisig,
+                            authority_signer=True),
+              False, "a cleared multiplier authority "
+                     "cannot be set again",
+              ("new_key",))
+    yield add("amount-to-ui-amount-after-both-clears",
+              amount_to_ui(PSU_SRC_AMOUNT),
+              True, None, (), b"6.25")
+    yield add("transfer-plain-after-both-clears",
+              plain(refusal),
+              False, plain_reason, ("holder",))
+    yield add("transfer-checked-after-both-clears-while-paused",
+              transfer(refusal),
+              False, paused_reason, ("holder",))
+
+
+def _multisig_pausable_scaled_leg(url, payer):
+    """Pausable + scaled-ui-amount combo leg.
+
+    Setup creates the 355-byte multisig, a 263-byte
+    mint whose ScaledUiAmount and Pausable extensions
+    both name the multisig (initialized in that order
+    before InitializeMint, which names a plain mint
+    authority and no freeze authority), and 170-byte
+    source and destination accounts owned by a separate
+    holder; the mint key mints the modeled balances in
+    setup. The multisig_pausable_scaled_cases generator
+    then runs as signed transactions with the validator
+    payer as fee payer only, each schedule set a fixed
+    delay ahead of the Clock sysvar read at send time
+    and the runner polling the sysvar past each
+    effective timestamp before the after-effective
+    conversions; bytes and lamports of the multisig,
+    mint, source, and destination are read back after
+    every case and compared to the exact modeled state,
+    refusals included, the return data parsed from
+    getTransaction is compared byte for byte, and the
+    clock before every case and every wait is recorded.
+    Other extensions are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-pausable-scaled-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": PSU_MINT_LEN,
+              "src": PSU_ACCOUNT_LEN,
+              "dst": PSU_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-scaled-ui-amount", [payer], [
+        initialize_scaled_ui_amount_instruction(
+            mint, multisig, PSU_INITIAL_MULTIPLIER)])
+    send_step("initialize-pausable", [payer], [
+        initialize_pausable_instruction(mint, multisig)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey, None,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, PSU_SRC_AMOUNT),
+            ("mint-dst-amount", dst, PSU_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "new_key": new_key.pubkey}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": pausable_scaled_mint_bytes(
+                model, pubkeys),
+            "src": pausable_account_bytes(
+                mint, holder.pubkey, model["src_amount"], 1),
+            "dst": pausable_account_bytes(
+                mint, holder.pubkey, model["dst_amount"], 1),
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents, "holder": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_pausable_scaled_cases(
+        addresses, lambda: clock_unix_timestamp(url))
+    first = next(cases)
+    # The first case is a conversion, so the pre-state
+    # is its model exactly.
+    pre_model = first[5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    waits = []
+    final_model = pre_model
+
+    def case_rows():
+        yield first
+        yield from cases
+
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return, wait_until in \
+            case_rows():
+        if wait_until is not None:
+            wait = _wait_clock_at_least(url, wait_until)
+            wait["label"] = label
+            waits.append(wait)
+        clock_before = clock_unix_timestamp(url)
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": wait_until,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = pausable_scaled_mint_decode(
+        final["mint"][1]) or {}
+    by_label = {r["label"]: r for r in rows}
+    effective = {
+        "first": by_label["schedule-two-members-while-paused"]
+            ["model"]["new_multiplier_effective_timestamp"],
+        "cleared": by_label[
+            "schedule-before-clear-by-new-authority"]
+            ["model"]["new_multiplier_effective_timestamp"],
+    }
+    pending = {
+        "amount-to-ui-amount-pending-while-paused":
+            effective["first"],
+        "transfer-checked-pending-while-paused":
+            effective["first"],
+        "pause-by-new-authority": effective["cleared"],
+        "clear-multiplier-authority-while-paused":
+            effective["cleared"],
+        "amount-to-ui-amount-cleared-pending-while-paused":
+            effective["cleared"],
+        "transfer-checked-cleared-pending-while-paused":
+            effective["cleared"],
+    }
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is both "
+                "the pause authority and the "
+                "multiplier authority of a 263-byte "
+                "mint carrying ScaledUiAmount (type "
+                "25) then Pausable (type 26), "
+                "initialized in that order before "
+                "InitializeMint, with a plain mint "
+                "authority and no freeze authority, "
+                "and the holder owns 170-byte source "
+                "and destination accounts carrying "
+                "only the zero-length PausableAccount "
+                "tail. The pause gates movement, "
+                "minting, and burning (Custom 67, "
+                "the plain form still Custom 31) but "
+                "not the display: conversions answer "
+                "while paused, scheduling while "
+                "paused lands at threshold and takes "
+                "effect while still paused, and "
+                "clearing the multiplier authority "
+                "while paused with 6.25 pending does "
+                "not cancel the schedule. Pausing, "
+                "resuming, and scheduling refuse the "
+                "threshold shapes and a wrong "
+                "authority (Custom 4), an invalid "
+                "multiplier refuses on the threshold "
+                "first and Custom 66 at it, and each "
+                "lands at threshold. Rotating each "
+                "authority to a plain key strands "
+                "the former multisig for that "
+                "authority alone, and clearing the "
+                "pause authority while paused "
+                "strands the mint paused (resume "
+                "Custom 15) with the multiplier "
+                "frozen at 6.25 (update Custom 29, "
+                "rotate Custom 15). The fee payer is "
+                "a separate key and signs no case as "
+                "a member. Other extensions are not "
+                "exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": PSU_MINT_LEN,
+        "account_len": PSU_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "pause_authority_before": chain.b58encode(multisig),
+        "multiplier_authority_before":
+            chain.b58encode(multisig),
+        "pause_authority_after": None,
+        "multiplier_authority_after": None,
+        "pause_authority_decoded": b58_or_none(
+            decoded.get("pause_authority")),
+        "multiplier_authority_decoded": b58_or_none(
+            decoded.get("multiplier_authority")),
+        "paused_after": final_model["paused"],
+        "paused_decoded": decoded.get("paused"),
+        "initial_multiplier": PSU_INITIAL_MULTIPLIER,
+        "scheduled_multiplier": PSU_SCHEDULED_MULTIPLIER,
+        "updated_multiplier": PSU_UPDATED_MULTIPLIER,
+        "cleared_multiplier": PSU_CLEARED_MULTIPLIER,
+        "first_delay_seconds": PSU_FIRST_DELAY,
+        "cleared_delay_seconds": PSU_CLEARED_DELAY,
+        "first_effective_timestamp": effective["first"],
+        "cleared_effective_timestamp": effective["cleared"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": waits,
+        "multiplier_after": final_model["multiplier"],
+        "multiplier_decoded": decoded.get("multiplier"),
+        "new_multiplier_after":
+            final_model["new_multiplier"],
+        "new_multiplier_decoded":
+            decoded.get("new_multiplier"),
+        "effective_timestamp_after": final_model[
+            "new_multiplier_effective_timestamp"],
+        "effective_timestamp_decoded": decoded.get(
+            "new_multiplier_effective_timestamp"),
+        "mint_paused_error_code": PSU_MINT_PAUSED_CODE,
+        "mint_required_error_code": PSU_MINT_REQUIRED_CODE,
+        "invalid_scale_error_code":
+            SCALED_UI_INVALID_SCALE_CODE,
+        "no_authority_error_code":
+            SCALED_UI_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE,
+        "refusal_amount": PSU_REFUSAL_AMOUNT,
+        "transfer_amount": PSU_TRANSFER_AMOUNT,
+        "after_resume_transfer_amount":
+            PSU_AFTER_RESUME_TRANSFER_AMOUNT,
+        "src_amount_before": PSU_SRC_AMOUNT,
+        "dst_amount_before": PSU_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and len(waits) == 2
+        and all(w["clock_before_wait"]
+                < w["target_timestamp"]
+                <= w["clock_after_wait"] for w in waits)
+        and all(by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(r["clock_before_send"] >= r["wait_until"]
+                for r in rows
+                if r["wait_until"] is not None)
+        and final_model["pause_authority"] is None
+        and final_model["multiplier_authority"] is None
+        and final_model["paused"] is True
+        and final_model["multiplier"]
+            == PSU_UPDATED_MULTIPLIER
+        and final_model["new_multiplier"]
+            == PSU_CLEARED_MULTIPLIER
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -41120,6 +42078,12 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                 multisig_interest_scaled_ui_amount = \
                     _multisig_interest_scaled_leg(url, payer)
                 multisig_interest_scaled_ui_amount[
+                    "preload"] = preload
+            if "token_2022_multisig_pausable_scaled_ui_amount" \
+                    in selected:
+                multisig_pausable_scaled_ui_amount = \
+                    _multisig_pausable_scaled_leg(url, payer)
+                multisig_pausable_scaled_ui_amount[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -48862,6 +49826,254 @@ def _v0_lookup_deactivate_close_leg_ok(leg):
         and leg.get("dst_amount_final") == 350_000)
 
 
+def _multisig_pausable_scaled_leg_ok(leg):
+    """Main-gate shape for the pausable + scaled-ui-amount
+    combo multisig leg. Pure. One 2-of-3 multisig is the
+    263-byte mint's pause authority (Pausable type 26) and
+    multiplier authority (ScaledUiAmount type 25), the
+    holder owns 170-byte accounts carrying only the
+    PausableAccount tail, and the pause gates movement,
+    minting, and burning (Custom 67, the plain form still
+    Custom 31) but not the display: conversions answer
+    while paused, scheduling while paused lands at
+    threshold and the scheduled 3.3 takes effect while
+    still paused, and clearing the multiplier authority
+    while paused with 6.25 pending does not cancel it.
+    Pausing, resuming, and scheduling refuse the
+    threshold shapes and a wrong authority (Custom 4), an
+    invalid multiplier Custom 66 at threshold while the
+    same update below threshold refuses on the threshold
+    first. Rotating each authority to a plain key
+    strands the former multisig for that authority alone,
+    and clearing the pause authority while paused strands
+    the mint paused (resume Custom 15) with the
+    multiplier frozen at 6.25 (update Custom 29, rotate
+    Custom 15)."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    waits = leg.get("waits") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    by_label = {c.get("label"): c for c in cases}
+    effective = {
+        "first": leg.get("first_effective_timestamp"),
+        "cleared": leg.get("cleared_effective_timestamp"),
+    }
+    pending = {
+        "amount-to-ui-amount-pending-while-paused":
+            effective["first"],
+        "transfer-checked-pending-while-paused":
+            effective["first"],
+        "pause-by-new-authority": effective["cleared"],
+        "clear-multiplier-authority-while-paused":
+            effective["cleared"],
+        "amount-to-ui-amount-cleared-pending-while-paused":
+            effective["cleared"],
+        "transfer-checked-cleared-pending-while-paused":
+            effective["cleared"],
+    }
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == PSU_MINT_LEN
+        and leg.get("account_len") == PSU_ACCOUNT_LEN
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("pause_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("multiplier_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("pause_authority_after") is None
+        and leg.get("multiplier_authority_after") is None
+        and leg.get("pause_authority_decoded") is None
+        and leg.get("multiplier_authority_decoded") is None
+        and leg.get("paused_after") is True
+        and leg.get("paused_decoded") == 1
+        and leg.get("initial_multiplier")
+            == PSU_INITIAL_MULTIPLIER
+        and leg.get("scheduled_multiplier")
+            == PSU_SCHEDULED_MULTIPLIER
+        and leg.get("updated_multiplier")
+            == PSU_UPDATED_MULTIPLIER
+        and leg.get("cleared_multiplier")
+            == PSU_CLEARED_MULTIPLIER
+        and leg.get("first_delay_seconds") == PSU_FIRST_DELAY
+        and leg.get("cleared_delay_seconds")
+            == PSU_CLEARED_DELAY
+        and leg.get("clock_at_start")
+            < effective["first"]
+            < effective["cleared"]
+            <= leg.get("clock_at_end")
+        and [w.get("label") for w in waits] == [
+            "amount-to-ui-amount-after-effective-while-paused",
+            "amount-to-ui-amount-cleared-after-effective"
+            "-while-paused"]
+        and [w.get("target_timestamp") for w in waits]
+            == [effective["first"], effective["cleared"]]
+        and all(w.get("clock_before_wait")
+                < w.get("target_timestamp")
+                <= w.get("clock_after_wait")
+                for w in waits)
+        and all((by_label.get(label) or {}).get(
+                "clock_before_send") is not None
+                and by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(c.get("clock_before_send") is not None
+                and c["clock_before_send"]
+                >= c["wait_until"]
+                for c in cases
+                if c.get("wait_until") is not None)
+        and leg.get("multiplier_after")
+            == PSU_UPDATED_MULTIPLIER
+        and leg.get("multiplier_decoded")
+            == PSU_UPDATED_MULTIPLIER
+        and leg.get("new_multiplier_after")
+            == PSU_CLEARED_MULTIPLIER
+        and leg.get("new_multiplier_decoded")
+            == PSU_CLEARED_MULTIPLIER
+        and leg.get("effective_timestamp_after")
+            == effective["cleared"]
+        and leg.get("effective_timestamp_decoded")
+            == effective["cleared"]
+        and leg.get("mint_paused_error_code")
+            == PSU_MINT_PAUSED_CODE
+        and leg.get("mint_required_error_code")
+            == PSU_MINT_REQUIRED_CODE
+        and leg.get("invalid_scale_error_code")
+            == SCALED_UI_INVALID_SCALE_CODE
+        and leg.get("no_authority_error_code")
+            == SCALED_UI_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("supply_after") == 1000007
+        and leg.get("src_amount_after") == 889994
+        and leg.get("dst_amount_after") == 110013
+        and leg.get("src_tail_hex") == "021b000000"
+        and leg.get("dst_tail_hex") == "021b000000"
+        and leg.get("mint_tail_hex")
+            == "01" + "19003800" + "00" * 32 + struct.pack(
+                "<dqd", PSU_UPDATED_MULTIPLIER,
+                effective["cleared"],
+                PSU_CLEARED_MULTIPLIER).hex()
+            + "1a002100" + "00" * 32 + "01"
+        and final_model.get("pause_authority") is None
+        and final_model.get("multiplier_authority") is None
+        and final_model.get("paused") is True
+        and final_model.get("multiplier")
+            == PSU_UPDATED_MULTIPLIER
+        and final_model.get("new_multiplier")
+            == PSU_CLEARED_MULTIPLIER
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] ==
+            ['amount-to-ui-amount-initial', 'ui-amount-to-amount-initial',
+            'get-account-data-size', 'transfer-plain-before-pause',
+            'transfer-checked-before-pause',
+            'amount-to-ui-amount-truncated', 'pause-one-member',
+            'pause-duplicate-member', 'pause-member-and-nonmember',
+            'pause-unsigned-beside-one-member', 'pause-wrong-authority',
+            'pause-two-members', 'pause-again-three-members',
+            'transfer-checked-while-paused',
+            'transfer-plain-while-paused', 'mint-to-while-paused',
+            'burn-checked-while-paused',
+            'amount-to-ui-amount-while-paused',
+            'ui-amount-to-amount-while-paused', 'schedule-one-member',
+            'schedule-duplicate-member',
+            'schedule-member-and-nonmember',
+            'schedule-unsigned-beside-one-member',
+            'schedule-wrong-authority',
+            'update-invalid-multiplier-one-member',
+            'update-invalid-multiplier-two-members',
+            'schedule-two-members-while-paused',
+            'amount-to-ui-amount-pending-while-paused',
+            'transfer-checked-pending-while-paused',
+            'amount-to-ui-amount-after-effective-while-paused',
+            'transfer-checked-after-effective-while-paused',
+            'resume-one-member', 'resume-wrong-authority',
+            'resume-two-members', 'transfer-checked-after-resume',
+            'rotate-pause-authority-two-members',
+            'pause-by-former-multisig',
+            'update-multiplier-by-multisig-after-pause-rotate',
+            'amount-to-ui-amount-updated-after-pause-rotate',
+            'rotate-multiplier-authority-two-members',
+            'update-by-former-multisig',
+            'schedule-before-clear-by-new-authority',
+            'pause-by-new-authority',
+            'clear-multiplier-authority-while-paused',
+            'amount-to-ui-amount-cleared-pending-while-paused',
+            'transfer-checked-cleared-pending-while-paused',
+            'amount-to-ui-amount-cleared-after-effective-while-paused',
+            'clear-pause-authority-while-paused', 'resume-after-clear',
+            'update-after-clear',
+            'rotate-multiplier-authority-after-clear',
+            'amount-to-ui-amount-after-both-clears',
+            'transfer-plain-after-both-clears',
+            'transfer-checked-after-both-clears-while-paused']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, True, True, False, True, True, False, False, False, False, False,
+            True, True, False, False, False, False, True, True, False,
+            False, False, False, False, False, False, True, True, False,
+            True, False, False, False, True, True, True, False, True,
+            True, True, False, True, True, True, True, False, True,
+            True, False, False, False, True, False, False]
+        and [c.get("error_kind") for c in cases] ==
+            [None, None, None, 'Custom', None, None, missing, missing, missing,
+            missing, 'Custom', None, None, 'Custom', 'Custom', 'Custom',
+            'Custom', None, None, missing, missing, missing, missing,
+            'Custom', missing, 'Custom', None, None, 'Custom', None,
+            'Custom', missing, 'Custom', None, None, None, 'Custom',
+            None, None, None, 'Custom', None, None, None, None,
+            'Custom', None, None, 'Custom', 'Custom', 'Custom', None,
+            'Custom', 'Custom']
+        and [c.get("error_code") for c in cases] ==
+            [None, None, None, 31, None, None, None, None, None, None, 4, None,
+            None, 67, 31, 67, 67, None, None, None, None, None, None, 4,
+            None, 66, None, None, 67, None, 67, None, 4, None, None,
+            None, 4, None, None, None, 4, None, None, None, None, 67,
+            None, None, 15, 29, 15, None, 31, 67]
+        and [c.get("signers") for c in cases] ==
+            [[], [], [], ['holder'], ['holder'], [], ['member_a'], ['member_a'],
+            ['member_a', 'mallory'], ['member_a'], ['member_a',
+            'member_b'], ['member_a', 'member_b'], ['member_a',
+            'member_b', 'member_c'], ['holder'], ['holder'],
+            ['mint_key'], ['holder'], [], [], ['member_a'],
+            ['member_a'], ['member_a', 'mallory'], ['member_a'],
+            ['member_a', 'member_b'], ['member_a'], ['member_a',
+            'member_b'], ['member_a', 'member_b'], [], ['holder'], [],
+            ['holder'], ['member_b'], ['member_b', 'member_c'],
+            ['member_b', 'member_c'], ['holder'], ['member_a',
+            'member_c'], ['member_a', 'member_c'], ['member_a',
+            'member_b'], [], ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['new_key'], ['new_key'], ['new_key'], [],
+            ['holder'], [], ['new_key'], ['new_key'], ['new_key'],
+            ['new_key'], [], ['holder'], ['holder']]
+        and [c.get("return_data_hex") for c in cases]
+            == ['322e35', '3f420f0000000000', 'aa00000000000000', None, None,
+            '322e323439393932', None, None, None, None, None, None,
+            None, None, None, None, None, '322e323439393932',
+            '3f420f0000000000', None, None, None, None, None, None,
+            None, None, '322e35', None, '332e33', None, None, None,
+            None, None, None, None, None, '34', None, None, None, None,
+            None, '34', None, '362e3235', None, None, None, None,
+            '362e3235', None, None])
+
+
 def _multisig_pausable_leg_ok(leg):
     """Main-gate shape for the Pausable multisig leg.
     Pure. One 2-of-3 multisig is the 203-byte mint's
@@ -51612,6 +52824,11 @@ def _run_ok(out):
                     "token_2022_multisig"
                     "_interest_scaled_ui_amount")
                 or {}),
+        "token_2022_multisig_pausable_scaled_ui_amount":
+            lambda: _multisig_pausable_scaled_leg_ok(
+                out.get(
+                    "token_2022_multisig"
+                    "_pausable_scaled_ui_amount") or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
