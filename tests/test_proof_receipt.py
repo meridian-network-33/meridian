@@ -2487,5 +2487,63 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_metaplex_fair_launch_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "metaplex-fair-launch-2026-12-29.json")
+        r = json.loads(path.read_text())
+        # ID verified at issuance from declare_id! in the
+        # official Metaplex repo
+        # (metaplex-foundation/florida,
+        # fair-launch/src/lib.rs), which maps Fair Launch
+        # to faircnAB9k59Y4TXmLabBULeuTLgV7TkGMGNkjnA15j.
+        # Florida is Metaplex's program graveyard: its
+        # README says programs moved there are retired and
+        # no longer maintained, so the label says legacy,
+        # retired. This pins deployed bytes and authority
+        # only; behavior is unchecked and this is not an
+        # audit.
+        self.assertEqual(
+            r["label"],
+            "Metaplex Fair Launch (legacy, retired)")
+        self.assertEqual(
+            r["program_id"],
+            "faircnAB9k59Y4TXmLabBULeuTLgV7TkGMGNkjnA15j")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         1105904)
+        self.assertEqual(r["elf"]["text_len"], 695048)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         99634413)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        # Live upgrade authority is an on-curve keypair: a
+        # private key can sign for it directly; hardware
+        # custody and key sharing are not readable.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "AqH29mZfQFgRpfwaPoTMWSKJ5kqauoc1FwVBRksZyQrt")
+        self.assertEqual(
+            r["authority"]["classification"]["classification"],
+            "on-curve keypair")
+        # Headline check: no verified-build record exists
+        # under the current upgrade authority; absence is
+        # pinned. A record under a different signer is not
+        # read, and no rebuild is run, so source
+        # correspondence is unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "CyzrWgNUjnHfMKA8qwgBMn8smdwhkP3Q4vdQtgxNRkEZ")
+        self.assertEqual(vb["deployed_slot"], 99634413)
+        # Canonical IDL and security metadata both absent;
+        # absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()

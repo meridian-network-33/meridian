@@ -166,6 +166,9 @@ RECEIPTS = {
     "metaplex-token-entangler":
         "proof/receipts/"
         "metaplex-token-entangler-2026-12-29.json",
+    "metaplex-fair-launch":
+        "proof/receipts/"
+        "metaplex-fair-launch-2026-12-29.json",
 }
 
 COLORS = {
