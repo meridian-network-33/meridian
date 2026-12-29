@@ -22840,6 +22840,238 @@ theorem not_staticRouteAntecedents_of_proper
       hslot hpathLo hloMem hpathHi hhiMem hproper
       ⟨hant.1, hant.2.1⟩
 
+/- The named guard condition, bounded and
+   discharged at the whole-text boundary.
+   Iteration 54 refuted the static route for
+   every proper interval slice; what remained
+   was `SerEntrySliceGuardCondition` itself,
+   neither discharged nor refuted for a proper
+   Memo slice. This section bounds it from the
+   trace side. If the condition holds and the
+   trace reaches two in-text pcs `lo` and `hi`,
+   the interval must span them
+   (`serEntrySliceGuardCondition_span`). In
+   particular a trace reaching both pc 0 and
+   the last text pc forces base = 0 and
+   slotCount ≤ base + N + 1: the slice slot
+   list `fpSliceSlots fp base (N + 1)` spans
+   the whole text, so no slice that is proper
+   in the slot-list sense (0 < base, or
+   base + N + 1 < slotCount) can satisfy the
+   condition for such a trace
+   (`not_serEntrySliceGuardCondition_of_
+   slice_proper_of_traced_extremes`). The one
+   boundary survivor of the weaker properness
+   inequality of iteration 54 (base = 0,
+   base + N = slotCount - 1, so base + N <
+   slotCount) is exactly the whole-text slot
+   list, and there the condition is discharged
+   outright once the guard decode check at
+   the last pc passes
+   (`serEntrySliceGuardCondition_of_whole_span`,
+   composed in `serEntry_composed_of_whole_
+   span_guard`). For the pinned Memo text the
+   last slot pc 7232 is an exit (opcode 0x95,
+   not an lddw), so that check passes; and
+   over the decided executions every trace
+   reaches pc 7232 and most reach pc 0, which
+   proof/sbpf_slice_guard_bound.py records
+   per case (Python-derived from the decided
+   traces) and kernel-decides for the visited
+   union through the decidable checker below.
+   The checker `sliceGuardConditionOnPcs` is
+   the condition stated over a concrete pc
+   list, and it is exact: when the list is
+   the serialized-entry trace, the checker
+   passes iff the named condition holds
+   (`serEntrySliceGuardCondition_iff_onPcs`).
+   Nothing here states which pcs a trace
+   reaches on an input not run: a trace that
+   reaches neither extreme could satisfy the
+   condition for a genuinely proper slice,
+   and no theorem here rules that out for
+   Memo inputs outside the decided set. The
+   callx register check is still discharged
+   only over the decided executions (10 of 37
+   sites visited, 27 unvisited, unvisited is
+   not unreachable), opcode 0xaf at 2985 /
+   2992 and 65 of 67 abort sites stay
+   unvisited, and whole-program equivalence
+   is not proved. This is the model against
+   itself; it does not prove the model
+   matches the ELF, the interpreter or Agave
+   on any input. -/
+
+/-- The named condition bounds the interval by
+    every pair of in-text pcs the trace
+    reaches: base at most the low pc, the high
+    pc at most base + N. No hypothesis on the
+    guard decode check is needed for the span;
+    it is the in-text bound read at two pcs. -/
+theorem serEntrySliceGuardCondition_span
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix prog)
+    (hlo : lo ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hloText : lo < fp.slotCount)
+    (hhi : hi ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hhiText : hi < fp.slotCount) :
+    base ≤ lo ∧ hi ≤ base + N :=
+  ⟨(hcond.1 lo hlo hloText).1,
+   (hcond.1 hi hhi hhiText).2⟩
+
+/-- A trace reaching both pc 0 and the last
+    text pc leaves the named condition no
+    proper slice to hold for: base = 0 and
+    slotCount ≤ base + N + 1, so the slice
+    slot list of length N + 1 starting at base
+    spans the whole text. -/
+theorem serEntrySliceGuardCondition_of_traced_extremes
+    {fp : FProg}
+    {imageLen entryPc base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hslot : 0 < fp.slotCount)
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix prog)
+    (hzero : 0 ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hlast : fp.slotCount - 1
+      ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog)) :
+    base = 0 ∧ fp.slotCount ≤ base + N + 1 := by
+  obtain ⟨hbase, htop⟩ :=
+    serEntrySliceGuardCondition_span hcond
+      hzero hslot hlast (by omega)
+  omega
+
+/-- No slice that is proper in the slot-list
+    sense (it starts after pc 0, or its N + 1
+    slots end before the last text slot)
+    satisfies the named condition for a trace
+    reaching both text extremes. The weaker
+    inequality base + N < slotCount of
+    iteration 54 has exactly one survivor
+    shape, base = 0 with base + N =
+    slotCount - 1, whose slot list is the
+    whole text; that boundary is discharged
+    below, not refuted. -/
+theorem not_serEntrySliceGuardCondition_of_slice_proper_of_traced_extremes
+    {fp : FProg}
+    {imageLen entryPc base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hslot : 0 < fp.slotCount)
+    (hzero : 0 ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen entryPc entries ix
+        prog))
+    (hlast : fp.slotCount - 1
+      ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog))
+    (hproper : 0 < base
+      ∨ base + N + 1 < fp.slotCount) :
+    ¬ SerEntrySliceGuardCondition fp imageLen
+        entryPc base N n entries ix prog := by
+  intro hcond
+  obtain ⟨hbase, hspan⟩ :=
+    serEntrySliceGuardCondition_of_traced_extremes
+      hslot hcond hzero hlast
+  rcases hproper with h | h <;> omega
+
+/-- The condition discharged at the whole-text
+    boundary: a slice starting at pc 0 whose
+    N + 1 slots span the text satisfies the
+    in-text bound for every trace, and the
+    guard clause needs only the decode check
+    at the guard pc when that pc is still in
+    the text (for Memo, pc 7232, an exit). No
+    hypothesis on the trace at all. -/
+theorem serEntrySliceGuardCondition_of_whole_span
+    {fp : FProg}
+    {imageLen entryPc N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : fp.slotCount ≤ N + 1)
+    (hguard : N < fp.slotCount
+      → guardDecodeOk fp N = true) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc 0 N n entries ix prog := by
+  refine ⟨fun pc _ htext => ⟨Nat.zero_le pc, by
+    simp only [Nat.zero_add]; omega⟩, ?_⟩
+  intro _ htext
+  simp only [Nat.zero_add] at htext ⊢
+  exact hguard htext
+
+/-- The composed correspondence at the
+    whole-text boundary, with the named
+    condition discharged by the span and the
+    guard decode check rather than assumed:
+    under only the standing destination bound
+    and serialized-entry well-formedness. -/
+theorem serEntry_composed_of_whole_span_guard
+    {fp : FProg}
+    {imageLen entryPc N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32)
+    (hspan : fp.slotCount ≤ N + 1)
+    (hguard : N < fp.slotCount
+      → guardDecodeOk fp N = true) :
+    SerEntryComposed fp imageLen entryPc 0 N n
+      entries ix prog :=
+  serEntry_composed_of_sliceGuardCondition
+    hbound hWF hcount hix hprog
+    (serEntrySliceGuardCondition_of_whole_span
+      hspan hguard)
+
+/-- The named condition as a decidable check
+    over a concrete pc list: every in-text pc
+    in the list lies in [base, base + N], and
+    if the guard pc is listed in the text its
+    decode check passes. Kernel-decidable over
+    a concrete program and list, which is how
+    the visited union of the decided
+    executions is checked in
+    proof/sbpf_slice_guard_bound.py. -/
+def sliceGuardConditionOnPcs (fp : FProg)
+    (base N : Nat) (pcs : List Nat) : Bool :=
+  (pcs.all fun pc => decide
+      (pc < fp.slotCount
+        → base ≤ pc ∧ pc ≤ base + N))
+    && decide (base + N ∈ pcs
+        → base + N < fp.slotCount
+        → guardDecodeOk fp (base + N) = true)
+
+/-- The checker is exact: when the concrete
+    list is the serialized-entry trace, it
+    passes iff the named condition holds. No
+    weaker or stronger remainder is hidden in
+    the boolean form. -/
+theorem serEntrySliceGuardCondition_iff_onPcs
+    {fp : FProg}
+    {imageLen entryPc base N n : Nat}
+    {entries : List SerEntry} {ix prog pcs : List Nat}
+    (htrace : traceFuel (absProg fp) n
+        (serAbsEntry imageLen entryPc entries ix
+          prog) = pcs) :
+    SerEntrySliceGuardCondition fp imageLen
+        entryPc base N n entries ix prog
+      ↔ sliceGuardConditionOnPcs fp base N pcs
+          = true := by
+  unfold SerEntrySliceGuardCondition
+    SerEntryInTextBound sliceGuardConditionOnPcs
+  rw [htrace]
+  simp only [Bool.and_eq_true, List.all_eq_true,
+    decide_eq_true_eq]
 
 
 
