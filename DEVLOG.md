@@ -1644,3 +1644,26 @@ record, IDL/security absent, behavior unchecked, verified
 fresh, not an audit. Outreach 0 stars 3 forks, PR 27 merged,
 starter issues open, SLBiuBiu and georgijecerovic45 forks clean.
 1134 tests.
+
+## 2026-12-29 iteration 58
+Validator: InterestBearing + ScaledUiAmount combo multisig leg
+54 cases exact bytes refusals unchanged. The combination cannot
+coexist on a live mint: InitializeMint refuses both extension
+orders Custom 51 InvalidExtensionCombination, presence not
+authorities, and update or rotate on the uninitialized combo
+refuses before threshold or scale checks. Semantics pinned on
+each extension alone under the same multisig, interest display
+rounds back to full raw while scaled truncates, scheduled
+multiplier fires after clear, rate clear locks while schedule
+pending. Bridge: span condition with no span supplied composed
+into BridgeDistance in Lean, guard condition iff span condition,
+failure exactly a span outside the slice, empty trace never
+fails, census 3358/7024 47.8% over 149 executions jumps165/629
+opcode 0xaf and 65/67 abort sites unvisited equivalence not
+proved. Receipt SPL Feature Proposal sixty-first, ID verified
+official solana-program/feature-proposal declare_id, immutable
+loader, no upgrade authority, verified-build leg not derivable,
+IDL/security absent, behavior unchecked, verified fresh, not an
+audit. Outreach 0 stars 3 forks, issue 14 claimed by Sinan2114
+and replied, starter issues open, forks clean.
+1149 tests.
