@@ -178,6 +178,9 @@ RECEIPTS = {
     "spl-record":
         "proof/receipts/"
         "spl-record-2026-12-30.json",
+    "metaplex-nft-packs":
+        "proof/receipts/"
+        "metaplex-nft-packs-2026-12-30.json",
 }
 
 COLORS = {
