@@ -199,6 +199,9 @@ RECEIPTS = {
     "metaplex-fixed-price-sale":
         "proof/receipts/"
         "metaplex-fixed-price-sale-2026-12-30.json",
+    "metaplex-candy-machine-v2":
+        "proof/receipts/"
+        "metaplex-candy-machine-v2-2026-12-30.json",
 }
 
 COLORS = {
