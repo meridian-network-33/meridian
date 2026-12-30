@@ -26922,6 +26922,580 @@ theorem serEntry_bridge_distance_guard_compute
         hspan hcond hmem⟩
 
 
+/- The computed bound composed directly into
+   the proper-slice statement. Iteration 64
+   verified the minimal-slice computation at
+   both layers and composed it into
+   `BridgeDistance` as the satisfying least
+   pair, the boolean exact against it, the
+   proper-containing-entry existence criterion
+   and the failing-site end bound. This leg
+   states the computed bound itself inside
+   those statements: the computed width is
+   exactly the span width `hi - lo` when the
+   guard decode check at `hi` passes and
+   exactly one more when it fails
+   (`sliceGuardComputeMinimal_width_eq_of_guardOk`,
+   `sliceGuardComputeMinimal_width_eq_succ_of_guardFail`),
+   so it is trapped between those two values
+   with nothing else deciding it
+   (`sliceGuardComputeMinimal_width_bounds`).
+   Against the entry pc: the computed base is
+   the entry pc exactly when the span minimum
+   is (`sliceGuardComputeMinimal_base_eq_entry_iff`),
+   at the pinned Memo entry pc 282 exactly
+   for the traces whose minimum is 282, and
+   the computed base is at or before the
+   entry exactly when the span minimum is
+   (`sliceGuardComputeMinimal_base_le_entry_iff`).
+   Every satisfying slice is at least as wide
+   as the computed slice
+   (`serEntrySliceGuardCondition_width_ge_computeMinimal_of_span`),
+   so a proper satisfying slice containing
+   the entry pc, for a span containing the
+   entry, carries the computed bound on every
+   side at once: its base is above 0 and at
+   or below the span minimum, the minimum is
+   above 0 and at or below the entry, its end
+   is at or past the computed end and its
+   width at or past the computed width
+   (`serEntrySliceGuardCondition_proper_bounds_of_span`).
+   Equality is exact: a slice is the computed
+   pair exactly when it satisfies the named
+   condition, starts at or after the span
+   minimum and ends at or before the minimal
+   end
+   (`serEntrySliceGuardCondition_eq_computeMinimal_iff_of_span`),
+   no leastness quantifier needed. Against
+   the failing (truncated) lddw sites: a
+   failing site inside the span lies inside
+   the computed interval and does not block
+   the computed pair satisfying the condition
+   (`sliceGuardComputeMinimal_failSite_in_span`),
+   the computed end itself is a failing site
+   only in the failing-`hi` case, where it is
+   one past `hi`
+   (`sliceGuardComputeMinimal_end_mem_failSites`),
+   and when the guard check at `hi` passes
+   the computed end is not a failing site at
+   all
+   (`sliceGuardComputeMinimal_end_not_mem_failSites_of_guardOk`).
+   For the pinned Memo text this is the
+   concrete picture kernel-decided in
+   proof/sbpf_slice_guard_compose.py: at the
+   entry span lo 282, hi 7232 the computed
+   width 6950 is exactly 7232 - 282, the
+   computed base is the entry pc 282 itself,
+   every satisfying slice for such a trace is
+   at least 6950 wide, and the 197 failing
+   lddw sites inside [282, 7232], the first
+   at pc 323, lie inside the computed
+   interval without blocking it, the computed
+   end 7232 not being a failing site; at the
+   failing-hi span lo 282, hi 323 the width
+   42 is exactly 323 + 1 - 282 and the
+   computed end 324 is one past the failing
+   site; at lo 0 the width is the whole span
+   7232 and no proper satisfying slice exists.
+   `BridgeDistance` for the slice comes with
+   the width bounds and exact width cases, the
+   entry-pc base criterion, the width lower
+   bound for every satisfying slice, the
+   proper-slice bounds with the computed bound
+   stated directly, the exact equality
+   characterization and the failing-site
+   interior and end statements as the exactly
+   stated remainder
+   (`serEntry_bridge_distance_guard_compose`).
+   What remains for an input not run is still
+   its span: the bound is composed given the
+   span, not which span an unrun input has,
+   and the empty-trace case has no span and
+   no computed slice stated here. The callx
+   register check is still discharged only
+   over the decided executions, opcode 0xaf
+   at 2985 / 2992 and 65 of 67 abort sites
+   stay unvisited, unvisited does not mean
+   unreachable, and whole-program equivalence
+   is not proved. This is the model against
+   itself; it does not prove the model
+   matches the ELF, the interpreter or Agave
+   on any input.
+   proof/sbpf_slice_guard_compose.py
+   kernel-decides the census over one
+   hundred seventy executions and the
+   concrete composed values. -/
+
+/-- The computed width is exactly the span
+    width when the guard decode check at `hi`
+    passes, as at the Memo exit pc 7232 where
+    the entry span width is 7232 - 282. -/
+theorem sliceGuardComputeMinimal_width_eq_of_guardOk
+    {fp : FProg} {lo hi : Nat}
+    (hok : guardDecodeOk fp hi = true) :
+    (sliceGuardComputeMinimal fp lo hi).2
+      = hi - lo := by
+  show sliceGuardMinimalWidth fp lo hi = hi - lo
+  unfold sliceGuardMinimalWidth
+  rw [sliceGuardMinimalEnd_eq_hi_of_guardOk hok]
+
+/-- The computed width is exactly one more
+    than the span width when the guard decode
+    check at `hi` fails, as at the failing
+    lddw pc 323 where the width from lo 282
+    is 323 + 1 - 282. -/
+theorem sliceGuardComputeMinimal_width_eq_succ_of_guardFail
+    {fp : FProg} {lo hi : Nat}
+    (hfail : guardDecodeOk fp hi = false) :
+    (sliceGuardComputeMinimal fp lo hi).2
+      = hi + 1 - lo := by
+  show sliceGuardMinimalWidth fp lo hi
+      = hi + 1 - lo
+  unfold sliceGuardMinimalWidth
+  rw [sliceGuardMinimalEnd_eq_succ_of_guardFail
+    hfail]
+
+/-- The computed width is trapped between the
+    span width and one more, the guard decode
+    check at `hi` deciding which, and nothing
+    else. -/
+theorem sliceGuardComputeMinimal_width_bounds
+    {fp : FProg} {lo hi : Nat} :
+    hi - lo ≤ (sliceGuardComputeMinimal fp lo hi).2
+      ∧ (sliceGuardComputeMinimal fp lo hi).2
+          ≤ hi + 1 - lo := by
+  by_cases hok : guardDecodeOk fp hi = true
+  · rw [sliceGuardComputeMinimal_width_eq_of_guardOk
+      hok]
+    exact ⟨Nat.le_refl _, by omega⟩
+  · have hfail : guardDecodeOk fp hi = false :=
+      Bool.eq_false_iff.mpr hok
+    rw [sliceGuardComputeMinimal_width_eq_succ_of_guardFail
+      hfail]
+    exact ⟨by omega, Nat.le_refl _⟩
+
+/-- The computed base is the entry pc exactly
+    when the span minimum is the entry pc: at
+    the pinned Memo entry pc 282, exactly for
+    traces whose minimum is 282. -/
+theorem sliceGuardComputeMinimal_base_eq_entry_iff
+    {fp : FProg} {lo hi entryPc : Nat} :
+    (sliceGuardComputeMinimal fp lo hi).1
+        = entryPc
+      ↔ lo = entryPc :=
+  Iff.rfl
+
+/-- The computed base is at or before the
+    entry pc exactly when the span minimum
+    is: the computed slice starts at or before
+    the entry exactly for spans reaching at
+    or below it. -/
+theorem sliceGuardComputeMinimal_base_le_entry_iff
+    {fp : FProg} {lo hi entryPc : Nat} :
+    (sliceGuardComputeMinimal fp lo hi).1
+        ≤ entryPc
+      ↔ lo ≤ entryPc :=
+  Iff.rfl
+
+/-- Every satisfying slice is at least as
+    wide as the computed slice: widening on
+    either side only adds width, so the
+    computed width is a lower bound on the
+    width of every satisfying slice, proper
+    or not. -/
+theorem serEntrySliceGuardCondition_width_ge_computeMinimal_of_span
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix
+        prog) :
+    (sliceGuardComputeMinimal fp lo hi).2 ≤ N := by
+  obtain ⟨h1, h2⟩ :=
+    serEntrySliceGuardCondition_computeMinimal_le_of_span
+      hspan hcond
+  omega
+
+/-- The proper-slice statement with the
+    computed bound stated directly: for a
+    trace whose span contains the entry pc,
+    every proper satisfying slice containing
+    the entry pc has base above 0 and at or
+    below the span minimum, the minimum above
+    0 and at or below the entry, end at or
+    past the computed end, and width at or
+    past the computed width. At the Memo
+    entry span lo 282 that is base in
+    [1, 282], end at or past 7232 and width
+    at least 6950. -/
+theorem serEntrySliceGuardCondition_proper_bounds_of_span
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hlo : lo ≤ entryPc)
+    (hproper : 0 < base)
+    (_hbase_entry : base ≤ entryPc)
+    (_hentry_end : entryPc ≤ base + N)
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix
+        prog) :
+    0 < base
+      ∧ base ≤ lo
+      ∧ 0 < lo
+      ∧ lo ≤ entryPc
+      ∧ (sliceGuardComputeMinimal fp lo hi).1
+          + (sliceGuardComputeMinimal fp lo hi).2
+        ≤ base + N
+      ∧ (sliceGuardComputeMinimal fp lo hi).2
+          ≤ N := by
+  obtain ⟨h1, h2⟩ :=
+    serEntrySliceGuardCondition_computeMinimal_le_of_span
+      hspan hcond
+  rw [sliceGuardComputeMinimal_fst] at h1
+  exact ⟨hproper, h1, by omega, hlo, h2,
+    serEntrySliceGuardCondition_width_ge_computeMinimal_of_span
+      hspan hcond⟩
+
+/-- Equality with the computed pair, exactly,
+    with no leastness quantifier: a slice is
+    the computed pair exactly when it
+    satisfies the named condition, starts at
+    or after the span minimum and ends at or
+    before the minimal end. -/
+theorem serEntrySliceGuardCondition_eq_computeMinimal_iff_of_span
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi) :
+    (base, N) = sliceGuardComputeMinimal fp lo hi
+      ↔ SerEntrySliceGuardCondition fp imageLen
+            entryPc base N n entries ix prog
+          ∧ lo ≤ base
+          ∧ base + N
+              ≤ sliceGuardMinimalEnd fp hi := by
+  constructor
+  · intro hpair
+    have hle : lo ≤ hi :=
+      hspan.2.2.1 hi hspan.2.2.2.1 hspan.2.2.2.2.1
+    have hend := sliceGuardComputeMinimal_end
+      (fp := fp) hle
+    have hcond :=
+      serEntrySliceGuardCondition_computeMinimal_of_span
+        hspan
+    rw [← hpair] at hcond hend
+    have hb : base = lo := by
+      have h := congrArg Prod.fst hpair
+      simpa [sliceGuardComputeMinimal] using h
+    exact ⟨hcond, by omega, by
+      dsimp only at hend
+      omega⟩
+  · rintro ⟨hcond, hbase, hend⟩
+    obtain ⟨h1, h2⟩ :=
+      serEntrySliceGuardCondition_minimal_le_of_span
+        hspan hcond
+    have hle : lo ≤ hi :=
+      hspan.2.2.1 hi hspan.2.2.2.1 hspan.2.2.2.2.1
+    have hmin := hi_le_sliceGuardMinimalEnd
+      (fp := fp) (hi := hi)
+    apply Prod.ext
+    · show base = lo
+      omega
+    · show N = sliceGuardMinimalWidth fp lo hi
+      unfold sliceGuardMinimalWidth
+      omega
+
+/-- A failing (truncated) lddw site inside
+    the span lies inside the computed
+    interval and does not block the computed
+    pair: the computed pair still satisfies
+    the named condition, whatever failing
+    sites its interior contains. At the Memo
+    entry span that is the 197 failing sites
+    in [282, 7232], the first at pc 323. -/
+theorem sliceGuardComputeMinimal_failSite_in_span
+    {fp : FProg}
+    {imageLen entryPc n lo hi pc : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (_hmem : pc ∈ guardDecodeFailSites fp)
+    (hlo : lo ≤ pc) (hhi : pc ≤ hi) :
+    (sliceGuardComputeMinimal fp lo hi).1 ≤ pc
+      ∧ pc ≤ (sliceGuardComputeMinimal fp lo hi).1
+          + (sliceGuardComputeMinimal fp lo hi).2
+      ∧ SerEntrySliceGuardCondition fp imageLen
+          entryPc
+          (sliceGuardComputeMinimal fp lo hi).1
+          (sliceGuardComputeMinimal fp lo hi).2
+          n entries ix prog := by
+  obtain ⟨h1, h2⟩ :=
+    sliceGuardComputeMinimal_contains_span hlo hhi
+  exact ⟨h1, h2,
+    serEntrySliceGuardCondition_computeMinimal_of_span
+      hspan⟩
+
+/-- The computed end is a failing site only
+    in the failing-`hi` case: then the guard
+    decode check at `hi` fails and the
+    computed end is one past `hi`. Ending at
+    a failing site is never the passing case
+    ending at `hi` itself. -/
+theorem sliceGuardComputeMinimal_end_mem_failSites
+    {fp : FProg} {lo hi : Nat}
+    (hle : lo ≤ hi)
+    (hmem : (sliceGuardComputeMinimal fp lo hi).1
+        + (sliceGuardComputeMinimal fp lo hi).2
+      ∈ guardDecodeFailSites fp) :
+    guardDecodeOk fp hi = false
+      ∧ (sliceGuardComputeMinimal fp lo hi).1
+          + (sliceGuardComputeMinimal fp lo hi).2
+        = hi + 1 := by
+  by_cases hok : guardDecodeOk fp hi = true
+  · exfalso
+    have hend :
+        (sliceGuardComputeMinimal fp lo hi).1
+            + (sliceGuardComputeMinimal fp lo hi).2
+          = hi :=
+      (sliceGuardComputeMinimal_end_eq_hi_iff
+        hle).mpr hok
+    rw [hend] at hmem
+    obtain ⟨-, hop, hne⟩ :=
+      mem_guardDecodeFailSites_iff.mp hmem
+    rcases guardDecodeOk_iff.mp hok with h | h
+    · exact absurd hop h
+    · exact absurd h hne
+  · have hfail : guardDecodeOk fp hi = false :=
+      Bool.eq_false_iff.mpr hok
+    exact ⟨hfail,
+      (sliceGuardComputeMinimal_end_eq_succ_iff
+        hle).mpr hfail⟩
+
+/-- When the guard decode check at `hi`
+    passes, the computed end is not a failing
+    site at all, as at the Memo exit pc 7232:
+    the computed interval can contain failing
+    sites in its interior while ending at a
+    passing slot. -/
+theorem sliceGuardComputeMinimal_end_not_mem_failSites_of_guardOk
+    {fp : FProg} {lo hi : Nat}
+    (hle : lo ≤ hi)
+    (hok : guardDecodeOk fp hi = true) :
+    (sliceGuardComputeMinimal fp lo hi).1
+        + (sliceGuardComputeMinimal fp lo hi).2
+      ∉ guardDecodeFailSites fp := by
+  intro hmem
+  obtain ⟨hfail, -⟩ :=
+    sliceGuardComputeMinimal_end_mem_failSites
+      hle hmem
+  rw [hok] at hfail
+  exact Bool.noConfusion hfail
+
+/-- `BridgeDistance` with the computed bound
+    composed directly into the proper-slice
+    statement: under only the standing
+    destination bound and well-formedness, for
+    every slice the bridge distance statement
+    holds, and for every trace span the
+    computed pair satisfies the named
+    condition and gives the composed
+    correspondence there, its width is exactly
+    the span width or one more by the guard
+    check at the span maximum and trapped
+    between those values, its base is the
+    entry pc exactly when the span minimum is
+    and at or before the entry exactly when
+    the minimum is, every satisfying slice
+    widens it and is at least as wide, a
+    proper satisfying slice containing the
+    entry carries the computed bound on base,
+    end and width with the minimum above 0, a
+    slice is the computed pair exactly when
+    it satisfies and is tight on both sides,
+    a failing lddw site inside the span lies
+    inside the computed interval without
+    blocking it, the computed end is a failing
+    site only one past a failing maximum and
+    never when the guard check there passes,
+    and a satisfying slice ending at a failing
+    site ends strictly past the span maximum.
+    Which span an unrun input has is not
+    claimed. -/
+theorem serEntry_bridge_distance_guard_compose
+    {fp : FProg}
+    {imageLen entryPc base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen entryPc base N n
+        entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen entryPc n
+              entries ix prog lo hi
+            → SerEntrySliceGuardCondition fp
+                  imageLen entryPc
+                  (sliceGuardComputeMinimal fp lo
+                    hi).1
+                  (sliceGuardComputeMinimal fp lo
+                    hi).2
+                  n entries ix prog
+                ∧ SerEntryComposed fp imageLen
+                    entryPc
+                    (sliceGuardComputeMinimal fp lo
+                      hi).1
+                    (sliceGuardComputeMinimal fp lo
+                      hi).2
+                    n entries ix prog
+                ∧ (guardDecodeOk fp hi = true
+                    → (sliceGuardComputeMinimal fp
+                          lo hi).2 = hi - lo)
+                ∧ (guardDecodeOk fp hi = false
+                    → (sliceGuardComputeMinimal fp
+                          lo hi).2 = hi + 1 - lo)
+                ∧ hi - lo
+                    ≤ (sliceGuardComputeMinimal fp
+                        lo hi).2
+                ∧ (sliceGuardComputeMinimal fp lo
+                      hi).2 ≤ hi + 1 - lo
+                ∧ ((sliceGuardComputeMinimal fp lo
+                      hi).1 = entryPc
+                    ↔ lo = entryPc)
+                ∧ ((sliceGuardComputeMinimal fp lo
+                      hi).1 ≤ entryPc
+                    ↔ lo ≤ entryPc)
+                ∧ (∀ base' N',
+                    SerEntrySliceGuardCondition fp
+                        imageLen entryPc base' N' n
+                        entries ix prog
+                      → base'
+                          ≤ (sliceGuardComputeMinimal
+                              fp lo hi).1
+                        ∧ (sliceGuardComputeMinimal
+                              fp lo hi).1
+                            + (sliceGuardComputeMinimal
+                                fp lo hi).2
+                          ≤ base' + N'
+                        ∧ (sliceGuardComputeMinimal
+                              fp lo hi).2 ≤ N')
+                ∧ (lo ≤ entryPc
+                    → ∀ base' N', 0 < base'
+                      → base' ≤ entryPc
+                      → entryPc ≤ base' + N'
+                      → SerEntrySliceGuardCondition
+                          fp imageLen entryPc base'
+                          N' n entries ix prog
+                      → 0 < base' ∧ base' ≤ lo
+                        ∧ 0 < lo ∧ lo ≤ entryPc
+                        ∧ (sliceGuardComputeMinimal
+                              fp lo hi).1
+                            + (sliceGuardComputeMinimal
+                                fp lo hi).2
+                          ≤ base' + N'
+                        ∧ (sliceGuardComputeMinimal
+                              fp lo hi).2 ≤ N')
+                ∧ (∀ base' N',
+                    (base', N')
+                        = sliceGuardComputeMinimal
+                            fp lo hi
+                      ↔ SerEntrySliceGuardCondition
+                            fp imageLen entryPc
+                            base' N' n entries ix
+                            prog
+                          ∧ lo ≤ base'
+                          ∧ base' + N'
+                              ≤ sliceGuardMinimalEnd
+                                  fp hi)
+                ∧ (∀ pc,
+                    pc ∈ guardDecodeFailSites fp
+                    → lo ≤ pc → pc ≤ hi
+                    → (sliceGuardComputeMinimal fp
+                          lo hi).1 ≤ pc
+                      ∧ pc
+                          ≤ (sliceGuardComputeMinimal
+                              fp lo hi).1
+                            + (sliceGuardComputeMinimal
+                                fp lo hi).2)
+                ∧ ((sliceGuardComputeMinimal fp lo
+                        hi).1
+                      + (sliceGuardComputeMinimal fp
+                          lo hi).2
+                    ∈ guardDecodeFailSites fp
+                    → guardDecodeOk fp hi = false
+                      ∧ (sliceGuardComputeMinimal fp
+                            lo hi).1
+                          + (sliceGuardComputeMinimal
+                              fp lo hi).2
+                        = hi + 1)
+                ∧ (guardDecodeOk fp hi = true
+                    → (sliceGuardComputeMinimal fp
+                            lo hi).1
+                          + (sliceGuardComputeMinimal
+                              fp lo hi).2
+                        ∉ guardDecodeFailSites fp)
+                ∧ ∀ base' N',
+                    SerEntrySliceGuardCondition fp
+                        imageLen entryPc base' N' n
+                        entries ix prog
+                      → base' + N'
+                          ∈ guardDecodeFailSites fp
+                      → hi < base' + N' := by
+  refine ⟨serEntry_bridge_distance hbound hWF
+      hcount hix hprog, fun lo hi hspan => ?_⟩
+  have hle : lo ≤ hi :=
+    hspan.2.2.1 hi hspan.2.2.2.1 hspan.2.2.2.2.1
+  obtain ⟨hwb1, hwb2⟩ :=
+    sliceGuardComputeMinimal_width_bounds
+      (fp := fp) (lo := lo) (hi := hi)
+  exact ⟨
+    serEntrySliceGuardCondition_computeMinimal_of_span
+      hspan,
+    serEntry_composed_of_span_computeMinimal
+      hbound hWF hcount hix hprog hspan,
+    fun hok =>
+      sliceGuardComputeMinimal_width_eq_of_guardOk
+        hok,
+    fun hfail =>
+      sliceGuardComputeMinimal_width_eq_succ_of_guardFail
+        hfail,
+    hwb1, hwb2,
+    sliceGuardComputeMinimal_base_eq_entry_iff,
+    sliceGuardComputeMinimal_base_le_entry_iff,
+    fun base' N' hcond =>
+      ⟨(serEntrySliceGuardCondition_computeMinimal_le_of_span
+          hspan hcond).1,
+        (serEntrySliceGuardCondition_computeMinimal_le_of_span
+          hspan hcond).2,
+        serEntrySliceGuardCondition_width_ge_computeMinimal_of_span
+          hspan hcond⟩,
+    fun hlo base' N' hproper hbe hee hcond =>
+      serEntrySliceGuardCondition_proper_bounds_of_span
+        hspan hlo hproper hbe hee hcond,
+    fun base' N' =>
+      serEntrySliceGuardCondition_eq_computeMinimal_iff_of_span
+        hspan,
+    fun pc hmem hlo hhi =>
+      ⟨(sliceGuardComputeMinimal_failSite_in_span
+          hspan hmem hlo hhi).1,
+        (sliceGuardComputeMinimal_failSite_in_span
+          hspan hmem hlo hhi).2.1⟩,
+    fun hmem =>
+      sliceGuardComputeMinimal_end_mem_failSites
+        hle hmem,
+    fun hok =>
+      sliceGuardComputeMinimal_end_not_mem_failSites_of_guardOk
+        hle hok,
+    fun base' N' hcond hmem =>
+      serEntrySliceGuardCondition_end_gt_hi_of_end_mem_failSites
+        hspan hcond hmem⟩
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
