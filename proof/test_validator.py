@@ -1741,6 +1741,48 @@ leaves every watched account's bytes and lamports
 unchanged, exact modeled bytes after every case.
 Other extensions are not exercised.
 
+Then the Token-2022 pausable + interest-bearing
+combo leg: the pausable legs ran Pausable beside fee,
+default-state, and scaled-ui extensions with no
+interest accrual, and the interest legs
+InterestBearingConfig beside non-transferable,
+scaled-ui, and default-state extensions with no pause
+gate, so this leg combines Pausable (type 26) with
+InterestBearingConfig (type 10) on one 259-byte mint,
+pausable first, with a second 259-byte mint
+initialized in the reverse order also initializing,
+so the pair coexists in both orders. One 2-of-3
+multisig is both the pause authority and the rate
+authority at 500 basis points of both mints, and the
+170-byte accounts carry the PausableAccount tail, so
+GetAccountDataSize answers 170; re-initializing
+either extension refuses Custom 6. The pause gates
+checked and delegate transfers, MintTo, and plain
+and checked burns (Custom 67, the plain transfer
+still Custom 31 for want of the mint account) but
+not the display or the rate: conversions answer
+while paused, and updating the rate while paused
+refuses the threshold shapes and a wrong authority
+(Custom 4), never Custom 67, then lands at threshold
+to 1000, folding the initial rate into the
+pre-update average over the read-back timestamps, so
+accrual runs straight through the pause. Approve,
+revoke, freeze, thaw, and closing the empty spare
+land while paused. Rotating each authority to a
+plain key strands the former multisig for that
+authority alone -- it still updates the rate to 250
+after the pause rotation -- and clearing the pause
+authority while paused strands the mint paused
+(resume and rotate back Custom 15) with the rate
+admin still working: the plain key updates the rate
+to 750 while stranded and the conversion keeps
+answering. Clearing the rate authority while
+stranded locks it alone (update Custom 29, rotate
+Custom 15). Every refusal leaves every watched
+account's bytes and lamports unchanged, exact
+modeled bytes after every case. Other extensions
+are not exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2688,6 +2730,7 @@ LEG_NAMES = (
     "token_2022_multisig_memo_scaled_ui_amount",
     "token_2022_multisig_interest_default_state",
     "token_2022_multisig_nontransferable_transfer_fee",
+    "token_2022_multisig_pausable_interest",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2832,6 +2875,8 @@ LEG_RESULT_VARS = {
         "multisig_interest_default_state",
     "token_2022_multisig_nontransferable_transfer_fee":
         "multisig_nontransferable_transfer_fee",
+    "token_2022_multisig_pausable_interest":
+        "multisig_pausable_interest",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -41835,6 +41880,1107 @@ def _multisig_nontransferable_transfer_fee_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 pausable + interest-bearing leg -----------
+# The pausable legs ran Pausable beside fee, default-state,
+# and scaled-ui extensions with no interest accrual, and the
+# interest legs InterestBearingConfig beside
+# NonTransferable, scaled-ui, and default-state extensions
+# with no pause gate, so this leg combines Pausable (type
+# 26, 33-byte value) with InterestBearingConfig (type 10,
+# 52-byte value) alone on one mint, pausable first before
+# InitializeMint, so the mint is 165 + 1 + 37 + 56 = 259
+# bytes; a second 259-byte mint initialized in the reverse
+# order, interest first, also initializes, so the pair
+# coexists in both orders with the tail in initialization
+# order. One 2-of-3 multisig is both the pause authority
+# and the rate authority at 500 basis points of both
+# mints; plain keys are mint and freeze authorities.
+# Accounts carry only the zero-length PausableAccount tail
+# (170 bytes -- the interest extension is mint-only and
+# adds no account tail, so GetAccountDataSize answers
+# 170), and re-initializing either extension refuses
+# Custom 6. The interaction pinned is independence across
+# the paused flag: the pause gates checked and delegate
+# transfers, MintTo, and plain and checked burns (Custom
+# 67, the plain transfer still Custom 31 for want of the
+# mint account, before, during, and after the pause) but
+# not the display or the rate -- conversions answer while
+# paused (seconds of accrual at these rates round away at
+# six decimals, so the raw 1000000 displays "1" and
+# converting "1" back rounds to the full 1000000),
+# updating the rate while paused refuses the threshold
+# shapes and a wrong authority account (Custom 4), never
+# Custom 67, then lands at threshold to 1000, folding the
+# initial rate into the pre-update average by the
+# time-weighted formula over the read-back timestamps, so
+# the accrual span runs straight through the pause.
+# Approve, revoke, freeze, thaw, and closing the empty
+# spare also land while paused. Pausing and resuming
+# refuse the same threshold shapes and wrong authority,
+# and each lands at threshold, pausing idempotently.
+# Rotating the pause authority (SetAuthority type 16) to
+# a plain key strands the former multisig for pausing
+# alone -- it still updates the rate to 250 -- and
+# rotating the rate authority (type 7) then strands it
+# for updating alone. The plain key pauses alone and
+# clears the pause authority while paused, stranding the
+# mint paused (resume and rotate back Custom 15, checked
+# transfer and checked burn Custom 67, plain transfer
+# Custom 31) with the rate admin still working: the plain
+# key updates the rate to 750 while stranded, folding the
+# paused span into the average, and the conversion keeps
+# answering. Clearing the rate authority while stranded
+# then locks it alone (update Custom 29, rotate Custom
+# 15) with the conversion still answering on the paused
+# mint. Interest timestamps are read back and checked
+# monotonic with the pre-update average recomputed exactly
+# at every update, as in the non-transferable interest
+# leg; every other byte and every lamport is exact modeled
+# state after every case, refusals unchanged. A negative
+# rate and other extensions are not exercised.
+PI_MINT_LEN = 259
+PI_ACCOUNT_LEN = 170
+PI_SRC_AMOUNT = 1_000_000
+PI_DST_AMOUNT_BEFORE = 7
+PI_REFUSAL_AMOUNT = 111_111
+PI_TRANSFER_AMOUNT = 100_003
+PI_AFTER_RESUME_TRANSFER_AMOUNT = 10_003
+PI_APPROVED_AMOUNT = 50_000
+PI_INITIAL_RATE = 500
+PI_UPDATED_RATE = 1_000
+PI_ROTATED_RATE = 250
+PI_FINAL_RATE = 750
+PI_MINT_PAUSED_CODE = 67
+PI_MINT_REQUIRED_CODE = 31
+PI_ALREADY_IN_USE_CODE = 6
+PI_OWNER_MISMATCH_CODE = 4
+PI_NO_AUTHORITY_CODE = 29
+PI_AUTHORITY_NOT_SUPPORTED_CODE = 15
+
+
+def pausable_interest_mint_bytes(model, pubkeys, interest,
+                                 reversed_order=False):
+    """Exact modeled bytes of the 259-byte mint. Pure.
+    The 82-byte base mint (plain mint and freeze
+    authorities) zero-padded to 165 bytes, account
+    type 1, then the Pausable TLV (the modeled pause
+    authority role and paused flag) and the
+    InterestBearingConfig TLV (the modeled rate
+    authority role and the interest timestamps,
+    average, and current rate read back from the
+    mint), in the order the leg initializes them;
+    reversed_order is the second mint's interest-first
+    tail. Authority roles resolve through pubkeys,
+    None is the zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    pausable_tlv = (struct.pack("<HH", 26, 33)
+                    + slot(model["pause_authority"])
+                    + bytes([1 if model["paused"] else 0]))
+    interest_tlv = _interest_tlv(
+        slot(model["rate_authority"]), interest)
+    tail = (interest_tlv + pausable_tlv
+            if reversed_order
+            else pausable_tlv + interest_tlv)
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": pubkeys["freeze_key"]})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1]) + tail)
+
+
+def pausable_interest_mint_decode(data,
+                                  reversed_order=False):
+    """Decoded extension fields of a modeled combo mint,
+    or None if the tail is not account type 1 with the
+    33-byte type-26 TLV and the 52-byte type-10 TLV in
+    the named order. Pure. Authorities decode as raw
+    pubkeys, None for the all-zero
+    OptionalNonZeroPubkey."""
+    if not data or len(data) != PI_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    pos = behavior.ACCOUNT_LEN + 1
+
+    def pausable_at(offset):
+        if struct.unpack_from("<HH", data, offset) \
+                != (26, 33):
+            return None
+        authority = data[offset + 4:offset + 36]
+        return {
+            "pause_authority": (
+                None if authority == bytes(32)
+                else authority),
+            "paused": data[offset + 36],
+        }
+
+    if reversed_order:
+        interest = _decode_interest_tlv(data, pos)
+        pausable = pausable_at(pos + 56)
+    else:
+        pausable = pausable_at(pos)
+        interest = _decode_interest_tlv(data, pos + 37)
+    if interest is None or pausable is None:
+        return None
+    return {**interest, **pausable}
+
+
+def multisig_pausable_interest_cases(addresses):
+    """(label, instruction, expect_ok, reason, signers,
+    model, expected_return) rows. Pure. addresses
+    carries member_a..c, mallory, holder, delegate,
+    mint_key, freeze_key, new_key, multisig, mint,
+    alt_mint, src, dst, and spare. The multisig is
+    already initialized 2-of-3 and is the pause and
+    rate authority at 500 basis points of both mints;
+    mint_key and freeze_key are the plain mint and
+    freeze authorities; the holder owns the funded
+    source, the destination with a pre-existing
+    balance, and the empty spare, none with a delegate.
+    Model is the exact state after the case: supply,
+    source and destination amounts, the destination
+    base state, the source delegate role and delegated
+    amount, whether the spare is closed, the paused
+    flag, which role holds each authority (None once
+    cleared), and the current rate and rate stage (0
+    initial, then one per landed update; the runner
+    derives the pre-update average and timestamps from
+    the read-back mint). expected_return is the exact
+    return-data bytes a conversion answers, or None
+    where nothing is answered. Each refusal differs
+    from a succeeding instruction in one respect --
+    threshold, repetition, signer set, authority
+    account, instruction form, the paused flag, or an
+    authority being cleared."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    spare = addresses["spare"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    mint_key = addresses["mint_key"]
+    freeze_key = addresses["freeze_key"]
+    new_key = addresses["new_key"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    model = {
+        "supply": PI_SRC_AMOUNT + PI_DST_AMOUNT_BEFORE,
+        "src_amount": PI_SRC_AMOUNT,
+        "dst_amount": PI_DST_AMOUNT_BEFORE,
+        "dst_state": ACCOUNT_STATE_INITIALIZED,
+        "delegate": None, "delegated_amount": 0,
+        "spare_closed": False,
+        "paused": False,
+        "pause_authority": "multisig",
+        "rate_authority": "multisig",
+        "current_rate": PI_INITIAL_RATE, "rate_stage": 0}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok, reason,
+                     signers, model, expected_return))
+
+    def pause(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts, **kwargs)
+
+    def resume(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts, pause=False,
+            **kwargs)
+
+    def update_rate(authority, signer_accounts, rate,
+                    **kwargs):
+        return update_rate_instruction(
+            mint, authority, signer_accounts, rate, **kwargs)
+
+    def set_authority(authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts, authority_type,
+            new_authority, token_2022, **kwargs)
+
+    def transfer(amount):
+        return multisig_transfer_instruction(
+            src, mint, dst, holder, [(holder, True)],
+            amount, token_2022)
+
+    def plain(amount):
+        return multisig_plain_transfer_instruction(
+            src, dst, holder, [(holder, True)], amount,
+            token_2022)
+
+    def delegate_transfer(amount):
+        return (chain.b58decode(token_2022),
+                [(src, False, True), (mint, False, False),
+                 (dst, False, True), (delegate, True, False)],
+                bytes([12]) + struct.pack("<Q", amount)
+                + bytes([behavior.DECIMALS]))
+
+    def amount_to_ui(amount):
+        return amount_to_ui_amount_instruction(
+            mint, amount, token_2022)
+
+    def ui_to_amount(text):
+        return ui_amount_to_amount_instruction(
+            mint, text, token_2022)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    paused_reason = ("the mint is paused; transferring, "
+                     "minting, and burning are refused")
+    plain_reason = ("the source carries a PausableAccount "
+                    "tail, so a plain transfer without "
+                    "the mint account is refused; the "
+                    "interest display does not change "
+                    "that")
+    refusal = PI_REFUSAL_AMOUNT
+    # The display answers before the pause, the account
+    # size is the pausable tail's 170, neither extension
+    # re-initializes, the plain form refuses for want of
+    # the mint, and a checked transfer moves the raw
+    # units named, unaccrued.
+    add("amount-to-ui-amount-initial",
+        amount_to_ui(PI_SRC_AMOUNT),
+        True, None, (), b"1")
+    add("ui-amount-to-amount-initial",
+        ui_to_amount("1"),
+        True, None, (), u64(PI_SRC_AMOUNT))
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (), u64(PI_ACCOUNT_LEN))
+    add("reinitialize-pausable",
+        initialize_pausable_instruction(mint, multisig),
+        False, "the pausable extension is already "
+               "initialized on the mint", ())
+    add("reinitialize-interest-bearing",
+        initialize_interest_bearing_instruction(
+            mint, multisig, PI_INITIAL_RATE),
+        False, "the interest-bearing config is already "
+               "initialized on the mint", ())
+    add("transfer-plain-before-pause", plain(refusal),
+        False, plain_reason, ("holder",))
+    add("transfer-checked-before-pause",
+        transfer(PI_TRANSFER_AMOUNT),
+        True, None, ("holder",),
+        src_amount=PI_SRC_AMOUNT - PI_TRANSFER_AMOUNT,
+        dst_amount=(PI_DST_AMOUNT_BEFORE
+                    + PI_TRANSFER_AMOUNT))
+    # Pausing takes the threshold and the right
+    # authority account, then lands and idempotently
+    # again.
+    add("pause-one-member",
+        pause(multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("pause-duplicate-member",
+        pause(multisig, [(a, True), (a, True)]),
+        False, duplicate, ("member_a",))
+    add("pause-member-and-nonmember",
+        pause(multisig, [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("pause-unsigned-beside-one-member",
+        pause(multisig, [(multisig, False), (a, True)]),
+        False, unsigned, ("member_a",))
+    add("pause-wrong-authority",
+        pause(holder, [(a, True), (b, True)]),
+        False, "the authority account is not the "
+               "mint's pause authority",
+        ("member_a", "member_b"))
+    add("pause-two-members",
+        pause(multisig, [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        paused=True)
+    add("pause-again-three-members",
+        pause(multisig, [(a, True), (b, True), (c, True)]),
+        True, None,
+        ("member_a", "member_b", "member_c"))
+    # While paused, movement, minting, and burning
+    # refuse -- the plain form still for want of the
+    # mint first -- but the conversions keep answering.
+    add("transfer-checked-while-paused",
+        transfer(refusal),
+        False, paused_reason, ("holder",))
+    add("transfer-plain-while-paused", plain(refusal),
+        False, plain_reason, ("holder",))
+    add("mint-to-while-paused",
+        multisig_mint_instruction(
+            mint, src, mint_key, [], refusal, token_2022,
+            authority_signer=True),
+        False, paused_reason, ("mint_key",))
+    add("burn-while-paused",
+        multisig_burn_instruction(
+            src, mint, holder, [], refusal, token_2022,
+            authority_signer=True),
+        False, paused_reason, ("holder",))
+    add("amount-to-ui-amount-while-paused",
+        amount_to_ui(PI_SRC_AMOUNT),
+        True, None, (), b"1")
+    add("ui-amount-to-amount-while-paused",
+        ui_to_amount("1"),
+        True, None, (), u64(PI_SRC_AMOUNT))
+    # Updating the rate while paused takes the
+    # threshold and the right authority account -- the
+    # threshold and authority refusals surface, never
+    # the paused refusal -- then lands at threshold,
+    # folding the initial rate into the pre-update
+    # average over the elapsed span: accrual does not
+    # wait for a resume.
+    add("update-rate-one-member-while-paused",
+        update_rate(multisig, [(a, True)], PI_UPDATED_RATE),
+        False, threshold, ("member_a",))
+    add("update-rate-duplicate-member-while-paused",
+        update_rate(multisig, [(a, True), (a, True)],
+                    PI_UPDATED_RATE),
+        False, duplicate, ("member_a",))
+    add("update-rate-member-and-nonmember-while-paused",
+        update_rate(multisig, [(a, True), (mallory, True)],
+                    PI_UPDATED_RATE),
+        False, nonmember, ("member_a", "mallory"))
+    add("update-rate-unsigned-beside-one-member"
+        "-while-paused",
+        update_rate(multisig, [(multisig, False), (a, True)],
+                    PI_UPDATED_RATE),
+        False, unsigned, ("member_a",))
+    add("update-rate-wrong-authority-while-paused",
+        update_rate(holder, [(a, True), (b, True)],
+                    PI_UPDATED_RATE),
+        False, "the authority account is not the "
+               "mint's rate authority",
+        ("member_a", "member_b"))
+    add("update-rate-two-members-while-paused",
+        update_rate(multisig, [(a, True), (b, True)],
+                    PI_UPDATED_RATE),
+        True, None, ("member_a", "member_b"),
+        current_rate=PI_UPDATED_RATE, rate_stage=1)
+    # Account administration is not gated either:
+    # approve and revoke land, a delegate transfer does
+    # not, and freeze, thaw, and closing the empty
+    # spare land, all while paused.
+    add("approve-delegate-while-paused",
+        multisig_approve_instruction(
+            src, delegate, holder, PI_APPROVED_AMOUNT,
+            token_2022),
+        True, None, ("holder",),
+        delegate="delegate",
+        delegated_amount=PI_APPROVED_AMOUNT)
+    add("delegate-transfer-while-paused",
+        delegate_transfer(refusal),
+        False, paused_reason, ("delegate",))
+    add("revoke-delegate-while-paused",
+        multisig_revoke_instruction(src, holder, token_2022),
+        True, None, ("holder",),
+        delegate=None, delegated_amount=0)
+    add("freeze-dst-while-paused",
+        multisig_freeze_instruction(
+            dst, mint, freeze_key, [], token_2022,
+            authority_signer=True),
+        True, None, ("freeze_key",),
+        dst_state=ACCOUNT_STATE_FROZEN)
+    add("thaw-dst-while-paused",
+        multisig_freeze_instruction(
+            dst, mint, freeze_key, [], token_2022,
+            thaw=True, authority_signer=True),
+        True, None, ("freeze_key",),
+        dst_state=ACCOUNT_STATE_INITIALIZED)
+    add("close-spare-while-paused",
+        multisig_close_instruction(
+            spare, holder, holder, [], token_2022,
+            authority_signer=True),
+        True, None, ("holder",), spare_closed=True)
+    # Resuming takes the same threshold and authority;
+    # raw movement then lands again, unaccrued.
+    add("resume-one-member",
+        resume(multisig, [(b, True)]),
+        False, threshold, ("member_b",))
+    add("resume-wrong-authority",
+        resume(holder, [(b, True), (c, True)]),
+        False, "the authority account is not the "
+               "mint's pause authority",
+        ("member_b", "member_c"))
+    add("resume-two-members",
+        resume(multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        paused=False)
+    add("transfer-checked-after-resume",
+        transfer(PI_AFTER_RESUME_TRANSFER_AMOUNT),
+        True, None, ("holder",),
+        src_amount=(PI_SRC_AMOUNT - PI_TRANSFER_AMOUNT
+                    - PI_AFTER_RESUME_TRANSFER_AMOUNT),
+        dst_amount=(PI_DST_AMOUNT_BEFORE
+                    + PI_TRANSFER_AMOUNT
+                    + PI_AFTER_RESUME_TRANSFER_AMOUNT))
+    # Rotating the pause authority to the plain key
+    # strands the former multisig for pausing alone: it
+    # still updates the rate, to 250.
+    add("rotate-pause-authority-two-members",
+        set_authority(multisig, [(a, True), (c, True)],
+                      16, new_key),
+        True, None, ("member_a", "member_c"),
+        pause_authority="new_key")
+    add("pause-by-former-multisig",
+        pause(multisig, [(a, True), (c, True)]),
+        False, "the multisig is no longer the pause "
+               "authority",
+        ("member_a", "member_c"))
+    add("update-rate-by-multisig-after-pause-rotate",
+        update_rate(multisig, [(a, True), (b, True)],
+                    PI_ROTATED_RATE),
+        True, None, ("member_a", "member_b"),
+        current_rate=PI_ROTATED_RATE, rate_stage=2)
+    # Rotating the rate authority then strands the
+    # former multisig for updating alone; the plain key
+    # pauses alone and clears the pause authority while
+    # paused, stranding the mint paused.
+    add("rotate-rate-authority-two-members",
+        set_authority(multisig, [(a, True), (b, True)],
+                      7, new_key),
+        True, None, ("member_a", "member_b"),
+        rate_authority="new_key")
+    add("update-rate-by-former-multisig",
+        update_rate(multisig, [(a, True), (b, True)],
+                    PI_FINAL_RATE),
+        False, "the former multisig is no longer "
+               "the rate authority",
+        ("member_a", "member_b"))
+    add("pause-by-new-authority",
+        pause(new_key, [], authority_signer=True),
+        True, None, ("new_key",), paused=True)
+    add("clear-pause-authority-while-paused",
+        set_authority(new_key, [], 16, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        pause_authority=None)
+    add("resume-after-clear",
+        resume(new_key, [], authority_signer=True),
+        False, "the pause authority was cleared; no "
+               "account can resume the mint",
+        ("new_key",))
+    add("rotate-pause-authority-after-clear",
+        set_authority(new_key, [], 16, multisig,
+                      authority_signer=True),
+        False, "a cleared pause authority cannot be "
+               "set again",
+        ("new_key",))
+    # Stranded paused, the rate admin and the display
+    # still work: the plain key updates the rate to 750,
+    # folding the paused span into the pre-update
+    # average, and the conversion answers, while both
+    # transfer forms and the checked burn still refuse,
+    # the plain form for want of the mint first.
+    add("update-rate-by-new-authority-while-stranded-paused",
+        update_rate(new_key, [], PI_FINAL_RATE,
+                    authority_signer=True),
+        True, None, ("new_key",),
+        current_rate=PI_FINAL_RATE, rate_stage=3)
+    add("amount-to-ui-amount-after-pause-clear-while-paused",
+        amount_to_ui(PI_SRC_AMOUNT),
+        True, None, (), b"1")
+    add("transfer-checked-after-pause-clear-while-paused",
+        transfer(refusal),
+        False, paused_reason, ("holder",))
+    add("transfer-plain-after-pause-clear-while-paused",
+        plain(refusal),
+        False, plain_reason, ("holder",))
+    add("burn-checked-after-pause-clear-while-paused",
+        multisig_burn_instruction(
+            src, mint, holder, [], refusal, token_2022,
+            authority_signer=True, checked=True),
+        False, paused_reason, ("holder",))
+    # Clearing the rate authority while stranded locks
+    # it alone, with the rate and timestamps frozen and
+    # the conversion still answering on the paused mint.
+    add("clear-rate-authority-while-stranded-paused",
+        set_authority(new_key, [], 7, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        rate_authority=None)
+    add("update-rate-after-clear",
+        update_rate(new_key, [], PI_INITIAL_RATE,
+                    authority_signer=True),
+        False, "the rate authority was cleared; "
+               "no account can update it",
+        ("new_key",))
+    add("rotate-rate-authority-after-clear",
+        set_authority(new_key, [], 7, multisig,
+                      authority_signer=True),
+        False, "a cleared rate authority cannot "
+               "be set again", ("new_key",))
+    add("amount-to-ui-amount-after-both-clears-while-paused",
+        amount_to_ui(PI_SRC_AMOUNT),
+        True, None, (), b"1")
+    return rows
+
+
+def _multisig_pausable_interest_leg(url, payer):
+    """Pausable + InterestBearingConfig combo leg.
+
+    Setup creates the 355-byte multisig, a 259-byte
+    mint whose Pausable and InterestBearingConfig (500
+    basis points) extensions are initialized in that
+    order before InitializeMint, which names plain mint
+    and freeze authorities (the multisig is both the
+    pause and the rate authority), a second 259-byte
+    mint initialized in the reverse order, and 170-byte
+    source, destination, and spare accounts owned by a
+    separate holder; the mint key mints the modeled
+    balances in setup. The
+    multisig_pausable_interest_cases sequence then runs
+    as signed transactions with the validator payer as
+    fee payer only; bytes and lamports of the multisig,
+    both mints, source, destination, spare, holder,
+    delegate, and mallory are read back after every
+    case and compared to the exact modeled state,
+    refusals included, the spare's rent landing in the
+    holder account when it closes while paused, and
+    the return data parsed from getTransaction is
+    compared byte for byte. The interest timestamps are
+    read back from the mint: the initialization
+    timestamp never moves, the last update timestamp
+    and pre-update average move only on a landed rate
+    update (while paused, after a pause rotation, and
+    by the rotated rate authority while stranded
+    paused), each recomputed exactly by the
+    time-weighted formula, and pausing, resuming, and
+    clearing either authority leave them untouched.
+    Other extensions are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-pausable-interest-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "alt_mint",
+                     "src", "dst", "spare")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": PI_MINT_LEN,
+              "alt_mint": PI_MINT_LEN,
+              "src": PI_ACCOUNT_LEN,
+              "dst": PI_ACCOUNT_LEN,
+              "spare": PI_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    alt_mint = account_kps["alt_mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    spare = account_kps["spare"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-pausable", [payer], [
+        initialize_pausable_instruction(mint, multisig)])
+    send_step("initialize-interest-bearing", [payer], [
+        initialize_interest_bearing_instruction(
+            mint, multisig, PI_INITIAL_RATE)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-alt-interest-bearing", [payer], [
+        initialize_interest_bearing_instruction(
+            alt_mint, multisig, PI_INITIAL_RATE)])
+    send_step("initialize-alt-pausable", [payer], [
+        initialize_pausable_instruction(alt_mint, multisig)])
+    send_step("initialize-alt-mint", [payer], [
+        initialize_mint2_instruction(
+            alt_mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst),
+                          ("initialize-spare", spare)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, PI_SRC_AMOUNT),
+            ("mint-dst-amount", dst, PI_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey,
+               "new_key": new_key.pubkey}
+    alt_model = {
+        "supply": 0, "paused": False,
+        "pause_authority": "multisig",
+        "rate_authority": "multisig",
+        "current_rate": PI_INITIAL_RATE, "rate_stage": 0}
+
+    def modeled_state(model, interest, alt_interest):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": pausable_interest_mint_bytes(
+                model, pubkeys, interest),
+            "alt_mint": pausable_interest_mint_bytes(
+                alt_model, pubkeys, alt_interest,
+                reversed_order=True),
+            "src": pausable_account_bytes(
+                mint, holder.pubkey, model["src_amount"], 1,
+                delegate=(delegate.pubkey
+                          if model["delegate"] else None),
+                delegated_amount=model["delegated_amount"]),
+            "dst": pausable_account_bytes(
+                mint, holder.pubkey, model["dst_amount"],
+                model["dst_state"]),
+            "spare": (None if model["spare_closed"] else
+                      pausable_account_bytes(
+                          mint, holder.pubkey, 0, 1)),
+            "holder": b"" if model["spare_closed"] else None,
+            "delegate": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "spare": 0 if model["spare_closed"]
+                         else rents["spare"],
+                "holder": rents["spare"]
+                          if model["spare_closed"] else 0,
+                "delegate": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "alt_mint": alt_mint, "src": src, "dst": dst,
+               "spare": spare, "holder": holder.pubkey,
+               "delegate": delegate.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "new_key": new_key.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key,
+                  "freeze_key": freeze_key,
+                  "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_pausable_interest_cases(addresses)
+    # The first case is a conversion, so the pre-state
+    # is its model exactly, at the initial interest
+    # fields read back from both mints.
+    pre_model = cases[0][5]
+    previous = snapshot()
+    fallback = {
+        "rate_authority": None, "pause_authority": None,
+        "paused": 0,
+        "initialization_timestamp": 0,
+        "pre_update_average_rate": PI_INITIAL_RATE,
+        "last_update_timestamp": 0,
+        "current_rate": PI_INITIAL_RATE}
+    interest = pausable_interest_mint_decode(
+        previous["mint"][1]) or dict(fallback)
+    alt_interest = pausable_interest_mint_decode(
+        previous["alt_mint"][1], reversed_order=True) \
+        or dict(fallback)
+    initial_interest = dict(interest)
+    pre_state_match = bool(
+        interest["rate_authority"] == multisig
+        and interest["pause_authority"] == multisig
+        and interest["paused"] == 0
+        and interest["initialization_timestamp"]
+        == interest["last_update_timestamp"]
+        and interest["pre_update_average_rate"]
+        == PI_INITIAL_RATE
+        and interest["current_rate"] == PI_INITIAL_RATE
+        and alt_interest["rate_authority"] == multisig
+        and alt_interest["pause_authority"] == multisig
+        and alt_interest["paused"] == 0
+        and alt_interest["initialization_timestamp"]
+        == alt_interest["last_update_timestamp"]
+        and alt_interest["pre_update_average_rate"]
+        == PI_INITIAL_RATE
+        and alt_interest["current_rate"] == PI_INITIAL_RATE
+        and all(previous[role]
+                == (modeled_lamports(pre_model)[role],
+                    modeled_state(pre_model, interest,
+                                  alt_interest)[role])
+                for role in watched))
+    update_labels = (
+        "update-rate-two-members-while-paused",
+        "update-rate-by-multisig-after-pause-rotate",
+        "update-rate-by-new-authority-while-stranded-paused")
+    interest_after_update = {}
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        clock_before = clock_unix_timestamp(url)
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        decoded = pausable_interest_mint_decode(
+            after["mint"][1]) or {}
+        authority_match = bool(
+            decoded.get("rate_authority") == (
+                pubkeys[model["rate_authority"]]
+                if model["rate_authority"] else None)
+            and decoded.get("pause_authority") == (
+                pubkeys[model["pause_authority"]]
+                if model["pause_authority"] else None)
+            and decoded.get("paused")
+            == (1 if model["paused"] else 0))
+        if label in update_labels and err is None:
+            expected_pre = time_weighted_average_rate(
+                interest["initialization_timestamp"],
+                interest["pre_update_average_rate"],
+                interest["last_update_timestamp"],
+                interest["current_rate"],
+                decoded.get("last_update_timestamp", -1))
+            interest_match = bool(
+                authority_match
+                and decoded.get("initialization_timestamp")
+                == interest["initialization_timestamp"]
+                and decoded.get("last_update_timestamp", -1)
+                >= interest["last_update_timestamp"]
+                and decoded.get("pre_update_average_rate")
+                == expected_pre
+                and decoded.get("current_rate")
+                == model["current_rate"])
+            interest = {
+                **interest,
+                "pre_update_average_rate": expected_pre,
+                "last_update_timestamp":
+                    decoded.get("last_update_timestamp", -1),
+                "current_rate": model["current_rate"]}
+            interest_after_update[label] = dict(interest)
+        else:
+            interest_match = bool(
+                authority_match
+                and decoded.get("initialization_timestamp")
+                == interest["initialization_timestamp"]
+                and decoded.get("last_update_timestamp")
+                == interest["last_update_timestamp"]
+                and decoded.get("pre_update_average_rate")
+                == interest["pre_update_average_rate"]
+                and decoded.get("current_rate")
+                == interest["current_rate"])
+        expected = modeled_state(model, interest,
+                                 alt_interest)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "interest_match": interest_match,
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": None,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = pausable_interest_mint_decode(
+        final["mint"][1]) or {}
+    alt_decoded = pausable_interest_mint_decode(
+        final["alt_mint"][1], reversed_order=True) or {}
+    alt_mint_decoded = behavior.decode_mint(
+        final["alt_mint"][1]) or {}
+    first_update = interest_after_update.get(
+        "update-rate-two-members-while-paused", {})
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is both "
+                "the pause authority and the rate "
+                "authority at 500 basis points of a "
+                "259-byte mint carrying Pausable "
+                "(type 26) then InterestBearingConfig "
+                "(type 10), and of a second 259-byte "
+                "mint carrying the pair in the reverse "
+                "order, both initialized before "
+                "InitializeMint with plain mint and "
+                "freeze authorities, so the pair "
+                "coexists in both orders. The holder "
+                "owns 170-byte source, destination, "
+                "and spare accounts carrying the "
+                "zero-length PausableAccount tail. "
+                "Re-initializing either extension "
+                "refuses Custom 6. The pause gates "
+                "checked and delegate transfers, "
+                "MintTo, and plain and checked burns "
+                "(Custom 67, the plain transfer still "
+                "Custom 31 for want of the mint "
+                "account) but not the display or the "
+                "rate: conversions answer while "
+                "paused and updating the rate while "
+                "paused lands at threshold, folding "
+                "the initial rate into the pre-update "
+                "average over the read-back "
+                "timestamps, so accrual runs through "
+                "the pause. Pausing, resuming, and "
+                "updating the rate refuse the "
+                "threshold shapes and a wrong "
+                "authority (Custom 4), never Custom "
+                "67. Approve, revoke, freeze, thaw, "
+                "and closing the empty spare land "
+                "while paused. Rotating each "
+                "authority to a plain key strands the "
+                "former multisig for that authority "
+                "alone, and clearing the pause "
+                "authority while paused strands the "
+                "mint paused (resume and rotate back "
+                "Custom 15) with the rate admin and "
+                "conversions still working; clearing "
+                "the rate authority while stranded "
+                "locks it alone (update Custom 29, "
+                "rotate Custom 15). The fee payer is "
+                "a separate key and signs no case as "
+                "a member. Other extensions are not "
+                "exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "alt_mint": chain.b58encode(alt_mint),
+        "mint_len": PI_MINT_LEN,
+        "alt_mint_len": PI_MINT_LEN,
+        "account_len": PI_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "spare": chain.b58encode(spare),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "freeze_authority_account":
+            chain.b58encode(freeze_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "pause_authority_before": chain.b58encode(multisig),
+        "rate_authority_before": chain.b58encode(multisig),
+        "pause_authority_after": None,
+        "rate_authority_after": None,
+        "pause_authority_decoded": b58_or_none(
+            decoded.get("pause_authority")),
+        "rate_authority_decoded": b58_or_none(
+            decoded.get("rate_authority")),
+        "alt_pause_authority_decoded": b58_or_none(
+            alt_decoded.get("pause_authority")),
+        "alt_rate_authority_decoded": b58_or_none(
+            alt_decoded.get("rate_authority")),
+        "alt_paused_decoded": alt_decoded.get("paused"),
+        "alt_current_rate_decoded":
+            alt_decoded.get("current_rate"),
+        "alt_supply_after": alt_mint_decoded.get("supply"),
+        "paused_after": final_model["paused"],
+        "paused_decoded": decoded.get("paused"),
+        "dst_state_after": final_model["dst_state"],
+        "spare_closed": final["spare"] == (0, None),
+        "spare_lamports_before_close": rents["spare"],
+        "holder_lamports_before": 0,
+        "holder_lamports_after": final["holder"][0],
+        "holder_lamports_delta": final["holder"][0],
+        "initial_rate": PI_INITIAL_RATE,
+        "updated_rate": PI_UPDATED_RATE,
+        "rotated_rate": PI_ROTATED_RATE,
+        "final_rate": PI_FINAL_RATE,
+        "initialization_timestamp":
+            initial_interest.get(
+                "initialization_timestamp"),
+        "last_update_timestamp_after_first_update":
+            first_update.get("last_update_timestamp"),
+        "pre_update_average_rate_after_first_update":
+            first_update.get("pre_update_average_rate"),
+        "last_update_timestamp_after":
+            interest.get("last_update_timestamp"),
+        "pre_update_average_rate_after":
+            interest.get("pre_update_average_rate"),
+        "current_rate_after": final_model["current_rate"],
+        "current_rate_decoded": decoded.get("current_rate"),
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": [],
+        "mint_paused_error_code": PI_MINT_PAUSED_CODE,
+        "mint_required_error_code": PI_MINT_REQUIRED_CODE,
+        "already_in_use_error_code": PI_ALREADY_IN_USE_CODE,
+        "owner_mismatch_error_code":
+            PI_OWNER_MISMATCH_CODE,
+        "no_authority_error_code": PI_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            PI_AUTHORITY_NOT_SUPPORTED_CODE,
+        "refusal_amount": PI_REFUSAL_AMOUNT,
+        "transfer_amount": PI_TRANSFER_AMOUNT,
+        "after_resume_transfer_amount":
+            PI_AFTER_RESUME_TRANSFER_AMOUNT,
+        "approved_amount": PI_APPROVED_AMOUNT,
+        "src_amount_before": PI_SRC_AMOUNT,
+        "dst_amount_before": PI_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "delegate_after": final_model["delegate"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "alt_mint_tail_hex": (final["alt_mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model, interest,
+                             alt_interest)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "alt_mint_decoded": alt_mint_decoded,
+        "interest_decoded": {
+            **decoded,
+            "rate_authority": b58_or_none(
+                decoded.get("rate_authority")),
+            "pause_authority": b58_or_none(
+                decoded.get("pause_authority"))},
+        "alt_interest_decoded": {
+            **alt_decoded,
+            "rate_authority": b58_or_none(
+                alt_decoded.get("rate_authority")),
+            "pause_authority": b58_or_none(
+                alt_decoded.get("pause_authority"))},
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["interest_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and len(interest_after_update) == 3
+        and first_update.get("pre_update_average_rate")
+            == PI_INITIAL_RATE
+        and alt_decoded.get("pause_authority") == multisig
+        and alt_decoded.get("rate_authority") == multisig
+        and alt_decoded.get("paused") == 0
+        and alt_mint_decoded.get("supply") == 0
+        and final_model["pause_authority"] is None
+        and final_model["rate_authority"] is None
+        and final_model["paused"] is True
+        and final_model["spare_closed"]
+        and leg["holder_lamports_delta"]
+            == leg["spare_lamports_before_close"]
+        and final_model["current_rate"] == PI_FINAL_RATE
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -48585,6 +49731,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                         url, payer)
                 multisig_nontransferable_transfer_fee[
                     "preload"] = preload
+            if "token_2022_multisig_pausable" \
+                    "_interest" in selected:
+                multisig_pausable_interest = \
+                    _multisig_pausable_interest_leg(
+                        url, payer)
+                multisig_pausable_interest["preload"] = \
+                    preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
                 lookup_table["preload"] = preload
@@ -58126,6 +59279,278 @@ def _multisig_nontransferable_transfer_fee_leg_ok(leg):
             None, None, None])
 
 
+def _multisig_pausable_interest_leg_ok(leg):
+    """Main-gate shape for the pausable +
+    interest-bearing combo multisig leg. Pure. One
+    2-of-3 multisig is both the pause authority and
+    the rate authority at 500 basis points of a
+    259-byte mint carrying Pausable type 26 then
+    InterestBearingConfig type 10, and of a second
+    259-byte mint carrying the pair in the reverse
+    order, both initialized before InitializeMint, so
+    the pair coexists in both orders; the holder owns
+    170-byte accounts carrying the PausableAccount
+    tail. Re-initializing either extension refuses
+    Custom 6. The pause gates checked and delegate
+    transfers, MintTo, and plain and checked burns
+    (Custom 67, the plain transfer still Custom 31)
+    but not the display or the rate: conversions
+    answer while paused and updating the rate while
+    paused lands at threshold, folding the initial
+    rate into the pre-update average over the
+    read-back timestamps. Pausing, resuming, and
+    updating the rate refuse the threshold shapes and
+    a wrong authority (Custom 4), never Custom 67.
+    Approve, revoke, freeze, thaw, and closing the
+    empty spare land while paused. Rotating each
+    authority to a plain key strands the former
+    multisig for that authority alone, and clearing
+    the pause authority while paused strands the mint
+    paused (resume and rotate back Custom 15) with
+    the rate admin and conversions still working;
+    clearing the rate authority while stranded locks
+    it alone (update Custom 29, rotate Custom 15)."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == PI_MINT_LEN
+        and leg.get("alt_mint_len") == PI_MINT_LEN
+        and leg.get("account_len") == PI_ACCOUNT_LEN
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("delegate_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("freeze_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("pause_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("rate_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("pause_authority_after") is None
+        and leg.get("rate_authority_after") is None
+        and leg.get("pause_authority_decoded") is None
+        and leg.get("rate_authority_decoded") is None
+        and leg.get("alt_pause_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_rate_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_paused_decoded") == 0
+        and leg.get("alt_current_rate_decoded")
+            == PI_INITIAL_RATE
+        and leg.get("alt_supply_after") == 0
+        and leg.get("paused_after") is True
+        and leg.get("paused_decoded") == 1
+        and leg.get("dst_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("spare_closed") is True
+        and leg.get("holder_lamports_before") == 0
+        and leg.get("holder_lamports_delta")
+            == leg.get("spare_lamports_before_close")
+        and leg.get("holder_lamports_after")
+            == leg.get("spare_lamports_before_close")
+        and leg.get("initial_rate") == PI_INITIAL_RATE
+        and leg.get("updated_rate") == PI_UPDATED_RATE
+        and leg.get("rotated_rate") == PI_ROTATED_RATE
+        and leg.get("final_rate") == PI_FINAL_RATE
+        and leg.get("current_rate_after") == PI_FINAL_RATE
+        and leg.get("current_rate_decoded") == PI_FINAL_RATE
+        and leg.get("initialization_timestamp") is not None
+        and leg.get("initialization_timestamp")
+            <= leg.get(
+                "last_update_timestamp_after_first_update")
+            <= leg.get("last_update_timestamp_after")
+            <= leg.get("clock_at_end")
+        and leg.get(
+            "pre_update_average_rate_after_first_update")
+            == PI_INITIAL_RATE
+        and PI_ROTATED_RATE
+            <= leg.get("pre_update_average_rate_after")
+            <= PI_UPDATED_RATE
+        and leg.get("clock_at_start")
+            <= leg.get("clock_at_end")
+        and leg.get("waits") == []
+        and leg.get("mint_paused_error_code")
+            == PI_MINT_PAUSED_CODE
+        and leg.get("mint_required_error_code")
+            == PI_MINT_REQUIRED_CODE
+        and leg.get("already_in_use_error_code")
+            == PI_ALREADY_IN_USE_CODE
+        and leg.get("owner_mismatch_error_code")
+            == PI_OWNER_MISMATCH_CODE
+        and leg.get("no_authority_error_code")
+            == PI_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == PI_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("supply_after") == 1000007
+        and leg.get("src_amount_after") == 889994
+        and leg.get("dst_amount_after") == 110013
+        and leg.get("delegate_after") is None
+        and leg.get("delegated_amount_after") == 0
+        and leg.get("src_tail_hex") == "021b000000"
+        and leg.get("dst_tail_hex") == "021b000000"
+        and leg.get("mint_tail_hex")
+            == "01" + "1a002100" + "00" * 32 + "01"
+            + "0a003400" + "00" * 32
+            + struct.pack(
+                "<qhqh",
+                leg.get("initialization_timestamp") or 0,
+                leg.get("pre_update_average_rate_after") or 0,
+                leg.get("last_update_timestamp_after") or 0,
+                PI_FINAL_RATE).hex()
+        and len(leg.get("alt_mint_tail_hex") or "") == 188
+        and (leg.get("alt_mint_tail_hex") or "")
+            .startswith("010a003400")
+        and (leg.get("alt_mint_tail_hex") or "")[114:122]
+            == "1a002100"
+        and (leg.get("alt_mint_tail_hex") or "")
+            .endswith("00")
+        and [s.get("step") for s in leg.get("setup") or []]
+            == ['create-multisig', 'create-mint',
+            'create-alt_mint', 'create-src', 'create-dst',
+            'create-spare', 'initialize-multisig',
+            'initialize-pausable',
+            'initialize-interest-bearing', 'initialize-mint',
+            'initialize-alt-interest-bearing',
+            'initialize-alt-pausable', 'initialize-alt-mint',
+            'initialize-src', 'initialize-dst',
+            'initialize-spare', 'mint-src-amount',
+            'mint-dst-amount']
+        and all(s.get("err") is None
+                for s in leg.get("setup") or [])
+        and final_model.get("pause_authority") is None
+        and final_model.get("rate_authority") is None
+        and final_model.get("paused") is True
+        and final_model.get("spare_closed") is True
+        and final_model.get("current_rate") == PI_FINAL_RATE
+        and final_model.get("rate_stage") == 3
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("interest_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(c.get("clock_before_send") is not None
+                and c.get("wait_until") is None
+                for c in cases)
+        and [c.get("label") for c in cases] ==
+            ['amount-to-ui-amount-initial',
+            'ui-amount-to-amount-initial',
+            'get-account-data-size', 'reinitialize-pausable',
+            'reinitialize-interest-bearing',
+            'transfer-plain-before-pause',
+            'transfer-checked-before-pause', 'pause-one-member',
+            'pause-duplicate-member',
+            'pause-member-and-nonmember',
+            'pause-unsigned-beside-one-member',
+            'pause-wrong-authority', 'pause-two-members',
+            'pause-again-three-members',
+            'transfer-checked-while-paused',
+            'transfer-plain-while-paused',
+            'mint-to-while-paused', 'burn-while-paused',
+            'amount-to-ui-amount-while-paused',
+            'ui-amount-to-amount-while-paused',
+            'update-rate-one-member-while-paused',
+            'update-rate-duplicate-member-while-paused',
+            'update-rate-member-and-nonmember-while-paused',
+            'update-rate-unsigned-beside-one-member-while-paused',
+            'update-rate-wrong-authority-while-paused',
+            'update-rate-two-members-while-paused',
+            'approve-delegate-while-paused',
+            'delegate-transfer-while-paused',
+            'revoke-delegate-while-paused',
+            'freeze-dst-while-paused', 'thaw-dst-while-paused',
+            'close-spare-while-paused', 'resume-one-member',
+            'resume-wrong-authority', 'resume-two-members',
+            'transfer-checked-after-resume',
+            'rotate-pause-authority-two-members',
+            'pause-by-former-multisig',
+            'update-rate-by-multisig-after-pause-rotate',
+            'rotate-rate-authority-two-members',
+            'update-rate-by-former-multisig',
+            'pause-by-new-authority',
+            'clear-pause-authority-while-paused',
+            'resume-after-clear',
+            'rotate-pause-authority-after-clear',
+            'update-rate-by-new-authority-while-stranded-paused',
+            'amount-to-ui-amount-after-pause-clear-while-paused',
+            'transfer-checked-after-pause-clear-while-paused',
+            'transfer-plain-after-pause-clear-while-paused',
+            'burn-checked-after-pause-clear-while-paused',
+            'clear-rate-authority-while-stranded-paused',
+            'update-rate-after-clear',
+            'rotate-rate-authority-after-clear',
+            'amount-to-ui-amount-after-both-clears-while-paused']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, True, True, False, False, False, True, False,
+            False, False, False, False, True, True, False,
+            False, False, False, True, True, False, False,
+            False, False, False, True, True, False, True, True,
+            True, True, False, False, True, True, True, False,
+            True, True, False, True, True, False, False, True,
+            True, False, False, False, True, False, False, True]
+        and [c.get("error_kind") for c in cases] ==
+            [None, None, None, 'Custom', 'Custom', 'Custom',
+            None, missing, missing, missing, missing,
+            'Custom', None, None, 'Custom', 'Custom', 'Custom',
+            'Custom', None, None, missing, missing,
+            missing, missing, 'Custom', None, None,
+            'Custom', None, None, None, None, missing,
+            'Custom', None, None, None, 'Custom', None, None,
+            'Custom', None, None, 'Custom', 'Custom', None,
+            None, 'Custom', 'Custom', 'Custom', None, 'Custom',
+            'Custom', None]
+        and [c.get("error_code") for c in cases] ==
+            [None, None, None, 6, 6, 31, None, None, None, None,
+            None, 4, None, None, 67, 31, 67, 67, None, None,
+            None, None, None, None, 4, None, None, 67, None,
+            None, None, None, None, 4, None, None, None, 4,
+            None, None, 4, None, None, 15, 15, None, None, 67,
+            31, 67, None, 29, 15, None]
+        and [c.get("signers") for c in cases] ==
+            [[], [], [], [], [], ['holder'], ['holder'],
+            ['member_a'], ['member_a'], ['member_a', 'mallory'],
+            ['member_a'], ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['member_a', 'member_b', 'member_c'],
+            ['holder'], ['holder'], ['mint_key'], ['holder'],
+            [], [], ['member_a'], ['member_a'], ['member_a',
+            'mallory'], ['member_a'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['holder'], ['delegate'],
+            ['holder'], ['freeze_key'], ['freeze_key'],
+            ['holder'], ['member_b'], ['member_b', 'member_c'],
+            ['member_b', 'member_c'], ['holder'], ['member_a',
+            'member_c'], ['member_a', 'member_c'], ['member_a',
+            'member_b'], ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['new_key'], ['new_key'], ['new_key'],
+            ['new_key'], ['new_key'], [], ['holder'],
+            ['holder'], ['holder'], ['new_key'], ['new_key'],
+            ['new_key'], []]
+        and [c.get("return_data_hex") for c in cases]
+            ==
+            ['31', '40420f0000000000', 'aa00000000000000', None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, '31',
+            '40420f0000000000', None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, '31', None, None,
+            None, None, None, None, '31'])
+
+
 def _multisig_pausable_leg_ok(leg):
     """Main-gate shape for the Pausable multisig leg.
     Pure. One 2-of-3 multisig is the 203-byte mint's
@@ -60922,6 +62347,13 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig"
                         "_nontransferable_transfer_fee")
+                    or {}),
+        "token_2022_multisig_pausable_interest":
+            lambda:
+                _multisig_pausable_interest_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_pausable_interest")
                     or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
