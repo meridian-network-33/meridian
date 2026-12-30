@@ -1874,6 +1874,53 @@ leaves every watched account's bytes and lamports
 unchanged, exact modeled bytes after every case. Other
 extensions are not exercised.
 
+Then the Token-2022 CPI-guard + transfer-fee
+combo leg: the CPI-guard legs ran the guard beside
+memo, freeze/close, permanent-delegate, and scaled-ui
+extensions with no fee to charge and the transfer-fee
+legs a TransferFeeConfig mint with no CPI lock, so
+this leg combines TransferFeeConfig (type 1) alone on
+one 278-byte mint -- GetAccountDataSize answers 178,
+the guard being an account extension the mint does
+not require -- with CpiGuard (type 11) on the
+183-byte source, destination, and fee destination,
+one 2-of-3 multisig as both fee authorities and
+source owner, the checked-in CPI helper (extended
+with a TransferCheckedWithFee tag) forwarding the
+CPI transfers. A CPI with-fee transfer out lands
+before the lock, into the already-locked destination,
+withholding exactly. Enabling the source guard
+refuses the threshold shapes and a wrong authority
+(Custom 4), then the owner's CPI transfer out
+stating the correct fee refuses Custom 42 with-fee
+and checked, at threshold and below it -- the guard
+refusal ahead of the threshold check -- while
+stating the wrong fee refuses Custom 32 and the
+plain form Custom 31, so the fee and mint checks
+precede the guard; the same forms sent directly
+refuse Custom 32 and 31, and a direct with-fee
+transfer, MintTo in, a direct approve, and an
+approved delegate's CPI transfer out with the exact
+fee land under the lock, its wrong fee Custom 32
+and plain form Custom 31. SetTransferFee while
+locked refuses the threshold shapes and a wrong
+authority, then lands stamped two epochs out, the
+older fee still charging. Harvesting the locked
+accounts' withheld fees and withdrawing into and
+from locked accounts land at threshold. Rotating
+each fee authority strands the former multisig for
+that authority alone -- it still disables and
+re-enables the guard as owner, the exact refusal
+amount landing through CPI with its exact fee only
+while unlocked -- and clearing each while locked
+locks it alone (Custom 29) while the older fee
+keeps charging, the lock still refuses Custom 42,
+and harvesting still lands, stranding the withheld
+fee on the mint. Every refusal leaves every watched
+account's bytes and lamports unchanged, exact
+modeled bytes after every case. Other extensions
+are not exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2824,6 +2871,7 @@ LEG_NAMES = (
     "token_2022_multisig_pausable_interest",
     "token_2022_multisig_interest_transfer_fee",
     "token_2022_multisig_cpi_guard_scaled_ui_amount",
+    "token_2022_multisig_cpi_guard_transfer_fee",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2974,6 +3022,8 @@ LEG_RESULT_VARS = {
         "multisig_interest_transfer_fee",
     "token_2022_multisig_cpi_guard_scaled_ui_amount":
         "multisig_cpi_guard_scaled_ui_amount",
+    "token_2022_multisig_cpi_guard_transfer_fee":
+        "multisig_cpi_guard_transfer_fee",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -27213,8 +27263,8 @@ CGH_CPI_GUARD_LOCKED_CODE = 42
 CGH_HELPER_FIXTURE = (HERE / "cpi-helper-program" / "deploy"
                       / "meridian_cpi_helper.so")
 CGH_HELPER_ELF_SHA256 = (
-    "28bb2655cba8a1173787a685aa0e24b46a8faba12e700b9a4063d9e0f"
-    "0d1f5c6")
+    "ec599eb1ff22a665e97356d339e8643ed2a5c6c377c041f8f87b52288"
+    "c9090be")
 
 
 def cpi_helper_transfer_instruction(
@@ -27244,6 +27294,33 @@ def cpi_helper_transfer_instruction(
                    else 0 if checked else 1])
             + struct.pack("<Q", amount)
             + bytes([behavior.DECIMALS]))
+
+
+def cpi_helper_transfer_with_fee_instruction(
+        helper, src, mint, dst, authority, signer_accounts,
+        amount, fee, authority_signer=False,
+        token_program_id=behavior.TOKEN_2022_PROGRAM_ID):
+    """CPI-helper TransferCheckedWithFee tuple. Pure.
+
+    Data is [9, amount u64, decimals, fee u64]; accounts
+    are the token program, source, mint, destination,
+    and authority, then the multisig signer accounts
+    [(pubkey, signer)] as in
+    cpi_helper_transfer_instruction. The helper
+    forwards the signer and writable flags exactly as
+    listed here into its Token-2022 CPI, which reads
+    the stated fee and the CpiGuard lock at CPI
+    depth."""
+    return (helper,
+            [(chain.b58decode(token_program_id), False, False),
+             (src, False, True), (mint, False, False),
+             (dst, False, True),
+             (authority, authority_signer, False)]
+            + [(pubkey, signer, False)
+               for pubkey, signer in signer_accounts],
+            bytes([9]) + struct.pack("<Q", amount)
+            + bytes([behavior.DECIMALS])
+            + struct.pack("<Q", fee))
 
 
 def multisig_cpi_guard_helper_cases(addresses):
@@ -45471,6 +45548,1232 @@ def _multisig_cpi_guard_scaled_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 CPI-guard + transfer-fee leg ---------------
+# The CPI-guard legs ran the guard beside memo,
+# freeze/close, permanent-delegate, and scaled-ui
+# extensions with no fee to charge, and the transfer-fee
+# legs a TransferFeeConfig mint with no CPI lock, so
+# this leg combines TransferFeeConfig (type 1) alone on
+# one 278-byte mint -- GetAccountDataSize answers 178,
+# the fee tail alone, the guard being an account
+# extension the mint does not require -- with CpiGuard
+# (type 11) on 183-byte source, destination, and fee
+# destination accounts carrying the TransferFeeAmount
+# tail plus room for the guard tail. One 2-of-3
+# multisig is both fee authorities (250 basis points,
+# maximum fee 4000) and the source owner (the authority
+# the guard toggle validates against); a plain key is
+# mint authority, there is no freeze authority, and a
+# holder owns the destination and fee destination. The
+# caller is the checked-in CPI helper, extended with a
+# TransferCheckedWithFee tag for this leg, forwarding
+# one Token-2022 transfer per instruction, so the lock
+# and the stated fee are read at CPI depth together.
+# The interaction pinned is ordering: a CPI
+# with-fee transfer out lands before the lock, into
+# the already-locked destination, withholding exactly;
+# enabling the source guard refuses the threshold
+# shapes and a wrong authority (Custom 4), then the
+# owner's CPI transfer out stating the correct fee
+# refuses Custom 42 checked and with-fee, at threshold
+# and below it -- the guard refusal ahead of the
+# threshold check -- while stating the wrong fee
+# refuses Custom 32 and the plain form Custom 31, so
+# the fee and mint checks precede the guard. The same
+# forms sent directly refuse Custom 32 and 31 with no
+# guard in play, a direct with-fee transfer and MintTo
+# in land under the lock, and an approved delegate's
+# CPI transfer out lands with the exact fee withheld
+# -- the guard refuses the owner through CPI, not a
+# delegate -- its wrong fee Custom 32 and plain form
+# Custom 31. SetTransferFee while locked refuses the
+# threshold shapes and a wrong authority, then lands
+# stamped two epochs out, the older fee still
+# charging. Harvesting the locked destination's
+# withheld fee to the mint, withdrawing the harvested
+# total into the locked fee destination, and
+# withdrawing the locked source's withheld fee
+# directly into it all land at threshold. Rotating
+# each fee authority to a plain key strands the former
+# multisig for that authority alone -- it still
+# disables and re-enables the guard as source owner,
+# the exact refusal amount landing through CPI with
+# its exact fee only while unlocked, and refusing
+# Custom 42 once re-locked -- and clearing each fee
+# authority while locked locks it alone (Custom 29)
+# while the older fee keeps charging on a direct
+# transfer, the owner's CPI transfer out still
+# refuses Custom 42, and harvesting still lands,
+# stranding the withheld fee on the mint. Every
+# refusal leaves every watched account's bytes and
+# lamports unchanged, exact modeled bytes after every
+# case. Other extensions are not exercised.
+CTF_MINT_LEN = 278
+CTF_ACCOUNT_LEN = 183
+CTF_REQUIRED_ACCOUNT_LEN = 178
+CTF_SRC_AMOUNT = 1_000_000
+CTF_DST_AMOUNT_BEFORE = 7
+CTF_FEE_DST_AMOUNT_BEFORE = 13
+CTF_REFUSAL_AMOUNT = 111_111
+CTF_BEFORE_LOCK_AMOUNT = 10_001
+CTF_BEFORE_LOCK_FEE = 251
+CTF_DIRECT_AMOUNT = 30_000
+CTF_DIRECT_FEE = 750
+CTF_MINT_TO_AMOUNT = 500
+CTF_APPROVED_AMOUNT = 50_000
+CTF_DELEGATE_AMOUNT = 11_111
+CTF_DELEGATE_FEE = 278
+CTF_DELEGATE_WRONG_FEE = 279
+CTF_OLDER_AMOUNT = 10_000
+CTF_OLDER_FEE = 250
+CTF_NEWER_FEE_STATED = 500
+CTF_HARVESTED_AMOUNT = (
+    CTF_BEFORE_LOCK_FEE + CTF_DIRECT_FEE
+    + CTF_DELEGATE_FEE + CTF_OLDER_FEE)
+CTF_RETURN_AMOUNT = 40_000
+CTF_RETURN_FEE = 1_000
+CTF_UNLOCKED_FEE = 2_778
+CTF_FINAL_AMOUNT = 10_003
+CTF_FINAL_FEE = 251
+CTF_NEW_FEE_BASIS_POINTS = 500
+CTF_NEW_FEE_MAXIMUM = 9_000
+CTF_ROTATED_FEE_BASIS_POINTS = 400
+CTF_ROTATED_FEE_MAXIMUM = 7_000
+CTF_GUARD_LOCKED_CODE = 42
+CTF_MINT_REQUIRED_CODE = 31
+CTF_FEE_MISMATCH_CODE = 32
+CTF_OWNER_MISMATCH_CODE = 4
+CTF_NO_AUTHORITY_CODE = 29
+
+
+def cpi_guard_transfer_fee_mint_bytes(model, pubkeys,
+                                      epoch):
+    """Exact modeled bytes of the 278-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, no
+    freeze authority) zero-padded to 165 bytes, account
+    type 1, then the TransferFeeConfig TLV (the modeled
+    config and withdraw authority roles, the withheld
+    total harvested to the mint, the older fee stamped
+    with the initialization epoch and the newer fee
+    from the model). Authority roles resolve through
+    pubkeys, None is the zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    def fee(triple):
+        fee_epoch, maximum, basis_points = triple
+        return struct.pack("<QQH", fee_epoch, maximum,
+                           basis_points)
+
+    older = (epoch, EXT_FEE_MAXIMUM, EXT_FEE_BASIS_POINTS)
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": None})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 1, 108)
+            + slot(model["config_authority"])
+            + slot(model["withdraw_authority"])
+            + struct.pack("<Q", model["mint_withheld"])
+            + fee(older) + fee(model["newer"]))
+
+
+def cpi_guard_transfer_fee_mint_decode(data):
+    """Decoded TransferFeeConfig fields of a modeled
+    combo mint, or None if the tail is not account
+    type 1 then the 108-byte type-1 TLV. Pure.
+    Authorities decode as raw pubkeys, None for the
+    all-zero OptionalNonZeroPubkey; each fee is an
+    (epoch, maximum fee, basis points) triple."""
+    if not data or len(data) != CTF_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 1)
+    if (kind, size) != (1, 108):
+        return None
+    pos = behavior.ACCOUNT_LEN + 5
+    config = data[pos:pos + 32]
+    withdraw = data[pos + 32:pos + 64]
+    withheld = struct.unpack_from("<Q", data, pos + 64)[0]
+    older = struct.unpack_from("<QQH", data, pos + 72)
+    newer = struct.unpack_from("<QQH", data, pos + 90)
+    return {
+        "config_authority": (
+            None if config == bytes(32) else config),
+        "withdraw_authority": (
+            None if withdraw == bytes(32) else withdraw),
+        "withheld": withheld,
+        "older": older,
+        "newer": newer,
+    }
+
+
+def cpi_guard_transfer_fee_account_bytes(
+        mint, owner, amount, withheld, delegate,
+        delegated_amount, guard):
+    """Exact modeled bytes of a 183-byte account. Pure.
+    The 165-byte base account (the delegate pubkey is
+    listed only while an allowance stands), account
+    type 2, the TransferFeeAmount TLV written at
+    initialization, then the CpiGuard TLV once the
+    guard has first been enabled (guard None before
+    that), zero-padded to 183 bytes."""
+    out = (behavior.encode_account({
+               "initialized": True, "mint": mint,
+               "owner": owner, "amount": amount,
+               "delegate": delegate,
+               "state": ACCOUNT_STATE_INITIALIZED,
+               "is_native": None,
+               "delegated_amount": delegated_amount,
+               "close_authority": None})
+           + bytes([2])
+           + struct.pack("<HH", 2, 8)
+           + struct.pack("<Q", withheld))
+    if guard is not None:
+        out += (struct.pack("<HH", 11, 1)
+                + bytes([1 if guard else 0]))
+    return out + bytes(CTF_ACCOUNT_LEN - len(out))
+
+
+def cpi_guard_transfer_fee_account_decode(data):
+    """Decoded withheld fee and guard flag of a modeled
+    combo account, or None if the tail is not account
+    type 2, the TransferFeeAmount TLV, then zero
+    padding or the one-byte type-11 TLV. Pure. A guard
+    never enabled decodes as guard None."""
+    if not data or len(data) != CTF_ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 1:]
+    kind, size = struct.unpack_from("<HH", tail)
+    if (kind, size) != (2, 8):
+        return None
+    withheld = struct.unpack_from("<Q", tail, 4)[0]
+    rest = tail[12:]
+    if rest == bytes(len(rest)):
+        return {"withheld": withheld, "guard": None}
+    kind, size = struct.unpack_from("<HH", rest)
+    if (kind, size) != (11, 1) or rest[4] not in (0, 1):
+        return None
+    if rest[5:] != bytes(len(rest) - 5):
+        return None
+    return {"withheld": withheld,
+            "guard": bool(rest[4])}
+
+
+def multisig_cpi_guard_transfer_fee_cases(addresses,
+                                          epoch):
+    """(label, instruction, expect_ok, reason, signers,
+    model, expected_return) rows. Pure. addresses
+    carries member_a..c, mallory, holder, delegate,
+    mint_key, new_key, payer, multisig, mint, src, dst,
+    fee_dst, and helper; epoch is the epoch the mint
+    initialized in, which the leg does not cross. The
+    multisig is already initialized 2-of-3 and is both
+    fee authorities and the source owner; mint_key is
+    the plain mint authority and the holder owns dst
+    and fee_dst, all three accounts funded in setup and
+    unlocked. Model is the exact state after the case:
+    supply, each amount and withheld fee, the mint's
+    harvested withheld total, the newer fee triple,
+    each guard flag (None before the first enable
+    writes the TLV), the delegated amount, and which
+    role holds each fee authority (None once cleared).
+    expected_return is the exact return-data bytes the
+    account-size query answers, or None where nothing
+    is answered. Each refusal differs from a succeeding
+    instruction in one respect -- threshold,
+    repetition, signer set, authority account, call
+    depth, the lock, instruction form, the stated fee,
+    or an authority being cleared."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    fee_dst = addresses["fee_dst"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    helper = addresses["helper"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    initial_fee = (epoch, EXT_FEE_MAXIMUM,
+                   EXT_FEE_BASIS_POINTS)
+    model = {
+        "supply": (CTF_SRC_AMOUNT + CTF_DST_AMOUNT_BEFORE
+                   + CTF_FEE_DST_AMOUNT_BEFORE),
+        "src_amount": CTF_SRC_AMOUNT, "src_withheld": 0,
+        "dst_amount": CTF_DST_AMOUNT_BEFORE,
+        "dst_withheld": 0,
+        "fee_dst_amount": CTF_FEE_DST_AMOUNT_BEFORE,
+        "fee_dst_withheld": 0, "mint_withheld": 0,
+        "guard_src": None, "guard_dst": None,
+        "guard_fee_dst": None,
+        "delegated_amount": 0,
+        "config_authority": "multisig",
+        "withdraw_authority": "multisig",
+        "newer": initial_fee}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok, reason,
+                     signers, model, expected_return))
+
+    def moved(amount, fee):
+        return {
+            "src_amount": model["src_amount"] - amount,
+            "dst_amount": (model["dst_amount"] + amount
+                           - fee),
+            "dst_withheld": model["dst_withheld"] + fee}
+
+    def guard_src(enable, signer_accounts, **kwargs):
+        return cpi_guard_instruction(
+            src, multisig, signer_accounts, enable,
+            **kwargs)
+
+    def cpi_with_fee(amount, fee, signer_accounts,
+                     authority=None, **kwargs):
+        return cpi_helper_transfer_with_fee_instruction(
+            helper, src, mint, dst,
+            multisig if authority is None else authority,
+            signer_accounts, amount, fee, **kwargs)
+
+    def cpi_out(amount, signer_accounts, **kwargs):
+        return cpi_helper_transfer_instruction(
+            helper, src, mint, dst, multisig,
+            signer_accounts, amount, **kwargs)
+
+    def direct_with_fee(source, dest, amount, fee,
+                        authority, signer_accounts,
+                        **kwargs):
+        return transfer_checked_with_fee_instruction(
+            source, mint, dest, authority,
+            signer_accounts, amount, fee, **kwargs)
+
+    def direct_plain(amount, signer_accounts):
+        return (chain.b58decode(token_2022),
+                [(src, False, True), (dst, False, True),
+                 (multisig, False, False)]
+                + [(pubkey, signer, False)
+                   for pubkey, signer in signer_accounts],
+                bytes([3]) + struct.pack("<Q", amount))
+
+    def set_fee(authority, signer_accounts, basis_points,
+                maximum, **kwargs):
+        return set_transfer_fee_instruction(
+            mint, authority, signer_accounts, basis_points,
+            maximum, **kwargs)
+
+    def withdraw_mint(authority, signer_accounts,
+                      **kwargs):
+        return withdraw_withheld_from_mint_instruction(
+            mint, fee_dst, authority, signer_accounts,
+            **kwargs)
+
+    def set_authority(authority, signer_accounts,
+                      authority_type, new_authority,
+                      **kwargs):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    locked = ("the source is CPI-guard locked; a transfer "
+              "out through CPI by the owner is refused")
+    wrong_fee = "the stated fee is not the fee the mint charges"
+    plain_reason = ("the plain form carries no mint "
+                    "account to charge the fee from")
+    refusal = CTF_REFUSAL_AMOUNT
+    # The account size is the fee tail's 178, the guard
+    # tail being room the mint does not require. Locking
+    # the destination and fee destination by their
+    # holder, then a CPI with-fee transfer out of the
+    # still unlocked source into the locked destination
+    # lands withholding exactly: the lock guards the
+    # source.
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (), u64(CTF_REQUIRED_ACCOUNT_LEN))
+    add("enable-cpi-guard-dst-by-holder",
+        cpi_guard_instruction(
+            dst, holder, [], True,
+            authority_signer=True),
+        True, None, ("holder",), guard_dst=True)
+    add("enable-cpi-guard-fee-dst-by-holder",
+        cpi_guard_instruction(
+            fee_dst, holder, [], True,
+            authority_signer=True),
+        True, None, ("holder",), guard_fee_dst=True)
+    add("cpi-transfer-with-fee-before-lock",
+        cpi_with_fee(CTF_BEFORE_LOCK_AMOUNT,
+                     CTF_BEFORE_LOCK_FEE,
+                     [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        **moved(CTF_BEFORE_LOCK_AMOUNT,
+                CTF_BEFORE_LOCK_FEE))
+    # Enabling the source guard takes the threshold and
+    # the right authority account, then lands.
+    add("enable-cpi-guard-src-one-member",
+        guard_src(True, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("enable-cpi-guard-src-duplicate-member",
+        guard_src(True, [(a, True), (a, True)]),
+        False, duplicate, ("member_a",))
+    add("enable-cpi-guard-src-member-and-nonmember",
+        guard_src(True, [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("enable-cpi-guard-src-unsigned-beside-one-member",
+        guard_src(True, [(multisig, False), (a, True)]),
+        False, unsigned, ("member_a",))
+    add("enable-cpi-guard-src-wrong-authority",
+        cpi_guard_instruction(
+            src, mallory, [], True,
+            authority_signer=True),
+        False, "the signer is not the account owner",
+        ("mallory",))
+    add("enable-cpi-guard-src-two-members",
+        guard_src(True, [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        guard_src=True)
+    # Locked, the owner's CPI transfer out stating the
+    # correct fee refuses Custom 42 with-fee and
+    # checked, at threshold and below it -- the guard
+    # refusal ahead of the threshold check -- while
+    # stating the wrong fee refuses Custom 32 and the
+    # plain form Custom 31, so the fee and mint checks
+    # precede the guard. The same wrong-fee and plain
+    # forms sent directly refuse Custom 32 and 31 with
+    # no guard in play, and a direct with-fee transfer
+    # lands withholding exactly under the lock.
+    add("cpi-transfer-with-fee-correct-fee-from-locked-src",
+        cpi_with_fee(refusal, CTF_UNLOCKED_FEE,
+                     [(a, True), (b, True)]),
+        False, locked, ("member_a", "member_b"))
+    add("cpi-transfer-with-fee-wrong-fee-from-locked-src",
+        cpi_with_fee(CTF_DELEGATE_AMOUNT,
+                     CTF_DELEGATE_WRONG_FEE,
+                     [(a, True), (b, True)]),
+        False, wrong_fee + "; the fee check precedes "
+               "the guard refusal",
+        ("member_a", "member_b"))
+    add("cpi-transfer-checked-from-locked-src",
+        cpi_out(refusal, [(a, True), (b, True)]),
+        False, locked, ("member_a", "member_b"))
+    add("cpi-transfer-plain-from-locked-src",
+        cpi_out(refusal, [(a, True), (b, True)],
+                checked=False),
+        False, plain_reason + "; the mint check "
+               "precedes the guard refusal",
+        ("member_a", "member_b"))
+    add("cpi-transfer-with-fee-from-locked-src-one-member",
+        cpi_with_fee(refusal, CTF_UNLOCKED_FEE,
+                     [(a, True)]),
+        False, locked + "; one member is also below "
+               "the threshold",
+        ("member_a",))
+    add("direct-transfer-with-fee-wrong-fee-from-locked-src",
+        direct_with_fee(src, dst, CTF_DELEGATE_AMOUNT,
+                        CTF_DELEGATE_WRONG_FEE, multisig,
+                        [(a, True), (b, True)]),
+        False, wrong_fee, ("member_a", "member_b"))
+    add("direct-transfer-plain-from-locked-src",
+        direct_plain(refusal, [(a, True), (b, True)]),
+        False, plain_reason, ("member_a", "member_b"))
+    add("direct-transfer-with-fee-from-locked-src",
+        direct_with_fee(src, dst, CTF_DIRECT_AMOUNT,
+                        CTF_DIRECT_FEE, multisig,
+                        [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        **moved(CTF_DIRECT_AMOUNT, CTF_DIRECT_FEE))
+    # MintTo in and a direct approve land under the
+    # lock, and the approved delegate's CPI transfer
+    # out lands with the exact fee withheld: the guard
+    # refuses the owner through CPI, not a delegate.
+    # Its wrong fee and plain form refuse Custom 32
+    # and 31, the delegate exemption leaving the fee
+    # and mint checks in place.
+    add("mint-to-locked-src",
+        multisig_mint_instruction(
+            mint, src, mint_key, [], CTF_MINT_TO_AMOUNT,
+            token_2022, authority_signer=True),
+        True, None, ("mint_key",),
+        supply=model["supply"] + CTF_MINT_TO_AMOUNT,
+        src_amount=model["src_amount"] + CTF_MINT_TO_AMOUNT)
+    add("approve-delegate-direct-while-locked",
+        multisig_approve_instruction(
+            src, delegate, multisig,
+            CTF_APPROVED_AMOUNT, token_2022,
+            signer_accounts=[(a, True), (b, True)],
+            owner_signer=False),
+        True, None, ("member_a", "member_b"),
+        delegated_amount=CTF_APPROVED_AMOUNT)
+    add("cpi-transfer-with-fee-by-delegate-wrong-fee",
+        cpi_with_fee(CTF_DELEGATE_AMOUNT,
+                     CTF_DELEGATE_WRONG_FEE, [],
+                     authority=delegate,
+                     authority_signer=True),
+        False, wrong_fee, ("delegate",))
+    add("cpi-transfer-with-fee-by-delegate-from-locked-src",
+        cpi_with_fee(CTF_DELEGATE_AMOUNT,
+                     CTF_DELEGATE_FEE, [],
+                     authority=delegate,
+                     authority_signer=True),
+        True, None, ("delegate",),
+        delegated_amount=(CTF_APPROVED_AMOUNT
+                          - CTF_DELEGATE_AMOUNT),
+        **moved(CTF_DELEGATE_AMOUNT, CTF_DELEGATE_FEE))
+    add("cpi-transfer-plain-by-delegate-from-locked-src",
+        cpi_helper_transfer_instruction(
+            helper, src, mint, dst, delegate, [],
+            refusal, checked=False,
+            authority_signer=True),
+        False, plain_reason, ("delegate",))
+    # SetTransferFee while locked takes the threshold
+    # and the right authority account, then lands
+    # stamped two epochs out: the older fee still
+    # charges under the lock, so stating the newer fee
+    # refuses Custom 32 and stating the older fee
+    # lands.
+    add("set-transfer-fee-one-member-while-locked",
+        set_fee(multisig, [(c, True)],
+                CTF_NEW_FEE_BASIS_POINTS,
+                CTF_NEW_FEE_MAXIMUM),
+        False, threshold, ("member_c",))
+    add("set-transfer-fee-member-and-nonmember-while-locked",
+        set_fee(multisig, [(c, True), (mallory, True)],
+                CTF_NEW_FEE_BASIS_POINTS,
+                CTF_NEW_FEE_MAXIMUM),
+        False, nonmember, ("member_c", "mallory"))
+    add("set-transfer-fee-unsigned-beside-one-member-while-locked",
+        set_fee(multisig, [(multisig, False), (c, True)],
+                CTF_NEW_FEE_BASIS_POINTS,
+                CTF_NEW_FEE_MAXIMUM),
+        False, unsigned, ("member_c",))
+    add("set-transfer-fee-wrong-authority-while-locked",
+        set_fee(holder, [(b, True), (c, True)],
+                CTF_NEW_FEE_BASIS_POINTS,
+                CTF_NEW_FEE_MAXIMUM),
+        False, "the authority account is not the "
+               "mint's transfer-fee config authority",
+        ("member_b", "member_c"))
+    add("set-transfer-fee-two-members-while-locked",
+        set_fee(multisig, [(b, True), (c, True)],
+                CTF_NEW_FEE_BASIS_POINTS,
+                CTF_NEW_FEE_MAXIMUM),
+        True, None, ("member_b", "member_c"),
+        newer=(epoch + 2, CTF_NEW_FEE_MAXIMUM,
+               CTF_NEW_FEE_BASIS_POINTS))
+    add("direct-transfer-with-fee-newer-fee-stated-while-locked",
+        direct_with_fee(src, dst, CTF_OLDER_AMOUNT,
+                        CTF_NEWER_FEE_STATED, multisig,
+                        [(a, True), (b, True)]),
+        False, "the fee just set is stamped two "
+               "epochs out, so the older fee still "
+               "charges and the newer stated fee "
+               "is wrong",
+        ("member_a", "member_b"))
+    add("direct-transfer-with-fee-older-fee-while-locked",
+        direct_with_fee(src, dst, CTF_OLDER_AMOUNT,
+                        CTF_OLDER_FEE, multisig,
+                        [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        **moved(CTF_OLDER_AMOUNT, CTF_OLDER_FEE))
+    # Harvesting the locked destination's and source's
+    # withheld fees to the mint lands with no authority
+    # at all, and withdrawing the harvested total into
+    # the locked fee destination takes the threshold
+    # and the right authority account, then lands: the
+    # lock guards transfers out through CPI, not
+    # withheld-fee movement.
+    add("harvest-withheld-from-locked-accounts-to-mint",
+        harvest_withheld_instruction(mint, [dst, src]),
+        True, None, (),
+        src_withheld=0, dst_withheld=0,
+        mint_withheld=CTF_HARVESTED_AMOUNT)
+    add("withdraw-from-mint-one-member-to-locked-fee-dst",
+        withdraw_mint(multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("withdraw-from-mint-wrong-authority-to-locked-fee-dst",
+        withdraw_mint(holder, [(a, True), (b, True)]),
+        False, "the authority account is not the "
+               "mint's withdraw-withheld authority",
+        ("member_a", "member_b"))
+    add("withdraw-from-mint-two-members-to-locked-fee-dst",
+        withdraw_mint(multisig, [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        mint_withheld=0,
+        fee_dst_amount=(model["fee_dst_amount"]
+                        + CTF_HARVESTED_AMOUNT))
+    # A direct with-fee transfer out of the locked
+    # destination into the locked source withholds in
+    # the source, and withdrawing that withheld fee
+    # directly from the locked source into the locked
+    # fee destination takes the threshold, then lands.
+    add("direct-transfer-with-fee-from-locked-dst-to-locked-src",
+        direct_with_fee(dst, src, CTF_RETURN_AMOUNT,
+                        CTF_RETURN_FEE, holder, [],
+                        authority_signer=True),
+        True, None, ("holder",),
+        dst_amount=model["dst_amount"] - CTF_RETURN_AMOUNT,
+        src_amount=(model["src_amount"] + CTF_RETURN_AMOUNT
+                    - CTF_RETURN_FEE),
+        src_withheld=CTF_RETURN_FEE)
+    add("withdraw-src-withheld-one-member-from-locked-src",
+        withdraw_withheld_instruction(
+            mint, fee_dst, multisig, [src], [(c, True)]),
+        False, threshold, ("member_c",))
+    add("withdraw-src-withheld-two-members-to-locked-fee-dst",
+        withdraw_withheld_instruction(
+            mint, fee_dst, multisig, [src],
+            [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        src_withheld=0,
+        fee_dst_amount=(model["fee_dst_amount"]
+                        + CTF_RETURN_FEE))
+    # Rotating the fee config authority to the plain
+    # key strands the former multisig for setting the
+    # fee alone: it still disables and re-enables the
+    # guard as source owner, the exact refusal amount
+    # landing through CPI with its exact fee only while
+    # unlocked and refusing Custom 42 once re-locked,
+    # and the plain key sets the newer fee again while
+    # locked.
+    add("rotate-fee-config-authority-two-members-while-locked",
+        set_authority(multisig, [(a, True), (c, True)],
+                      4, new_key),
+        True, None, ("member_a", "member_c"),
+        config_authority="new_key")
+    add("set-transfer-fee-by-former-multisig-while-locked",
+        set_fee(multisig, [(a, True), (b, True)],
+                CTF_ROTATED_FEE_BASIS_POINTS,
+                CTF_ROTATED_FEE_MAXIMUM),
+        False, "the multisig is no longer the "
+               "transfer-fee config authority",
+        ("member_a", "member_b"))
+    add("disable-cpi-guard-src-two-members",
+        guard_src(False, [(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        guard_src=False)
+    add("cpi-transfer-with-fee-from-unlocked-src",
+        cpi_with_fee(refusal, CTF_UNLOCKED_FEE,
+                     [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        **moved(refusal, CTF_UNLOCKED_FEE))
+    add("enable-cpi-guard-src-again-two-members",
+        guard_src(True, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        guard_src=True)
+    add("cpi-transfer-with-fee-from-relocked-src",
+        cpi_with_fee(refusal, CTF_UNLOCKED_FEE,
+                     [(a, True), (b, True)]),
+        False, locked, ("member_a", "member_b"))
+    add("set-transfer-fee-by-new-authority-while-locked",
+        set_fee(new_key, [],
+                CTF_ROTATED_FEE_BASIS_POINTS,
+                CTF_ROTATED_FEE_MAXIMUM,
+                authority_signer=True),
+        True, None, ("new_key",),
+        newer=(epoch + 2, CTF_ROTATED_FEE_MAXIMUM,
+               CTF_ROTATED_FEE_BASIS_POINTS))
+    # Rotating the withdraw authority strands the
+    # former multisig for withdrawing alone; the plain
+    # key withdraws the destination's withheld fee
+    # into the locked fee destination.
+    add("rotate-withdraw-authority-two-members-while-locked",
+        set_authority(multisig, [(b, True), (c, True)],
+                      5, new_key),
+        True, None, ("member_b", "member_c"),
+        withdraw_authority="new_key")
+    add("withdraw-dst-withheld-by-former-multisig",
+        withdraw_withheld_instruction(
+            mint, fee_dst, multisig, [dst],
+            [(a, True), (b, True)]),
+        False, "the multisig is no longer the "
+               "withdraw-withheld authority",
+        ("member_a", "member_b"))
+    add("withdraw-dst-withheld-by-new-authority-to-locked-fee-dst",
+        withdraw_withheld_instruction(
+            mint, fee_dst, new_key, [dst], [],
+            authority_signer=True),
+        True, None, ("new_key",),
+        dst_withheld=0,
+        fee_dst_amount=(model["fee_dst_amount"]
+                        + CTF_UNLOCKED_FEE))
+    # Clearing each fee authority while locked locks
+    # it alone: setting the fee and withdrawing refuse
+    # Custom 29, while the older fee keeps charging on
+    # a direct transfer, the owner's CPI transfer out
+    # still refuses Custom 42, and harvesting the
+    # locked destination's withheld fee still lands,
+    # stranding it on the mint.
+    add("clear-fee-config-authority-while-locked",
+        set_authority(new_key, [], 4, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        config_authority=None)
+    add("set-transfer-fee-after-clear-while-locked",
+        set_fee(new_key, [],
+                CTF_ROTATED_FEE_BASIS_POINTS,
+                CTF_ROTATED_FEE_MAXIMUM,
+                authority_signer=True),
+        False, "the transfer-fee config authority "
+               "is cleared, so the fee is locked",
+        ("new_key",))
+    add("clear-withdraw-authority-while-locked",
+        set_authority(new_key, [], 5, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        withdraw_authority=None)
+    add("direct-transfer-with-fee-after-clears-while-locked",
+        direct_with_fee(src, dst, CTF_FINAL_AMOUNT,
+                        CTF_FINAL_FEE, multisig,
+                        [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        **moved(CTF_FINAL_AMOUNT, CTF_FINAL_FEE))
+    add("cpi-transfer-with-fee-after-clears-while-locked",
+        cpi_with_fee(refusal, CTF_UNLOCKED_FEE,
+                     [(a, True), (b, True)]),
+        False, locked, ("member_a", "member_b"))
+    add("harvest-dst-withheld-after-clears-while-locked",
+        harvest_withheld_instruction(mint, [dst]),
+        True, None, (),
+        dst_withheld=0, mint_withheld=CTF_FINAL_FEE)
+    add("withdraw-from-mint-after-clear-while-locked",
+        withdraw_mint(new_key, [],
+                      authority_signer=True),
+        False, "the withdraw-withheld authority "
+               "is cleared, so no account can "
+               "withdraw",
+        ("new_key",))
+    return rows
+
+
+def _multisig_cpi_guard_transfer_fee_leg(url, payer):
+    """CpiGuard lock + TransferFeeConfig combo leg.
+
+    Setup deploys the checked-in CPI helper ELF (sha256
+    pinned, re-asserted by fixture_pin_mismatches
+    before the validator boots) through the upgradeable
+    loader under a throwaway key, then creates the
+    355-byte multisig, a 278-byte mint whose
+    TransferFeeConfig extension (250 basis points,
+    maximum fee 4000, both authorities the multisig)
+    is initialized before InitializeMint, which names
+    a plain mint authority and no freeze authority,
+    and 183-byte source, destination, and fee
+    destination accounts -- multisig-owned,
+    holder-owned, and holder-owned -- funded in setup
+    and starting unlocked, with room for the CpiGuard
+    tail beside the TransferFeeAmount tail. The
+    multisig_cpi_guard_transfer_fee_cases sequence
+    then runs as signed transactions with the
+    validator payer as fee payer only; bytes and
+    lamports of the multisig, mint, source,
+    destination, fee destination, holder, and mallory
+    are read back after every case and compared to the
+    exact modeled state, refusals included, the return
+    data parsed from getTransaction is compared byte
+    for byte, and each case records whether it went
+    through the helper and the CPI depth the
+    transaction logs show. The fee fields are stamped
+    with the epoch read before the mint initializes
+    and the epoch is read again after the last case.
+    Genesis preload of the pinned Token-2022 bytes, as
+    in the other legs; not an audit."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-cpi-guard-transfer-fee-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    helper_kp = throwaway("helper-program")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst",
+                     "fee_dst")}
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    fee_dst = account_kps["fee_dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    helper_elf = CGH_HELPER_FIXTURE.read_bytes()
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    for step in deploy_program(url, payer, helper_kp,
+                               helper_elf):
+        setup.append({"step": "deploy-helper-"
+                              + step["step"],
+                      "sig": step.get("sig"),
+                      "err": step.get("err")})
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": CTF_MINT_LEN,
+              "src": CTF_ACCOUNT_LEN,
+              "dst": CTF_ACCOUNT_LEN,
+              "fee_dst": CTF_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    epoch = _rpc(url, "getEpochInfo", [])["epoch"]
+    send_step("initialize-transfer-fee-config", [payer], [
+        initialize_transfer_fee_config_instruction(
+            mint, multisig, multisig)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            None, behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account, owner in (
+            ("initialize-src", src, multisig),
+            ("initialize-dst", dst, holder.pubkey),
+            ("initialize-fee-dst", fee_dst,
+             holder.pubkey)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, owner,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, CTF_SRC_AMOUNT),
+            ("mint-dst-amount", dst,
+             CTF_DST_AMOUNT_BEFORE),
+            ("mint-fee-dst-amount", fee_dst,
+             CTF_FEE_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "new_key": new_key.pubkey}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": cpi_guard_transfer_fee_mint_bytes(
+                model, pubkeys, epoch),
+            "src": cpi_guard_transfer_fee_account_bytes(
+                mint, multisig, model["src_amount"],
+                model["src_withheld"],
+                delegate.pubkey
+                if model["delegated_amount"] else None,
+                model["delegated_amount"],
+                model["guard_src"]),
+            "dst": cpi_guard_transfer_fee_account_bytes(
+                mint, holder.pubkey, model["dst_amount"],
+                model["dst_withheld"], None, 0,
+                model["guard_dst"]),
+            "fee_dst":
+                cpi_guard_transfer_fee_account_bytes(
+                    mint, holder.pubkey,
+                    model["fee_dst_amount"],
+                    model["fee_dst_withheld"], None, 0,
+                    model["guard_fee_dst"]),
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents, "holder": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst,
+               "fee_dst": fee_dst,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "delegate": delegate.pubkey,
+        "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "helper": helper_kp.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key, "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_cpi_guard_transfer_fee_cases(
+        addresses, epoch)
+    # The first case is the account-size query, so the
+    # pre-state is its model exactly.
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        clock_before = clock_unix_timestamp(url)
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "via_cpi": instruction[0] == helper_kp.pubkey,
+            "cpi_max_depth":
+                evidence["cpi"]["max_depth"],
+            "cpi_inner_program_ids":
+                evidence["cpi"]["inner_program_ids"],
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": None,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    epoch_after = _rpc(url, "getEpochInfo", [])["epoch"]
+    decoded = cpi_guard_transfer_fee_mint_decode(
+        final["mint"][1]) or {}
+    decoded_src = cpi_guard_transfer_fee_account_decode(
+        final["src"][1]) or {}
+    decoded_dst = cpi_guard_transfer_fee_account_decode(
+        final["dst"][1]) or {}
+    decoded_fee_dst = \
+        cpi_guard_transfer_fee_account_decode(
+            final["fee_dst"][1]) or {}
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; the caller is the checked-in "
+                "CPI helper (proof/cpi-helper-program, "
+                "sha256 pinned and re-asserted before "
+                "deploy), deployed through the "
+                "upgradeable loader under a throwaway "
+                "key on this local validator and "
+                "nowhere else, forwarding one "
+                "Token-2022 transfer per instruction "
+                "with signer and writable flags as "
+                "granted and the token program account "
+                "checked against the canonical id. One "
+                "2-of-3 multisig is both fee "
+                "authorities of a 278-byte mint "
+                "carrying only TransferFeeConfig "
+                "(type 1, 250 basis points, maximum "
+                "fee 4000) and owns the 183-byte "
+                "source account, with a plain mint "
+                "authority, no freeze authority, and "
+                "holder-owned 183-byte destination "
+                "and fee destination accounts, so "
+                "each account carries the "
+                "TransferFeeAmount tail plus room "
+                "for the CpiGuard (type 11) tail "
+                "while GetAccountDataSize answers "
+                "178. A CPI with-fee transfer out "
+                "lands before the lock, into the "
+                "already-locked destination, "
+                "withholding exactly. Enabling the "
+                "source guard refuses one member, a "
+                "duplicate, a member plus a "
+                "nonmember, and the unsigned "
+                "multisig beside one member, and a "
+                "wrong authority account (Custom "
+                "4), then lands at threshold. "
+                "Locked, the owner's CPI transfer "
+                "out stating the correct fee "
+                "refuses Custom 42 with-fee and "
+                "checked, at threshold and below "
+                "it, while stating the wrong fee "
+                "refuses Custom 32 and the plain "
+                "form Custom 31, so the fee and "
+                "mint checks precede the guard; "
+                "the same forms sent directly "
+                "refuse Custom 32 and 31, and a "
+                "direct with-fee transfer, MintTo "
+                "in, a direct approve, and an "
+                "approved delegate's CPI transfer "
+                "out with the exact fee land under "
+                "the lock. SetTransferFee while "
+                "locked lands at threshold stamped "
+                "two epochs out, the older fee "
+                "still charging. Harvesting the "
+                "locked accounts' withheld fees "
+                "and withdrawing into and from "
+                "locked accounts land at "
+                "threshold. Rotating each fee "
+                "authority strands the former "
+                "multisig for that authority alone "
+                "-- it still toggles the guard as "
+                "owner, the exact refusal amount "
+                "landing through CPI with its "
+                "exact fee only while unlocked -- "
+                "and clearing each while locked "
+                "locks it alone (Custom 29) while "
+                "the older fee keeps charging, "
+                "the lock still refuses Custom "
+                "42, and harvesting still lands, "
+                "stranding the withheld fee on "
+                "the mint. Every refusal leaves "
+                "every watched account unchanged, "
+                "exact modeled bytes and lamports "
+                "after every case. Other "
+                "extensions are not exercised; "
+                "not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "helper_program_id": helper_kp.address,
+        "helper_fixture":
+            "proof/cpi-helper-program/deploy/"
+            "meridian_cpi_helper.so",
+        "helper_elf_bytes": len(helper_elf),
+        "helper_elf_sha256":
+            hashlib.sha256(helper_elf).hexdigest(),
+        "helper_pin_sha256": CGH_HELPER_ELF_SHA256,
+        "helper_fixture_matches_pin":
+            hashlib.sha256(helper_elf).hexdigest()
+            == CGH_HELPER_ELF_SHA256,
+        "helper_sbpf_version":
+            helper_elf[0x30] if len(helper_elf) > 0x30
+            else None,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": CTF_MINT_LEN,
+        "account_len": CTF_ACCOUNT_LEN,
+        "required_account_len": CTF_REQUIRED_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "fee_dst": chain.b58encode(fee_dst),
+        "src_owner": chain.b58encode(multisig),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "fee_dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "config_authority_before":
+            chain.b58encode(multisig),
+        "withdraw_authority_before":
+            chain.b58encode(multisig),
+        "config_authority_after": None,
+        "withdraw_authority_after": None,
+        "config_authority_decoded": b58_or_none(
+            decoded.get("config_authority")),
+        "withdraw_authority_decoded": b58_or_none(
+            decoded.get("withdraw_authority")),
+        "guard_src_after": final_model["guard_src"],
+        "guard_src_decoded": decoded_src.get("guard"),
+        "guard_dst_after": final_model["guard_dst"],
+        "guard_dst_decoded": decoded_dst.get("guard"),
+        "guard_fee_dst_after": final_model["guard_fee_dst"],
+        "guard_fee_dst_decoded":
+            decoded_fee_dst.get("guard"),
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "fee_basis_points": EXT_FEE_BASIS_POINTS,
+        "fee_maximum": EXT_FEE_MAXIMUM,
+        "fee_epoch": epoch,
+        "epoch_after": epoch_after,
+        "new_fee_basis_points": CTF_NEW_FEE_BASIS_POINTS,
+        "new_fee_maximum": CTF_NEW_FEE_MAXIMUM,
+        "rotated_fee_basis_points":
+            CTF_ROTATED_FEE_BASIS_POINTS,
+        "rotated_fee_maximum": CTF_ROTATED_FEE_MAXIMUM,
+        "new_fee_epoch": epoch + 2,
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": [],
+        "cpi_guard_locked_error_code": CTF_GUARD_LOCKED_CODE,
+        "mint_required_error_code": CTF_MINT_REQUIRED_CODE,
+        "fee_mismatch_error_code": CTF_FEE_MISMATCH_CODE,
+        "owner_mismatch_error_code": CTF_OWNER_MISMATCH_CODE,
+        "no_authority_error_code": CTF_NO_AUTHORITY_CODE,
+        "refusal_amount": CTF_REFUSAL_AMOUNT,
+        "before_lock_amount": CTF_BEFORE_LOCK_AMOUNT,
+        "before_lock_fee": CTF_BEFORE_LOCK_FEE,
+        "direct_amount": CTF_DIRECT_AMOUNT,
+        "direct_fee": CTF_DIRECT_FEE,
+        "mint_to_amount": CTF_MINT_TO_AMOUNT,
+        "approved_amount": CTF_APPROVED_AMOUNT,
+        "delegate_amount": CTF_DELEGATE_AMOUNT,
+        "delegate_fee": CTF_DELEGATE_FEE,
+        "delegate_wrong_fee": CTF_DELEGATE_WRONG_FEE,
+        "older_amount": CTF_OLDER_AMOUNT,
+        "older_fee": CTF_OLDER_FEE,
+        "newer_fee_stated": CTF_NEWER_FEE_STATED,
+        "harvested_amount": CTF_HARVESTED_AMOUNT,
+        "return_amount": CTF_RETURN_AMOUNT,
+        "return_fee": CTF_RETURN_FEE,
+        "unlocked_fee": CTF_UNLOCKED_FEE,
+        "final_amount": CTF_FINAL_AMOUNT,
+        "final_fee": CTF_FINAL_FEE,
+        "src_amount_before": CTF_SRC_AMOUNT,
+        "dst_amount_before": CTF_DST_AMOUNT_BEFORE,
+        "fee_dst_amount_before": CTF_FEE_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "src_withheld_after": final_model["src_withheld"],
+        "src_withheld_decoded": decoded_src.get("withheld"),
+        "dst_amount_after": final_model["dst_amount"],
+        "dst_withheld_after": final_model["dst_withheld"],
+        "dst_withheld_decoded": decoded_dst.get("withheld"),
+        "fee_dst_amount_after":
+            final_model["fee_dst_amount"],
+        "fee_dst_withheld_after":
+            final_model["fee_dst_withheld"],
+        "fee_dst_withheld_decoded":
+            decoded_fee_dst.get("withheld"),
+        "mint_withheld_after": final_model["mint_withheld"],
+        "mint_withheld_decoded": decoded.get("withheld"),
+        "older_fee_decoded": (list(decoded["older"])
+                              if "older" in decoded
+                              else None),
+        "newer_fee_decoded": (list(decoded["newer"])
+                              if "newer" in decoded
+                              else None),
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "fee_dst_tail_hex": (final["fee_dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+        "fee_dst_decoded": behavior.decode_account(
+            final["fee_dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and leg["helper_fixture_matches_pin"]
+        and pre_state_match
+        and epoch_after == epoch
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["config_authority"] is None
+        and final_model["withdraw_authority"] is None
+        and final_model["guard_src"] is True
+        and final_model["guard_dst"] is True
+        and final_model["guard_fee_dst"] is True
+        and final_model["delegated_amount"]
+            == CTF_APPROVED_AMOUNT - CTF_DELEGATE_AMOUNT
+        and final_model["newer"]
+            == (epoch + 2, CTF_ROTATED_FEE_MAXIMUM,
+                CTF_ROTATED_FEE_BASIS_POINTS)
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["fee_dst_amount"]
+            + final_model["mint_withheld"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -52241,6 +53544,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_cpi_guard_scaled_leg(
                         url, payer)
                 multisig_cpi_guard_scaled_ui_amount[
+                    "preload"] = preload
+            if "token_2022_multisig_cpi_guard" \
+                    "_transfer_fee" in selected:
+                multisig_cpi_guard_transfer_fee = \
+                    _multisig_cpi_guard_transfer_fee_leg(
+                        url, payer)
+                multisig_cpi_guard_transfer_fee[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -62457,7 +63767,7 @@ def _multisig_cpi_guard_scaled_leg_ok(leg):
         and leg.get("helper_fixture")
             == "proof/cpi-helper-program/deploy/"
                "meridian_cpi_helper.so"
-        and leg.get("helper_elf_bytes") == 25576
+        and leg.get("helper_elf_bytes") == 26016
         and leg.get("helper_elf_sha256")
             == CGH_HELPER_ELF_SHA256
         and leg.get("helper_pin_sha256")
@@ -62699,6 +64009,346 @@ def _multisig_cpi_guard_scaled_leg_ok(leg):
             None, None, None, None, None, None, '34', None, None,
             '362e3235', None, None, None, None, None, None, None, None,
             None, None])
+
+
+def _multisig_cpi_guard_transfer_fee_leg_ok(leg):
+    """Main-gate shape for the CPI-guard +
+    transfer-fee combo multisig leg. Pure. The caller
+    is the checked-in CPI helper (sha256 pinned, sBPF
+    v3, deployed through the upgradeable loader under
+    a throwaway key) forwarding one Token-2022
+    transfer per instruction, with-fee rows through
+    its TransferCheckedWithFee tag; one 2-of-3
+    multisig is the 278-byte mint's both fee
+    authorities and owns the 183-byte source account,
+    and the holder owns the 183-byte destination and
+    fee destination. A CPI with-fee transfer out
+    lands before the lock, into the already-locked
+    destination, withholding exactly. Enabling the
+    source guard refuses the threshold shapes and a
+    wrong authority (Custom 4), then the owner's CPI
+    transfer out stating the correct fee refuses
+    Custom 42 with-fee and checked, at threshold and
+    below it -- the guard refusal ahead of the
+    threshold check -- while stating the wrong fee
+    refuses Custom 32 and the plain form Custom 31,
+    so the fee and mint checks precede the guard; the
+    same forms sent directly refuse Custom 32 and 31,
+    and a direct with-fee transfer, MintTo in, a
+    direct approve, and an approved delegate's CPI
+    transfer out with the exact fee land under the
+    lock. SetTransferFee while locked lands at
+    threshold stamped two epochs out, the older fee
+    still charging. Harvesting the locked accounts'
+    withheld fees and withdrawing into and from
+    locked accounts land at threshold. Rotating each
+    fee authority strands the former multisig for
+    that authority alone -- it still disables and
+    re-enables the guard as owner, the exact refusal
+    amount landing through CPI with its exact fee
+    only while unlocked -- and clearing each while
+    locked locks it alone (Custom 29) while the
+    older fee keeps charging, the lock still refuses
+    Custom 42, and harvesting still lands, stranding
+    the withheld fee on the mint."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    epoch = leg.get("fee_epoch")
+    account_tail = ("020200080000000000000000000b00010001")
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("helper_fixture")
+            == "proof/cpi-helper-program/deploy/"
+               "meridian_cpi_helper.so"
+        and leg.get("helper_elf_bytes") == 26016
+        and leg.get("helper_elf_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_pin_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_fixture_matches_pin") is True
+        and leg.get("helper_sbpf_version") == 3
+        and leg.get("helper_program_id")
+        and leg.get("helper_program_id")
+            not in members
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == CTF_MINT_LEN
+        and leg.get("account_len") == CTF_ACCOUNT_LEN
+        and leg.get("required_account_len")
+            == CTF_REQUIRED_ACCOUNT_LEN
+        and leg.get("src_owner")
+            == leg.get("multisig_account")
+        and leg.get("dst_owner")
+            == leg.get("holder_account")
+        and leg.get("fee_dst_owner")
+            == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("delegate_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("config_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("withdraw_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("config_authority_after") is None
+        and leg.get("withdraw_authority_after") is None
+        and leg.get("config_authority_decoded") is None
+        and leg.get("withdraw_authority_decoded") is None
+        and leg.get("guard_src_after") is True
+        and leg.get("guard_src_decoded") is True
+        and leg.get("guard_dst_after") is True
+        and leg.get("guard_dst_decoded") is True
+        and leg.get("guard_fee_dst_after") is True
+        and leg.get("guard_fee_dst_decoded") is True
+        and leg.get("delegated_amount_after") == 38889
+        and leg.get("fee_basis_points")
+            == EXT_FEE_BASIS_POINTS
+        and leg.get("fee_maximum") == EXT_FEE_MAXIMUM
+        and epoch is not None
+        and leg.get("epoch_after") == epoch
+        and leg.get("new_fee_epoch") == epoch + 2
+        and leg.get("new_fee_basis_points")
+            == CTF_NEW_FEE_BASIS_POINTS
+        and leg.get("new_fee_maximum")
+            == CTF_NEW_FEE_MAXIMUM
+        and leg.get("rotated_fee_basis_points")
+            == CTF_ROTATED_FEE_BASIS_POINTS
+        and leg.get("rotated_fee_maximum")
+            == CTF_ROTATED_FEE_MAXIMUM
+        and leg.get("cpi_guard_locked_error_code")
+            == CTF_GUARD_LOCKED_CODE
+        and leg.get("mint_required_error_code")
+            == CTF_MINT_REQUIRED_CODE
+        and leg.get("fee_mismatch_error_code")
+            == CTF_FEE_MISMATCH_CODE
+        and leg.get("owner_mismatch_error_code")
+            == CTF_OWNER_MISMATCH_CODE
+        and leg.get("no_authority_error_code")
+            == CTF_NO_AUTHORITY_CODE
+        and leg.get("refusal_amount") == CTF_REFUSAL_AMOUNT
+        and leg.get("before_lock_amount")
+            == CTF_BEFORE_LOCK_AMOUNT
+        and leg.get("before_lock_fee") == CTF_BEFORE_LOCK_FEE
+        and leg.get("direct_amount") == CTF_DIRECT_AMOUNT
+        and leg.get("direct_fee") == CTF_DIRECT_FEE
+        and leg.get("mint_to_amount") == CTF_MINT_TO_AMOUNT
+        and leg.get("approved_amount") == CTF_APPROVED_AMOUNT
+        and leg.get("delegate_amount") == CTF_DELEGATE_AMOUNT
+        and leg.get("delegate_fee") == CTF_DELEGATE_FEE
+        and leg.get("delegate_wrong_fee")
+            == CTF_DELEGATE_WRONG_FEE
+        and leg.get("older_amount") == CTF_OLDER_AMOUNT
+        and leg.get("older_fee") == CTF_OLDER_FEE
+        and leg.get("newer_fee_stated")
+            == CTF_NEWER_FEE_STATED
+        and leg.get("harvested_amount")
+            == CTF_HARVESTED_AMOUNT
+        and leg.get("return_amount") == CTF_RETURN_AMOUNT
+        and leg.get("return_fee") == CTF_RETURN_FEE
+        and leg.get("unlocked_fee") == CTF_UNLOCKED_FEE
+        and leg.get("final_amount") == CTF_FINAL_AMOUNT
+        and leg.get("final_fee") == CTF_FINAL_FEE
+        and leg.get("supply_after") == 1000520
+        and leg.get("src_amount_after") == 857274
+        and leg.get("src_withheld_after") == 0
+        and leg.get("src_withheld_decoded") == 0
+        and leg.get("dst_amount_after") == 137675
+        and leg.get("dst_withheld_after") == 0
+        and leg.get("dst_withheld_decoded") == 0
+        and leg.get("fee_dst_amount_after") == 5320
+        and leg.get("fee_dst_withheld_after") == 0
+        and leg.get("fee_dst_withheld_decoded") == 0
+        and leg.get("mint_withheld_after") == 251
+        and leg.get("mint_withheld_decoded") == 251
+        and leg.get("older_fee_decoded")
+            == [epoch, EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS]
+        and leg.get("newer_fee_decoded")
+            == [epoch + 2, CTF_ROTATED_FEE_MAXIMUM,
+                CTF_ROTATED_FEE_BASIS_POINTS]
+        and leg.get("src_tail_hex") == account_tail
+        and leg.get("dst_tail_hex") == account_tail
+        and leg.get("fee_dst_tail_hex") == account_tail
+        and leg.get("mint_tail_hex")
+            == "01" + "01006c00" + "00" * 64
+            + struct.pack("<Q", CTF_FINAL_FEE).hex()
+            + struct.pack(
+                "<QQH", epoch, EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS).hex()
+            + struct.pack(
+                "<QQH", epoch + 2,
+                CTF_ROTATED_FEE_MAXIMUM,
+                CTF_ROTATED_FEE_BASIS_POINTS).hex()
+        and final_model.get("config_authority") is None
+        and final_model.get("withdraw_authority") is None
+        and final_model.get("guard_src") is True
+        and final_model.get("guard_dst") is True
+        and final_model.get("guard_fee_dst") is True
+        and final_model.get("delegated_amount") == 38889
+        and final_model.get("newer")
+            == [epoch + 2, CTF_ROTATED_FEE_MAXIMUM,
+                CTF_ROTATED_FEE_BASIS_POINTS]
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(c.get("cpi_inner_program_ids")
+                == [behavior.TOKEN_2022_PROGRAM_ID]
+                for c in cases
+                if c.get("cpi_max_depth") == 2)
+        and [c.get("label") for c in cases] ==
+            ['get-account-data-size', 'enable-cpi-guard-dst-by-holder',
+            'enable-cpi-guard-fee-dst-by-holder',
+            'cpi-transfer-with-fee-before-lock',
+            'enable-cpi-guard-src-one-member',
+            'enable-cpi-guard-src-duplicate-member',
+            'enable-cpi-guard-src-member-and-nonmember',
+            'enable-cpi-guard-src-unsigned-beside-one-member',
+            'enable-cpi-guard-src-wrong-authority',
+            'enable-cpi-guard-src-two-members',
+            'cpi-transfer-with-fee-correct-fee-from-locked-src',
+            'cpi-transfer-with-fee-wrong-fee-from-locked-src',
+            'cpi-transfer-checked-from-locked-src',
+            'cpi-transfer-plain-from-locked-src',
+            'cpi-transfer-with-fee-from-locked-src-one-member',
+            'direct-transfer-with-fee-wrong-fee-from-locked-src',
+            'direct-transfer-plain-from-locked-src',
+            'direct-transfer-with-fee-from-locked-src',
+            'mint-to-locked-src',
+            'approve-delegate-direct-while-locked',
+            'cpi-transfer-with-fee-by-delegate-wrong-fee',
+            'cpi-transfer-with-fee-by-delegate-from-locked-src',
+            'cpi-transfer-plain-by-delegate-from-locked-src',
+            'set-transfer-fee-one-member-while-locked',
+            'set-transfer-fee-member-and-nonmember-while-locked',
+            'set-transfer-fee-unsigned-beside-one-member-while-locked',
+            'set-transfer-fee-wrong-authority-while-locked',
+            'set-transfer-fee-two-members-while-locked',
+            'direct-transfer-with-fee-newer-fee-stated-while-locked',
+            'direct-transfer-with-fee-older-fee-while-locked',
+            'harvest-withheld-from-locked-accounts-to-mint',
+            'withdraw-from-mint-one-member-to-locked-fee-dst',
+            'withdraw-from-mint-wrong-authority-to-locked-fee-dst',
+            'withdraw-from-mint-two-members-to-locked-fee-dst',
+            'direct-transfer-with-fee-from-locked-dst-to-locked-src',
+            'withdraw-src-withheld-one-member-from-locked-src',
+            'withdraw-src-withheld-two-members-to-locked-fee-dst',
+            'rotate-fee-config-authority-two-members-while-locked',
+            'set-transfer-fee-by-former-multisig-while-locked',
+            'disable-cpi-guard-src-two-members',
+            'cpi-transfer-with-fee-from-unlocked-src',
+            'enable-cpi-guard-src-again-two-members',
+            'cpi-transfer-with-fee-from-relocked-src',
+            'set-transfer-fee-by-new-authority-while-locked',
+            'rotate-withdraw-authority-two-members-while-locked',
+            'withdraw-dst-withheld-by-former-multisig',
+            'withdraw-dst-withheld-by-new-authority-to-locked-fee-dst',
+            'clear-fee-config-authority-while-locked',
+            'set-transfer-fee-after-clear-while-locked',
+            'clear-withdraw-authority-while-locked',
+            'direct-transfer-with-fee-after-clears-while-locked',
+            'cpi-transfer-with-fee-after-clears-while-locked',
+            'harvest-dst-withheld-after-clears-while-locked',
+            'withdraw-from-mint-after-clear-while-locked']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, True, True, True, False, False, False, False, False,
+            True, False, False, False, False, False, False,
+            False, True, True, True, False, True, False,
+            False, False, False, False, True, False, True,
+            True, False, False, True, True, False, True,
+            True, False, True, True, True, False, True,
+            True, False, True, True, False, True, True,
+            False, True, False]
+        and [c.get("error_kind") for c in cases] ==
+            [None, None, None, None, 'MissingRequiredSignature',
+            'MissingRequiredSignature',
+            'MissingRequiredSignature',
+            'MissingRequiredSignature', 'Custom', None,
+            'Custom', 'Custom', 'Custom', 'Custom',
+            'Custom', 'Custom', 'Custom', None, None, None,
+            'Custom', None, 'Custom',
+            'MissingRequiredSignature',
+            'MissingRequiredSignature',
+            'MissingRequiredSignature', 'Custom', None,
+            'Custom', None, None,
+            'MissingRequiredSignature', 'Custom', None,
+            None, 'MissingRequiredSignature', None, None,
+            'Custom', None, None, None, 'Custom', None,
+            None, 'Custom', None, None, 'Custom', None,
+            None, 'Custom', None, 'Custom']
+        and [c.get("error_code") for c in cases] ==
+            [None, None, None, None, None, None, None, None, 4, None,
+            42, 32, 42, 31, 42, 32, 31, None, None, None,
+            32, None, 31, None, None, None, 4, None, 32,
+            None, None, None, 4, None, None, None, None,
+            None, 4, None, None, None, 42, None, None, 4,
+            None, None, 29, None, None, 42, None, 29]
+        and [c.get("signers") for c in cases] ==
+            [[], ['holder'], ['holder'], ['member_a', 'member_b'],
+            ['member_a'], ['member_a'],
+            ['member_a', 'mallory'], ['member_a'],
+            ['mallory'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['mint_key'],
+            ['member_a', 'member_b'], ['delegate'],
+            ['delegate'], ['delegate'], ['member_c'],
+            ['member_c', 'mallory'], ['member_c'],
+            ['member_b', 'member_c'],
+            ['member_b', 'member_c'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'], [], ['member_a'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['holder'],
+            ['member_c'], ['member_b', 'member_c'],
+            ['member_a', 'member_c'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_c'],
+            ['member_a', 'member_b'],
+            ['member_b', 'member_c'],
+            ['member_a', 'member_b'], ['new_key'],
+            ['member_b', 'member_c'],
+            ['member_a', 'member_b'], ['new_key'],
+            ['new_key'], ['new_key'], ['new_key'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'], [], ['new_key']]
+        and [c.get("via_cpi") for c in cases] ==
+            [False, False, False, True, False, False, False, False,
+            False, False, True, True, True, True, True,
+            False, False, False, False, False, True, True,
+            True, False, False, False, False, False, False,
+            False, False, False, False, False, False, False,
+            False, False, False, False, True, False, True,
+            False, False, False, False, False, False, False,
+            False, True, False, False]
+        and [c.get("cpi_max_depth") for c in cases] ==
+            [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1,
+            2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2,
+            1, 1]
+        and [c.get("return_data_hex") for c in cases]
+            ==
+            ['b200000000000000', None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None])
 
 
 def _multisig_pausable_leg_ok(leg):
@@ -64023,7 +65673,7 @@ def _multisig_cpi_guard_helper_leg_ok(leg):
         and leg.get("helper_fixture")
             == "proof/cpi-helper-program/deploy/"
                "meridian_cpi_helper.so"
-        and leg.get("helper_elf_bytes") == 25576
+        and leg.get("helper_elf_bytes") == 26016
         and leg.get("helper_elf_sha256")
             == CGH_HELPER_ELF_SHA256
         and leg.get("helper_pin_sha256")
@@ -64245,7 +65895,7 @@ def _multisig_cpi_guard_ops_leg_ok(leg):
         and leg.get("helper_fixture")
             == "proof/cpi-helper-program/deploy/"
                "meridian_cpi_helper.so"
-        and leg.get("helper_elf_bytes") == 25576
+        and leg.get("helper_elf_bytes") == 26016
         and leg.get("helper_elf_sha256")
             == CGH_HELPER_ELF_SHA256
         and leg.get("helper_pin_sha256")
@@ -64516,7 +66166,7 @@ def _multisig_cpi_guard_revoke_leg_ok(leg):
         and leg.get("helper_fixture")
             == "proof/cpi-helper-program/deploy/"
                "meridian_cpi_helper.so"
-        and leg.get("helper_elf_bytes") == 25576
+        and leg.get("helper_elf_bytes") == 26016
         and leg.get("helper_elf_sha256")
             == CGH_HELPER_ELF_SHA256
         and leg.get("helper_pin_sha256")
@@ -64696,7 +66346,7 @@ def _multisig_cpi_guard_permanent_delegate_leg_ok(leg):
         and leg.get("helper_fixture")
             == "proof/cpi-helper-program/deploy/"
                "meridian_cpi_helper.so"
-        and leg.get("helper_elf_bytes") == 25576
+        and leg.get("helper_elf_bytes") == 26016
         and leg.get("helper_elf_sha256")
             == CGH_HELPER_ELF_SHA256
         and leg.get("helper_pin_sha256")
@@ -65518,6 +67168,12 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig_cpi_guard"
                         "_scaled_ui_amount") or {}),
+        "token_2022_multisig_cpi_guard_transfer_fee":
+            lambda:
+                _multisig_cpi_guard_transfer_fee_leg_ok(
+                    out.get(
+                        "token_2022_multisig_cpi_guard"
+                        "_transfer_fee") or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:

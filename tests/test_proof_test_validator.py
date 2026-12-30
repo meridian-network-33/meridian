@@ -18525,7 +18525,7 @@ class TransactionShapeTest(unittest.TestCase):
             "helper_fixture":
                 "proof/cpi-helper-program/deploy/"
                 "meridian_cpi_helper.so",
-            "helper_elf_bytes": 25576,
+            "helper_elf_bytes": 26016,
             "helper_elf_sha256":
                 test_validator.CGH_HELPER_ELF_SHA256,
             "helper_pin_sha256":
@@ -18790,6 +18790,630 @@ class TransactionShapeTest(unittest.TestCase):
                 for i, case in enumerate(leg["cases"])]}
         ))
 
+    def _multisig_cpi_guard_transfer_fee_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "new_key", "payer",
+                 "multisig", "mint", "src", "dst",
+                 "fee_dst", "helper")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=240)}
+
+    def _multisig_cpi_guard_transfer_fee_cases(self):
+        addresses = \
+            self._multisig_cpi_guard_transfer_fee_addresses()
+        return list(test_validator
+                    .multisig_cpi_guard_transfer_fee_cases(
+                        addresses, 7))
+
+    def test_multisig_cpi_guard_transfer_fee_shapes(self):
+        addresses = \
+            self._multisig_cpi_guard_transfer_fee_addresses()
+        cases = self._multisig_cpi_guard_transfer_fee_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 26)
+        # Every instruction targets Token-2022 or the
+        # CPI helper (the CPI rows, where the helper
+        # forwards the transfer into Token-2022).
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        helper = addresses["helper"]
+        self.assertTrue(all(
+            case[1][0] in (token_2022, helper)
+            for case in cases))
+        self.assertEqual(
+            [i for i, case in enumerate(cases)
+             if case[1][0] == helper],
+            [3, 10, 11, 12, 13, 14, 20, 21, 22, 40,
+             42, 51])
+        # Refusals leave the model untouched and answer
+        # no return data.
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+                self.assertIsNone(case[6])
+        # The destination and fee destination guards
+        # enable by their holder at 1 and 2; the source
+        # guard enables at 9, disables at 39 after the
+        # config rotation, and re-enables at 41. The
+        # config authority rotates at 37 and clears at
+        # 47, the withdraw authority rotates at 44 and
+        # clears at 49; the delegate approved at 19 is
+        # partly consumed at 21 and stands at the end.
+        self.assertEqual(
+            [cases[i][5]["guard_dst"]
+             for i in (0, 1, 53)],
+            [None, True, True])
+        self.assertEqual(
+            [cases[i][5]["guard_fee_dst"]
+             for i in (0, 2, 53)],
+            [None, True, True])
+        self.assertEqual(
+            [cases[i][5]["guard_src"]
+             for i in (0, 8, 9, 38, 39, 41, 53)],
+            [None, None, True, True, False, True, True])
+        self.assertEqual(
+            [cases[i][5]["config_authority"]
+             for i in (36, 37, 46, 47)],
+            ["multisig", "new_key", "new_key", None])
+        self.assertEqual(
+            [cases[i][5]["withdraw_authority"]
+             for i in (43, 44, 48, 49)],
+            ["multisig", "new_key", "new_key", None])
+        self.assertEqual(
+            [cases[i][5]["delegated_amount"]
+             for i in (18, 19, 21, 53)],
+            [0, 50000, 38889, 38889])
+        # SetTransferFee at 27 stamps the newer fee two
+        # epochs out, and the rotated authority's set
+        # at 43 restamps it; the older fee never moves.
+        self.assertEqual(cases[26][5]["newer"],
+                         (7, 4000, 250))
+        self.assertEqual(cases[27][5]["newer"],
+                         (9, 9000, 500))
+        self.assertEqual(cases[43][5]["newer"],
+                         (9, 7000, 400))
+        # Withheld fees accumulate in the destination,
+        # harvest to the mint at 30, withdraw into the
+        # fee destination at 33, and the final harvest
+        # at 52 strands 251 on the mint.
+        self.assertEqual(
+            [cases[i][5]["dst_withheld"]
+             for i in (3, 17, 21, 29, 30, 40, 46, 50,
+                       52)],
+            [251, 1001, 1279, 1529, 0, 2778, 0, 251, 0])
+        self.assertEqual(
+            [cases[i][5]["mint_withheld"]
+             for i in (29, 30, 33, 52)],
+            [0, 1529, 0, 251])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 1000520)
+        self.assertEqual(final["src_amount"], 857274)
+        self.assertEqual(final["dst_amount"], 137675)
+        self.assertEqual(final["fee_dst_amount"], 5320)
+        # Enabling is [34, 0] on the source writable,
+        # the multisig owner unsigned, then the member
+        # signer accounts; disabling is [34, 1], and
+        # the unsigned form lists the multisig itself
+        # unsigned beside one member.
+        self.assertEqual(cases[9][1][2], bytes([34, 0]))
+        self.assertEqual(
+            cases[9][1][1],
+            [(addresses["src"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[7][1][1],
+            [(addresses["src"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False)])
+        self.assertEqual(cases[39][1][2], bytes([34, 1]))
+        # The helper with-fee rows carry [9, amount,
+        # decimals, fee], accounts the token program,
+        # source, mint, destination, and authority,
+        # then the members; the delegate's row at 21
+        # lists the delegate signing, and the plain
+        # row at 13 is tag 1. The direct with-fee row
+        # at 17 is Token-2022's own [26, 1] form and
+        # the direct plain row at 16 is [3] with the
+        # multisig authority unsigned.
+        self.assertEqual(
+            cases[3][1][2],
+            bytes([9]) + struct.pack("<Q", 10001)
+            + bytes([behavior.DECIMALS])
+            + struct.pack("<Q", 251))
+        self.assertEqual(
+            cases[3][1][1],
+            [(token_2022, False, False),
+             (addresses["src"], False, True),
+             (addresses["mint"], False, False),
+             (addresses["dst"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[11][1][2],
+            bytes([9]) + struct.pack("<Q", 11111)
+            + bytes([behavior.DECIMALS])
+            + struct.pack("<Q", 279))
+        self.assertEqual(
+            cases[13][1][2],
+            bytes([1]) + struct.pack("<Q", 111111)
+            + bytes([behavior.DECIMALS]))
+        self.assertEqual(
+            cases[21][1][1][4],
+            (addresses["delegate"], True, False))
+        self.assertEqual(
+            cases[17][1][2],
+            bytes([26, 1]) + struct.pack("<Q", 30000)
+            + bytes([behavior.DECIMALS])
+            + struct.pack("<Q", 750))
+        self.assertEqual(
+            cases[16][1][2],
+            bytes([3]) + struct.pack("<Q", 111111))
+        self.assertEqual(
+            cases[16][1][1][2],
+            (addresses["multisig"], False, False))
+        # SetTransferFee is [26, 5] plus basis points
+        # and maximum fee, harvesting is [26, 4] with
+        # the mint then each source writable,
+        # withdrawing from the mint is [26, 2] and
+        # from accounts [26, 3, 1], and rotating and
+        # clearing the fee authorities is SetAuthority
+        # types 4 and 5.
+        self.assertEqual(
+            cases[27][1][2],
+            bytes([26, 5]) + struct.pack("<HQ", 500, 9000))
+        self.assertEqual(cases[30][1][2], bytes([26, 4]))
+        self.assertEqual(
+            cases[30][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["dst"], False, True),
+             (addresses["src"], False, True)])
+        self.assertEqual(cases[33][1][2], bytes([26, 2]))
+        self.assertEqual(cases[36][1][2], bytes([26, 3, 1]))
+        self.assertEqual(cases[37][1][2][:3],
+                         bytes([6, 4, 1]))
+        self.assertEqual(cases[44][1][2][:3],
+                         bytes([6, 5, 1]))
+        self.assertEqual(cases[47][1][2], bytes([6, 4, 0]))
+        self.assertEqual(cases[49][1][2], bytes([6, 5, 0]))
+        # The account-size query answers the fee
+        # tail's 178, not the 183 the accounts carry.
+        self.assertEqual(
+            cases[0][6], struct.pack("<Q", 178))
+
+    def test_multisig_cpi_guard_transfer_fee_layout(self):
+        addresses = \
+            self._multisig_cpi_guard_transfer_fee_addresses()
+        cases = self._multisig_cpi_guard_transfer_fee_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "mint_key": addresses["mint_key"],
+                   "new_key": addresses["new_key"]}
+
+        # Mint before the first case and final: 278
+        # bytes, zero padding to the account-type byte
+        # at 165, then the TransferFeeConfig TLV
+        # (type 1, length 108) alone.
+        def mint_bytes(index):
+            return test_validator \
+                .cpi_guard_transfer_fee_mint_bytes(
+                    cases[index][5], pubkeys, 7)
+
+        for index in (0, 53):
+            data = mint_bytes(index)
+            self.assertEqual(len(data), 278)
+            self.assertEqual(data[82:165], bytes(83))
+            self.assertEqual(data[165], 1)
+            self.assertEqual(
+                data[166:170], struct.pack("<HH", 1, 108))
+        self.assertEqual(
+            mint_bytes(0)[170:202], addresses["multisig"])
+        self.assertEqual(
+            mint_bytes(0)[202:234], addresses["multisig"])
+        self.assertEqual(mint_bytes(53)[170:202], bytes(32))
+        self.assertEqual(mint_bytes(53)[202:234], bytes(32))
+        self.assertEqual(
+            test_validator
+            .cpi_guard_transfer_fee_mint_decode(
+                mint_bytes(0)),
+            {"config_authority": addresses["multisig"],
+             "withdraw_authority": addresses["multisig"],
+             "withheld": 0,
+             "older": (7, 4000, 250),
+             "newer": (7, 4000, 250)})
+        self.assertEqual(
+            test_validator
+            .cpi_guard_transfer_fee_mint_decode(
+                mint_bytes(53)),
+            {"config_authority": None,
+             "withdraw_authority": None,
+             "withheld": 251,
+             "older": (7, 4000, 250),
+             "newer": (9, 7000, 400)})
+        # A swapped TLV type or a truncated mint does
+        # not decode.
+        data = bytearray(mint_bytes(53))
+        data[166:168] = struct.pack("<H", 11)
+        self.assertIsNone(test_validator
+                          .cpi_guard_transfer_fee_mint_decode(
+                              bytes(data)))
+        self.assertIsNone(test_validator
+                          .cpi_guard_transfer_fee_mint_decode(
+                              mint_bytes(53)[:277]))
+        decoded_before = behavior.decode_mint(mint_bytes(0))
+        self.assertEqual(
+            decoded_before["mint_authority"],
+            chain.b58encode(addresses["mint_key"]))
+        self.assertIsNone(decoded_before["freeze_authority"])
+        decoded_final = behavior.decode_mint(mint_bytes(53))
+        self.assertEqual(decoded_final["supply"], 1000520)
+        # Accounts are 183 bytes: the base account,
+        # account type 2, the TransferFeeAmount TLV
+        # (type 2, length 8), then zero padding before
+        # the guard is first enabled and the CpiGuard
+        # TLV (type 11, length 1) after.
+        def account_bytes(amount, withheld, guard,
+                          owner=None, delegate=None,
+                          delegated=0):
+            return test_validator \
+                .cpi_guard_transfer_fee_account_bytes(
+                    addresses["mint"],
+                    owner or addresses["multisig"],
+                    amount, withheld, delegate,
+                    delegated, guard)
+
+        unlocked = account_bytes(10001, 251, None)
+        self.assertEqual(len(unlocked), 183)
+        self.assertEqual(unlocked[165], 2)
+        self.assertEqual(
+            unlocked[166:],
+            struct.pack("<HH", 2, 8)
+            + struct.pack("<Q", 251) + bytes(5))
+        self.assertEqual(
+            test_validator
+            .cpi_guard_transfer_fee_account_decode(
+                unlocked),
+            {"withheld": 251, "guard": None})
+        locked = account_bytes(857274, 0, True)
+        self.assertEqual(
+            locked[166:],
+            struct.pack("<HH", 2, 8)
+            + struct.pack("<Q", 0)
+            + struct.pack("<HH", 11, 1) + b"\x01")
+        self.assertEqual(
+            test_validator
+            .cpi_guard_transfer_fee_account_decode(
+                locked),
+            {"withheld": 0, "guard": True})
+        disabled = account_bytes(137675, 2778, False,
+                                 owner=addresses["holder"])
+        self.assertEqual(
+            test_validator
+            .cpi_guard_transfer_fee_account_decode(
+                disabled),
+            {"withheld": 2778, "guard": False})
+        # A memo TLV in the guard's place, a guard TLV
+        # in the fee tail's place, or a truncated
+        # account does not decode.
+        data = bytearray(locked)
+        data[178:180] = struct.pack("<H", 8)
+        self.assertIsNone(test_validator
+                          .cpi_guard_transfer_fee_account_decode(
+                              bytes(data)))
+        data = bytearray(locked)
+        data[166:168] = struct.pack("<H", 11)
+        self.assertIsNone(test_validator
+                          .cpi_guard_transfer_fee_account_decode(
+                              bytes(data)))
+        self.assertIsNone(test_validator
+                          .cpi_guard_transfer_fee_account_decode(
+                              locked[:182]))
+        decoded_account = behavior.decode_account(locked)
+        self.assertEqual(decoded_account["amount"], 857274)
+        self.assertEqual(
+            decoded_account["owner"],
+            chain.b58encode(addresses["multisig"]))
+        # The delegate pubkey and allowance ride the
+        # base account while an allowance stands.
+        delegated = account_bytes(
+            857274, 0, True,
+            delegate=addresses["delegate"],
+            delegated=38889)
+        decoded_delegated = behavior.decode_account(
+            delegated)
+        self.assertEqual(
+            decoded_delegated["delegate"],
+            chain.b58encode(addresses["delegate"]))
+        self.assertEqual(
+            decoded_delegated["delegated_amount"], 38889)
+
+    def _multisig_cpi_guard_transfer_fee_leg(self):
+        cases = self._multisig_cpi_guard_transfer_fee_cases()
+        missing = "MissingRequiredSignature"
+        kinds = [None] * 54
+        codes = [None] * 54
+        for i in (4, 5, 6, 7, 23, 24, 25, 31, 35):
+            kinds[i] = missing
+        for i, code in ((8, 4), (10, 42), (11, 32),
+                        (12, 42), (13, 31), (14, 42),
+                        (15, 32), (16, 31), (20, 32),
+                        (22, 31), (26, 4), (28, 32),
+                        (32, 4), (38, 4), (42, 42),
+                        (45, 4), (48, 29), (51, 42),
+                        (53, 29)):
+            kinds[i] = "Custom"
+            codes[i] = code
+        members = ["member-a", "member-b", "member-c"]
+        via = [i in (3, 10, 11, 12, 13, 14, 20, 21,
+                     22, 40, 42, 51)
+               for i in range(54)]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "helper_fixture":
+                "proof/cpi-helper-program/deploy/"
+                "meridian_cpi_helper.so",
+            "helper_elf_bytes": 26016,
+            "helper_elf_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_pin_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_fixture_matches_pin": True,
+            "helper_sbpf_version": 3,
+            "helper_program_id": "helper",
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "src": "src", "dst": "dst",
+            "fee_dst": "fee-dst",
+            "mint_len": 278, "account_len": 183,
+            "required_account_len": 178,
+            "src_owner": "multisig",
+            "dst_owner": "holder",
+            "fee_dst_owner": "holder",
+            "holder_account": "holder",
+            "delegate_account": "delegate",
+            "mint_authority_account": "mint-key",
+            "new_key_account": "new-key",
+            "config_authority_before": "multisig",
+            "withdraw_authority_before": "multisig",
+            "config_authority_after": None,
+            "withdraw_authority_after": None,
+            "config_authority_decoded": None,
+            "withdraw_authority_decoded": None,
+            "guard_src_after": True,
+            "guard_src_decoded": True,
+            "guard_dst_after": True,
+            "guard_dst_decoded": True,
+            "guard_fee_dst_after": True,
+            "guard_fee_dst_decoded": True,
+            "delegated_amount_after": 38889,
+            "fee_basis_points": 250,
+            "fee_maximum": 4000,
+            "fee_epoch": 7,
+            "epoch_after": 7,
+            "new_fee_epoch": 9,
+            "new_fee_basis_points": 500,
+            "new_fee_maximum": 9000,
+            "rotated_fee_basis_points": 400,
+            "rotated_fee_maximum": 7000,
+            "cpi_guard_locked_error_code": 42,
+            "mint_required_error_code": 31,
+            "fee_mismatch_error_code": 32,
+            "owner_mismatch_error_code": 4,
+            "no_authority_error_code": 29,
+            "refusal_amount": 111111,
+            "before_lock_amount": 10001,
+            "before_lock_fee": 251,
+            "direct_amount": 30000,
+            "direct_fee": 750,
+            "mint_to_amount": 500,
+            "approved_amount": 50000,
+            "delegate_amount": 11111,
+            "delegate_fee": 278,
+            "delegate_wrong_fee": 279,
+            "older_amount": 10000,
+            "older_fee": 250,
+            "newer_fee_stated": 500,
+            "harvested_amount": 1529,
+            "return_amount": 40000,
+            "return_fee": 1000,
+            "unlocked_fee": 2778,
+            "final_amount": 10003,
+            "final_fee": 251,
+            "supply_after": 1000520,
+            "src_amount_after": 857274,
+            "src_withheld_after": 0,
+            "src_withheld_decoded": 0,
+            "dst_amount_after": 137675,
+            "dst_withheld_after": 0,
+            "dst_withheld_decoded": 0,
+            "fee_dst_amount_after": 5320,
+            "fee_dst_withheld_after": 0,
+            "fee_dst_withheld_decoded": 0,
+            "mint_withheld_after": 251,
+            "mint_withheld_decoded": 251,
+            "older_fee_decoded": [7, 4000, 250],
+            "newer_fee_decoded": [9, 7000, 400],
+            "src_tail_hex":
+                "020200080000000000000000000b00010001",
+            "dst_tail_hex":
+                "020200080000000000000000000b00010001",
+            "fee_dst_tail_hex":
+                "020200080000000000000000000b00010001",
+            "mint_tail_hex":
+                "01" + "01006c00" + "00" * 64
+                + struct.pack("<Q", 251).hex()
+                + struct.pack("<QQH", 7, 4000, 250).hex()
+                + struct.pack("<QQH", 9, 7000, 400).hex(),
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "via_cpi": via_cpi,
+                 "cpi_max_depth": 2 if via_cpi else 1,
+                 "cpi_inner_program_ids": (
+                     [behavior.TOKEN_2022_PROGRAM_ID]
+                     if via_cpi else []),
+                 "return_data_hex": (
+                     ret.hex() if ret is not None
+                     else None),
+                 "return_match": True,
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": {**model,
+                           "newer": list(model["newer"])}}
+                for (label, _ix, ok, _r, signers, model,
+                     ret), kind, code, via_cpi
+                in zip(cases, kinds, codes, via,
+                       strict=True)]}
+
+    def test_multisig_cpi_guard_transfer_fee_gate(self):
+        gate = test_validator \
+            ._multisig_cpi_guard_transfer_fee_leg_ok
+        leg = self._multisig_cpi_guard_transfer_fee_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "guard_src_after": False}))
+        self.assertFalse(gate(
+            {**leg, "guard_fee_dst_decoded": False}))
+        self.assertFalse(gate(
+            {**leg, "config_authority_decoded": "new-key"}))
+        self.assertFalse(gate(
+            {**leg, "withdraw_authority_after": "new-key"}))
+        self.assertFalse(gate(
+            {**leg, "delegated_amount_after": 0}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1000521}))
+        self.assertFalse(gate(
+            {**leg, "mint_withheld_after": 0}))
+        self.assertFalse(gate(
+            {**leg, "cpi_guard_locked_error_code": 32}))
+        self.assertFalse(gate(
+            {**leg, "mint_required_error_code": 42}))
+        self.assertFalse(gate(
+            {**leg, "fee_mismatch_error_code": 42}))
+        self.assertFalse(gate(
+            {**leg, "owner_mismatch_error_code": 42}))
+        self.assertFalse(gate(
+            {**leg, "no_authority_error_code": 4}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 226}))
+        self.assertFalse(gate(
+            {**leg, "account_len": 178}))
+        self.assertFalse(gate(
+            {**leg, "required_account_len": 183}))
+        self.assertFalse(gate(
+            {**leg, "helper_elf_bytes": 25576}))
+        self.assertFalse(gate(
+            {**leg, "epoch_after": 8}))
+        self.assertFalse(gate(
+            {**leg, "newer_fee_decoded": [9, 9000, 500]}))
+
+    def test_multisig_cpi_guard_transfer_fee_mutations(self):
+        gate = test_validator \
+            ._multisig_cpi_guard_transfer_fee_leg_ok
+        leg = self._multisig_cpi_guard_transfer_fee_leg()
+        # Enabling, setting the fee, or withdrawing
+        # below threshold or by the wrong authority,
+        # the owner's CPI transfer out while locked
+        # (correct fee, wrong fee, checked, plain,
+        # below threshold, re-locked, or after the
+        # clears), the direct wrong-fee and plain
+        # forms, the delegate's wrong-fee and plain
+        # forms, stating the newer fee, a
+        # former-multisig act after a rotation, or an
+        # act after a clear succeeding each fails.
+        for index in (4, 5, 6, 7, 8, 10, 11, 12, 13,
+                      14, 15, 16, 20, 22, 23, 24, 25,
+                      26, 28, 31, 32, 35, 38, 42, 45,
+                      48, 51, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The account-size query, a guard enable or
+        # disable, the CPI transfer before the lock or
+        # while unlocked, a direct transfer or MintTo
+        # under the lock, the delegate's CPI transfer
+        # with the exact fee, setting the fee,
+        # harvesting, withdrawing, rotating, or
+        # clearing failing each fails.
+        for index in (0, 1, 2, 3, 9, 17, 18, 19, 21,
+                      27, 29, 30, 33, 34, 36, 37, 39,
+                      40, 41, 43, 44, 46, 47, 49, 50,
+                      52):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 42}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The precedence reading the other way -- the
+        # wrong-fee or plain CPI transfer as the guard
+        # refusal (Custom 42) instead of the fee or
+        # mint check, the correct-fee CPI transfer as
+        # the fee mismatch (Custom 32) instead of the
+        # guard, the below-threshold locked transfer
+        # as the threshold refusal instead of the
+        # guard, the delegate's wrong fee as the guard
+        # refusal instead of the fee check -- a CPI
+        # row reading as direct or at depth 1, the
+        # account-size query answering 183, or a
+        # refusal that moved state each fail.
+        for index, kind, code in (
+                (11, "Custom", 42), (13, "Custom", 42),
+                (10, "Custom", 32),
+                (14, "MissingRequiredSignature", None),
+                (20, "Custom", 42), (22, "Custom", 42)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "via_cpi": False}
+                if i == 10 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "cpi_max_depth": 1}
+                if i == 10 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case,
+                 "return_data_hex": "b700000000000000"}
+                if i == 0 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 10 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
     def _multisig_cpi_guard_helper_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "delegate",
@@ -18916,7 +19540,7 @@ class TransactionShapeTest(unittest.TestCase):
         # exactly what the source describes.
         elf = test_validator.CGH_HELPER_FIXTURE \
             .read_bytes()
-        self.assertEqual(len(elf), 25576)
+        self.assertEqual(len(elf), 26016)
         self.assertEqual(
             hashlib.sha256(elf).hexdigest(),
             test_validator.CGH_HELPER_ELF_SHA256)
@@ -19018,7 +19642,7 @@ class TransactionShapeTest(unittest.TestCase):
                 "proof/cpi-helper-program/deploy/"
                 "meridian_cpi_helper.so",
             "helper_program_id": "helper-program",
-            "helper_elf_bytes": 25576,
+            "helper_elf_bytes": 26016,
             "helper_elf_sha256":
                 test_validator.CGH_HELPER_ELF_SHA256,
             "helper_pin_sha256":
@@ -19405,7 +20029,7 @@ class TransactionShapeTest(unittest.TestCase):
             "helper_fixture":
                 "proof/cpi-helper-program/deploy/"
                 "meridian_cpi_helper.so",
-            "helper_elf_bytes": 25576,
+            "helper_elf_bytes": 26016,
             "helper_elf_sha256":
                 test_validator.CGH_HELPER_ELF_SHA256,
             "helper_pin_sha256":
@@ -19697,7 +20321,7 @@ class TransactionShapeTest(unittest.TestCase):
             "helper_fixture":
                 "proof/cpi-helper-program/deploy/"
                 "meridian_cpi_helper.so",
-            "helper_elf_bytes": 25576,
+            "helper_elf_bytes": 26016,
             "helper_elf_sha256":
                 test_validator.CGH_HELPER_ELF_SHA256,
             "helper_pin_sha256":
@@ -20079,7 +20703,7 @@ class TransactionShapeTest(unittest.TestCase):
             "helper_fixture":
                 "proof/cpi-helper-program/deploy/"
                 "meridian_cpi_helper.so",
-            "helper_elf_bytes": 25576,
+            "helper_elf_bytes": 26016,
             "helper_elf_sha256":
                 test_validator.CGH_HELPER_ELF_SHA256,
             "helper_pin_sha256":

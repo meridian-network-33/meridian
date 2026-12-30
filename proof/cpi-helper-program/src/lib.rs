@@ -34,8 +34,10 @@
 //! order (Transfer 3, Approve 4, Revoke 5,
 //! SetAuthority 6, Burn 8, CloseAccount 9,
 //! TransferChecked 12, ApproveChecked 13,
-//! BurnChecked 15), checked against that source
-//! before encoding.
+//! BurnChecked 15) and its transfer-fee extension
+//! instruction (TransferCheckedWithFee is extension
+//! discriminant 26, sub-discriminant 1), checked
+//! against that source before encoding.
 //!
 //! Instructions (first byte is the tag):
 //!   0 = TransferChecked CPI { amount: u64, decimals: u8 }
@@ -55,6 +57,8 @@
 //!       one-byte tag, 0 alone or 1 plus the 32-byte
 //!       pubkey, exactly as Token-2022 encodes it.
 //!   8 = Revoke CPI          { }
+//!   9 = TransferCheckedWithFee CPI
+//!       { amount: u64, decimals: u8, fee: u64 }
 //!
 //! Accounts, every tag: 0 is the Token-2022 program
 //! (readonly; key checked against the canonical id).
@@ -68,6 +72,8 @@
 //!   tag 6: account, rent destination, authority,
 //!     signers..
 //!   tags 7, 8: account, authority, signers..
+//!   tag 9: source, mint, destination, authority,
+//!     signers..
 //! Authority is the owner, delegate, close authority,
 //! or multisig account, its signer flag forwarded as
 //! passed; signers are the multisig member accounts.
@@ -151,6 +157,20 @@ pub fn process_instruction(
             // delegate, authority; burn carries source,
             // mint, authority.
             (data, if matches!(tag, 2 | 4 | 5) { 3 } else { 4 })
+        }
+        9 => {
+            // TransferCheckedWithFee: extension
+            // discriminant 26, sub-discriminant 1, then
+            // amount, decimals, and the stated fee,
+            // exactly as Token-2022 encodes it.
+            if rest.len() != 17 {
+                return Err(
+                    ProgramError::InvalidInstructionData);
+            }
+            let mut data = Vec::with_capacity(19);
+            data.extend_from_slice(&[26, 1]);
+            data.extend_from_slice(rest);
+            (data, 4)
         }
         6 | 8 => {
             if !rest.is_empty() {

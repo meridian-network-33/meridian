@@ -5,8 +5,10 @@ Token-2022 instruction as a cross-program invocation, so the
 validator legs in `../test_validator.py`
 (`token_2022_multisig_cpi_guard_helper`,
 `token_2022_multisig_cpi_guard_ops`,
-`token_2022_multisig_cpi_guard_revoke`, and
-`token_2022_multisig_cpi_guard_permanent_delegate`) can exercise outgoing
+`token_2022_multisig_cpi_guard_revoke`,
+`token_2022_multisig_cpi_guard_permanent_delegate`,
+`token_2022_multisig_cpi_guard_scaled_ui_amount`, and
+`token_2022_multisig_cpi_guard_transfer_fee`) can exercise outgoing
 CpiGuard blocking in the pinned Token-2022 bytes. No pinned program
 CPIs a token operation out of an arbitrary account — the Associated
 Token program's RecoverNested source and destination are ATAs with
@@ -38,6 +40,9 @@ Instructions (first byte is the tag):
   as a COption (a one-byte tag, `0` alone or `1` plus the 32-byte
   pubkey)
 - `8` = Revoke CPI — tag alone
+- `9` = TransferCheckedWithFee CPI — then a u64
+  little-endian amount, a decimals byte, and a u64
+  little-endian stated fee
 
 Accounts: Token-2022 program first, then the forwarded
 instruction's accounts in its own order (source, mint where the
@@ -50,9 +55,9 @@ accounts.
 `deploy/meridian_cpi_helper.so` is the checked-in build so the
 validator legs run without a Solana toolchain:
 
-- size: 25,576 bytes
+- size: 26,016 bytes
 - SHA-256:
-  `28bb2655cba8a1173787a685aa0e24b46a8faba12e700b9a4063d9e0f0d1f5c6`
+  `ec599eb1ff22a665e97356d339e8643ed2a5c6c377c041f8f87b52288c9090be`
 - built with cargo-build-sbf 4.5.0 (platform-tools v1.58),
   solana-program 2.3.0 per `Cargo.lock`; the legs re-assert the
   sha256 pin in `../test_validator.py` before deploying, so a
