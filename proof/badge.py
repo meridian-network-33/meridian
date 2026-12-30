@@ -187,6 +187,9 @@ RECEIPTS = {
     "zk-elgamal-proof":
         "proof/receipts/"
         "zk-elgamal-proof-2026-12-30.json",
+    "jito-vault":
+        "proof/receipts/"
+        "jito-vault-2026-12-30.json",
 }
 
 COLORS = {

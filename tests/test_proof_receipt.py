@@ -3072,5 +3072,85 @@ class CheckedInReceipt(unittest.TestCase):
             receipt.audit_receipt(r)["status"],
             "consistent")
 
+    def test_jito_vault_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jito-vault-2026-12-30.json")
+        r = json.loads(path.read_text())
+        # Receipt #67. Official Jito docs show two
+        # different vault IDs, so docs alone were not
+        # trusted. ID verified at issuance from the
+        # official jito-foundation/restaking repo at
+        # 3ca67182bc6294edf996dc13508555a80bc1fbe1:
+        # vault_program/src/lib.rs declares
+        # declare_id!(env!("VAULT_PROGRAM_ID")), and
+        # that variable is set to this ID in both
+        # .cargo/config.toml and config/program.env,
+        # with the same address in idl/jito_vault.json.
+        # The deployed mainnet account lines up:
+        # executable, non-empty, upgradeable loader.
+        # Distinct from Jito Tip Distribution (#20)
+        # and from every earlier receipt: no earlier
+        # checked-in receipt pins this ID. This pins
+        # deployed bytes and authority only; behavior
+        # is unchecked and this is not an audit.
+        self.assertEqual(r["label"], "Jito Vault")
+        self.assertEqual(
+            r["program_id"],
+            "Vau1t6sLNxnzB7ZDsef8TLbPLfyZMYXH8WTNqUdm"
+            "9g8")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         310752)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "44033e8da94e5fc410a4e93526a1f922939dc999"
+            "650b7dc3f9d2233b54208c77")
+        self.assertEqual(r["elf"]["text_len"], 286344)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         482293795)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        # Live upgrade authority is an off-curve PDA: no
+        # private key can sign for it directly; which
+        # program derives it, and any threshold, members
+        # or timelock behind it, are not read.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "5eosrve6LktMZgVNszYzebgmmC7BjLK8NoWyRQtcmGTF")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        # No verified-build record under the current
+        # upgrade authority; absence pinned, so there
+        # is no record to predate the deployment slot.
+        # A record under a different signer is not
+        # read, and no rebuild is run.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "12P26bBexHqdscatBkp54VjXd3RCKPiY9vT42LBw2vpe")
+        self.assertEqual(vb["deployed_slot"], 482293795)
+        # Canonical IDL and security metadata both
+        # absent; absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["9z96AsFjp4JhpzjKtuy92cwiAsvEbtjsU5xq6ST5bcGJ",
+             "AEjBepvLNfXajuc3ABmt8QgtFPQ2hmdKHtEs1zGghxKM"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
