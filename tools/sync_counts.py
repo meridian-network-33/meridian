@@ -131,8 +131,12 @@ def stamp(text, tests, receipts, full=True):
         if m.group(1)[0].isupper():
             spelled = spelled.capitalize()
         return spelled + " tests"
+    num = ("[Oo]ne|two|three|four|five|six|seven|eight|nine|ten|"
+           "eleven|twelve|thirteen|fourteen|fifteen|sixteen|"
+           "seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|"
+           "sixty|seventy|eighty|ninety|hundred|thousand")
     text = re.sub(
-        r"\b((?:(?:[Oo]ne|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)[ -]){2,7}(?:[Oo]ne|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)) tests\b",
+        rf"((?:(?:{num})[ -]){{2,7}}(?:{num})) tests",
         _spelled, text)
     return text
 
