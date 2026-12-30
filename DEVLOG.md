@@ -1890,3 +1890,27 @@ build record, IDL/security absent, behavior unchecked,
 verified fresh, not an audit. Outreach 0 stars 3 forks,
 starter issues open, forks last known clean.
 1300 tests.
+
+## 2026-12-30 iteration 69
+Validator: CpiGuard + TransferFee combo multisig leg 54
+cases exact bytes refusals unchanged. Fee and mint checks
+precede the guard: wrong fee Custom 32 and plain Custom 31
+surface before guard Custom 42, correct fee owner CPI out of
+locked source refuses 42 ahead of threshold. Approved delegate
+CPI lands from locked source withholding exactly, harvest and
+withdraw land involving locked accounts, SetTransferFee while
+locked stamps epoch+2 while older fee still charges.
+Authorities rotate and clear independently, disable and
+re-lock pinned. Bridge: pc 46 to pc 0 edge characterized in
+Lean composed into BridgeDistance, callImm imm -47, below
+depth boundary steps to pc 0 with return frame, at boundary
+faults callDepth in place, 23 succeeding and 159 failing,
+every failing trace first enters pc 0 from pc 46, census
+3358/7024 47.8% over 182 executions jumps165/629 opcode
+0xaf and 65/67 abort sites unvisited equivalence not proved.
+Receipt Solana Attestation Service seventy-second, ID
+verified official solana-foundation repo README, off-curve
+PDA authority, verified build record present matching
+deployment slot, IDL/security absent, behavior unchecked,
+verified fresh, not an audit. Outreach check pending CI.
+1315 tests.
