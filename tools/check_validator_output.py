@@ -11410,6 +11410,250 @@ def check_token_2022_multisig_interest_default_state(out):
     ), ids
 
 
+
+def check_token_2022_multisig_nontransferable_transfer_fee(out):
+    nf = out[
+        "token_2022_multisig_nontransferable_transfer_fee"]
+    assert (
+        nf["preload"] == "agave genesis --bpf-program"
+    ), nf
+    assert nf["all_agree"] and nf["pre_state_match"], nf
+    assert (
+        nf["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), nf
+    assert (
+        nf["multisig_len"] == 355 and
+        len(set(nf["members"])) == 3
+    ), nf
+    assert (
+        nf["mint_len"] == 282 and
+        nf["alt_mint_len"] == 282 and
+        nf["account_len"] == 186 and nf["ata_len"] == 186
+    ), nf
+    assert (
+        nf["config_authority_before"] ==
+        nf["multisig_account"] and
+        nf["withdraw_authority_before"] ==
+        nf["multisig_account"] and
+        nf["config_authority_after"] is None and
+        nf["withdraw_authority_after"] is None and
+        nf["config_authority_decoded"] is None and
+        nf["withdraw_authority_decoded"] is None and
+        nf["alt_config_authority_decoded"] ==
+        nf["multisig_account"] and
+        nf["alt_withdraw_authority_decoded"] ==
+        nf["multisig_account"] and
+        nf["alt_supply_after"] == 0 and
+        nf["alt_withheld_decoded"] == 0 and
+        nf["alt_older_fee_decoded"] ==
+        [nf["fee_epoch"], 4000, 250] and
+        nf["alt_newer_fee_decoded"] ==
+        [nf["fee_epoch"], 4000, 250]
+    ), nf
+    assert (
+        [s["step"] for s in nf["setup"]] ==
+        ['create-multisig', 'create-mint',
+        'create-alt_mint', 'create-src', 'create-dst',
+        'create-fee_dst', 'initialize-multisig',
+        'initialize-transfer-fee-config',
+        'initialize-non-transferable', 'initialize-mint',
+        'initialize-alt-non-transferable',
+        'initialize-alt-transfer-fee-config',
+        'initialize-alt-mint', 'initialize-src',
+        'initialize-dst', 'initialize-fee-dst',
+        'mint-src-amount', 'mint-dst-amount',
+        'mint-fee-dst-amount']
+        and all(s["err"] is None for s in nf["setup"])
+    ), nf
+    assert (
+        nf["fee_basis_points"] == 250 and
+        nf["fee_maximum"] == 4000 and
+        nf["epoch_after"] == nf["fee_epoch"] and
+        nf["new_fee_basis_points"] == 500 and
+        nf["new_fee_maximum"] == 9000 and
+        nf["rotated_fee_basis_points"] == 400 and
+        nf["rotated_fee_maximum"] == 7000 and
+        nf["new_fee_epoch"] == nf["fee_epoch"] + 2
+    ), nf
+    assert (
+        nf["non_transferable_error_code"] == 37 and
+        nf["immutable_owner_error_code"] == 34 and
+        nf["already_in_use_error_code"] == 6 and
+        nf["owner_mismatch_error_code"] == 4 and
+        nf["no_authority_error_code"] == 29 and
+        nf["authority_not_supported_error_code"] == 15
+    ), nf
+    assert (
+        nf["supply_after"] == 1128013 and
+        nf["src_amount_after"] == 990000 and
+        nf["dst_amount_after"] == 103000 and
+        nf["fee_dst_amount_after"] == 13 and
+        nf["ata_amount_after"] == 35000 and
+        nf["src_withheld_after"] == 0 and
+        nf["dst_withheld_after"] == 0 and
+        nf["fee_dst_withheld_after"] == 0 and
+        nf["ata_withheld_after"] == 0 and
+        nf["mint_withheld_after"] == 0 and
+        nf["mint_withheld_decoded"] == 0 and
+        nf["older_fee_decoded"] ==
+        [nf["fee_epoch"], 4000, 250] and
+        nf["newer_fee_decoded"] ==
+        [nf["new_fee_epoch"], 7000, 400] and
+        nf["src_tail_hex"] ==
+        "020200080000000000000000000d00000007000000" and
+        nf["dst_tail_hex"] ==
+        "020200080000000000000000000d00000007000000" and
+        nf["fee_dst_tail_hex"] ==
+        "020200080000000000000000000d00000007000000" and
+        nf["ata_tail_hex"] ==
+        "02070000000200080000000000000000000d000000" and
+        nf["mint_tail_hex"] ==
+        "01" + "01006c00" + "00" * 64
+        + struct.pack("<Q", 0).hex()
+        + struct.pack(
+            "<QQH", nf["fee_epoch"], 4000, 250).hex()
+        + struct.pack(
+            "<QQH", nf["new_fee_epoch"], 7000, 400).hex()
+        + "09000000" and
+        len(nf["alt_mint_tail_hex"]) == 234 and
+        nf["alt_mint_tail_hex"].startswith(
+            "010900000001006c00") and
+        nf["alt_mint_tail_hex"].endswith(
+            struct.pack("<Q", 0).hex()
+            + struct.pack(
+                "<QQH", nf["fee_epoch"], 4000, 250).hex()
+            + struct.pack(
+                "<QQH", nf["fee_epoch"], 4000, 250).hex())
+    ), nf
+    assert (
+        [c["label"] for c in nf["cases"]] ==
+        ['get-account-data-size',
+        'reinitialize-transfer-fee-config',
+        'reinitialize-non-transferable',
+        'transfer-plain-non-transferable',
+        'transfer-checked-non-transferable',
+        'transfer-with-fee-correct-fee-non-transferable',
+        'transfer-with-fee-wrong-fee-non-transferable',
+        'transfer-with-fee-capped-fee-non-transferable',
+        'approve-checked-delegate',
+        'delegate-transfer-checked-non-transferable',
+        'revoke-delegate',
+        'set-authority-account-owner-immutable',
+        'mint-to-dst', 'burn-src', 'burn-checked-dst',
+        'create-ata-non-transferable-transfer-fee',
+        'mint-to-ata', 'transfer-checked-to-ata',
+        'create-ata-non-transferable-transfer-fee-again',
+        'harvest-withheld-zero',
+        'withdraw-withheld-accounts-one-member',
+        'withdraw-withheld-accounts-duplicate-member',
+        'withdraw-withheld-accounts-member-and-nonmember',
+        'withdraw-withheld-accounts-unsigned-beside-one-member',
+        'withdraw-withheld-accounts-wrong-authority',
+        'withdraw-withheld-accounts-two-members',
+        'withdraw-withheld-from-mint-two-members',
+        'set-transfer-fee-one-member',
+        'set-transfer-fee-wrong-authority',
+        'set-transfer-fee-two-members',
+        'transfer-with-fee-newer-fee-stated',
+        'transfer-with-fee-older-fee-stated',
+        'rotate-fee-config-two-members',
+        'set-transfer-fee-by-former-multisig',
+        'set-transfer-fee-by-new-authority',
+        'withdraw-from-mint-by-multisig-after-config-rotate',
+        'rotate-withdraw-two-members',
+        'withdraw-from-mint-by-former-multisig',
+        'withdraw-withheld-accounts-by-new-authority',
+        'set-transfer-fee-by-new-authority-after-withdraw-rotate',
+        'clear-fee-config-by-new-authority',
+        'set-transfer-fee-after-clear',
+        'rotate-fee-config-after-clear',
+        'withdraw-from-mint-after-config-clear',
+        'clear-withdraw-by-new-authority',
+        'withdraw-from-mint-after-clear',
+        'rotate-withdraw-after-clear',
+        'harvest-withheld-after-clears',
+        'transfer-plain-after-clears',
+        'transfer-checked-after-clears',
+        'mint-to-dst-after-clears',
+        'burn-checked-ata-after-clears',
+        'approve-checked-delegate-after-clears',
+        'revoke-delegate-after-clears']
+    ), nf
+    assert (
+        [c["actual_ok"] for c in nf["cases"]] ==
+        [True, False, False, False, False, False, False,
+        False, True, False, True, False, True, True, True,
+        True, True, False, False, True, False, False,
+        False, False, False, True, True, False, False,
+        True, False, False, True, False, True, True, True,
+        False, True, True, True, False, False, True, True,
+        False, False, True, False, False, True, True,
+        True, True]
+    ), nf
+    assert (
+        [c["error_kind"] for c in nf["cases"]] ==
+        [None, 'Custom', 'Custom', 'Custom', 'Custom',
+        'Custom', 'Custom', 'Custom', None, 'Custom', None,
+        'Custom', None, None, None, None, None, 'Custom',
+        'IllegalOwner', None, 'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, None,
+        'MissingRequiredSignature', 'Custom', None,
+        'Custom', 'Custom', None, 'Custom', None, None,
+        None, 'Custom', None, None, None, 'Custom',
+        'Custom', None, None, 'Custom', 'Custom', None,
+        'Custom', 'Custom', None, None, None, None]
+    ), nf
+    assert (
+        [c["error_code"] for c in nf["cases"]] ==
+        [None, 6, 6, 37, 37, 37, 37, 37, None, 37, None, 34,
+        None, None, None, None, None, 37, None, None, None,
+        None, None, None, 4, None, None, None, 4, None, 37,
+        37, None, 4, None, None, None, 4, None, None, None,
+        29, 15, None, None, 29, 15, None, 37, 37, None,
+        None, None, None]
+    ), nf
+    assert (
+        [c["signers"] for c in nf["cases"]] ==
+        [[], [], [], ['holder'], ['holder'], ['holder'],
+        ['holder'], ['holder'], ['holder'], ['mallory'],
+        ['holder'], ['holder'], ['mint_key'], ['holder'],
+        ['holder'], [], ['mint_key'], ['holder'], [], [],
+        ['member_a'], ['member_a'], ['member_a', 'mallory'],
+        ['member_a'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['member_b', 'member_c'],
+        ['member_c'], ['member_a', 'member_b'],
+        ['member_b', 'member_c'], ['holder'], ['holder'],
+        ['member_a', 'member_c'], ['member_a', 'member_b'],
+        ['new_key'], ['member_a', 'member_b'],
+        ['member_b', 'member_c'], ['member_a', 'member_b'],
+        ['new_key'], ['new_key'], ['new_key'], ['new_key'],
+        ['new_key'], ['new_key'], ['new_key'], ['new_key'],
+        ['new_key'], [], ['holder'], ['holder'],
+        ['mint_key'], ['ata_owner'], ['holder'], ['holder']]
+    ), nf
+    assert (
+        [c["return_data_hex"] for c in nf["cases"]] ==
+        ['ba00000000000000', None, None, None, None, None,
+        None, None, None, None, None, None, None, None,
+        None, 'ba00000000000000', None, None, None, None,
+        None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None,
+        None, None]
+    ), nf
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["return_match"] for c in nf["cases"]
+    ), nf
+    assert all(
+        c["unchanged"] for c in nf["cases"]
+        if not c["actual_ok"]
+    ), nf
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -11516,6 +11760,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_memo_scaled_ui_amount,
     "token_2022_multisig_interest_default_state":
         check_token_2022_multisig_interest_default_state,
+    "token_2022_multisig_nontransferable_transfer_fee":
+        check_token_2022_multisig_nontransferable_transfer_fee,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,

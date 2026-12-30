@@ -1704,6 +1704,43 @@ refusal leaves every watched account's bytes and
 lamports unchanged, exact modeled bytes after every
 case. Other extensions are not exercised.
 
+Then the Token-2022 non-transferable + transfer-fee
+combo leg: the non-transferable legs ran
+NonTransferable beside interest and scaled-ui display
+extensions with no fee to charge, and the
+transfer-fee legs a TransferFeeConfig mint whose
+balances move and pay the fee, so this leg combines
+TransferFeeConfig (type 1) with the empty
+NonTransferable (type 9) on one 282-byte mint, fee
+first, with a second 282-byte mint initialized in
+the reverse order also initializing, so the pair
+coexists in both orders. One 2-of-3 multisig is both
+fee authorities of both mints and the 186-byte
+accounts carry the TransferFeeAmount,
+NonTransferableAccount, and ImmutableOwner tails, so
+GetAccountDataSize answers 186. Every transfer form
+refuses Custom 37 non-transferable -- plain, checked,
+with-fee at the correct and at a wrong stated fee,
+capped, delegate, and to the ATA -- so the fee-only
+Custom 31 and Custom 32 never surface and no fee is
+ever withheld: minting and burning move the raw
+units named with every withheld field staying zero,
+and harvesting and withdrawing that zero land,
+withdrawing refusing the threshold shapes and a
+wrong authority (Custom 4) first. SetTransferFee
+refuses below threshold and a wrong authority, then
+lands stamped two epochs out, stating either fee
+still refusing Custom 37. Rotating each fee
+authority to a plain key strands the former
+multisig for that authority alone while the other
+keeps working, and clearing each locks it alone
+(set-fee and withdraw Custom 29, rotating again
+Custom 15) while harvesting, minting, burning,
+approving, and revoking carry on. Every refusal
+leaves every watched account's bytes and lamports
+unchanged, exact modeled bytes after every case.
+Other extensions are not exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2650,6 +2687,7 @@ LEG_NAMES = (
     "token_2022_multisig_default_state_scaled_ui_amount",
     "token_2022_multisig_memo_scaled_ui_amount",
     "token_2022_multisig_interest_default_state",
+    "token_2022_multisig_nontransferable_transfer_fee",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2792,6 +2830,8 @@ LEG_RESULT_VARS = {
         "multisig_memo_scaled_ui_amount",
     "token_2022_multisig_interest_default_state":
         "multisig_interest_default_state",
+    "token_2022_multisig_nontransferable_transfer_fee":
+        "multisig_nontransferable_transfer_fee",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -40678,6 +40718,1123 @@ def _multisig_interest_default_state_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 non-transferable + transfer-fee leg -------
+# The non-transferable legs ran NonTransferable beside
+# interest and scaled-ui display extensions with no fee
+# to charge, and the transfer-fee legs a
+# TransferFeeConfig mint whose balances move and pay
+# the fee. This leg combines TransferFeeConfig (type 1,
+# 108-byte value) with the empty NonTransferable (type
+# 9) alone on one mint, fee first before
+# InitializeMint, so the mint is 165 + 1 + 112 + 4 =
+# 282 bytes; a second mint initialized in the reverse
+# order, NonTransferable then TransferFeeConfig, also
+# initializes at 282 bytes, so the pair coexists in
+# both orders with the tail in initialization order.
+# One 2-of-3 multisig is both fee authorities of both
+# mints; a plain key is mint authority, no freeze
+# authority. Accounts are 186 bytes carrying the
+# TransferFeeAmount, NonTransferableAccount, and
+# ImmutableOwner tails (the ATA ImmutableOwner first,
+# then the fee and non-transferable tails), so
+# GetAccountDataSize answers 186. The interaction
+# pinned is precedence: every transfer form refuses
+# Custom 37 non-transferable -- plain, checked,
+# with-fee at the correct stated fee, with-fee at a
+# wrong stated fee, capped, delegate, and to the ATA
+# -- so the fee-only legs' Custom 31 (plain form
+# naming no mint) and Custom 32 (wrong stated fee)
+# never surface, and no fee is ever withheld: minting
+# and burning move the raw units named with every
+# withheld field and the mint's harvested total
+# staying zero, and harvesting and withdrawing that
+# zero land. Withdrawing refuses the threshold shapes
+# and a wrong authority (Custom 4) before landing at
+# threshold from the accounts and from the mint;
+# SetTransferFee refuses below threshold and a wrong
+# authority, then lands stamped two epochs out, and
+# stating either the newer or the older fee still
+# refuses Custom 37. Rotating each fee authority to a
+# plain key strands the former multisig for that
+# authority alone (Custom 4) while the other keeps
+# working, and clearing each locks it alone
+# (set-fee and withdraw Custom 29, rotating again
+# Custom 15) while harvesting, minting, burning,
+# approving, and revoking carry on and both transfer
+# forms still refuse. Re-initializing either
+# extension refuses Custom 6, and the owner cannot
+# be reassigned instead of transferring (Custom 34).
+# Every refusal leaves every watched account's bytes
+# and lamports unchanged, exact modeled bytes after
+# every case. Other extensions are not exercised.
+NTF_MINT_LEN = 282
+NTF_ACCOUNT_LEN = 186
+NTF_ATA_LEN = 186
+NTF_SRC_AMOUNT = 1_000_000
+NTF_DST_AMOUNT_BEFORE = 7
+NTF_FEE_DST_AMOUNT_BEFORE = 13
+NTF_REFUSAL_AMOUNT = 111_111
+NTF_BPS_TRANSFER = 100_000
+NTF_BPS_FEE = 2_500
+NTF_WRONG_FEE = 3_000
+NTF_CAPPED_TRANSFER = 200_000
+NTF_CAPPED_FEE = 4_000
+NTF_APPROVE_AMOUNT = 50_000
+NTF_DELEGATE_TRANSFER = 1_000
+NTF_MINT_TO_DST = 100_000
+NTF_BURN_SRC = 10_000
+NTF_BURN_DST = 7
+NTF_MINT_TO_ATA = 40_000
+NTF_NEWER_TRANSFER = 40_000
+NTF_NEWER_STATED_FEE = 2_000
+NTF_OLDER_STATED_FEE = 1_000
+NTF_MINT_AFTER_CLEAR = 3_000
+NTF_BURN_ATA_AFTER_CLEAR = 5_000
+NTF_NEW_FEE_BASIS_POINTS = 500
+NTF_NEW_FEE_MAXIMUM = 9_000
+NTF_ROTATED_FEE_BASIS_POINTS = 400
+NTF_ROTATED_FEE_MAXIMUM = 7_000
+NTF_NON_TRANSFERABLE_CODE = 37
+NTF_IMMUTABLE_OWNER_CODE = 34
+NTF_ALREADY_IN_USE_CODE = 6
+NTF_OWNER_MISMATCH_CODE = 4
+NTF_NO_AUTHORITY_CODE = 29
+NTF_AUTHORITY_NOT_SUPPORTED_CODE = 15
+
+
+def nontransferable_transfer_fee_mint_bytes(
+        mint_authority, epoch, model, pubkeys,
+        reversed_order=False):
+    """Exact modeled bytes of the 282-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, no
+    freeze authority) zero-padded to 165 bytes,
+    account type 1, then the TransferFeeConfig TLV
+    (the modeled config and withdraw authority roles,
+    the withheld total harvested to the mint, the
+    older fee stamped with the initialization epoch
+    and the newer fee from the model) and the empty
+    NonTransferable TLV, in the order the leg
+    initializes them; reversed_order is the second
+    mint's NonTransferable-first tail. Authority
+    roles resolve through pubkeys, None is the zero
+    slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    def fee(triple):
+        fee_epoch, maximum, basis_points = triple
+        return struct.pack("<QQH", fee_epoch, maximum,
+                           basis_points)
+
+    older = (epoch, EXT_FEE_MAXIMUM, EXT_FEE_BASIS_POINTS)
+    fee_tlv = (struct.pack("<HH", 1, 108)
+               + slot(model["config_authority"])
+               + slot(model["withdraw_authority"])
+               + struct.pack("<Q", model["mint_withheld"])
+               + fee(older) + fee(model["newer"]))
+    non_transferable_tlv = struct.pack("<HH", 9, 0)
+    tail = (non_transferable_tlv + fee_tlv
+            if reversed_order
+            else fee_tlv + non_transferable_tlv)
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": mint_authority,
+                "freeze_authority": None})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1]) + tail)
+
+
+def nontransferable_transfer_fee_mint_decode(
+        data, reversed_order=False):
+    """Decoded extension fields of a modeled combo
+    mint, or None if the tail is not account type 1
+    with the 108-byte type-1 TLV and the empty type-9
+    TLV in the named order. Pure. Authorities decode
+    as raw pubkeys, None for the all-zero
+    OptionalNonZeroPubkey; each fee is an (epoch,
+    maximum fee, basis points) triple."""
+    if not data or len(data) != NTF_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    pos = behavior.ACCOUNT_LEN + 1
+    if reversed_order:
+        kind, size = struct.unpack_from("<HH", data, pos)
+        if (kind, size) != (9, 0):
+            return None
+        pos += 4
+    kind, size = struct.unpack_from("<HH", data, pos)
+    if (kind, size) != (1, 108):
+        return None
+    pos += 4
+    config_authority = data[pos:pos + 32]
+    withdraw_authority = data[pos + 32:pos + 64]
+    withheld = struct.unpack_from("<Q", data, pos + 64)[0]
+    older = struct.unpack_from("<QQH", data, pos + 72)
+    newer = struct.unpack_from("<QQH", data, pos + 90)
+    if not reversed_order:
+        kind, size = struct.unpack_from(
+            "<HH", data, pos + 108)
+        if (kind, size) != (9, 0):
+            return None
+    return {
+        "config_authority": (None if config_authority
+                             == bytes(32)
+                             else config_authority),
+        "withdraw_authority": (None if withdraw_authority
+                               == bytes(32)
+                               else withdraw_authority),
+        "withheld": withheld,
+        "older": older,
+        "newer": newer,
+    }
+
+
+def nontransferable_transfer_fee_account_bytes(
+        mint, owner, amount, withheld, delegate=None,
+        delegated_amount=0, ata=False):
+    """Exact modeled bytes of a 186-byte token account
+    for the combo mint. Pure: the 165-byte base
+    account, account type 2, and the TransferFeeAmount
+    (withheld), NonTransferableAccount, and
+    ImmutableOwner TLVs. Plain accounts get that order
+    from InitializeAccount; the ATA gets ImmutableOwner
+    from the Associated Token program first, so its
+    order is ImmutableOwner, TransferFeeAmount,
+    NonTransferableAccount."""
+    fee_tlv = (struct.pack("<HH", 2, 8)
+               + struct.pack("<Q", withheld))
+    tail = (struct.pack("<HH", 7, 0) + fee_tlv
+            + struct.pack("<HH", 13, 0) if ata else
+            fee_tlv + struct.pack("<HH", 13, 0)
+            + struct.pack("<HH", 7, 0))
+    return (behavior.encode_account({
+                "initialized": True, "mint": mint,
+                "owner": owner, "amount": amount,
+                "delegate": delegate, "state": 1,
+                "is_native": None,
+                "delegated_amount": delegated_amount,
+                "close_authority": None})
+            + bytes([2]) + tail)
+
+
+def multisig_nontransferable_transfer_fee_cases(
+        addresses, epoch):
+    """(label, instruction, expect_ok, reason, signers,
+    model, expected_return) rows. Pure. addresses
+    carries member_a..c, mallory, holder, mint_key,
+    new_key, payer, ata_owner, multisig, mint, src,
+    dst, fee_dst, and ata; epoch is the epoch the
+    mints initialized in, which the leg does not
+    cross. The multisig is already initialized 2-of-3
+    and is both fee authorities; mint_key is the plain
+    mint authority; holder owns the funded source,
+    destination, and fee destination, and the ATA does
+    not exist yet. Model is the exact state after the
+    case: supply, each amount and withheld fee,
+    whether the ATA exists, the source delegate and
+    delegated amount, the mint's harvested withheld
+    total, the newer fee triple, and which role holds
+    each fee authority (None once cleared).
+    expected_return is the exact return-data bytes the
+    account-size and ATA-create cases answer, or None
+    where nothing is answered. Each refusal differs
+    from a succeeding instruction in one respect --
+    threshold, repetition, signer set, authority
+    account, instruction form, the stated fee, the
+    mint being non-transferable, the owner being
+    immutable, or the extension already being
+    initialized."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    fee_dst, ata = addresses["fee_dst"], addresses["ata"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    payer, ata_owner = addresses["payer"], addresses["ata_owner"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    token_key = chain.b58decode(token_2022)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+    model = {
+        "supply": (NTF_SRC_AMOUNT + NTF_DST_AMOUNT_BEFORE
+                   + NTF_FEE_DST_AMOUNT_BEFORE),
+        "src_amount": NTF_SRC_AMOUNT, "src_withheld": 0,
+        "dst_amount": NTF_DST_AMOUNT_BEFORE,
+        "dst_withheld": 0,
+        "fee_dst_amount": NTF_FEE_DST_AMOUNT_BEFORE,
+        "fee_dst_withheld": 0,
+        "ata_exists": False, "ata_amount": 0,
+        "ata_withheld": 0,
+        "src_delegate": None, "delegated_amount": 0,
+        "mint_withheld": 0,
+        "newer": (epoch, EXT_FEE_MAXIMUM,
+                  EXT_FEE_BASIS_POINTS),
+        "config_authority": "multisig",
+        "withdraw_authority": "multisig"}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok, reason,
+                     signers, model, expected_return))
+
+    def plain(amount):
+        return multisig_plain_transfer_instruction(
+            src, dst, holder, [(holder, True)], amount,
+            token_2022)
+
+    def checked(dest, authority, amount):
+        return extension_transfer_checked_instruction(
+            src, mint, dest, authority, [], amount,
+            authority_signer=True)
+
+    def with_fee(amount, fee):
+        return transfer_checked_with_fee_instruction(
+            src, mint, dst, holder, [], amount, fee,
+            authority_signer=True)
+
+    def approve():
+        return (token_key,
+                [(src, False, True), (mint, False, False),
+                 (mallory, False, False),
+                 (holder, True, False)],
+                bytes([13])
+                + struct.pack("<Q", NTF_APPROVE_AMOUNT)
+                + bytes([behavior.DECIMALS]))
+
+    def revoke():
+        return (token_key,
+                [(src, False, True), (holder, True, False)],
+                bytes([5]))
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def create_ata():
+        return (chain.b58decode(ATA_PROGRAM_ID),
+                [(payer, True, True), (ata, False, True),
+                 (ata_owner, False, False),
+                 (mint, False, False),
+                 (system_key, False, False),
+                 (token_key, False, False)],
+                b"\x00")
+
+    def withdraw_accounts(authority, signer_accounts,
+                          sources, **kwargs):
+        return withdraw_withheld_instruction(
+            mint, fee_dst, authority, sources,
+            signer_accounts, **kwargs)
+
+    def withdraw_mint(authority, signer_accounts, **kwargs):
+        return withdraw_withheld_from_mint_instruction(
+            mint, fee_dst, authority, signer_accounts,
+            **kwargs)
+
+    def set_fee(authority, signer_accounts, basis_points,
+                maximum, **kwargs):
+        return set_transfer_fee_instruction(
+            mint, authority, signer_accounts, basis_points,
+            maximum, **kwargs)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    non_transferable = ("the mint is non-transferable, so "
+                        "the balance cannot move and no "
+                        "fee is withheld")
+    refusal = NTF_REFUSAL_AMOUNT
+    # The account size is the combo pair's 186, and
+    # re-initializing either extension on the live
+    # mint refuses.
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (), u64(NTF_ACCOUNT_LEN))
+    add("reinitialize-transfer-fee-config",
+        initialize_transfer_fee_config_instruction(
+            mint, multisig, multisig),
+        False, "the transfer-fee config cannot be "
+               "initialized after the mint", ())
+    add("reinitialize-non-transferable",
+        initialize_non_transferable_instruction(mint),
+        False, "the non-transferable extension cannot "
+               "be initialized after the mint", ())
+    # Movement refuses in every form on the
+    # non-transferable check first: the plain form
+    # does not refuse for naming no mint, and the
+    # with-fee form does not refuse on a wrong stated
+    # fee, capped or not.
+    add("transfer-plain-non-transferable",
+        plain(refusal),
+        False, "the plain form names no mint to charge "
+               "the fee from, but the mint is "
+               "non-transferable and that refusal wins",
+        ("holder",))
+    add("transfer-checked-non-transferable",
+        checked(dst, holder, refusal),
+        False, non_transferable, ("holder",))
+    add("transfer-with-fee-correct-fee-non-transferable",
+        with_fee(NTF_BPS_TRANSFER, NTF_BPS_FEE),
+        False, non_transferable, ("holder",))
+    add("transfer-with-fee-wrong-fee-non-transferable",
+        with_fee(NTF_BPS_TRANSFER, NTF_WRONG_FEE),
+        False, "the stated fee is also wrong, but the "
+               "mint is non-transferable and that "
+               "refusal wins",
+        ("holder",))
+    add("transfer-with-fee-capped-fee-non-transferable",
+        with_fee(NTF_CAPPED_TRANSFER, NTF_CAPPED_FEE),
+        False, non_transferable, ("holder",))
+    # Approving a delegate lands but the delegate
+    # still cannot move the balance, revoking lands,
+    # and the owner cannot be reassigned instead of
+    # transferring.
+    add("approve-checked-delegate", approve(),
+        True, None, ("holder",),
+        src_delegate="mallory",
+        delegated_amount=NTF_APPROVE_AMOUNT)
+    add("delegate-transfer-checked-non-transferable",
+        checked(dst, mallory, NTF_DELEGATE_TRANSFER),
+        False, "an approved delegate still cannot move "
+               "non-transferable tokens",
+        ("mallory",))
+    add("revoke-delegate", revoke(),
+        True, None, ("holder",),
+        src_delegate=None, delegated_amount=0)
+    add("set-authority-account-owner-immutable",
+        set_authority(src, holder, [], 2, mallory,
+                      authority_signer=True),
+        False, "the account owner is immutable, so the "
+               "account cannot be reassigned instead "
+               "of transferring",
+        ("holder",))
+    # Minting and burning move the raw units named
+    # with nothing withheld on either path; the ATA
+    # is created at the same 186 bytes and funded
+    # raw, and a transfer into it still refuses.
+    add("mint-to-dst", mint_to(dst, NTF_MINT_TO_DST),
+        True, None, ("mint_key",),
+        supply=model["supply"] + NTF_MINT_TO_DST,
+        dst_amount=(NTF_DST_AMOUNT_BEFORE
+                    + NTF_MINT_TO_DST))
+    add("burn-src",
+        multisig_burn_instruction(
+            src, mint, holder, [], NTF_BURN_SRC,
+            token_2022, authority_signer=True),
+        True, None, ("holder",),
+        supply=model["supply"] - NTF_BURN_SRC,
+        src_amount=NTF_SRC_AMOUNT - NTF_BURN_SRC)
+    add("burn-checked-dst",
+        multisig_burn_instruction(
+            dst, mint, holder, [], NTF_BURN_DST,
+            token_2022, authority_signer=True,
+            checked=True),
+        True, None, ("holder",),
+        supply=model["supply"] - NTF_BURN_DST,
+        dst_amount=(NTF_DST_AMOUNT_BEFORE
+                    + NTF_MINT_TO_DST - NTF_BURN_DST))
+    add("create-ata-non-transferable-transfer-fee",
+        create_ata(),
+        True, None, (), u64(NTF_ATA_LEN),
+        ata_exists=True)
+    add("mint-to-ata", mint_to(ata, NTF_MINT_TO_ATA),
+        True, None, ("mint_key",),
+        supply=model["supply"] + NTF_MINT_TO_ATA,
+        ata_amount=NTF_MINT_TO_ATA)
+    add("transfer-checked-to-ata",
+        checked(ata, holder, refusal),
+        False, non_transferable, ("holder",))
+    add("create-ata-non-transferable-transfer-fee-again",
+        create_ata(),
+        False, "the ATA already exists", ())
+    # No transfer ever withholds, so harvesting the
+    # three accounts moves zero to the mint with no
+    # authority at all, and withdrawing that zero --
+    # from the accounts, then from the mint -- takes
+    # the threshold and the right authority account
+    # and lands leaving the fee destination unchanged.
+    add("harvest-withheld-zero",
+        harvest_withheld_instruction(mint, [src, dst, ata]),
+        True, None, ())
+    add("withdraw-withheld-accounts-one-member",
+        withdraw_accounts(multisig, [(a, True)],
+                          [src, dst, ata]),
+        False, threshold, ("member_a",))
+    add("withdraw-withheld-accounts-duplicate-member",
+        withdraw_accounts(multisig, [(a, True), (a, True)],
+                          [src, dst, ata]),
+        False, duplicate, ("member_a",))
+    add("withdraw-withheld-accounts-member-and-nonmember",
+        withdraw_accounts(multisig,
+                          [(a, True), (mallory, True)],
+                          [src, dst, ata]),
+        False, nonmember, ("member_a", "mallory"))
+    add("withdraw-withheld-accounts-unsigned-beside-one-member",
+        withdraw_accounts(multisig,
+                          [(multisig, False), (a, True)],
+                          [src, dst, ata]),
+        False, unsigned, ("member_a",))
+    add("withdraw-withheld-accounts-wrong-authority",
+        withdraw_accounts(holder, [(a, True), (b, True)],
+                          [src, dst, ata]),
+        False, "the authority account is not the "
+               "mint's withdraw-withheld authority",
+        ("member_a", "member_b"))
+    add("withdraw-withheld-accounts-two-members",
+        withdraw_accounts(multisig, [(a, True), (b, True)],
+                          [src, dst, ata]),
+        True, None, ("member_a", "member_b"))
+    add("withdraw-withheld-from-mint-two-members",
+        withdraw_mint(multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"))
+    # SetTransferFee takes the threshold and the
+    # right authority, then lands stamped two epochs
+    # out; stating the newer fee or the older fee
+    # that still charges both refuse
+    # non-transferable, the fee mismatch never
+    # reached either way.
+    add("set-transfer-fee-one-member",
+        set_fee(multisig, [(c, True)],
+                NTF_NEW_FEE_BASIS_POINTS,
+                NTF_NEW_FEE_MAXIMUM),
+        False, threshold, ("member_c",))
+    add("set-transfer-fee-wrong-authority",
+        set_fee(holder, [(a, True), (b, True)],
+                NTF_NEW_FEE_BASIS_POINTS,
+                NTF_NEW_FEE_MAXIMUM),
+        False, "the authority account is not the "
+               "mint's transfer-fee config authority",
+        ("member_a", "member_b"))
+    add("set-transfer-fee-two-members",
+        set_fee(multisig, [(b, True), (c, True)],
+                NTF_NEW_FEE_BASIS_POINTS,
+                NTF_NEW_FEE_MAXIMUM),
+        True, None, ("member_b", "member_c"),
+        newer=(epoch + 2, NTF_NEW_FEE_MAXIMUM,
+               NTF_NEW_FEE_BASIS_POINTS))
+    add("transfer-with-fee-newer-fee-stated",
+        with_fee(NTF_NEWER_TRANSFER, NTF_NEWER_STATED_FEE),
+        False, "the fee just set is stamped two epochs "
+               "out and the stated newer fee is also "
+               "wrong, but the mint is "
+               "non-transferable and that refusal wins",
+        ("holder",))
+    add("transfer-with-fee-older-fee-stated",
+        with_fee(NTF_NEWER_TRANSFER, NTF_OLDER_STATED_FEE),
+        False, non_transferable, ("holder",))
+    # Rotating the config authority strands the
+    # former multisig for setting the fee alone --
+    # withdrawing by the multisig still lands -- and
+    # rotating the withdraw authority strands it for
+    # withdrawing alone while the rotated-in config
+    # authority still sets the fee.
+    add("rotate-fee-config-two-members",
+        set_authority(mint, multisig, [(a, True), (c, True)],
+                      4, new_key),
+        True, None, ("member_a", "member_c"),
+        config_authority="new_key")
+    add("set-transfer-fee-by-former-multisig",
+        set_fee(multisig, [(a, True), (b, True)],
+                NTF_ROTATED_FEE_BASIS_POINTS,
+                NTF_ROTATED_FEE_MAXIMUM),
+        False, "the multisig is no longer the "
+               "transfer-fee config authority",
+        ("member_a", "member_b"))
+    add("set-transfer-fee-by-new-authority",
+        set_fee(new_key, [],
+                NTF_ROTATED_FEE_BASIS_POINTS,
+                NTF_ROTATED_FEE_MAXIMUM,
+                authority_signer=True),
+        True, None, ("new_key",),
+        newer=(epoch + 2, NTF_ROTATED_FEE_MAXIMUM,
+               NTF_ROTATED_FEE_BASIS_POINTS))
+    add("withdraw-from-mint-by-multisig-after-config-rotate",
+        withdraw_mint(multisig, [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"))
+    add("rotate-withdraw-two-members",
+        set_authority(mint, multisig, [(b, True), (c, True)],
+                      5, new_key),
+        True, None, ("member_b", "member_c"),
+        withdraw_authority="new_key")
+    add("withdraw-from-mint-by-former-multisig",
+        withdraw_mint(multisig, [(a, True), (b, True)]),
+        False, "the multisig is no longer the "
+               "withdraw-withheld authority",
+        ("member_a", "member_b"))
+    add("withdraw-withheld-accounts-by-new-authority",
+        withdraw_accounts(new_key, [], [dst],
+                          authority_signer=True),
+        True, None, ("new_key",))
+    add("set-transfer-fee-by-new-authority-after-withdraw-rotate",
+        set_fee(new_key, [],
+                NTF_ROTATED_FEE_BASIS_POINTS,
+                NTF_ROTATED_FEE_MAXIMUM,
+                authority_signer=True),
+        True, None, ("new_key",))
+    # Clearing each authority locks it alone: the
+    # fee once the config authority clears
+    # (withdrawing still lands), withdrawing once
+    # the withdraw authority clears (harvesting
+    # still lands, no authority to clear), and
+    # neither can be set again.
+    add("clear-fee-config-by-new-authority",
+        set_authority(mint, new_key, [], 4, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        config_authority=None)
+    add("set-transfer-fee-after-clear",
+        set_fee(new_key, [],
+                NTF_ROTATED_FEE_BASIS_POINTS,
+                NTF_ROTATED_FEE_MAXIMUM,
+                authority_signer=True),
+        False, "the transfer-fee config authority is "
+               "cleared, so the fee is locked",
+        ("new_key",))
+    add("rotate-fee-config-after-clear",
+        set_authority(mint, new_key, [], 4, multisig,
+                      authority_signer=True),
+        False, "a cleared transfer-fee config "
+               "authority cannot be set again",
+        ("new_key",))
+    add("withdraw-from-mint-after-config-clear",
+        withdraw_mint(new_key, [], authority_signer=True),
+        True, None, ("new_key",))
+    add("clear-withdraw-by-new-authority",
+        set_authority(mint, new_key, [], 5, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        withdraw_authority=None)
+    add("withdraw-from-mint-after-clear",
+        withdraw_mint(new_key, [], authority_signer=True),
+        False, "the withdraw-withheld authority is "
+               "cleared, so no account can withdraw",
+        ("new_key",))
+    add("rotate-withdraw-after-clear",
+        set_authority(mint, new_key, [], 5, multisig,
+                      authority_signer=True),
+        False, "a cleared withdraw-withheld authority "
+               "cannot be set again",
+        ("new_key",))
+    add("harvest-withheld-after-clears",
+        harvest_withheld_instruction(mint, [src, dst, ata]),
+        True, None, ())
+    # After both clears both transfer forms still
+    # refuse non-transferable, and minting, burning,
+    # approving, and revoking still land raw with
+    # nothing withheld.
+    add("transfer-plain-after-clears",
+        plain(refusal),
+        False, non_transferable, ("holder",))
+    add("transfer-checked-after-clears",
+        checked(dst, holder, refusal),
+        False, non_transferable, ("holder",))
+    add("mint-to-dst-after-clears",
+        mint_to(dst, NTF_MINT_AFTER_CLEAR),
+        True, None, ("mint_key",),
+        supply=model["supply"] + NTF_MINT_AFTER_CLEAR,
+        dst_amount=model["dst_amount"]
+        + NTF_MINT_AFTER_CLEAR)
+    add("burn-checked-ata-after-clears",
+        multisig_burn_instruction(
+            ata, mint, ata_owner, [],
+            NTF_BURN_ATA_AFTER_CLEAR, token_2022,
+            authority_signer=True, checked=True),
+        True, None, ("ata_owner",),
+        supply=model["supply"] - NTF_BURN_ATA_AFTER_CLEAR,
+        ata_amount=NTF_MINT_TO_ATA
+        - NTF_BURN_ATA_AFTER_CLEAR)
+    add("approve-checked-delegate-after-clears", approve(),
+        True, None, ("holder",),
+        src_delegate="mallory",
+        delegated_amount=NTF_APPROVE_AMOUNT)
+    add("revoke-delegate-after-clears", revoke(),
+        True, None, ("holder",),
+        src_delegate=None, delegated_amount=0)
+    return rows
+
+
+def _multisig_nontransferable_transfer_fee_leg(url, payer):
+    """Non-transferable + transfer-fee combo leg.
+
+    Setup creates the 355-byte multisig, a 282-byte
+    mint whose TransferFeeConfig and NonTransferable
+    extensions name the multisig as both fee
+    authorities (initialized in that order before
+    InitializeMint, which names a plain mint authority
+    and no freeze authority), a second 282-byte mint
+    initialized in the reverse order, and 186-byte
+    source, destination, and fee destination accounts
+    owned by a separate holder; the mint key mints
+    the modeled balances in setup and the ATA is
+    created inside the cases. The
+    multisig_nontransferable_transfer_fee_cases
+    sequence then runs as signed transactions with
+    the validator payer as fee payer only; bytes and
+    lamports of the multisig, both mints, source,
+    destination, fee destination, and ATA are read
+    back after every case and compared to the exact
+    modeled state, refusals included, and the return
+    data parsed from getTransaction is compared byte
+    for byte. The fee fields are stamped with the
+    epoch read before the mints initialize and the
+    epoch is read again after the last case. Other
+    extensions are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-nontransferable-"
+            f"transfer-fee-{name}".encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    ata_owner = throwaway("ata-owner")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "alt_mint",
+                     "src", "dst", "fee_dst")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": NTF_MINT_LEN,
+              "alt_mint": NTF_MINT_LEN,
+              "src": NTF_ACCOUNT_LEN,
+              "dst": NTF_ACCOUNT_LEN,
+              "fee_dst": NTF_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    alt_mint = account_kps["alt_mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    fee_dst = account_kps["fee_dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    epoch = _rpc(url, "getEpochInfo", [])["epoch"]
+    send_step("initialize-transfer-fee-config", [payer], [
+        initialize_transfer_fee_config_instruction(
+            mint, multisig, multisig)])
+    send_step("initialize-non-transferable", [payer], [
+        initialize_non_transferable_instruction(mint)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey, None,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-alt-non-transferable", [payer], [
+        initialize_non_transferable_instruction(alt_mint)])
+    send_step("initialize-alt-transfer-fee-config", [payer], [
+        initialize_transfer_fee_config_instruction(
+            alt_mint, multisig, multisig)])
+    send_step("initialize-alt-mint", [payer], [
+        initialize_mint2_instruction(
+            alt_mint, behavior.DECIMALS, mint_key.pubkey,
+            None, behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst),
+                          ("initialize-fee-dst", fee_dst)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, NTF_SRC_AMOUNT),
+            ("mint-dst-amount", dst,
+             NTF_DST_AMOUNT_BEFORE),
+            ("mint-fee-dst-amount", fee_dst,
+             NTF_FEE_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+    ata, _ata_bump = ata_address(
+        ata_owner.pubkey, mint, behavior.TOKEN_2022_PROGRAM_ID)
+    ata_rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [NTF_ATA_LEN])
+
+    pubkeys = {"multisig": multisig,
+               "new_key": new_key.pubkey}
+    delegate_pubkeys = {"mallory": mallory.pubkey, None: None}
+    alt_model = {
+        "supply": 0, "mint_withheld": 0,
+        "newer": (epoch, EXT_FEE_MAXIMUM,
+                  EXT_FEE_BASIS_POINTS),
+        "config_authority": "multisig",
+        "withdraw_authority": "multisig"}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": nontransferable_transfer_fee_mint_bytes(
+                mint_key.pubkey, epoch, model, pubkeys),
+            "alt_mint":
+                nontransferable_transfer_fee_mint_bytes(
+                    mint_key.pubkey, epoch, alt_model,
+                    pubkeys, reversed_order=True),
+            "src": nontransferable_transfer_fee_account_bytes(
+                mint, holder.pubkey, model["src_amount"],
+                model["src_withheld"],
+                delegate_pubkeys[model["src_delegate"]],
+                model["delegated_amount"]),
+            "dst": nontransferable_transfer_fee_account_bytes(
+                mint, holder.pubkey, model["dst_amount"],
+                model["dst_withheld"]),
+            "fee_dst":
+                nontransferable_transfer_fee_account_bytes(
+                    mint, holder.pubkey,
+                    model["fee_dst_amount"],
+                    model["fee_dst_withheld"]),
+            "ata": (nontransferable_transfer_fee_account_bytes(
+                        mint, ata_owner.pubkey,
+                        model["ata_amount"],
+                        model["ata_withheld"], ata=True)
+                    if model["ata_exists"] else None),
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "ata": ata_rent if model["ata_exists"] else 0,
+                "holder": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "alt_mint": alt_mint, "src": src, "dst": dst,
+               "fee_dst": fee_dst, "ata": ata,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "ata_owner": ata_owner.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "new_key": new_key, "ata_owner": ata_owner}
+    cases = multisig_nontransferable_transfer_fee_cases(
+        addresses, epoch)
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    epoch_after = _rpc(url, "getEpochInfo", [])["epoch"]
+    decoded = nontransferable_transfer_fee_mint_decode(
+        final["mint"][1]) or {}
+    alt_decoded = nontransferable_transfer_fee_mint_decode(
+        final["alt_mint"][1], reversed_order=True) or {}
+    alt_mint_decoded = behavior.decode_mint(
+        final["alt_mint"][1]) or {}
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is both "
+                "fee authorities of a 282-byte mint "
+                "carrying TransferFeeConfig (type 1) "
+                "then NonTransferable (type 9), and "
+                "of a second 282-byte mint carrying "
+                "the pair in the reverse order, both "
+                "initialized before InitializeMint "
+                "with a plain mint authority and no "
+                "freeze authority, so the pair "
+                "coexists in both orders. The holder "
+                "owns 186-byte source, destination, "
+                "and fee destination accounts "
+                "carrying the TransferFeeAmount, "
+                "NonTransferableAccount, and "
+                "ImmutableOwner tails, the ATA the "
+                "same three with ImmutableOwner "
+                "first. Every transfer form refuses "
+                "Custom 37 non-transferable -- plain, "
+                "checked, with-fee at the correct "
+                "and at a wrong stated fee, capped, "
+                "delegate, and to the ATA -- so the "
+                "fee-only Custom 31 and Custom 32 "
+                "never surface and no fee is ever "
+                "withheld: minting and burning move "
+                "the raw units named with every "
+                "withheld field staying zero, and "
+                "harvesting and withdrawing that "
+                "zero land, withdrawing refusing the "
+                "threshold shapes and a wrong "
+                "authority (Custom 4) first. "
+                "SetTransferFee refuses below "
+                "threshold and a wrong authority, "
+                "then lands stamped two epochs out, "
+                "stating either fee still refusing "
+                "Custom 37. Rotating each fee "
+                "authority to a plain key strands "
+                "the former multisig for that "
+                "authority alone while the other "
+                "keeps working, and clearing each "
+                "locks it alone (set-fee and "
+                "withdraw Custom 29, rotating again "
+                "Custom 15) while harvesting, "
+                "minting, burning, approving, and "
+                "revoking carry on. The fee payer is "
+                "a separate key and signs no case as "
+                "a member. Other extensions are not "
+                "exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "alt_mint": chain.b58encode(alt_mint),
+        "mint_len": NTF_MINT_LEN,
+        "alt_mint_len": NTF_MINT_LEN,
+        "account_len": NTF_ACCOUNT_LEN,
+        "ata_len": NTF_ATA_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "fee_dst": chain.b58encode(fee_dst),
+        "ata": chain.b58encode(ata),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "fee_dst_owner": chain.b58encode(holder.pubkey),
+        "ata_owner": chain.b58encode(ata_owner.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "config_authority_before": chain.b58encode(multisig),
+        "withdraw_authority_before":
+            chain.b58encode(multisig),
+        "config_authority_after": None,
+        "withdraw_authority_after": None,
+        "config_authority_decoded": b58_or_none(
+            decoded.get("config_authority")),
+        "withdraw_authority_decoded": b58_or_none(
+            decoded.get("withdraw_authority")),
+        "alt_config_authority_decoded": b58_or_none(
+            alt_decoded.get("config_authority")),
+        "alt_withdraw_authority_decoded": b58_or_none(
+            alt_decoded.get("withdraw_authority")),
+        "alt_supply_after": alt_mint_decoded.get("supply"),
+        "alt_withheld_decoded": alt_decoded.get("withheld"),
+        "alt_older_fee_decoded": (
+            list(alt_decoded["older"])
+            if "older" in alt_decoded else None),
+        "alt_newer_fee_decoded": (
+            list(alt_decoded["newer"])
+            if "newer" in alt_decoded else None),
+        "non_transferable_error_code":
+            NTF_NON_TRANSFERABLE_CODE,
+        "immutable_owner_error_code":
+            NTF_IMMUTABLE_OWNER_CODE,
+        "already_in_use_error_code":
+            NTF_ALREADY_IN_USE_CODE,
+        "owner_mismatch_error_code":
+            NTF_OWNER_MISMATCH_CODE,
+        "no_authority_error_code": NTF_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            NTF_AUTHORITY_NOT_SUPPORTED_CODE,
+        "fee_basis_points": EXT_FEE_BASIS_POINTS,
+        "fee_maximum": EXT_FEE_MAXIMUM,
+        "fee_epoch": epoch,
+        "epoch_after": epoch_after,
+        "new_fee_basis_points": NTF_NEW_FEE_BASIS_POINTS,
+        "new_fee_maximum": NTF_NEW_FEE_MAXIMUM,
+        "rotated_fee_basis_points":
+            NTF_ROTATED_FEE_BASIS_POINTS,
+        "rotated_fee_maximum": NTF_ROTATED_FEE_MAXIMUM,
+        "new_fee_epoch": epoch + 2,
+        "refusal_amount": NTF_REFUSAL_AMOUNT,
+        "src_amount_before": NTF_SRC_AMOUNT,
+        "dst_amount_before": NTF_DST_AMOUNT_BEFORE,
+        "fee_dst_amount_before": NTF_FEE_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "fee_dst_amount_after":
+            final_model["fee_dst_amount"],
+        "ata_amount_after": final_model["ata_amount"],
+        "src_withheld_after": final_model["src_withheld"],
+        "dst_withheld_after": final_model["dst_withheld"],
+        "fee_dst_withheld_after":
+            final_model["fee_dst_withheld"],
+        "ata_withheld_after": final_model["ata_withheld"],
+        "mint_withheld_after": final_model["mint_withheld"],
+        "mint_withheld_decoded": decoded.get("withheld"),
+        "older_fee_decoded": (list(decoded["older"])
+                              if "older" in decoded
+                              else None),
+        "newer_fee_decoded": (list(decoded["newer"])
+                              if "newer" in decoded
+                              else None),
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "fee_dst_tail_hex": (final["fee_dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "ata_tail_hex": (final["ata"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "alt_mint_tail_hex": (final["alt_mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "alt_mint_decoded": alt_mint_decoded,
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+        "fee_dst_decoded": behavior.decode_account(
+            final["fee_dst"][1]),
+        "ata_decoded": behavior.decode_account(
+            final["ata"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and epoch_after == epoch
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["config_authority"] is None
+        and final_model["withdraw_authority"] is None
+        and alt_decoded.get("config_authority") == multisig
+        and alt_decoded.get("withdraw_authority")
+            == multisig
+        and alt_mint_decoded.get("supply") == 0
+        and final_model["mint_withheld"] == 0
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["fee_dst_amount"]
+            + final_model["ata_amount"]
+            + final_model["src_withheld"]
+            + final_model["dst_withheld"]
+            + final_model["fee_dst_withheld"]
+            + final_model["ata_withheld"]
+            + final_model["mint_withheld"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -47420,6 +48577,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_interest_default_state_leg(
                         url, payer)
                 multisig_interest_default_state[
+                    "preload"] = preload
+            if "token_2022_multisig_nontransferable" \
+                    "_transfer_fee" in selected:
+                multisig_nontransferable_transfer_fee = \
+                    _multisig_nontransferable_transfer_fee_leg(
+                        url, payer)
+                multisig_nontransferable_transfer_fee[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -56688,6 +57852,280 @@ def _multisig_interest_default_state_leg_ok(leg):
             None, '31', None])
 
 
+def _multisig_nontransferable_transfer_fee_leg_ok(leg):
+    """Main-gate shape for the non-transferable +
+    transfer-fee combo multisig leg. Pure. One 2-of-3
+    multisig is both fee authorities of a 282-byte
+    mint carrying TransferFeeConfig type 1 then the
+    empty NonTransferable type 9, and of a second
+    282-byte mint carrying the pair in the reverse
+    order, both initialized before InitializeMint, so
+    the pair coexists in both orders; the holder owns
+    186-byte accounts carrying the TransferFeeAmount,
+    NonTransferableAccount, and ImmutableOwner tails
+    (the ATA ImmutableOwner first). Every transfer
+    form refuses Custom 37 non-transferable -- plain,
+    checked, with-fee at the correct and at a wrong
+    stated fee, capped, delegate, and to the ATA --
+    so the fee-only Custom 31 and Custom 32 never
+    surface and no fee is ever withheld: minting and
+    burning move the raw units named with every
+    withheld field staying zero, and harvesting and
+    withdrawing that zero land, withdrawing refusing
+    the threshold shapes and a wrong authority
+    (Custom 4) first. SetTransferFee refuses below
+    threshold and a wrong authority, then lands
+    stamped two epochs out, stating either fee still
+    refusing Custom 37. Rotating each fee authority
+    to a plain key strands the former multisig for
+    that authority alone while the other keeps
+    working, and clearing each locks it alone
+    (set-fee and withdraw Custom 29, rotating again
+    Custom 15) while harvesting, minting, burning,
+    approving, and revoking carry on. Re-initializing
+    either extension refuses Custom 6 and the owner
+    cannot be reassigned (Custom 34)."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    alt_tail = leg.get("alt_mint_tail_hex") or ""
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == NTF_MINT_LEN
+        and leg.get("alt_mint_len") == NTF_MINT_LEN
+        and leg.get("account_len") == NTF_ACCOUNT_LEN
+        and leg.get("ata_len") == NTF_ATA_LEN
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("fee_dst_owner")
+            == leg.get("holder_account")
+        and leg.get("ata_owner") not in members
+        and leg.get("ata_owner")
+            != leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("config_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("withdraw_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("config_authority_after") is None
+        and leg.get("withdraw_authority_after") is None
+        and leg.get("config_authority_decoded") is None
+        and leg.get("withdraw_authority_decoded") is None
+        and leg.get("alt_config_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_withdraw_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_supply_after") == 0
+        and leg.get("alt_withheld_decoded") == 0
+        and leg.get("alt_older_fee_decoded")
+            == [leg.get("fee_epoch"), EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS]
+        and leg.get("alt_newer_fee_decoded")
+            == [leg.get("fee_epoch"), EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS]
+        and [s.get("step") for s in leg.get("setup") or []]
+            == ['create-multisig', 'create-mint',
+                'create-alt_mint', 'create-src',
+                'create-dst', 'create-fee_dst',
+                'initialize-multisig',
+                'initialize-transfer-fee-config',
+                'initialize-non-transferable',
+                'initialize-mint',
+                'initialize-alt-non-transferable',
+                'initialize-alt-transfer-fee-config',
+                'initialize-alt-mint', 'initialize-src',
+                'initialize-dst', 'initialize-fee-dst',
+                'mint-src-amount', 'mint-dst-amount',
+                'mint-fee-dst-amount']
+        and all(s.get("err") is None
+                for s in leg.get("setup") or [])
+        and leg.get("non_transferable_error_code")
+            == NTF_NON_TRANSFERABLE_CODE
+        and leg.get("immutable_owner_error_code")
+            == NTF_IMMUTABLE_OWNER_CODE
+        and leg.get("already_in_use_error_code")
+            == NTF_ALREADY_IN_USE_CODE
+        and leg.get("owner_mismatch_error_code")
+            == NTF_OWNER_MISMATCH_CODE
+        and leg.get("no_authority_error_code")
+            == NTF_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == NTF_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("fee_basis_points")
+            == EXT_FEE_BASIS_POINTS
+        and leg.get("fee_maximum") == EXT_FEE_MAXIMUM
+        and leg.get("epoch_after") == leg.get("fee_epoch")
+        and leg.get("new_fee_basis_points")
+            == NTF_NEW_FEE_BASIS_POINTS
+        and leg.get("new_fee_maximum")
+            == NTF_NEW_FEE_MAXIMUM
+        and leg.get("rotated_fee_basis_points")
+            == NTF_ROTATED_FEE_BASIS_POINTS
+        and leg.get("rotated_fee_maximum")
+            == NTF_ROTATED_FEE_MAXIMUM
+        and leg.get("new_fee_epoch")
+            == (leg.get("fee_epoch") or 0) + 2
+        and leg.get("refusal_amount") == NTF_REFUSAL_AMOUNT
+        and leg.get("src_amount_before") == NTF_SRC_AMOUNT
+        and leg.get("dst_amount_before")
+            == NTF_DST_AMOUNT_BEFORE
+        and leg.get("fee_dst_amount_before")
+            == NTF_FEE_DST_AMOUNT_BEFORE
+        and leg.get("supply_after") == 1128013
+        and leg.get("src_amount_after") == 990000
+        and leg.get("dst_amount_after") == 103000
+        and leg.get("fee_dst_amount_after") == 13
+        and leg.get("ata_amount_after") == 35000
+        and leg.get("src_withheld_after") == 0
+        and leg.get("dst_withheld_after") == 0
+        and leg.get("fee_dst_withheld_after") == 0
+        and leg.get("ata_withheld_after") == 0
+        and leg.get("mint_withheld_after") == 0
+        and leg.get("mint_withheld_decoded") == 0
+        and leg.get("older_fee_decoded")
+            == [leg.get("fee_epoch"), EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS]
+        and leg.get("newer_fee_decoded")
+            == [leg.get("new_fee_epoch"),
+                NTF_ROTATED_FEE_MAXIMUM,
+                NTF_ROTATED_FEE_BASIS_POINTS]
+        and leg.get("src_tail_hex")
+            == "020200080000000000000000000d00000007000000"
+        and leg.get("dst_tail_hex")
+            == "020200080000000000000000000d00000007000000"
+        and leg.get("fee_dst_tail_hex")
+            == "020200080000000000000000000d00000007000000"
+        and leg.get("ata_tail_hex")
+            == "02070000000200080000000000000000000d000000"
+        and leg.get("mint_tail_hex")
+            == "01" + "01006c00" + "00" * 64
+            + struct.pack("<Q", 0).hex()
+            + struct.pack(
+                "<QQH", leg.get("fee_epoch") or 0,
+                EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS).hex()
+            + struct.pack(
+                "<QQH", leg.get("new_fee_epoch") or 0,
+                NTF_ROTATED_FEE_MAXIMUM,
+                NTF_ROTATED_FEE_BASIS_POINTS).hex()
+            + "09000000"
+        and len(alt_tail) == 234
+        and alt_tail.startswith("010900000001006c00")
+        and alt_tail.endswith(
+            struct.pack("<Q", 0).hex()
+            + struct.pack(
+                "<QQH", leg.get("fee_epoch") or 0,
+                EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS).hex()
+            + struct.pack(
+                "<QQH", leg.get("fee_epoch") or 0,
+                EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS).hex())
+        and final_model.get("config_authority") is None
+        and final_model.get("withdraw_authority") is None
+        and final_model.get("mint_withheld") == 0
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] ==
+            ['get-account-data-size', 'reinitialize-transfer-fee-config',
+            'reinitialize-non-transferable', 'transfer-plain-non-transferable',
+            'transfer-checked-non-transferable',
+            'transfer-with-fee-correct-fee-non-transferable',
+            'transfer-with-fee-wrong-fee-non-transferable',
+            'transfer-with-fee-capped-fee-non-transferable',
+            'approve-checked-delegate',
+            'delegate-transfer-checked-non-transferable', 'revoke-delegate',
+            'set-authority-account-owner-immutable', 'mint-to-dst', 'burn-src',
+            'burn-checked-dst', 'create-ata-non-transferable-transfer-fee',
+            'mint-to-ata', 'transfer-checked-to-ata',
+            'create-ata-non-transferable-transfer-fee-again',
+            'harvest-withheld-zero', 'withdraw-withheld-accounts-one-member',
+            'withdraw-withheld-accounts-duplicate-member',
+            'withdraw-withheld-accounts-member-and-nonmember',
+            'withdraw-withheld-accounts-unsigned-beside-one-member',
+            'withdraw-withheld-accounts-wrong-authority',
+            'withdraw-withheld-accounts-two-members',
+            'withdraw-withheld-from-mint-two-members',
+            'set-transfer-fee-one-member', 'set-transfer-fee-wrong-authority',
+            'set-transfer-fee-two-members',
+            'transfer-with-fee-newer-fee-stated',
+            'transfer-with-fee-older-fee-stated',
+            'rotate-fee-config-two-members',
+            'set-transfer-fee-by-former-multisig',
+            'set-transfer-fee-by-new-authority',
+            'withdraw-from-mint-by-multisig-after-config-rotate',
+            'rotate-withdraw-two-members',
+            'withdraw-from-mint-by-former-multisig',
+            'withdraw-withheld-accounts-by-new-authority',
+            'set-transfer-fee-by-new-authority-after-withdraw-rotate',
+            'clear-fee-config-by-new-authority', 'set-transfer-fee-after-clear',
+            'rotate-fee-config-after-clear',
+            'withdraw-from-mint-after-config-clear',
+            'clear-withdraw-by-new-authority', 'withdraw-from-mint-after-clear',
+            'rotate-withdraw-after-clear', 'harvest-withheld-after-clears',
+            'transfer-plain-after-clears', 'transfer-checked-after-clears',
+            'mint-to-dst-after-clears', 'burn-checked-ata-after-clears',
+            'approve-checked-delegate-after-clears',
+            'revoke-delegate-after-clears']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, False, False, False, False, False, False, False, True, False,
+            True, False, True, True, True, True, True, False, False, True,
+            False, False, False, False, False, True, True, False, False, True,
+            False, False, True, False, True, True, True, False, True, True,
+            True, False, False, True, True, False, False, True, False, False,
+            True, True, True, True]
+        and [c.get("error_kind") for c in cases] ==
+            [None, 'Custom', 'Custom', 'Custom', 'Custom', 'Custom', 'Custom',
+            'Custom', None, 'Custom', None, 'Custom', None, None, None, None,
+            None, 'Custom', 'IllegalOwner', None, missing, missing, missing,
+            missing, 'Custom', None, None, missing, 'Custom', None, 'Custom',
+            'Custom', None, 'Custom', None, None, None, 'Custom', None, None,
+            None, 'Custom', 'Custom', None, None, 'Custom', 'Custom', None,
+            'Custom', 'Custom', None, None, None, None]
+        and [c.get("error_code") for c in cases] ==
+            [None, 6, 6, 37, 37, 37, 37, 37, None, 37, None, 34, None, None,
+            None, None, None, 37, None, None, None, None, None, None, 4, None,
+            None, None, 4, None, 37, 37, None, 4, None, None, None, 4, None,
+            None, None, 29, 15, None, None, 29, 15, None, 37, 37, None, None,
+            None, None]
+        and [c.get("signers") for c in cases] ==
+            [[], [], [], ['holder'], ['holder'], ['holder'], ['holder'],
+            ['holder'], ['holder'], ['mallory'], ['holder'], ['holder'],
+            ['mint_key'], ['holder'], ['holder'], [], ['mint_key'], ['holder'],
+            [], [], ['member_a'], ['member_a'], ['member_a', 'mallory'],
+            ['member_a'], ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['member_b', 'member_c'], ['member_c'], ['member_a', 'member_b'],
+            ['member_b', 'member_c'], ['holder'], ['holder'], ['member_a',
+            'member_c'], ['member_a', 'member_b'], ['new_key'], ['member_a',
+            'member_b'], ['member_b', 'member_c'], ['member_a', 'member_b'],
+            ['new_key'], ['new_key'], ['new_key'], ['new_key'], ['new_key'],
+            ['new_key'], ['new_key'], ['new_key'], ['new_key'], [], ['holder'],
+            ['holder'], ['mint_key'], ['ata_owner'], ['holder'], ['holder']]
+        and [c.get("return_data_hex") for c in cases] ==
+            ['ba00000000000000', None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, 'ba00000000000000', None, None,
+            None, None, None, None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None, None, None, None,
+            None, None, None])
+
+
 def _multisig_pausable_leg_ok(leg):
     """Main-gate shape for the Pausable multisig leg.
     Pure. One 2-of-3 multisig is the 203-byte mint's
@@ -59477,6 +60915,13 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig"
                         "_interest_default_state")
+                    or {}),
+        "token_2022_multisig_nontransferable_transfer_fee":
+            lambda:
+                _multisig_nontransferable_transfer_fee_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_nontransferable_transfer_fee")
                     or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
