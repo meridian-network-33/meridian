@@ -12676,6 +12676,493 @@ class TransactionShapeTest(unittest.TestCase):
                 for i, case in enumerate(leg["cases"])]}
         ))
 
+    def _multisig_pausable_scaled_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "mint_key",
+                 "new_key", "multisig", "mint", "src",
+                 "dst")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=201)}
+
+    def _multisig_pausable_scaled_cases(self):
+        # The stub clock answers at the two schedule
+        # points only, so the effective timestamps are
+        # the stub values plus each schedule's delay:
+        # 1020 and 2020.
+        times = iter([1000, 2000])
+        addresses = \
+            self._multisig_pausable_scaled_addresses()
+        return list(test_validator
+                    .multisig_pausable_scaled_cases(
+                        addresses,
+                        lambda: next(times)))
+
+    def test_multisig_pausable_scaled_shapes(self):
+        addresses = \
+            self._multisig_pausable_scaled_addresses()
+        cases = self._multisig_pausable_scaled_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e, _w
+                in cases), 25)
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        self.assertTrue(all(
+            ix[0] == token_2022
+            for _l, ix, _ok, _r, _s, _m, _e, _w in cases))
+        # Refusals leave the model untouched and answer
+        # no return data.
+        for (_l, _ix, ok, _r, _s, model, ret, _w), prev \
+                in zip(cases[1:], cases, strict=False):
+            if not ok:
+                self.assertEqual(model, prev[5])
+                self.assertIsNone(ret)
+        # The mint pauses at 11, schedules while paused
+        # at 26, resumes at 33, pauses again by the new
+        # authority at 42, and ends paused past both
+        # clears.
+        self.assertEqual(
+            [cases[i][5]["paused"]
+             for i in (0, 10, 11, 26, 32, 33, 41, 42, 53)],
+            [False, False, True, True, True, False,
+             False, True, True])
+        # The stored multiplier stays 2.5 while 3.3 is
+        # pending and after it takes effect, moves to
+        # 4.0 on the update after the pause rotation,
+        # and stays there after 6.25 fires past the
+        # clear.
+        self.assertEqual(
+            [cases[i][5]["multiplier"]
+             for i in (0, 26, 29, 36, 37, 41, 46, 53)],
+            [2.5, 2.5, 2.5, 2.5, 4.0, 4.0, 4.0, 4.0])
+        self.assertEqual(
+            [cases[i][5]["new_multiplier"]
+             for i in (26, 37, 41, 53)],
+            [3.3, 4.0, 6.25, 6.25])
+        self.assertEqual(
+            [cases[i][5][
+                "new_multiplier_effective_timestamp"]
+             for i in (26, 37, 41, 53)],
+            [1020, 0, 2020, 2020])
+        # Each authority rotates to the plain key and
+        # clears independently, multiplier first.
+        self.assertEqual(
+            [cases[i][5]["pause_authority"]
+             for i in (0, 34, 35, 46, 47, 53)],
+            ["multisig", "multisig", "new_key",
+             "new_key", None, None])
+        self.assertEqual(
+            [cases[i][5]["multiplier_authority"]
+             for i in (0, 38, 39, 42, 43, 53)],
+            ["multisig", "multisig", "new_key",
+             "new_key", None, None])
+        # The waits poll the clock past each boundary
+        # before the after-effective conversions, both
+        # while paused, and no other case waits.
+        self.assertEqual(
+            [(i, cases[i][7]) for i in range(len(cases))
+             if cases[i][7] is not None],
+            [(29, 1020), (46, 2020)])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 1000007)
+        self.assertEqual(final["src_amount"], 889994)
+        self.assertEqual(final["dst_amount"], 110013)
+        # Pause is [44, 1] and Resume [44, 2], accounts
+        # the mint writable, the multisig authority
+        # unsigned, then the member signer accounts.
+        self.assertEqual(cases[11][1][2], bytes([44, 1]))
+        self.assertEqual(
+            cases[11][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(cases[33][1][2], bytes([44, 2]))
+        # Scheduling is UpdateMultiplier [43, 1] plus
+        # the f64 and the i64 effective timestamp; the
+        # refusal shapes name the far-future timestamp
+        # instead.
+        self.assertEqual(
+            cases[26][1][2],
+            bytes([43, 1]) + struct.pack("<dq", 3.3, 1020))
+        self.assertEqual(
+            cases[19][1][2],
+            bytes([43, 1])
+            + struct.pack("<dq", 3.3, 4102444800))
+        self.assertEqual(
+            cases[25][1][2],
+            bytes([43, 1]) + struct.pack("<dq", 0.0, 0))
+        # The plain transfer names no mint; the checked
+        # transfer is [12] plus amount and decimals.
+        self.assertEqual(
+            cases[3][1][1],
+            [(addresses["src"], False, True),
+             (addresses["dst"], False, True),
+             (addresses["holder"], False, False),
+             (addresses["holder"], True, False)])
+        self.assertEqual(
+            cases[4][1][2],
+            bytes([12]) + struct.pack("<Q", 100003)
+            + bytes([behavior.DECIMALS]))
+        # Rotations and clears are SetAuthority types
+        # 16 (pause) and 15 (multiplier), the clear
+        # carrying the COption tag alone.
+        self.assertEqual(
+            cases[35][1][2],
+            bytes([6, 16, 1]) + addresses["new_key"])
+        self.assertEqual(
+            cases[39][1][2],
+            bytes([6, 15, 1]) + addresses["new_key"])
+        self.assertEqual(cases[43][1][2], bytes([6, 15, 0]))
+        self.assertEqual(cases[47][1][2], bytes([6, 16, 0]))
+        # Conversions and the account size answer exact
+        # return bytes before, during, and after the
+        # pause, truncation included.
+        self.assertEqual(cases[0][6], b"2.5")
+        self.assertEqual(
+            cases[1][6], struct.pack("<Q", 999999))
+        self.assertEqual(
+            cases[2][6], struct.pack("<Q", 170))
+        self.assertEqual(cases[5][6], b"2.249992")
+        self.assertEqual(cases[17][6], b"2.249992")
+        self.assertEqual(cases[27][6], b"2.5")
+        self.assertEqual(cases[29][6], b"3.3")
+        self.assertEqual(cases[38][6], b"4")
+        self.assertEqual(cases[44][6], b"4")
+        self.assertEqual(cases[46][6], b"6.25")
+        self.assertEqual(cases[51][6], b"6.25")
+
+    def test_multisig_pausable_scaled_layout(self):
+        addresses = \
+            self._multisig_pausable_scaled_addresses()
+        cases = self._multisig_pausable_scaled_cases()
+        pubkeys = {role: addresses[role] for role in
+                   ("multisig", "mint_key", "new_key")}
+
+        def mint_bytes(index):
+            return test_validator \
+                .pausable_scaled_mint_bytes(
+                    cases[index][5], pubkeys)
+
+        # Mint initial (0), scheduled while paused
+        # (26), and final (53): 263 bytes, zero padding
+        # to the account-type byte at 165, then the
+        # ScaledUiAmount TLV and the Pausable TLV in
+        # initialization order.
+        for index in (0, 26, 53):
+            data = mint_bytes(index)
+            self.assertEqual(len(data), 263)
+            self.assertEqual(data[82:165], bytes(83))
+            self.assertEqual(data[165], 1)
+            self.assertEqual(
+                data[166:170],
+                struct.pack("<HH", 25, 56))
+            self.assertEqual(
+                data[226:230],
+                struct.pack("<HH", 26, 33))
+        self.assertEqual(
+            test_validator.pausable_scaled_mint_decode(
+                mint_bytes(0)),
+            {"multiplier_authority": addresses["multisig"],
+             "multiplier": 2.5,
+             "new_multiplier_effective_timestamp": 0,
+             "new_multiplier": 2.5,
+             "pause_authority": addresses["multisig"],
+             "paused": 0})
+        self.assertEqual(
+            test_validator.pausable_scaled_mint_decode(
+                mint_bytes(26)),
+            {"multiplier_authority": addresses["multisig"],
+             "multiplier": 2.5,
+             "new_multiplier_effective_timestamp": 1020,
+             "new_multiplier": 3.3,
+             "pause_authority": addresses["multisig"],
+             "paused": 1})
+        self.assertEqual(
+            test_validator.pausable_scaled_mint_decode(
+                mint_bytes(53)),
+            {"multiplier_authority": None,
+             "multiplier": 4.0,
+             "new_multiplier_effective_timestamp": 2020,
+             "new_multiplier": 6.25,
+             "pause_authority": None,
+             "paused": 1})
+        self.assertEqual(
+            mint_bytes(53)[165:].hex(),
+            "01" + "19003800" + "00" * 32
+            + struct.pack("<dqd", 4.0, 2020, 6.25).hex()
+            + "1a002100" + "00" * 32 + "01")
+        # A truncated or mistyped tail decodes as None.
+        self.assertIsNone(
+            test_validator.pausable_scaled_mint_decode(
+                mint_bytes(53)[:-1]))
+        self.assertIsNone(
+            test_validator.pausable_scaled_mint_decode(
+                mint_bytes(53)[:226]
+                + struct.pack("<HH", 25, 33)
+                + mint_bytes(53)[230:]))
+        decoded_mint = behavior.decode_mint(mint_bytes(53))
+        self.assertEqual(decoded_mint["supply"], 1000007)
+        self.assertEqual(
+            decoded_mint["mint_authority"],
+            chain.b58encode(addresses["mint_key"]))
+        # Accounts carry only the PausableAccount tail:
+        # 170 bytes, type byte 2, the zero-length
+        # type-27 TLV.
+        account = test_validator.pausable_account_bytes(
+            addresses["mint"], addresses["holder"],
+            110013, 1)
+        self.assertEqual(len(account), 170)
+        self.assertEqual(account[165], 2)
+        self.assertEqual(
+            account[166:],
+            struct.pack("<HH", 27, 0))
+
+    def _multisig_pausable_scaled_leg(self):
+        cases = self._multisig_pausable_scaled_cases()
+        missing = "MissingRequiredSignature"
+        kinds = [None] * 54
+        codes = [None] * 54
+        for i in (6, 7, 8, 9, 19, 20, 21, 22, 24, 31):
+            kinds[i] = missing
+        for i, code in ((3, 31), (10, 4), (13, 67),
+                        (14, 31), (15, 67), (16, 67),
+                        (23, 4), (25, 66), (28, 67),
+                        (30, 67), (32, 4), (36, 4),
+                        (40, 4), (45, 67), (48, 15),
+                        (49, 29), (50, 15), (52, 31),
+                        (53, 67)):
+            kinds[i] = "Custom"
+            codes[i] = code
+        pending = {
+            "amount-to-ui-amount-pending-while-paused":
+                1020,
+            "transfer-checked-pending-while-paused": 1020,
+            "pause-by-new-authority": 2020,
+            "clear-multiplier-authority-while-paused":
+                2020,
+            "amount-to-ui-amount-cleared-pending"
+            "-while-paused": 2020,
+            "transfer-checked-cleared-pending"
+            "-while-paused": 2020,
+        }
+        members = ["member-a", "member-b", "member-c"]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "src": "src", "dst": "dst",
+            "mint_len": 263, "account_len": 170,
+            "src_owner": "holder", "dst_owner": "holder",
+            "holder_account": "holder",
+            "mint_authority_account": "mint-key",
+            "new_key_account": "new-key",
+            "pause_authority_before": "multisig",
+            "multiplier_authority_before": "multisig",
+            "pause_authority_after": None,
+            "multiplier_authority_after": None,
+            "pause_authority_decoded": None,
+            "multiplier_authority_decoded": None,
+            "paused_after": True, "paused_decoded": 1,
+            "initial_multiplier": 2.5,
+            "scheduled_multiplier": 3.3,
+            "updated_multiplier": 4.0,
+            "cleared_multiplier": 6.25,
+            "first_delay_seconds": 20,
+            "cleared_delay_seconds": 20,
+            "first_effective_timestamp": 1020,
+            "cleared_effective_timestamp": 2020,
+            "clock_at_start": 1000,
+            "clock_at_end": 2020,
+            "waits": [
+                {"label": label,
+                 "target_timestamp": target,
+                 "clock_before_wait": target - 1,
+                 "clock_after_wait": target}
+                for label, target in (
+                    ("amount-to-ui-amount-after-effective"
+                     "-while-paused", 1020),
+                    ("amount-to-ui-amount-cleared"
+                     "-after-effective-while-paused",
+                     2020))],
+            "multiplier_after": 4.0,
+            "multiplier_decoded": 4.0,
+            "new_multiplier_after": 6.25,
+            "new_multiplier_decoded": 6.25,
+            "effective_timestamp_after": 2020,
+            "effective_timestamp_decoded": 2020,
+            "mint_paused_error_code": 67,
+            "mint_required_error_code": 31,
+            "invalid_scale_error_code": 66,
+            "no_authority_error_code": 29,
+            "authority_not_supported_error_code": 15,
+            "supply_after": 1000007,
+            "src_amount_after": 889994,
+            "dst_amount_after": 110013,
+            "src_tail_hex": "021b000000",
+            "dst_tail_hex": "021b000000",
+            "mint_tail_hex":
+                "01" + "19003800" + "00" * 32
+                + struct.pack(
+                    "<dqd", 4.0, 2020, 6.25).hex()
+                + "1a002100" + "00" * 32 + "01",
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "return_data_hex": (
+                     ret.hex() if ret is not None
+                     else None),
+                 "return_match": True,
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "clock_before_send": (
+                     wait if wait is not None
+                     else pending[label] - 1
+                     if label in pending else 0),
+                 "wait_until": wait,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model,
+                     ret, wait), kind, code in zip(
+                    cases, kinds, codes, strict=True)]}
+
+    def test_multisig_pausable_scaled_gate(self):
+        gate = test_validator \
+            ._multisig_pausable_scaled_leg_ok
+        leg = self._multisig_pausable_scaled_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "multiplier_after": 6.25}))
+        self.assertFalse(gate(
+            {**leg, "new_multiplier_after": 4.0}))
+        self.assertFalse(gate(
+            {**leg, "paused_after": False}))
+        self.assertFalse(gate(
+            {**leg, "paused_decoded": 0}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1000008}))
+        self.assertFalse(gate(
+            {**leg, "mint_paused_error_code": 31}))
+        self.assertFalse(gate(
+            {**leg, "mint_required_error_code": 67}))
+        self.assertFalse(gate(
+            {**leg, "invalid_scale_error_code": 65}))
+        self.assertFalse(gate(
+            {**leg, "no_authority_error_code": 15}))
+        self.assertFalse(gate(
+            {**leg,
+             "authority_not_supported_error_code": 29}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 264}))
+        self.assertFalse(gate(
+            {**leg, "account_len": 165}))
+        self.assertFalse(gate(
+            {**leg,
+             "cleared_effective_timestamp": 1020}))
+        self.assertFalse(gate(
+            {**leg, "waits": leg["waits"][:1]}))
+        self.assertFalse(gate(
+            {**leg, "pause_authority_decoded": "new-key"}))
+
+    def test_multisig_pausable_scaled_mutations(self):
+        gate = test_validator \
+            ._multisig_pausable_scaled_leg_ok
+        leg = self._multisig_pausable_scaled_leg()
+        # A plain or paused transfer, mint, or burn, a
+        # below-threshold or wrong-authority pause,
+        # resume, or schedule, an invalid multiplier, a
+        # former-multisig act after a rotation, or an
+        # act after a clear succeeding each fails.
+        for index in (3, 6, 8, 10, 13, 14, 15, 16, 19,
+                      23, 24, 25, 28, 30, 31, 32, 36,
+                      40, 45, 48, 49, 50, 52, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # A conversion, a checked transfer, a threshold
+        # pause, resume, schedule, or update, a
+        # rotation, the schedule before the clear, or a
+        # clear failing each fails.
+        for index in (0, 1, 2, 4, 5, 11, 12, 17, 18,
+                      26, 27, 29, 33, 34, 35, 37, 38,
+                      39, 41, 42, 43, 44, 46, 47, 51):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 67}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The plain transfer reading as the paused
+        # refusal (Custom 67), the paused transfer
+        # reading as the missing mint (Custom 31), the
+        # invalid multiplier reading as the cleared
+        # authority (Custom 29), the below-threshold
+        # invalid update reading as the scale refusal
+        # (Custom 66), the resume after the clear
+        # reading as the no-authority refusal (Custom
+        # 29), a pending conversion answering at the
+        # scheduled multiplier, an after-effective
+        # conversion answering at the old one, a wait
+        # that starts past its boundary, a pending
+        # transfer sent at its boundary, or a refusal
+        # that moved state each fail.
+        for index, kind, code in (
+                (3, "Custom", 67), (13, "Custom", 31),
+                (25, "Custom", 29),
+                (24, "Custom", 66),
+                (48, "Custom", 29)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "return_data_hex": "332e33"}
+                if i == 27 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "return_data_hex": "322e35"}
+                if i == 29 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "waits": [
+                {**wait,
+                 "clock_before_wait":
+                     wait["target_timestamp"]}
+                if i == 0 else wait
+                for i, wait in enumerate(leg["waits"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "clock_before_send": 1020}
+                if i == 28 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 45 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
     def test_multisig_pausable_default_state_shapes(self):
         addresses = \
             self._multisig_pausable_default_state_addresses()
