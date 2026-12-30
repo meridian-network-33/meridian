@@ -2693,5 +2693,91 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_spl_record_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "spl-record-2026-12-30.json")
+        r = json.loads(path.read_text())
+        # ID verified at issuance from the official
+        # solana-program/record repo README Deployment
+        # section, which states the record program is
+        # deployed on Mainnet Beta with program ID
+        # recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5.
+        # Distinct from every earlier receipt: no earlier
+        # checked-in receipt pins this ID. This pins
+        # deployed bytes and authority only; behavior is
+        # unchecked and this is not an audit.
+        self.assertEqual(r["label"], "SPL Record")
+        self.assertEqual(
+            r["program_id"],
+            "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         30552)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "dbc470deb72b63724a7faf7d27c3b82ac6f6f69b6d4"
+            "23fa1e8c503ea34beff15")
+        self.assertEqual(r["elf"]["text_len"], 24104)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         356854496)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        # Live upgrade authority is an on-curve keypair:
+        # a private key can sign for it directly;
+        # hardware custody and key sharing are not read.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "7VaWK6qq7WLBiMQ8TTAGwrFJfAekAwra4UPKr4S5UNjB")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "on-curve keypair")
+        self.assertTrue(cls["on_curve"])
+        # Headline check: a verified-build record exists
+        # under the current upgrade authority and its
+        # recorded deploy slot equals the live deployed
+        # slot, so it does not predate this deployment.
+        # No rebuild is run, so whether the deployed
+        # bytes correspond to the recorded repo and
+        # commit is unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["address"],
+            "CpQ7jGmn8FboAzNJyP8f2pvWFXpZTMkcyeaMsUmLGvFm")
+        self.assertEqual(vb["deployed_slot"], 356854496)
+        self.assertEqual(vb["deploy_slot_relation"],
+                         "equal")
+        self.assertEqual(
+            vb["record"]["recorded_deploy_slot"],
+            356854496)
+        self.assertEqual(
+            vb["record"]["git_url"],
+            "https://github.com/solana-program/record")
+        self.assertEqual(
+            vb["record"]["commit"],
+            "6dee61627718508b75ae676ffe584482e4b86c20")
+        self.assertEqual(vb["record"]["version"], "0.4.2")
+        self.assertTrue(vb["signer_matches_authority"])
+        self.assertTrue(vb["address_matches_program"])
+        # Canonical IDL and security metadata both absent;
+        # absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["6ePRW4TA9oofZEDtkUtkBPrKWx5UZynxi9dax5bfi6Ub",
+             "Bc8NPpQ75pMzbp7EtBNoUw4cmKhvdu6kyWMdxADibUvU"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()

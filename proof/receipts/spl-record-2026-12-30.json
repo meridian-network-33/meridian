@@ -1,0 +1,402 @@
+{
+  "schema": "meridian-receipt/1",
+  "label": "SPL Record",
+  "program_id": "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
+  "issued_at": "2026-12-30T00:56:15Z",
+  "rpc_url": "https://api.mainnet-beta.solana.com",
+  "read_slot": 487602080,
+  "second_read_slot": 487602128,
+  "program": {
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "executable": true,
+    "loader": "upgradeable",
+    "programdata": "2sCyyjQHA5Pw3xjhji51TLix8y58jG1b4CQqUW3fbhFf",
+    "deployed_slot": 356854496,
+    "upgrade_authority": "7VaWK6qq7WLBiMQ8TTAGwrFJfAekAwra4UPKr4S5UNjB",
+    "bytecode_len": 30552,
+    "bytecode_sha256": "dbc470deb72b63724a7faf7d27c3b82ac6f6f69b6d423fa1e8c503ea34beff15",
+    "is_elf": true
+  },
+  "tie": {
+    "pinned": {
+      "program_id": "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
+      "verdict": "pinned",
+      "note": "hash recorded; a later report card must name this exact hash or say the program changed",
+      "bytecode_sha256": "dbc470deb72b63724a7faf7d27c3b82ac6f6f69b6d423fa1e8c503ea34beff15",
+      "expected_sha256": null,
+      "bytecode_len": 30552,
+      "upgrade_authority": "7VaWK6qq7WLBiMQ8TTAGwrFJfAekAwra4UPKr4S5UNjB",
+      "slot": 487602080
+    },
+    "second_read": {
+      "program_id": "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
+      "verdict": "match",
+      "note": "deployed bytes are the bytes the report card names",
+      "bytecode_sha256": "dbc470deb72b63724a7faf7d27c3b82ac6f6f69b6d423fa1e8c503ea34beff15",
+      "expected_sha256": "dbc470deb72b63724a7faf7d27c3b82ac6f6f69b6d423fa1e8c503ea34beff15",
+      "bytecode_len": 30552,
+      "upgrade_authority": "7VaWK6qq7WLBiMQ8TTAGwrFJfAekAwra4UPKr4S5UNjB",
+      "slot": 487602128
+    }
+  },
+  "inventory": {
+    "program_id": "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
+    "found": true,
+    "loader": "upgradeable",
+    "immutable": false,
+    "keys": [
+      {
+        "role": "upgrade authority \u2014 can replace the program",
+        "pubkey": "7VaWK6qq7WLBiMQ8TTAGwrFJfAekAwra4UPKr4S5UNjB",
+        "scheme_today": "Ed25519 (classical)",
+        "post_quantum_backup": "none registered on chain",
+        "rotation": "authority can be reassigned or burned by the current authority key"
+      }
+    ],
+    "unchecked": [
+      "fund-moving authority keys inside program state (needs the program's own account layout)",
+      "whether any listed key is a multisig or hardware-held",
+      "post-quantum backup keys held off chain"
+    ],
+    "target_note": "native post-quantum signatures targeted Feb 2027, not live at protocol level \u2014 a target, not a promise",
+    "not_an_audit": true
+  },
+  "readiness": {
+    "grade": "exposed",
+    "proved": [],
+    "exercised": [
+      "upgrade authority is a classical key today; it can replace the program, so its migration is the program's migration"
+    ],
+    "unchecked": [
+      "no post-quantum backup registered for the upgrade authority \u2014 if classical signatures break, whoever forges first owns the upgrade",
+      "no recovery commitment registered \u2014 after a cutover there would be no trusted way to prove ownership of classical-key accounts",
+      "fund-moving keys inside program state were not inventoried",
+      "native post-quantum signing is a Feb 2027 target, not live; every migration date here is a target, not a promise"
+    ],
+    "templates": [
+      "witness-dedup",
+      "convex-bulk",
+      "two-epoch-bar",
+      "gap-breaks-chain",
+      "register-before-cutover",
+      "verify-before-lookup",
+      "size-honesty"
+    ],
+    "not_an_audit": true
+  },
+  "elf": {
+    "sections": [
+      "?",
+      ".text",
+      ".rodata",
+      ".data.rel.ro",
+      ".dynamic",
+      ".dynsym",
+      ".dynstr",
+      ".rel.dyn",
+      ".shstrtab"
+    ],
+    "text_len": 24104,
+    "census": {
+      "method": "linear sweep of .text, lddw second slot skipped; unreachable bytes counted, control flow not followed",
+      "instruction_slots": 3013,
+      "instructions_counted": 2849,
+      "op_mix": {
+        "alu": 1176,
+        "call": 139,
+        "exit": 50,
+        "jump": 513,
+        "lddw": 164,
+        "mem": 807
+      },
+      "distinct_opcodes": 41,
+      "call_immediates": [
+        -877,
+        -833,
+        -790,
+        -777,
+        -753,
+        -744,
+        -737,
+        -729,
+        -704,
+        -701,
+        -678,
+        -673,
+        -645,
+        -611,
+        -596,
+        -585,
+        -552,
+        -540,
+        -455,
+        -418,
+        -376,
+        -350,
+        -330,
+        -327,
+        -309,
+        -307,
+        -299,
+        -286,
+        -278,
+        -246,
+        -210,
+        -202,
+        -165,
+        -142,
+        -117,
+        -111,
+        -101,
+        -96,
+        -91,
+        -85,
+        -84,
+        -82,
+        -76,
+        -54,
+        -27,
+        -12,
+        -9,
+        -6,
+        -1,
+        0,
+        2,
+        5,
+        9,
+        25,
+        48,
+        49,
+        77,
+        88,
+        110,
+        116,
+        119,
+        130,
+        131,
+        147,
+        169,
+        200,
+        224,
+        346,
+        385,
+        395,
+        454,
+        455,
+        474,
+        496,
+        508,
+        537,
+        600,
+        610,
+        614,
+        634,
+        659,
+        663,
+        707,
+        708,
+        710,
+        926,
+        1057,
+        1060,
+        1072,
+        1078,
+        1081,
+        1084,
+        1087,
+        1096,
+        1105,
+        1111,
+        1123,
+        1156,
+        1301,
+        1321,
+        1401,
+        1453,
+        1702,
+        1737,
+        1960,
+        2215,
+        2251,
+        2372,
+        2489,
+        2521,
+        2748,
+        2792,
+        2897,
+        2934
+      ],
+      "call_sites": 139
+    },
+    "zeroed_input_run": {
+      "halt": "exit",
+      "r0": 0,
+      "measured_steps": 9,
+      "measured_op_mix": {
+        "mem": 4,
+        "jump": 2,
+        "alu": 2,
+        "exit": 1
+      },
+      "measured_syscalls": [],
+      "modeled_cu": 9,
+      "unpriced_calls": 0,
+      "complete": true,
+      "over_default_cu": false,
+      "over_cap": false,
+      "labels": {
+        "measured_steps": "measured: interpreter executed these instruction bytes",
+        "modeled_cu": "modeled: 1 CU per plain instruction; syscalls/CPI unpriced, so this is a floor when unpriced_calls > 0",
+        "validator_cu": "unchecked: no validator ran this"
+      },
+      "input": "zeroed flat memory, r1=0; the empty-input path only, not a real instruction"
+    }
+  },
+  "attestation": {
+    "program_id": "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
+    "elf_sha256": "dbc470deb72b63724a7faf7d27c3b82ac6f6f69b6d423fa1e8c503ea34beff15",
+    "upgrade_authority": "7VaWK6qq7WLBiMQ8TTAGwrFJfAekAwra4UPKr4S5UNjB",
+    "statement": "Program recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5 deployed bytes (30552 bytes, sha256 dbc470deb72b63724a7faf7d27c3b82ac6f6f69b6d423fa1e8c503ea34beff15) under loader upgradeable with upgrade authority 7VaWK6qq7WLBiMQ8TTAGwrFJfAekAwra4UPKr4S5UNjB, as read at slot 487602080. Nothing about program behavior is claimed. Metadata pin: no canonical idl metadata account at 6ePRW4TA9oofZEDtkUtkBPrKWx5UZynxi9dax5bfi6Ub; no canonical security metadata account at Bc8NPpQ75pMzbp7EtBNoUw4cmKhvdu6kyWMdxADibUvU. A metadata change stales this receipt even if the ELF does not move. Authority leg: authority classification on-curve keypair; verified-build record at CpQ7jGmn8FboAzNJyP8f2pvWFXpZTMkcyeaMsUmLGvFm pinned at data sha256 1edc529d4b4c67bf4ef65be135abd996633c7a4572fde02a411a162da7b4ad49, recorded deploy slot 356854496 vs deployed slot 356854496 (equal). A classification or verified-build change stales this receipt. Nothing about source correspondence or safety is claimed.",
+    "statement_hash": "7c9cc5d0081b5e6387f85466d4486a034c7c1061d729ea395ea9581da24b32ab",
+    "slot": 487602080,
+    "checker": "meridian proof/receipt.py (local, unsigned)",
+    "layout_hash": null,
+    "receipt_id": "fa387831e4de8af6fd56beec7cc4fb6472052e098f1920fee07e4e41927488c3"
+  },
+  "staleness_at_issue": {
+    "status": "fresh",
+    "reasons": [],
+    "receipt_id": "fa387831e4de8af6fd56beec7cc4fb6472052e098f1920fee07e4e41927488c3",
+    "note": "stale means re-check and re-issue; the old receipt says nothing about current bytes"
+  },
+  "layout_hash": null,
+  "metadata": {
+    "program_id": "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
+    "metadata_program": "ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S",
+    "canonical_only": true,
+    "pins": [
+      {
+        "seed": "idl",
+        "address": "6ePRW4TA9oofZEDtkUtkBPrKWx5UZynxi9dax5bfi6Ub",
+        "bump": 254,
+        "exists": false,
+        "read_slot": 487602103,
+        "note": "no canonical metadata account at this address; absence is pinned, so one appearing later changes the receipt"
+      },
+      {
+        "seed": "security",
+        "address": "Bc8NPpQ75pMzbp7EtBNoUw4cmKhvdu6kyWMdxADibUvU",
+        "bump": 255,
+        "exists": false,
+        "read_slot": 487602107,
+        "note": "no canonical metadata account at this address; absence is pinned, so one appearing later changes the receipt"
+      }
+    ],
+    "second_read": {
+      "verdict": "match",
+      "changed_fields": {}
+    },
+    "note": "canonical metadata only (seeds idl, security); stored data is hashed, not parsed, decompressed, or followed to a URL or external account; non-canonical third-party metadata is not read"
+  },
+  "authority": {
+    "program_id": "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
+    "classification": {
+      "authority": "7VaWK6qq7WLBiMQ8TTAGwrFJfAekAwra4UPKr4S5UNjB",
+      "classification": "on-curve keypair",
+      "on_curve": true,
+      "account_exists": true,
+      "account_owner": "11111111111111111111111111111111",
+      "account_space": 0,
+      "account_lamports": 1378667257,
+      "read_slot": 487602118,
+      "note": "a private key can sign for this authority directly; hardware custody and key sharing are not readable from chain state"
+    },
+    "verified_build": {
+      "status": "present",
+      "address": "CpQ7jGmn8FboAzNJyP8f2pvWFXpZTMkcyeaMsUmLGvFm",
+      "bump": 250,
+      "verify_program": "verifycLy8mB96wd9wqq3WDXQwM4oU6r42Th37Db9fC",
+      "read_slot": 487602121,
+      "deployed_slot": 356854496,
+      "owner": "verifycLy8mB96wd9wqq3WDXQwM4oU6r42Th37Db9fC",
+      "owner_is_verify_program": true,
+      "data_len": 214,
+      "data_sha256": "1edc529d4b4c67bf4ef65be135abd996633c7a4572fde02a411a162da7b4ad49",
+      "record": {
+        "discriminator": "ce65c2888771730c",
+        "address": "recr1L3PCGKLbckBqMNcJhuuyU1zgo8nBhfLVsJNwr5",
+        "signer": "7VaWK6qq7WLBiMQ8TTAGwrFJfAekAwra4UPKr4S5UNjB",
+        "version": "0.4.2",
+        "git_url": "https://github.com/solana-program/record",
+        "commit": "6dee61627718508b75ae676ffe584482e4b86c20",
+        "args": [
+          "--library-name",
+          "spl_record"
+        ],
+        "recorded_deploy_slot": 356854496,
+        "bump": 250,
+        "trailing_bytes": 0,
+        "valid": true
+      },
+      "address_matches_program": true,
+      "signer_matches_authority": true,
+      "deploy_slot_relation": "equal",
+      "note": "the record's deploy slot is the live deployment slot; the claim at least names this deployment. Meridian does not rebuild, so source correspondence is still unchecked"
+    },
+    "unchecked": [
+      "which program derives an off-curve authority, and any threshold, members or timelock behind it",
+      "hardware custody or key sharing for an on-curve authority",
+      "whether deployed bytes correspond to the recorded repo and commit (no rebuild is run)",
+      "verification records under signers other than the current upgrade authority"
+    ]
+  },
+  "behavior": null,
+  "proved": [],
+  "exercised": [
+    "bytecode tie: deployed ELF hash pinned on first read, matched on second read",
+    "upgrade-authority inventory read from the loader account",
+    "attestation issued and checked fresh against the second read",
+    "ELF sections parsed; .text opcode census by linear sweep",
+    "one bounded interpreter run on zeroed input (9 steps, halt exit); empty-input path only",
+    "upgrade authority classified on-curve keypair: a private key can sign for this authority directly; hardware custody and key sharing are not readable from chain state",
+    "verified-build record pinned: data sha256 1edc529d4b4c67bf4ef65be135abd996633c7a4572fde02a411a162da7b4ad49, repo https://github.com/solana-program/record commit 6dee61627718508b75ae676ffe584482e4b86c20, recorded deploy slot 356854496 vs deployed slot 356854496 (equal); the record's deploy slot is the live deployment slot; the claim at least names this deployment. Meridian does not rebuild, so source correspondence is still unchecked",
+    "canonical idl metadata: no account at the derived address; absence pinned",
+    "canonical security metadata: no account at the derived address; absence pinned"
+  ],
+  "unchecked": [
+    "program behavior on any real instruction",
+    "whether deployed bytes correspond to any source",
+    "fund-moving authority keys inside program state",
+    "account layouts (no source or IDL taken in)",
+    "CPI targets and authority reach",
+    "validator execution and runtime CU",
+    "which program derives an off-curve authority, and any threshold, members or timelock behind it",
+    "hardware custody or key sharing for an on-curve authority",
+    "whether deployed bytes correspond to the recorded repo and commit (no rebuild is run)",
+    "verification records under signers other than the current upgrade authority",
+    "canonical metadata contents (hashed, not parsed, decompressed, or followed to a URL/external account) and non-canonical third-party metadata"
+  ],
+  "not_run": [
+    {
+      "check": "layout intake (proof/layout.py)",
+      "reason": "no source taken in; layout_hash is null, so this receipt binds bytes and authority only"
+    },
+    {
+      "check": "fund-moving key inventory (proof/keys.py)",
+      "reason": "needs an IDL or source account layout; neither was taken in"
+    },
+    {
+      "check": "CPI authority reach (proof/cpireach.py)",
+      "reason": "lexical source scan; no source taken in"
+    },
+    {
+      "check": "IDL intake (proof/idl.py)",
+      "reason": "canonical IDL metadata account is pinned by hash (see metadata); its contents are not parsed and no invariants were drafted, approved or modeled for this program"
+    },
+    {
+      "check": "validator execution",
+      "reason": "not run for this receipt; the local validator leg (proof/test_validator.py) deploys and executes the settlement program locally, it does not execute this mainnet program"
+    }
+  ],
+  "not_an_audit": true
+}

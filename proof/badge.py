@@ -175,6 +175,9 @@ RECEIPTS = {
     "metaplex-fusion":
         "proof/receipts/"
         "metaplex-fusion-2026-12-29.json",
+    "spl-record":
+        "proof/receipts/"
+        "spl-record-2026-12-30.json",
 }
 
 COLORS = {
