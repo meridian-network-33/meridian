@@ -10982,6 +10982,231 @@ def check_token_2022_multisig_default_state_scaled_ui_amount(out):
     ), ds
 
 
+def check_token_2022_multisig_memo_scaled_ui_amount(out):
+    ms = out["token_2022_multisig_memo_scaled_ui_amount"]
+    assert (
+        ms["preload"] == "agave genesis --bpf-program"
+    ), ms
+    assert ms["all_agree"] and ms["pre_state_match"], ms
+    assert (
+        ms["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" and
+        ms["memo_program_id"] ==
+        "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
+    ), ms
+    assert (
+        ms["multisig_len"] == 355 and
+        len(set(ms["members"])) == 3
+    ), ms
+    assert (
+        ms["mint_len"] == 226 and ms["account_len"] == 171
+    ), ms
+    assert (
+        ms["dst_owner_before"] == ms["multisig_account"] and
+        ms["dst_owner_after"] == ms["new_key_account"] and
+        ms["multiplier_authority_before"] ==
+        ms["multisig_account"] and
+        ms["multiplier_authority_after"] is None and
+        ms["multiplier_authority_decoded"] is None and
+        ms["memo_dst_after"] is False and
+        ms["memo_dst_decoded"] is False
+    ), ms
+    assert (
+        ms["initial_multiplier"] == 2.5 and
+        ms["scheduled_multiplier"] == 3.3 and
+        ms["updated_multiplier"] == 4.0 and
+        ms["cleared_multiplier"] == 6.25 and
+        ms["first_delay_seconds"] == 20 and
+        ms["cleared_delay_seconds"] == 20 and
+        ms["multiplier_after"] == 4.0 and
+        ms["multiplier_decoded"] == 4.0 and
+        ms["new_multiplier_after"] == 6.25 and
+        ms["new_multiplier_decoded"] == 6.25 and
+        ms["effective_timestamp_after"] ==
+        ms["cleared_effective_timestamp"] and
+        ms["effective_timestamp_decoded"] ==
+        ms["cleared_effective_timestamp"]
+    ), ms
+    assert (
+        ms["clock_at_start"] <
+        ms["first_effective_timestamp"] <
+        ms["cleared_effective_timestamp"] <=
+        ms["clock_at_end"]
+    ), ms
+    assert (
+        [w["label"] for w in ms["waits"]] == [
+            "amount-to-ui-amount-after-effective-while-gated",
+            "amount-to-ui-amount-cleared-after-effective"
+            "-while-gated"]
+        and [w["target_timestamp"] for w in ms["waits"]] == [
+            ms["first_effective_timestamp"],
+            ms["cleared_effective_timestamp"]]
+        and all(
+            w["clock_before_wait"] < w["target_timestamp"]
+            <= w["clock_after_wait"] for w in ms["waits"])
+    ), ms
+    by_label = {c["label"]: c for c in ms["cases"]}
+    assert all(
+        by_label[label]["clock_before_send"] < target
+        for label, target in {
+            "amount-to-ui-amount-pending-while-gated":
+                ms["first_effective_timestamp"],
+            "transfer-checked-no-memo-pending":
+                ms["first_effective_timestamp"],
+            "transfer-checked-with-memo-pending":
+                ms["first_effective_timestamp"],
+            "clear-multiplier-authority-while-gated":
+                ms["cleared_effective_timestamp"],
+            "amount-to-ui-amount-cleared-pending-while-gated":
+                ms["cleared_effective_timestamp"],
+            "transfer-checked-no-memo-cleared-pending":
+                ms["cleared_effective_timestamp"],
+            "transfer-checked-with-memo-cleared-pending":
+                ms["cleared_effective_timestamp"],
+        }.items()
+    ), ms
+    assert all(
+        c["clock_before_send"] >= c["wait_until"]
+        for c in ms["cases"] if c["wait_until"] is not None
+    ), ms
+    assert (
+        ms["memo_error_code"] == 36 and
+        ms["clear_owner_error_code"] == 12 and
+        ms["invalid_scale_error_code"] == 66 and
+        ms["no_authority_error_code"] == 29 and
+        ms["authority_not_supported_error_code"] == 15
+    ), ms
+    assert (
+        ms["supply_after"] == 1000500 and
+        ms["src_amount_after"] == 856072 and
+        ms["dst_amount_after"] == 144428 and
+        ms["src_tail_hex"] == "02" + "00" * 5 and
+        ms["dst_tail_hex"] == "02" + "08000100" + "00" and
+        ms["mint_tail_hex"] ==
+        "01" + "19003800" + "00" * 32
+        + struct.pack(
+            "<dqd", 4.0,
+            ms["cleared_effective_timestamp"], 6.25).hex()
+    ), ms
+    assert (
+        [c["label"] for c in ms["cases"]] ==
+        ['amount-to-ui-amount-initial', 'ui-amount-to-amount-initial',
+        'get-account-data-size', 'mint-to-src',
+        'transfer-checked-ungated-no-memo', 'enable-memo-one-member',
+        'enable-memo-duplicate-member',
+        'enable-memo-member-and-nonmember',
+        'enable-memo-unsigned-beside-one-member',
+        'enable-memo-wrong-authority', 'enable-memo-two-members',
+        'enable-memo-again-other-pair', 'transfer-checked-no-memo',
+        'transfer-plain-no-memo', 'transfer-checked-memo-not-immediate',
+        'transfer-checked-with-memo', 'transfer-plain-with-memo',
+        'mint-to-gated-dst-no-memo',
+        'transfer-out-of-gated-dst-one-member',
+        'transfer-out-of-gated-dst-no-memo-two-members',
+        'amount-to-ui-amount-while-gated',
+        'schedule-one-member-while-gated',
+        'schedule-duplicate-member-while-gated',
+        'schedule-member-and-nonmember-while-gated',
+        'schedule-unsigned-beside-one-member-while-gated',
+        'schedule-wrong-authority-while-gated',
+        'update-invalid-multiplier-one-member',
+        'update-invalid-multiplier-two-members',
+        'schedule-two-members-while-gated',
+        'amount-to-ui-amount-pending-while-gated',
+        'transfer-checked-no-memo-pending',
+        'transfer-checked-with-memo-pending',
+        'amount-to-ui-amount-after-effective-while-gated',
+        'transfer-checked-no-memo-after-effective',
+        'update-multiplier-immediate-two-members',
+        'rotate-multiplier-authority-two-members',
+        'update-by-former-multisig',
+        'disable-memo-two-members-after-multiplier-rotate',
+        'transfer-checked-no-memo-after-disable',
+        'enable-memo-again-two-members',
+        'schedule-before-clear-by-new-authority',
+        'clear-multiplier-authority-while-gated',
+        'amount-to-ui-amount-cleared-pending-while-gated',
+        'transfer-checked-no-memo-cleared-pending',
+        'transfer-checked-with-memo-cleared-pending',
+        'amount-to-ui-amount-cleared-after-effective-while-gated',
+        'rotate-dst-owner-two-members',
+        'disable-memo-by-former-multisig',
+        'clear-dst-owner-by-new-authority',
+        'transfer-checked-no-memo-still-gated',
+        'disable-memo-by-new-authority',
+        'transfer-checked-no-memo-after-owner-disable',
+        'update-multiplier-after-clear',
+        'rotate-multiplier-authority-after-clear']
+    ), ms
+    assert (
+        [c["actual_ok"] for c in ms["cases"]] ==
+        [True, True, True, True, True, False, False, False, False, False,
+        True, True, False, False, False, True, True, True, False, True,
+        True, False, False, False, False, False, False, False, True,
+        True, False, True, True, False, True, True, False, True, True,
+        True, True, True, True, False, True, True, True, False, False,
+        False, True, True, False, False]
+    ), ms
+    assert (
+        [c["error_kind"] for c in ms["cases"]] ==
+        [None, None, None, None, None, 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, None, 'Custom',
+        'Custom', 'Custom', None, None, None,
+        'MissingRequiredSignature', None, None,
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'Custom', 'MissingRequiredSignature', 'Custom', None, None,
+        'Custom', None, None, 'Custom', None, None, 'Custom', None,
+        None, None, None, None, None, 'Custom', None, None, None,
+        'Custom', 'Custom', 'Custom', None, None, 'Custom', 'Custom']
+    ), ms
+    assert (
+        [c["error_code"] for c in ms["cases"]] ==
+        [None, None, None, None, None, None, None, None, None, 4, None,
+        None, 36, 36, 36, None, None, None, None, None, None, None,
+        None, None, None, 4, None, 66, None, None, 36, None, None, 36,
+        None, None, 4, None, None, None, None, None, None, 36, None,
+        None, None, 4, 12, 36, None, None, 29, 15]
+    ), ms
+    assert (
+        [c["signers"] for c in ms["cases"]] ==
+        [[], [], [], ['mint_key'], ['holder'], ['member_a'],
+        ['member_a'], ['member_a', 'mallory'], ['member_a'],
+        ['mallory'], ['member_a', 'member_b'], ['member_b', 'member_c'],
+        ['holder'], ['holder'], ['holder'], ['holder'], ['holder'],
+        ['mint_key'], ['member_a'], ['member_a', 'member_b'], [],
+        ['member_a'], ['member_a'], ['member_a', 'mallory'],
+        ['member_a'], ['member_a', 'member_b'], ['member_a'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'], [],
+        ['holder'], ['holder'], [], ['holder'], ['member_a',
+        'member_b'], ['member_a', 'member_b'], ['member_a', 'member_b'],
+        ['member_a', 'member_c'], ['holder'], ['member_b', 'member_c'],
+        ['new_key'], ['new_key'], [], ['holder'], ['holder'], [],
+        ['member_a', 'member_c'], ['member_a', 'member_b'], ['new_key'],
+        ['holder'], ['new_key'], ['holder'], ['new_key'], ['new_key']]
+    ), ms
+    assert (
+        [c["return_data_hex"] for c in ms["cases"]]
+        ==
+        ['322e35', '3f420f0000000000', 'a500000000000000', None, None,
+        None, None, None, None, None, None, None, None, None, '322e35',
+        None, None, None, None, None, '322e35', None, None, None, None,
+        None, None, None, None, '322e35', None, None, '332e33', None,
+        None, None, None, None, None, None, None, None, '34', None,
+        None, '362e3235', None, None, None, None, None, None, None, None]
+    ), ms
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["return_match"]
+        for c in ms["cases"]
+    ), ms
+    assert all(
+        c["unchanged"] for c in ms["cases"]
+        if not c["actual_ok"]
+    ), ms
+
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -11084,6 +11309,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_nontransferable_scaled_ui_amount,
     "token_2022_multisig_default_state_scaled_ui_amount":
         check_token_2022_multisig_default_state_scaled_ui_amount,
+    "token_2022_multisig_memo_scaled_ui_amount":
+        check_token_2022_multisig_memo_scaled_ui_amount,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,

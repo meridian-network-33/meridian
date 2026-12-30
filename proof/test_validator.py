@@ -1625,6 +1625,42 @@ Every refusal leaves every watched account's bytes
 and lamports unchanged, exact modeled bytes after
 every case. Other extensions are not exercised.
 
+Then the Token-2022 memo-transfer + scaled-ui-amount
+combo leg: the memo legs' MemoTransfer gate ran beside
+fee, default-state, and CPI-guard extensions with no
+display multiplier and the scaled-ui-amount legs'
+ScaledUiAmount alone with ungated accounts, so this leg
+combines ScaledUiAmount (type 25) alone on one 226-byte
+mint -- GetAccountDataSize answers the plain 165, the
+gate being an account extension the mint does not
+require -- with MemoTransfer (type 8) on the 171-byte
+destination, one 2-of-3 multisig as multiplier
+authority at 2.5 and destination owner. Enabling the
+gate refuses the threshold shapes and a wrong authority
+(Custom 4), then transfers in without an immediately
+preceding memo refuse Custom 36 in both transfer forms
+-- a conversion between the memo and the transfer
+breaks immediacy -- while with a memo both forms land
+the raw units named, unscaled, MintTo in lands ungated,
+transferring out lands ungated at threshold, and the
+conversions answer throughout: scheduling while gated
+refuses the threshold shapes and a wrong authority, an
+invalid multiplier refuses on the threshold first and
+Custom 66 at it, and the scheduled 3.3 takes effect
+while still gated. Rotating the multiplier authority
+strands the former multisig for updating alone -- it
+still toggles the gate as owner -- and clearing it
+while gated does not cancel the pending 6.25 schedule
+or lift the gate. Rotating the destination owner
+strands the former multisig for the gate alone (Custom
+4); clearing the owner refuses Custom 12, so the gate
+cannot be stranded that way, and the new owner disables
+it with the multiplier frozen at 6.25 (update Custom
+29, rotate Custom 15). Every refusal leaves every
+watched account's bytes and lamports unchanged, exact
+modeled bytes after every case. Other extensions are
+not exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2569,6 +2605,7 @@ LEG_NAMES = (
     "token_2022_multisig_nontransferable_scaled_ui_amount",
     "token_2022_multisig_transfer_fee_default_state",
     "token_2022_multisig_default_state_scaled_ui_amount",
+    "token_2022_multisig_memo_scaled_ui_amount",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2707,6 +2744,8 @@ LEG_RESULT_VARS = {
         "multisig_transfer_fee_default_state",
     "token_2022_multisig_default_state_scaled_ui_amount":
         "multisig_default_state_scaled_ui_amount",
+    "token_2022_multisig_memo_scaled_ui_amount":
+        "multisig_memo_scaled_ui_amount",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -38475,6 +38514,1080 @@ def _multisig_default_state_scaled_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 memo + scaled-ui leg ----------------------
+# The memo legs ran MemoTransfer beside fee, default-state,
+# and CPI-guard extensions with no display multiplier, and
+# the scaled-ui-amount legs a ScaledUiAmount-only mint
+# whose accounts took no memo gate; the interest + scaled
+# leg pinned that the two display extensions cannot
+# combine. This leg combines ScaledUiAmount (type 25,
+# 56-byte value) alone on one mint -- 165 + 1 + 60 = 226
+# bytes, so GetAccountDataSize answers the plain 165, the
+# memo gate being an account extension the mint does not
+# require -- with MemoTransfer (type 8, one-byte flag) on
+# the 171-byte destination account. One 2-of-3 multisig
+# is the multiplier authority at 2.5 and the destination
+# owner (the authority the memo toggle validates
+# against); a plain key is mint authority, there is no
+# freeze authority, and a holder owns the 171-byte
+# source. The interaction pinned is gate against
+# display: enabling the gate refuses the threshold shapes
+# and a wrong authority (Custom 4), then transfers in
+# without an immediately preceding memo refuse Custom 36
+# in both transfer forms -- a conversion instruction
+# between the memo and the transfer breaks immediacy
+# too, its return data still the refused
+# transaction's -- while with a memo they land the raw units
+# named, unscaled, in both forms, MintTo in lands
+# ungated, transferring out lands ungated at threshold,
+# and the conversions answer throughout. Scheduling
+# while gated refuses the threshold shapes and a wrong
+# authority, an invalid multiplier refuses on the
+# threshold first and Custom 66 at it, and the scheduled
+# 3.3 takes effect while the destination is still gated
+# with the stored field still 2.5; an immediate update
+# to 4.0 then lands at threshold. Rotating the
+# multiplier authority to a plain key strands the former
+# multisig for updating alone -- it still disables and
+# re-enables the gate as destination owner -- and the
+# plain key schedules 6.25 and clears the multiplier
+# authority while gated, which does not cancel the
+# schedule (4.0 pending, 6.25 after) and does not lift
+# the gate. Rotating the destination owner (SetAuthority
+# type 2) to the plain key then strands the former
+# multisig for the gate alone (Custom 4); clearing the
+# owner refuses Custom 12, so the gate cannot be
+# stranded that way, and the new owner disables it so a
+# transfer in needs no memo, with the multiplier frozen
+# at 6.25 (update Custom 29, rotate Custom 15). Every
+# refusal leaves every watched account's bytes and
+# lamports unchanged, exact modeled bytes after every
+# case. Other extensions are not exercised.
+MSU_MINT_LEN = 226
+MSU_ACCOUNT_LEN = 171
+MSU_SRC_AMOUNT = 1_000_000
+MSU_REFUSAL_AMOUNT = 111_111
+MSU_UNGATED_AMOUNT = 10_003
+MSU_IN_WITH_MEMO_AMOUNT = 123_457
+MSU_PLAIN_WITH_MEMO_AMOUNT = 23_456
+MSU_MINT_TO_AMOUNT = 500
+MSU_TRANSFER_OUT_AMOUNT = 40_000
+MSU_PENDING_IN_AMOUNT = 7_003
+MSU_AFTER_DISABLE_AMOUNT = 9_003
+MSU_CLEARED_PENDING_IN_AMOUNT = 6_003
+MSU_AFTER_OWNER_DISABLE_AMOUNT = 5_003
+MSU_INITIAL_MULTIPLIER = 2.5
+MSU_SCHEDULED_MULTIPLIER = 3.3
+MSU_UPDATED_MULTIPLIER = 4.0
+MSU_CLEARED_MULTIPLIER = 6.25
+MSU_FIRST_DELAY = 20
+MSU_CLEARED_DELAY = 20
+MSU_MEMO_CODE = 36
+MSU_CLEAR_OWNER_CODE = 12
+
+
+def memo_scaled_mint_bytes(model, pubkeys):
+    """Exact modeled bytes of the 226-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, no
+    freeze authority) zero-padded to 165 bytes, account
+    type 1, then the ScaledUiAmount TLV (the modeled
+    multiplier authority role, multiplier, effective
+    timestamp, and new multiplier). Authority roles
+    resolve through pubkeys, None is the zero slot."""
+    authority = model["multiplier_authority"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": None})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 25, 56)
+            + (pubkeys[authority] if authority
+               else bytes(32))
+            + struct.pack(
+                "<dqd", model["multiplier"],
+                model["new_multiplier_effective_timestamp"],
+                model["new_multiplier"]))
+
+
+def memo_scaled_mint_decode(data):
+    """Decoded ScaledUiAmount fields of a modeled combo
+    mint, or None if the tail is not account type 1 then
+    the 56-byte type-25 TLV. Pure. The multiplier
+    authority decodes as a raw pubkey, None for the
+    all-zero OptionalNonZeroPubkey."""
+    if not data or len(data) != MSU_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 1)
+    if (kind, size) != (25, 56):
+        return None
+    pos = behavior.ACCOUNT_LEN + 5
+    authority = data[pos:pos + 32]
+    multiplier, timestamp, new_multiplier = \
+        struct.unpack_from("<dqd", data, pos + 32)
+    return {
+        "multiplier_authority": (
+            None if authority == bytes(32)
+            else authority),
+        "multiplier": multiplier,
+        "new_multiplier_effective_timestamp": timestamp,
+        "new_multiplier": new_multiplier,
+    }
+
+
+def memo_scaled_account_bytes(mint, owner, amount, memo):
+    """Exact modeled bytes of a 171-byte account. Pure.
+    The 165-byte base account, account type 2, then the
+    MemoTransfer TLV once the gate is first enabled
+    (memo None before that), zero-padded to 171 bytes."""
+    out = (behavior.encode_account({
+               "initialized": True, "mint": mint,
+               "owner": owner, "amount": amount,
+               "delegate": None,
+               "state": ACCOUNT_STATE_INITIALIZED,
+               "is_native": None, "delegated_amount": 0,
+               "close_authority": None})
+           + bytes([2]))
+    if memo is not None:
+        out += (struct.pack("<HH", 8, 1)
+                + bytes([1 if memo else 0]))
+    return out + bytes(MSU_ACCOUNT_LEN - len(out))
+
+
+def memo_scaled_account_decode(data):
+    """Decoded memo flag of a modeled combo account, or
+    None if the tail is not account type 2 followed by
+    zero padding or the one-byte type-8 TLV. Pure. A
+    gate never enabled decodes as memo None."""
+    if not data or len(data) != MSU_ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 1:]
+    if tail == bytes(len(tail)):
+        return {"memo": None}
+    kind, size = struct.unpack_from("<HH", tail)
+    if (kind, size) != (8, 1) or tail[4] not in (0, 1):
+        return None
+    return {"memo": bool(tail[4])}
+
+
+def multisig_memo_scaled_cases(addresses, clock):
+    """Generator of (label, instruction, expect_ok,
+    reason, signers, model, expected_return, wait_until)
+    rows. instruction is one instruction tuple, or a
+    tuple of them sent as one signed transaction for
+    the memo cases, because the gate is about what
+    precedes the transfer inside the transaction.
+    addresses carries member_a..c, mallory, holder,
+    mint_key, new_key, payer, multisig, mint, src, and
+    dst; clock is a callable returning the current
+    Clock unix_timestamp, called only when a schedule
+    case is built, which -- because this is a generator
+    the runner consumes as it executes -- is just before
+    that case is sent, so each effective timestamp is a
+    fixed delay ahead of the validator clock at send
+    time on either backend. wait_until is the timestamp
+    the runner must poll the clock past before sending
+    the row, or None. The multisig is already
+    initialized 2-of-3 and is the multiplier authority
+    at 2.5 and the destination owner; mint_key is the
+    plain mint authority and the holder owns src, both
+    accounts starting empty and ungated. Model is the
+    exact state after the case: supply, each amount,
+    the destination memo flag (None before the first
+    enable writes the TLV), which role owns the
+    destination and holds the multiplier authority
+    (None once cleared), and the multiplier, new
+    multiplier, and effective timestamp fields.
+    expected_return is the exact return-data bytes a
+    conversion answers, or None where nothing is
+    answered. Each refusal differs from a succeeding
+    instruction in one respect -- threshold, repetition,
+    signer set, authority account, memo placement,
+    instruction form, or the multiplier shape."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    model = {
+        "supply": 0,
+        "src_amount": 0, "dst_amount": 0,
+        "memo_dst": None, "dst_owner": "multisig",
+        "multiplier_authority": "multisig",
+        "multiplier": MSU_INITIAL_MULTIPLIER,
+        "new_multiplier": MSU_INITIAL_MULTIPLIER,
+        "new_multiplier_effective_timestamp": 0}
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, wait_until=None,
+            **updates):
+        nonlocal model
+        model = {**model, **updates}
+        return (label, instruction, expect_ok, reason,
+                signers, model, expected_return, wait_until)
+
+    def memo_gate(enable, signer_accounts, **kwargs):
+        return memo_transfer_instruction(
+            dst, multisig, signer_accounts, enable,
+            **kwargs)
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def into(amount):
+        return extension_transfer_checked_instruction(
+            src, mint, dst, holder, [], amount,
+            authority_signer=True)
+
+    def plain_into(amount):
+        return multisig_plain_transfer_instruction(
+            src, dst, holder, [(holder, True)], amount,
+            token_2022)
+
+    def update(authority, signer_accounts, multiplier,
+               timestamp, **kwargs):
+        return update_scaled_ui_amount_instruction(
+            mint, authority, signer_accounts, multiplier,
+            timestamp, **kwargs)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def amount_to_ui(amount):
+        return amount_to_ui_amount_instruction(
+            mint, amount, token_2022)
+
+    def ui_to_amount(text):
+        return ui_amount_to_amount_instruction(
+            mint, text, token_2022)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    no_memo = ("the destination requires an immediately "
+               "preceding memo instruction")
+    refusal = MSU_REFUSAL_AMOUNT
+    far = SCALED_UI_SCHEDULE_FAR_TIMESTAMP
+    # The display answers before any account is funded,
+    # and the account size is the plain 165: the memo
+    # gate is an account extension the mint does not
+    # require, even though both accounts carry room
+    # for its tail.
+    yield add("amount-to-ui-amount-initial",
+              amount_to_ui(MSU_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("ui-amount-to-amount-initial",
+              ui_to_amount("2.5"),
+              True, None, (), u64(MSU_SRC_AMOUNT - 1))
+    yield add("get-account-data-size",
+              get_account_data_size_instruction(
+                  mint, token_2022),
+              True, None, (), u64(behavior.ACCOUNT_LEN))
+    # Funding the source, then a transfer into the
+    # still-ungated destination needs no memo and lands
+    # the raw units named.
+    yield add("mint-to-src", mint_to(src, MSU_SRC_AMOUNT),
+              True, None, ("mint_key",),
+              supply=MSU_SRC_AMOUNT, src_amount=MSU_SRC_AMOUNT)
+    yield add("transfer-checked-ungated-no-memo",
+              into(MSU_UNGATED_AMOUNT),
+              True, None, ("holder",),
+              src_amount=MSU_SRC_AMOUNT - MSU_UNGATED_AMOUNT,
+              dst_amount=MSU_UNGATED_AMOUNT)
+    # Enabling the gate takes the threshold and the
+    # right authority account, then lands and is
+    # idempotent.
+    yield add("enable-memo-one-member",
+              memo_gate(True, [(a, True)]),
+              False, threshold, ("member_a",))
+    yield add("enable-memo-duplicate-member",
+              memo_gate(True, [(a, True), (a, True)]),
+              False, duplicate, ("member_a",))
+    yield add("enable-memo-member-and-nonmember",
+              memo_gate(True, [(a, True), (mallory, True)]),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("enable-memo-unsigned-beside-one-member",
+              memo_gate(True, [(multisig, False), (a, True)]),
+              False, unsigned, ("member_a",))
+    yield add("enable-memo-wrong-authority",
+              memo_transfer_instruction(
+                  dst, mallory, [], True,
+                  authority_signer=True),
+              False, "the signer is not the account owner",
+              ("mallory",))
+    yield add("enable-memo-two-members",
+              memo_gate(True, [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              memo_dst=True)
+    yield add("enable-memo-again-other-pair",
+              memo_gate(True, [(b, True), (c, True)]),
+              True, None, ("member_b", "member_c"))
+    # Gated, both transfer forms refuse without a memo,
+    # and a conversion between the memo and the
+    # transfer breaks immediacy; with an immediately
+    # preceding memo both forms land raw, unscaled.
+    # MintTo in and transferring out need no memo.
+    yield add("transfer-checked-no-memo", into(refusal),
+              False, no_memo, ("holder",))
+    yield add("transfer-plain-no-memo", plain_into(refusal),
+              False, no_memo, ("holder",))
+    yield add("transfer-checked-memo-not-immediate",
+              (memo_instruction(b"separated",
+                                [(holder, True)]),
+               amount_to_ui(MSU_SRC_AMOUNT),
+               into(refusal)),
+              False, "a conversion instruction between "
+                     "the memo and the transfer breaks "
+                     "immediacy, so the gate refuses; "
+                     "the conversion's return data is "
+                     "still the transaction's",
+              ("holder",), b"2.5")
+    yield add("transfer-checked-with-memo",
+              (memo_instruction(b"", [(holder, True)]),
+               into(MSU_IN_WITH_MEMO_AMOUNT)),
+              True, None, ("holder",),
+              src_amount=(MSU_SRC_AMOUNT
+                          - MSU_UNGATED_AMOUNT
+                          - MSU_IN_WITH_MEMO_AMOUNT),
+              dst_amount=(MSU_UNGATED_AMOUNT
+                          + MSU_IN_WITH_MEMO_AMOUNT))
+    yield add("transfer-plain-with-memo",
+              (memo_instruction(b"plain", [(holder, True)]),
+               plain_into(MSU_PLAIN_WITH_MEMO_AMOUNT)),
+              True, None, ("holder",),
+              src_amount=(MSU_SRC_AMOUNT
+                          - MSU_UNGATED_AMOUNT
+                          - MSU_IN_WITH_MEMO_AMOUNT
+                          - MSU_PLAIN_WITH_MEMO_AMOUNT),
+              dst_amount=(MSU_UNGATED_AMOUNT
+                          + MSU_IN_WITH_MEMO_AMOUNT
+                          + MSU_PLAIN_WITH_MEMO_AMOUNT))
+    yield add("mint-to-gated-dst-no-memo",
+              mint_to(dst, MSU_MINT_TO_AMOUNT),
+              True, None, ("mint_key",),
+              supply=MSU_SRC_AMOUNT + MSU_MINT_TO_AMOUNT,
+              dst_amount=(MSU_UNGATED_AMOUNT
+                          + MSU_IN_WITH_MEMO_AMOUNT
+                          + MSU_PLAIN_WITH_MEMO_AMOUNT
+                          + MSU_MINT_TO_AMOUNT))
+    yield add("transfer-out-of-gated-dst-one-member",
+              extension_transfer_checked_instruction(
+                  dst, mint, src, multisig, [(a, True)],
+                  MSU_TRANSFER_OUT_AMOUNT),
+              False, threshold, ("member_a",))
+    yield add("transfer-out-of-gated-dst-no-memo-two-members",
+              extension_transfer_checked_instruction(
+                  dst, mint, src, multisig,
+                  [(a, True), (b, True)],
+                  MSU_TRANSFER_OUT_AMOUNT),
+              True, None, ("member_a", "member_b"),
+              src_amount=(MSU_SRC_AMOUNT
+                          - MSU_UNGATED_AMOUNT
+                          - MSU_IN_WITH_MEMO_AMOUNT
+                          - MSU_PLAIN_WITH_MEMO_AMOUNT
+                          + MSU_TRANSFER_OUT_AMOUNT),
+              dst_amount=(MSU_UNGATED_AMOUNT
+                          + MSU_IN_WITH_MEMO_AMOUNT
+                          + MSU_PLAIN_WITH_MEMO_AMOUNT
+                          + MSU_MINT_TO_AMOUNT
+                          - MSU_TRANSFER_OUT_AMOUNT))
+    yield add("amount-to-ui-amount-while-gated",
+              amount_to_ui(MSU_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    # Scheduling while gated takes the threshold and
+    # the right authority account; the invalid shapes
+    # pin the ordering -- below threshold the threshold
+    # refusal wins, at threshold the scale refusal
+    # lands -- then the schedule lands.
+    yield add("schedule-one-member-while-gated",
+              update(multisig, [(a, True)],
+                     MSU_SCHEDULED_MULTIPLIER, far),
+              False, threshold, ("member_a",))
+    yield add("schedule-duplicate-member-while-gated",
+              update(multisig, [(a, True), (a, True)],
+                     MSU_SCHEDULED_MULTIPLIER, far),
+              False, duplicate, ("member_a",))
+    yield add("schedule-member-and-nonmember-while-gated",
+              update(multisig, [(a, True), (mallory, True)],
+                     MSU_SCHEDULED_MULTIPLIER, far),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("schedule-unsigned-beside-one-member-while-gated",
+              update(multisig, [(multisig, False), (a, True)],
+                     MSU_SCHEDULED_MULTIPLIER, far),
+              False, unsigned, ("member_a",))
+    yield add("schedule-wrong-authority-while-gated",
+              update(holder, [(a, True), (b, True)],
+                     MSU_SCHEDULED_MULTIPLIER, far),
+              False, "the authority account is not the "
+                     "mint's multiplier authority",
+              ("member_a", "member_b"))
+    yield add("update-invalid-multiplier-one-member",
+              update(multisig, [(a, True)], 0.0, 0),
+              False, "the multiplier is invalid and the "
+                     "signer set is also below threshold; "
+                     "the threshold refusal wins",
+              ("member_a",))
+    yield add("update-invalid-multiplier-two-members",
+              update(multisig, [(a, True), (b, True)], 0.0, 0),
+              False, "the multiplier is not a positive "
+                     "normal f64",
+              ("member_a", "member_b"))
+    first_effective = clock() + MSU_FIRST_DELAY
+    yield add("schedule-two-members-while-gated",
+              update(multisig, [(a, True), (b, True)],
+                     MSU_SCHEDULED_MULTIPLIER,
+                     first_effective),
+              True, None, ("member_a", "member_b"),
+              new_multiplier=MSU_SCHEDULED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              first_effective)
+    # While 3.3 is pending the conversion still answers
+    # at 2.5, the gate still refuses without a memo,
+    # and with one the raw units land; after the
+    # boundary the conversion answers at 3.3 with the
+    # stored multiplier field still 2.5, and the
+    # schedule firing does not lift the gate. An
+    # immediate update to 4.0 then folds both fields.
+    yield add("amount-to-ui-amount-pending-while-gated",
+              amount_to_ui(MSU_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("transfer-checked-no-memo-pending",
+              into(refusal), False, no_memo, ("holder",))
+    yield add("transfer-checked-with-memo-pending",
+              (memo_instruction(b"pending"),
+               into(MSU_PENDING_IN_AMOUNT)),
+              True, None, ("holder",),
+              src_amount=(MSU_SRC_AMOUNT
+                          - MSU_UNGATED_AMOUNT
+                          - MSU_IN_WITH_MEMO_AMOUNT
+                          - MSU_PLAIN_WITH_MEMO_AMOUNT
+                          + MSU_TRANSFER_OUT_AMOUNT
+                          - MSU_PENDING_IN_AMOUNT),
+              dst_amount=(MSU_UNGATED_AMOUNT
+                          + MSU_IN_WITH_MEMO_AMOUNT
+                          + MSU_PLAIN_WITH_MEMO_AMOUNT
+                          + MSU_MINT_TO_AMOUNT
+                          - MSU_TRANSFER_OUT_AMOUNT
+                          + MSU_PENDING_IN_AMOUNT))
+    yield add("amount-to-ui-amount-after-effective-while-gated",
+              amount_to_ui(MSU_SRC_AMOUNT),
+              True, None, (), b"3.3",
+              wait_until=first_effective)
+    yield add("transfer-checked-no-memo-after-effective",
+              into(refusal), False, no_memo, ("holder",))
+    yield add("update-multiplier-immediate-two-members",
+              update(multisig, [(a, True), (b, True)],
+                     MSU_UPDATED_MULTIPLIER, 0),
+              True, None, ("member_a", "member_b"),
+              multiplier=MSU_UPDATED_MULTIPLIER,
+              new_multiplier=MSU_UPDATED_MULTIPLIER,
+              new_multiplier_effective_timestamp=0)
+    # Rotating the multiplier authority to the plain
+    # key strands the former multisig for updating
+    # alone: it still disables and re-enables the gate
+    # as destination owner, and a transfer in needs no
+    # memo only while disabled.
+    yield add("rotate-multiplier-authority-two-members",
+              set_authority(mint, multisig,
+                            [(a, True), (b, True)], 15,
+                            new_key),
+              True, None, ("member_a", "member_b"),
+              multiplier_authority="new_key")
+    yield add("update-by-former-multisig",
+              update(multisig, [(a, True), (b, True)],
+                     MSU_CLEARED_MULTIPLIER, far),
+              False, "the former multisig is no longer "
+                     "the multiplier authority",
+              ("member_a", "member_b"))
+    yield add("disable-memo-two-members-after-multiplier-rotate",
+              memo_gate(False, [(a, True), (c, True)]),
+              True, None, ("member_a", "member_c"),
+              memo_dst=False)
+    yield add("transfer-checked-no-memo-after-disable",
+              into(MSU_AFTER_DISABLE_AMOUNT),
+              True, None, ("holder",),
+              src_amount=(MSU_SRC_AMOUNT
+                          - MSU_UNGATED_AMOUNT
+                          - MSU_IN_WITH_MEMO_AMOUNT
+                          - MSU_PLAIN_WITH_MEMO_AMOUNT
+                          + MSU_TRANSFER_OUT_AMOUNT
+                          - MSU_PENDING_IN_AMOUNT
+                          - MSU_AFTER_DISABLE_AMOUNT),
+              dst_amount=(MSU_UNGATED_AMOUNT
+                          + MSU_IN_WITH_MEMO_AMOUNT
+                          + MSU_PLAIN_WITH_MEMO_AMOUNT
+                          + MSU_MINT_TO_AMOUNT
+                          - MSU_TRANSFER_OUT_AMOUNT
+                          + MSU_PENDING_IN_AMOUNT
+                          + MSU_AFTER_DISABLE_AMOUNT))
+    yield add("enable-memo-again-two-members",
+              memo_gate(True, [(b, True), (c, True)]),
+              True, None, ("member_b", "member_c"),
+              memo_dst=True)
+    # The plain key schedules 6.25 and clears the
+    # multiplier authority while gated. The pending
+    # schedule does not cancel and the clear does not
+    # lift the gate: the conversion keeps 4.0 pending,
+    # a transfer in still needs its memo and lands
+    # raw, and after the boundary the conversion
+    # answers at 6.25.
+    cleared_effective = clock() + MSU_CLEARED_DELAY
+    yield add("schedule-before-clear-by-new-authority",
+              update(new_key, [], MSU_CLEARED_MULTIPLIER,
+                     cleared_effective,
+                     authority_signer=True),
+              True, None, ("new_key",),
+              new_multiplier=MSU_CLEARED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              cleared_effective)
+    yield add("clear-multiplier-authority-while-gated",
+              set_authority(mint, new_key, [], 15, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              multiplier_authority=None)
+    yield add("amount-to-ui-amount-cleared-pending-while-gated",
+              amount_to_ui(MSU_SRC_AMOUNT),
+              True, None, (), b"4")
+    yield add("transfer-checked-no-memo-cleared-pending",
+              into(refusal), False, no_memo, ("holder",))
+    yield add("transfer-checked-with-memo-cleared-pending",
+              (memo_instruction(b"cleared"),
+               into(MSU_CLEARED_PENDING_IN_AMOUNT)),
+              True, None, ("holder",),
+              src_amount=(MSU_SRC_AMOUNT
+                          - MSU_UNGATED_AMOUNT
+                          - MSU_IN_WITH_MEMO_AMOUNT
+                          - MSU_PLAIN_WITH_MEMO_AMOUNT
+                          + MSU_TRANSFER_OUT_AMOUNT
+                          - MSU_PENDING_IN_AMOUNT
+                          - MSU_AFTER_DISABLE_AMOUNT
+                          - MSU_CLEARED_PENDING_IN_AMOUNT),
+              dst_amount=(MSU_UNGATED_AMOUNT
+                          + MSU_IN_WITH_MEMO_AMOUNT
+                          + MSU_PLAIN_WITH_MEMO_AMOUNT
+                          + MSU_MINT_TO_AMOUNT
+                          - MSU_TRANSFER_OUT_AMOUNT
+                          + MSU_PENDING_IN_AMOUNT
+                          + MSU_AFTER_DISABLE_AMOUNT
+                          + MSU_CLEARED_PENDING_IN_AMOUNT))
+    yield add(
+        "amount-to-ui-amount-cleared-after-effective-while-gated",
+        amount_to_ui(MSU_SRC_AMOUNT),
+        True, None, (), b"6.25",
+        wait_until=cleared_effective)
+    # Rotating the destination owner to the plain key
+    # strands the former multisig for the gate alone.
+    # Clearing the owner refuses, so the gate cannot be
+    # stranded that way; it stays on until the new
+    # owner disables it, and the multiplier stays
+    # frozen at 6.25 throughout.
+    yield add("rotate-dst-owner-two-members",
+              set_authority(dst, multisig,
+                            [(a, True), (c, True)], 2,
+                            new_key),
+              True, None, ("member_a", "member_c"),
+              dst_owner="new_key")
+    yield add("disable-memo-by-former-multisig",
+              memo_gate(False, [(a, True), (b, True)]),
+              False, "the multisig is no longer the "
+                     "destination owner, so it cannot "
+                     "toggle the gate",
+              ("member_a", "member_b"))
+    yield add("clear-dst-owner-by-new-authority",
+              set_authority(dst, new_key, [], 2, None,
+                            authority_signer=True),
+              False, "the account owner is a plain "
+                     "pubkey and cannot be cleared, so "
+                     "the gate cannot be stranded by "
+                     "clearing its authority",
+              ("new_key",))
+    yield add("transfer-checked-no-memo-still-gated",
+              into(refusal), False, no_memo, ("holder",))
+    yield add("disable-memo-by-new-authority",
+              memo_transfer_instruction(
+                  dst, new_key, [], False,
+                  authority_signer=True),
+              True, None, ("new_key",), memo_dst=False)
+    yield add("transfer-checked-no-memo-after-owner-disable",
+              into(MSU_AFTER_OWNER_DISABLE_AMOUNT),
+              True, None, ("holder",),
+              src_amount=(MSU_SRC_AMOUNT
+                          - MSU_UNGATED_AMOUNT
+                          - MSU_IN_WITH_MEMO_AMOUNT
+                          - MSU_PLAIN_WITH_MEMO_AMOUNT
+                          + MSU_TRANSFER_OUT_AMOUNT
+                          - MSU_PENDING_IN_AMOUNT
+                          - MSU_AFTER_DISABLE_AMOUNT
+                          - MSU_CLEARED_PENDING_IN_AMOUNT
+                          - MSU_AFTER_OWNER_DISABLE_AMOUNT),
+              dst_amount=(MSU_UNGATED_AMOUNT
+                          + MSU_IN_WITH_MEMO_AMOUNT
+                          + MSU_PLAIN_WITH_MEMO_AMOUNT
+                          + MSU_MINT_TO_AMOUNT
+                          - MSU_TRANSFER_OUT_AMOUNT
+                          + MSU_PENDING_IN_AMOUNT
+                          + MSU_AFTER_DISABLE_AMOUNT
+                          + MSU_CLEARED_PENDING_IN_AMOUNT
+                          + MSU_AFTER_OWNER_DISABLE_AMOUNT))
+    yield add("update-multiplier-after-clear",
+              update(new_key, [], 9.0, 0,
+                     authority_signer=True),
+              False, "the multiplier authority was "
+                     "cleared; no account can update it",
+              ("new_key",))
+    yield add("rotate-multiplier-authority-after-clear",
+              set_authority(mint, new_key, [], 15,
+                            multisig, authority_signer=True),
+              False, "a cleared multiplier authority "
+                     "cannot be set again",
+              ("new_key",))
+
+
+def _multisig_memo_scaled_leg(url, payer):
+    """MemoTransfer gate + scaled-ui-amount combo leg.
+
+    Setup creates the 355-byte multisig, a 226-byte
+    mint whose ScaledUiAmount extension is initialized
+    before InitializeMint, which names a plain mint
+    authority and no freeze authority (the multisig is
+    the multiplier authority), and 171-byte source and
+    destination accounts -- holder-owned and
+    multisig-owned -- starting empty and ungated, with
+    room for the MemoTransfer tail. The
+    multisig_memo_scaled_cases generator then runs as
+    signed transactions with the validator payer as fee
+    payer only, each schedule set a fixed delay ahead
+    of the Clock sysvar read at send time and the
+    runner polling the sysvar past each effective
+    timestamp before the after-effective conversions;
+    bytes and lamports of the multisig, mint, source,
+    and destination are read back after every case and
+    compared to the exact modeled state, refusals
+    included, the return data parsed from
+    getTransaction is compared byte for byte, and the
+    clock before every case and every wait is
+    recorded. Genesis preload of the pinned Token-2022
+    and Memo bytes, as in the other legs; not an
+    audit."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-memo-scaled-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": MSU_MINT_LEN,
+              "src": MSU_ACCOUNT_LEN,
+              "dst": MSU_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-scaled-ui-amount", [payer], [
+        initialize_scaled_ui_amount_instruction(
+            mint, multisig, MSU_INITIAL_MULTIPLIER)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            None, behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account, owner in (
+            ("initialize-src", src, holder.pubkey),
+            ("initialize-dst", dst, multisig)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, owner,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "new_key": new_key.pubkey}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": memo_scaled_mint_bytes(model, pubkeys),
+            "src": memo_scaled_account_bytes(
+                mint, holder.pubkey, model["src_amount"],
+                None),
+            "dst": memo_scaled_account_bytes(
+                mint, pubkeys[model["dst_owner"]],
+                model["dst_amount"], model["memo_dst"]),
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents, "holder": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_memo_scaled_cases(
+        addresses, lambda: clock_unix_timestamp(url))
+    first = next(cases)
+    # The first case is a conversion, so the pre-state
+    # is its model exactly.
+    pre_model = first[5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    waits = []
+    final_model = pre_model
+
+    def case_rows():
+        yield first
+        yield from cases
+
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return, wait_until in \
+            case_rows():
+        if wait_until is not None:
+            wait = _wait_clock_at_least(url, wait_until)
+            wait["label"] = label
+            waits.append(wait)
+        clock_before = clock_unix_timestamp(url)
+        instructions = ([instruction]
+                        if isinstance(instruction[0],
+                                      (bytes, bytearray))
+                        else list(instruction))
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            instructions)
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "instruction_count": len(instructions),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": wait_until,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = memo_scaled_mint_decode(
+        final["mint"][1]) or {}
+    decoded_dst = memo_scaled_account_decode(
+        final["dst"][1]) or {}
+    by_label = {r["label"]: r for r in rows}
+    effective = {
+        "first": by_label["schedule-two-members-while-gated"]
+            ["model"]["new_multiplier_effective_timestamp"],
+        "cleared": by_label[
+            "schedule-before-clear-by-new-authority"]
+            ["model"]["new_multiplier_effective_timestamp"],
+    }
+    pending = {
+        "amount-to-ui-amount-pending-while-gated":
+            effective["first"],
+        "transfer-checked-no-memo-pending":
+            effective["first"],
+        "transfer-checked-with-memo-pending":
+            effective["first"],
+        "clear-multiplier-authority-while-gated":
+            effective["cleared"],
+        "amount-to-ui-amount-cleared-pending-while-gated":
+            effective["cleared"],
+        "transfer-checked-no-memo-cleared-pending":
+            effective["cleared"],
+        "transfer-checked-with-memo-cleared-pending":
+            effective["cleared"],
+    }
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 and Memo bytes "
+                "preloaded at their canonical ids, as in "
+                "the token legs; one 2-of-3 multisig is "
+                "the multiplier authority of a 226-byte "
+                "mint carrying only ScaledUiAmount "
+                "(type 25) and owns the 171-byte "
+                "destination account, with a plain mint "
+                "authority, no freeze authority, and a "
+                "holder-owned 171-byte source, so the "
+                "destination has room for the "
+                "MemoTransfer (type 8) tail while "
+                "GetAccountDataSize answers the plain "
+                "165. Enabling the memo gate refuses one "
+                "member, a duplicate, a member plus a "
+                "nonmember, and the unsigned multisig "
+                "beside one member, and a wrong "
+                "authority account (Custom 4), then "
+                "lands at threshold and idempotently "
+                "again. Gated, transfers in without an "
+                "immediately preceding memo refuse "
+                "Custom 36 in both transfer forms, a "
+                "conversion between the memo and the "
+                "transfer breaks immediacy (its return "
+                "data still the refused transaction's), "
+                "and with a "
+                "memo both forms land the raw units "
+                "named, unscaled; MintTo in lands "
+                "ungated and transferring out lands "
+                "ungated at threshold. Scheduling while "
+                "gated lands at threshold and takes "
+                "effect while still gated, an invalid "
+                "multiplier refusing on the threshold "
+                "first and Custom 66 at it. Rotating "
+                "the multiplier authority strands the "
+                "former multisig for updating alone -- "
+                "it still toggles the gate as owner -- "
+                "and clearing it while gated with 6.25 "
+                "pending does not cancel the schedule "
+                "or lift the gate. Rotating the "
+                "destination owner strands the former "
+                "multisig for the gate alone (Custom "
+                "4); clearing the owner refuses Custom "
+                "12, so the gate cannot be stranded "
+                "that way, and the new owner disables "
+                "it with the multiplier frozen at 6.25 "
+                "(update Custom 29, rotate Custom 15). "
+                "Every refusal leaves every watched "
+                "account unchanged, exact modeled "
+                "bytes and lamports after every case. "
+                "Other extensions are not exercised; "
+                "not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "memo_program_id": memo_bridge.MEMO_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": MSU_MINT_LEN,
+        "account_len": MSU_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner_before": chain.b58encode(multisig),
+        "dst_owner_after": chain.b58encode(new_key.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "multiplier_authority_before":
+            chain.b58encode(multisig),
+        "multiplier_authority_after": None,
+        "multiplier_authority_decoded": b58_or_none(
+            decoded.get("multiplier_authority")),
+        "memo_dst_after": final_model["memo_dst"],
+        "memo_dst_decoded": decoded_dst.get("memo"),
+        "initial_multiplier": MSU_INITIAL_MULTIPLIER,
+        "scheduled_multiplier": MSU_SCHEDULED_MULTIPLIER,
+        "updated_multiplier": MSU_UPDATED_MULTIPLIER,
+        "cleared_multiplier": MSU_CLEARED_MULTIPLIER,
+        "first_delay_seconds": MSU_FIRST_DELAY,
+        "cleared_delay_seconds": MSU_CLEARED_DELAY,
+        "first_effective_timestamp": effective["first"],
+        "cleared_effective_timestamp": effective["cleared"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": waits,
+        "multiplier_after": final_model["multiplier"],
+        "multiplier_decoded": decoded.get("multiplier"),
+        "new_multiplier_after":
+            final_model["new_multiplier"],
+        "new_multiplier_decoded":
+            decoded.get("new_multiplier"),
+        "effective_timestamp_after": final_model[
+            "new_multiplier_effective_timestamp"],
+        "effective_timestamp_decoded": decoded.get(
+            "new_multiplier_effective_timestamp"),
+        "memo_error_code": MSU_MEMO_CODE,
+        "clear_owner_error_code": MSU_CLEAR_OWNER_CODE,
+        "invalid_scale_error_code":
+            SCALED_UI_INVALID_SCALE_CODE,
+        "no_authority_error_code":
+            SCALED_UI_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE,
+        "refusal_amount": MSU_REFUSAL_AMOUNT,
+        "ungated_amount": MSU_UNGATED_AMOUNT,
+        "in_with_memo_amount": MSU_IN_WITH_MEMO_AMOUNT,
+        "plain_with_memo_amount":
+            MSU_PLAIN_WITH_MEMO_AMOUNT,
+        "mint_to_amount": MSU_MINT_TO_AMOUNT,
+        "transfer_out_amount": MSU_TRANSFER_OUT_AMOUNT,
+        "pending_in_amount": MSU_PENDING_IN_AMOUNT,
+        "after_disable_amount": MSU_AFTER_DISABLE_AMOUNT,
+        "cleared_pending_in_amount":
+            MSU_CLEARED_PENDING_IN_AMOUNT,
+        "after_owner_disable_amount":
+            MSU_AFTER_OWNER_DISABLE_AMOUNT,
+        "src_amount_before": 0,
+        "dst_amount_before": 0,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and len(waits) == 2
+        and all(w["clock_before_wait"]
+                < w["target_timestamp"]
+                <= w["clock_after_wait"] for w in waits)
+        and all(by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(r["clock_before_send"] >= r["wait_until"]
+                for r in rows
+                if r["wait_until"] is not None)
+        and final_model["multiplier_authority"] is None
+        and final_model["dst_owner"] == "new_key"
+        and final_model["memo_dst"] is False
+        and final_model["multiplier"]
+            == MSU_UPDATED_MULTIPLIER
+        and final_model["new_multiplier"]
+            == MSU_CLEARED_MULTIPLIER
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -45204,6 +46317,12 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_default_state_scaled_leg(
                         url, payer)
                 multisig_default_state_scaled_ui_amount[
+                    "preload"] = preload
+            if "token_2022_multisig_memo" \
+                    "_scaled_ui_amount" in selected:
+                multisig_memo_scaled_ui_amount = \
+                    _multisig_memo_scaled_leg(url, payer)
+                multisig_memo_scaled_ui_amount[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -53958,6 +55077,271 @@ def _multisig_default_state_scaled_leg_ok(leg):
             '362e3235', None, None, None, None, None, '362e3235', None, None])
 
 
+def _multisig_memo_scaled_leg_ok(leg):
+    """Main-gate shape for the memo-transfer +
+    scaled-ui-amount combo multisig leg. Pure. One
+    2-of-3 multisig is the 226-byte mint's multiplier
+    authority (ScaledUiAmount type 25) and owns the
+    171-byte destination account, and enabling the
+    MemoTransfer gate on it refuses the threshold
+    shapes and a wrong authority (Custom 4), then
+    transfers in without an immediately preceding memo
+    refuse Custom 36 in both forms -- a conversion
+    between the memo and the transfer breaks immediacy
+    -- while with a memo both forms land raw, unscaled,
+    MintTo in lands ungated, transferring out lands
+    ungated at threshold, and the conversions answer
+    throughout: scheduling while gated lands at
+    threshold and the scheduled 3.3 takes effect while
+    still gated, an invalid multiplier Custom 66 at
+    threshold while the same update below threshold
+    refuses on the threshold first. Rotating the
+    multiplier authority strands the former multisig
+    for updating alone -- it still toggles the gate as
+    owner -- and clearing it while gated with 6.25
+    pending does not cancel the schedule or lift the
+    gate. Rotating the destination owner strands the
+    former multisig for the gate alone (Custom 4),
+    clearing the owner refuses Custom 12 so the gate
+    cannot be stranded that way, and the new owner
+    disables it with the multiplier frozen at 6.25
+    (update Custom 29, rotate Custom 15)."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    waits = leg.get("waits") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    by_label = {c.get("label"): c for c in cases}
+    effective = {
+        "first": leg.get("first_effective_timestamp"),
+        "cleared": leg.get("cleared_effective_timestamp"),
+    }
+    pending = {
+        "amount-to-ui-amount-pending-while-gated":
+            effective["first"],
+        "transfer-checked-no-memo-pending":
+            effective["first"],
+        "transfer-checked-with-memo-pending":
+            effective["first"],
+        "clear-multiplier-authority-while-gated":
+            effective["cleared"],
+        "amount-to-ui-amount-cleared-pending-while-gated":
+            effective["cleared"],
+        "transfer-checked-no-memo-cleared-pending":
+            effective["cleared"],
+        "transfer-checked-with-memo-cleared-pending":
+            effective["cleared"],
+    }
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("memo_program_id")
+            == memo_bridge.MEMO_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == MSU_MINT_LEN
+        and leg.get("account_len") == MSU_ACCOUNT_LEN
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner_before")
+            == leg.get("multisig_account")
+        and leg.get("dst_owner_after")
+            == leg.get("new_key_account")
+        and leg.get("holder_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("multiplier_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("multiplier_authority_after") is None
+        and leg.get("multiplier_authority_decoded") is None
+        and leg.get("memo_dst_after") is False
+        and leg.get("memo_dst_decoded") is False
+        and leg.get("initial_multiplier")
+            == MSU_INITIAL_MULTIPLIER
+        and leg.get("scheduled_multiplier")
+            == MSU_SCHEDULED_MULTIPLIER
+        and leg.get("updated_multiplier")
+            == MSU_UPDATED_MULTIPLIER
+        and leg.get("cleared_multiplier")
+            == MSU_CLEARED_MULTIPLIER
+        and leg.get("first_delay_seconds") == MSU_FIRST_DELAY
+        and leg.get("cleared_delay_seconds")
+            == MSU_CLEARED_DELAY
+        and leg.get("clock_at_start")
+            < effective["first"]
+            < effective["cleared"]
+            <= leg.get("clock_at_end")
+        and [w.get("label") for w in waits] == [
+            "amount-to-ui-amount-after-effective-while-gated",
+            "amount-to-ui-amount-cleared-after-effective"
+            "-while-gated"]
+        and [w.get("target_timestamp") for w in waits]
+            == [effective["first"], effective["cleared"]]
+        and all(w.get("clock_before_wait")
+                < w.get("target_timestamp")
+                <= w.get("clock_after_wait") for w in waits)
+        and all((by_label.get(label) or {}).get(
+                "clock_before_send") is not None
+                and by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(c.get("clock_before_send") is not None
+                and c["clock_before_send"]
+                >= c["wait_until"]
+                for c in cases
+                if c.get("wait_until") is not None)
+        and leg.get("multiplier_after")
+            == MSU_UPDATED_MULTIPLIER
+        and leg.get("multiplier_decoded")
+            == MSU_UPDATED_MULTIPLIER
+        and leg.get("new_multiplier_after")
+            == MSU_CLEARED_MULTIPLIER
+        and leg.get("new_multiplier_decoded")
+            == MSU_CLEARED_MULTIPLIER
+        and leg.get("effective_timestamp_after")
+            == effective["cleared"]
+        and leg.get("effective_timestamp_decoded")
+            == effective["cleared"]
+        and leg.get("memo_error_code") == MSU_MEMO_CODE
+        and leg.get("clear_owner_error_code")
+            == MSU_CLEAR_OWNER_CODE
+        and leg.get("invalid_scale_error_code")
+            == SCALED_UI_INVALID_SCALE_CODE
+        and leg.get("no_authority_error_code")
+            == SCALED_UI_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("supply_after") == 1000500
+        and leg.get("src_amount_after") == 856072
+        and leg.get("dst_amount_after") == 144428
+        and leg.get("src_tail_hex") == "02" + "00" * 5
+        and leg.get("dst_tail_hex")
+            == "02" + "08000100" + "00"
+        and leg.get("mint_tail_hex")
+            == "01" + "19003800" + "00" * 32
+            + struct.pack(
+                "<dqd", MSU_UPDATED_MULTIPLIER,
+                effective["cleared"] or 0,
+                MSU_CLEARED_MULTIPLIER).hex()
+        and final_model.get("multiplier_authority") is None
+        and final_model.get("dst_owner") == "new_key"
+        and final_model.get("memo_dst") is False
+        and final_model.get("multiplier")
+            == MSU_UPDATED_MULTIPLIER
+        and final_model.get("new_multiplier")
+            == MSU_CLEARED_MULTIPLIER
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] == [
+            'amount-to-ui-amount-initial',
+            'ui-amount-to-amount-initial', 'get-account-data-size',
+            'mint-to-src', 'transfer-checked-ungated-no-memo',
+            'enable-memo-one-member', 'enable-memo-duplicate-member',
+            'enable-memo-member-and-nonmember',
+            'enable-memo-unsigned-beside-one-member',
+            'enable-memo-wrong-authority', 'enable-memo-two-members',
+            'enable-memo-again-other-pair', 'transfer-checked-no-memo',
+            'transfer-plain-no-memo',
+            'transfer-checked-memo-not-immediate',
+            'transfer-checked-with-memo', 'transfer-plain-with-memo',
+            'mint-to-gated-dst-no-memo',
+            'transfer-out-of-gated-dst-one-member',
+            'transfer-out-of-gated-dst-no-memo-two-members',
+            'amount-to-ui-amount-while-gated',
+            'schedule-one-member-while-gated',
+            'schedule-duplicate-member-while-gated',
+            'schedule-member-and-nonmember-while-gated',
+            'schedule-unsigned-beside-one-member-while-gated',
+            'schedule-wrong-authority-while-gated',
+            'update-invalid-multiplier-one-member',
+            'update-invalid-multiplier-two-members',
+            'schedule-two-members-while-gated',
+            'amount-to-ui-amount-pending-while-gated',
+            'transfer-checked-no-memo-pending',
+            'transfer-checked-with-memo-pending',
+            'amount-to-ui-amount-after-effective-while-gated',
+            'transfer-checked-no-memo-after-effective',
+            'update-multiplier-immediate-two-members',
+            'rotate-multiplier-authority-two-members',
+            'update-by-former-multisig',
+            'disable-memo-two-members-after-multiplier-rotate',
+            'transfer-checked-no-memo-after-disable',
+            'enable-memo-again-two-members',
+            'schedule-before-clear-by-new-authority',
+            'clear-multiplier-authority-while-gated',
+            'amount-to-ui-amount-cleared-pending-while-gated',
+            'transfer-checked-no-memo-cleared-pending',
+            'transfer-checked-with-memo-cleared-pending',
+            'amount-to-ui-amount-cleared-after-effective-while-gated',
+            'rotate-dst-owner-two-members',
+            'disable-memo-by-former-multisig',
+            'clear-dst-owner-by-new-authority',
+            'transfer-checked-no-memo-still-gated',
+            'disable-memo-by-new-authority',
+            'transfer-checked-no-memo-after-owner-disable',
+            'update-multiplier-after-clear',
+            'rotate-multiplier-authority-after-clear']
+        and [c.get("actual_ok") for c in cases] == [
+            True, True, True, True, True, False, False, False, False,
+            False, True, True, False, False, False, True, True, True,
+            False, True, True, False, False, False, False, False, False,
+            False, True, True, False, True, True, False, True, True,
+            False, True, True, True, True, True, True, False, True,
+            True, True, False, False, False, True, True, False, False]
+        and [c.get("error_kind") for c in cases] == [
+            None, None, None, None, None, 'MissingRequiredSignature',
+            'MissingRequiredSignature', 'MissingRequiredSignature',
+            'MissingRequiredSignature', 'Custom', None, None, 'Custom',
+            'Custom', 'Custom', None, None, None,
+            'MissingRequiredSignature', None, None,
+            'MissingRequiredSignature', 'MissingRequiredSignature',
+            'MissingRequiredSignature', 'MissingRequiredSignature',
+            'Custom', 'MissingRequiredSignature', 'Custom', None, None,
+            'Custom', None, None, 'Custom', None, None, 'Custom', None,
+            None, None, None, None, None, 'Custom', None, None, None,
+            'Custom', 'Custom', 'Custom', None, None, 'Custom', 'Custom']
+        and [c.get("error_code") for c in cases] == [
+            None, None, None, None, None, None, None, None, None, 4,
+            None, None, 36, 36, 36, None, None, None, None, None, None,
+            None, None, None, None, 4, None, 66, None, None, 36, None,
+            None, 36, None, None, 4, None, None, None, None, None, None,
+            36, None, None, None, 4, 12, 36, None, None, 29, 15]
+        and [c.get("signers") for c in cases] == [
+            [], [], [], ['mint_key'], ['holder'], ['member_a'],
+            ['member_a'], ['member_a', 'mallory'], ['member_a'],
+            ['mallory'], ['member_a', 'member_b'], ['member_b',
+            'member_c'], ['holder'], ['holder'], ['holder'], ['holder'],
+            ['holder'], ['mint_key'], ['member_a'], ['member_a',
+            'member_b'], [], ['member_a'], ['member_a'], ['member_a',
+            'mallory'], ['member_a'], ['member_a', 'member_b'],
+            ['member_a'], ['member_a', 'member_b'], ['member_a',
+            'member_b'], [], ['holder'], ['holder'], [], ['holder'],
+            ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a', 'member_c'],
+            ['holder'], ['member_b', 'member_c'], ['new_key'],
+            ['new_key'], [], ['holder'], ['holder'], [], ['member_a',
+            'member_c'], ['member_a', 'member_b'], ['new_key'],
+            ['holder'], ['new_key'], ['holder'], ['new_key'],
+            ['new_key']]
+        and [c.get("return_data_hex") for c in cases]
+            == [
+            '322e35', '3f420f0000000000', 'a500000000000000', None,
+            None, None, None, None, None, None, None, None, None, None,
+            '322e35', None, None, None, None, None, '322e35', None,
+            None, None, None, None, None, None, None, '322e35', None,
+            None, '332e33', None, None, None, None, None, None, None,
+            None, None, '34', None, None, '362e3235', None, None, None,
+            None, None, None, None, None])
+
+
 def _multisig_pausable_leg_ok(leg):
     """Main-gate shape for the Pausable multisig leg.
     Pure. One 2-of-3 multisig is the 203-byte mint's
@@ -56733,6 +58117,13 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig"
                         "_default_state_scaled_ui_amount")
+                    or {}),
+        "token_2022_multisig_memo_scaled_ui_amount":
+            lambda:
+                _multisig_memo_scaled_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_memo_scaled_ui_amount")
                     or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
