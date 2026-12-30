@@ -28759,6 +28759,773 @@ theorem serEntry_bridge_distance_guard_witness
         hhi hslot hcheck⟩
 
 
+/- The succeeding and failing traces,
+   characterized in `BridgeDistance`.
+   Iteration 67 made the span-start criterion
+   decidable on the trace and extracted the
+   exact first-failure witness: over the 176
+   decided executions the checker is true on
+   21 traces and false on 155, and every
+   failing trace first hits pc 0 from
+   predecessor pc 46. This leg composes those
+   witness and decidability results into one
+   characterization of the two classes.
+   `SpanStartSucceeding` names the succeeding
+   side in full: checker true, span minimum
+   above 0, a proper slice containing the
+   entry pc 282 at both the span-shape layer
+   and the named-condition layer, first-zero
+   `none`, and the computed pair proper,
+   containing 282 and satisfying the named
+   condition. `SpanStartFailing` names the
+   failing side in full: checker false, span
+   minimum 0, no proper slice containing 282
+   at either layer, and the exact first
+   hitting index of pc 0 with every earlier
+   entry nonzero, a named nonzero predecessor
+   entry, and the predecessor edge into pc 0
+   in the trace edges. The predecessor is
+   always there at entry pc 282, with no
+   index-0 case left over: the trace head is
+   pc 282 (`serEntry_trace_getElem?_zero_282_of_span`),
+   so a first hitting index is a successor
+   index whose predecessor entry and edge are
+   exact (`spanStartFirstZero_succ_predecessor_edge_of_head_ne_zero`,
+   over `mem_traceEdges_of_getElem?_succ`).
+   For a trace span containing 282 the
+   succeeding side holds exactly when the
+   checker is true, exactly when the minimum
+   is above 0, and the failing side holds
+   exactly when the checker is false, exactly
+   when the minimum is 0
+   (`serEntry_spanStartSucceeding_iff_checker_true_of_span`,
+   `serEntry_spanStartFailing_iff_checker_false_of_span`,
+   `serEntry_spanStartSucceeding_iff_lo_pos_of_span`,
+   `serEntry_spanStartFailing_iff_lo_eq_zero_of_span`),
+   so every such trace is in exactly one
+   class, never both and never neither
+   (`serEntry_spanStart_classify_of_span`),
+   both classes are decidable under the span
+   hypotheses by evaluating the checker
+   (`serEntry_spanStartSucceeding_decidable_of_span`,
+   `serEntry_spanStartFailing_decidable_of_span`),
+   the boolean class values on a pc list are
+   exact opposites
+   (`spanStartSucceedingOk_eq_true_iff`,
+   `spanStartFailingOk_eq_true_iff`,
+   `spanStart_classify_ok_dichotomy`), a
+   succeeding trace gives the composed
+   correspondence at the computed proper
+   slice under only the standing hypotheses
+   (`serEntry_composed_of_spanStartSucceeding`),
+   and a failing trace carries its exact
+   predecessor edge witness with no proper
+   satisfying slice containing 282
+   (`serEntry_spanStartFailing_predecessor_edge`).
+   `BridgeDistance` at entry pc 282 comes with
+   the two class characterizations, the exact
+   dichotomy, the checker as the decision of
+   `0 < lo` and the composed correspondence
+   on the succeeding side as the exactly
+   stated remainder
+   (`serEntry_bridge_distance_guard_classify`).
+   Which class an input not run falls in is
+   not claimed: no theorem here states
+   whether an unrun trace reaches pc 0, and
+   the predecessor pc is named per trace, not
+   fixed for unrun inputs; that every decided
+   failing trace enters pc 0 from pc 46 is a
+   fact about those traces, derived in
+   Python, not a theorem about every failing
+   trace. The callx register check is still
+   discharged only over the decided
+   executions, opcode 0xaf at 2985 / 2992 and
+   65 of 67 abort sites stay unvisited,
+   unvisited does not mean unreachable, and
+   whole-program equivalence is not proved.
+   This is the model against itself; it does
+   not prove the model matches the ELF, the
+   interpreter or Agave on any input.
+   proof/sbpf_slice_guard_classify.py
+   kernel-decides the census over the decided
+   executions, the class boolean values and
+   the remainder counts. -/
+
+/-- The succeeding class value on a pc list:
+    the span-start checker itself, true exactly
+    when pc 0 is absent. -/
+def spanStartSucceedingOk (pcs : List Nat) :
+    Bool :=
+  spanStartProperOk pcs
+
+/-- The failing class value on a pc list: the
+    negation of the span-start checker, true
+    exactly when pc 0 is present. -/
+def spanStartFailingOk (pcs : List Nat) :
+    Bool :=
+  !spanStartProperOk pcs
+
+/-- The succeeding class value is true exactly
+    when pc 0 is absent from the list. -/
+theorem spanStartSucceedingOk_eq_true_iff
+    {pcs : List Nat} :
+    spanStartSucceedingOk pcs = true
+      ↔ 0 ∉ pcs :=
+  spanStartProperOk_eq_true_iff
+
+/-- The failing class value is true exactly
+    when pc 0 is present in the list. -/
+theorem spanStartFailingOk_eq_true_iff
+    {pcs : List Nat} :
+    spanStartFailingOk pcs = true
+      ↔ 0 ∈ pcs := by
+  simp [spanStartFailingOk,
+    spanStartProperOk_eq_false_iff]
+
+/-- The two class values on a pc list are
+    exact opposites: every list is succeeding
+    and not failing, or failing and not
+    succeeding, never both and never neither,
+    and the succeeding value is the negation
+    of the failing value. -/
+theorem spanStart_classify_ok_dichotomy
+    (pcs : List Nat) :
+    spanStartSucceedingOk pcs
+        = !spanStartFailingOk pcs
+      ∧ ((spanStartSucceedingOk pcs = true
+            ∧ spanStartFailingOk pcs = false)
+          ∨ (spanStartFailingOk pcs = true
+            ∧ spanStartSucceedingOk pcs
+                = false)) := by
+  cases hcheck : spanStartProperOk pcs with
+  | false =>
+    simp [spanStartSucceedingOk,
+      spanStartFailingOk, hcheck]
+  | true =>
+    simp [spanStartSucceedingOk,
+      spanStartFailingOk, hcheck]
+
+/-- Adjacent entries are a trace edge: if the
+    entry at index `k` is `a` and the entry at
+    index `k + 1` is `b`, then `(a, b)` is in
+    the trace edges. This is what turns a
+    named predecessor entry into the exact
+    edge into pc 0. -/
+theorem mem_traceEdges_of_getElem?_succ
+    {pcs : List Nat} {k a b : Nat}
+    (ha : pcs[k]? = some a)
+    (hb : pcs[k + 1]? = some b) :
+    (a, b) ∈ traceEdges pcs := by
+  induction k generalizing pcs with
+  | zero =>
+    cases pcs with
+    | nil => simp at ha
+    | cons x rest =>
+      cases rest with
+      | nil => simp at hb
+      | cons y rest =>
+        simp at ha hb
+        simp [traceEdges, ← ha, ← hb]
+  | succ k ih =>
+    cases pcs with
+    | nil => simp at ha
+    | cons x rest =>
+      have ha' : rest[k]? = some a := by
+        simpa using ha
+      have hb' : rest[k + 1]? = some b := by
+        simpa using hb
+      have hedge := ih ha' hb'
+      cases rest with
+      | nil => simp at ha'
+      | cons y rest =>
+        simp only [traceEdges, List.mem_cons]
+        exact Or.inr hedge
+
+/-- A first hitting index of pc 0 in a list
+    whose head entry is not pc 0 is a successor
+    index, with a named nonzero predecessor
+    entry, every entry up to the predecessor
+    nonzero, and the predecessor edge into
+    pc 0 in the trace edges. There is no
+    index-0 case when the head is not pc 0.
+    The predecessor pc is named per list; no
+    fixed predecessor is claimed. -/
+theorem spanStartFirstZero_succ_predecessor_edge_of_head_ne_zero
+    {pcs : List Nat} {a i : Nat}
+    (hhead : pcs[0]? = some a) (ha : a ≠ 0)
+    (h : spanStartFirstZero pcs = some i) :
+    ∃ k pred, i = k + 1
+      ∧ pcs[k]? = some pred ∧ pred ≠ 0
+      ∧ pcs[k + 1]? = some 0
+      ∧ (∀ j < k + 1, pcs[j]? ≠ some 0)
+      ∧ (pred, 0) ∈ traceEdges pcs := by
+  obtain ⟨-, hget, -⟩ :=
+    spanStartFirstZero_eq_some_iff.mp h
+  cases i with
+  | zero =>
+    rw [hhead] at hget
+    simp at hget
+    exact absurd hget ha
+  | succ k =>
+    obtain ⟨pred, hpred, hpred_ne, hget',
+      hfirst'⟩ :=
+      spanStartFirstZero_predecessor h
+    exact ⟨k, pred, rfl, hpred, hpred_ne,
+      hget', hfirst',
+      mem_traceEdges_of_getElem?_succ hpred
+        hget'⟩
+
+/-- The trace at entry pc 282 starts at pc 282
+    whenever it has a span: the head entry is
+    exactly the entry pc, so a first hitting
+    index of pc 0 in such a trace is never
+    index 0 and always has a predecessor. -/
+theorem serEntry_trace_getElem?_zero_282_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi) :
+    (traceFuel (absProg fp) n
+        (serAbsEntry imageLen 282 entries ix
+          prog))[0]?
+      = some 282 := by
+  have hn : 0 < n := by
+    cases n with
+    | zero =>
+      obtain ⟨hloMem, -⟩ := hspan
+      simp [traceFuel] at hloMem
+    | succ n => omega
+  have hhead := traceFuel_head?
+    (prog := absProg fp) hn
+    (serAbsEntry imageLen 282 entries ix prog)
+  rw [List.head?_eq_getElem?] at hhead
+  exact hhead
+
+/-- The succeeding class at entry pc 282, in
+    full: the checker on the trace is true,
+    the span minimum is above 0, a proper
+    slice containing 282 exists at the
+    span-shape layer and at the
+    named-condition layer, the first-zero
+    computation is `none`, and the computed
+    pair is proper, contains 282 and satisfies
+    the named condition. -/
+def SpanStartSucceeding (fp : FProg)
+    (imageLen n lo hi : Nat)
+    (entries : List SerEntry)
+    (ix prog : List Nat) : Prop :=
+  spanStartProperOk
+      (traceFuel (absProg fp) n
+        (serAbsEntry imageLen 282 entries ix
+          prog))
+      = true
+    ∧ 0 < lo
+    ∧ (∃ base N, 0 < base ∧ base ≤ 282
+        ∧ 282 ≤ base + N
+        ∧ SliceGuardSpanShape fp lo hi base N)
+    ∧ (∃ base N, 0 < base ∧ base ≤ 282
+        ∧ 282 ≤ base + N
+        ∧ SerEntrySliceGuardCondition fp
+            imageLen 282 base N n entries ix
+            prog)
+    ∧ spanStartFirstZero
+        (traceFuel (absProg fp) n
+          (serAbsEntry imageLen 282 entries ix
+            prog))
+        = none
+    ∧ 0 < (sliceGuardComputeMinimal fp lo
+        hi).1
+    ∧ (sliceGuardComputeMinimal fp lo hi).1
+        ≤ 282
+    ∧ 282 ≤ (sliceGuardComputeMinimal fp lo
+          hi).1
+        + (sliceGuardComputeMinimal fp lo
+            hi).2
+    ∧ SerEntrySliceGuardCondition fp imageLen
+        282 (sliceGuardComputeMinimal fp lo
+          hi).1
+        (sliceGuardComputeMinimal fp lo hi).2
+        n entries ix prog
+
+/-- The failing class at entry pc 282, in
+    full: the checker on the trace is false,
+    the span minimum is 0, no proper slice
+    containing 282 exists at the span-shape
+    layer or at the named-condition layer, and
+    there is an exact first hitting index `i`
+    for pc 0, computed by
+    `spanStartFirstZero`, which is a successor
+    index `k + 1` (the trace head is pc 282,
+    so index 0 is impossible), in bounds with
+    entry pc 0, every earlier entry nonzero, a
+    named nonzero predecessor entry at `k`,
+    and the predecessor edge into pc 0 in the
+    trace edges. -/
+def SpanStartFailing (fp : FProg)
+    (imageLen n lo hi : Nat)
+    (entries : List SerEntry)
+    (ix prog : List Nat) : Prop :=
+  spanStartProperOk
+      (traceFuel (absProg fp) n
+        (serAbsEntry imageLen 282 entries ix
+          prog))
+      = false
+    ∧ lo = 0
+    ∧ (¬ ∃ base N, 0 < base ∧ base ≤ 282
+        ∧ 282 ≤ base + N
+        ∧ SliceGuardSpanShape fp lo hi base N)
+    ∧ (¬ ∃ base N, 0 < base ∧ base ≤ 282
+        ∧ 282 ≤ base + N
+        ∧ SerEntrySliceGuardCondition fp
+            imageLen 282 base N n entries ix
+            prog)
+    ∧ ∃ i k pred,
+        spanStartFirstZero
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282 entries
+                ix prog))
+            = some i
+          ∧ i = k + 1
+          ∧ i < (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282 entries
+                ix prog)).length
+          ∧ (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282 entries
+                ix prog))[i]?
+              = some 0
+          ∧ (∀ j < i,
+              (traceFuel (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog))[j]?
+                ≠ some 0)
+          ∧ (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282 entries
+                ix prog))[k]?
+              = some pred
+          ∧ pred ≠ 0
+          ∧ (pred, 0) ∈ traceEdges
+              (traceFuel (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog))
+
+/-- The succeeding class characterized by the
+    checker: for a span containing the entry
+    pc 282, the trace is in the succeeding
+    class exactly when the checker on the
+    trace is true. Nothing weaker or stronger
+    is hidden in the class. -/
+theorem serEntry_spanStartSucceeding_iff_checker_true_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    SpanStartSucceeding fp imageLen n lo hi
+        entries ix prog
+      ↔ spanStartProperOk
+          (traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+          = true := by
+  constructor
+  · intro hsucceeding
+    exact hsucceeding.1
+  · intro hcheck
+    exact ⟨hcheck,
+      (serEntry_spanStartProperOk_eq_true_iff_of_span
+        hspan hlo hhi hslot).mp hcheck⟩
+
+/-- The failing class characterized by the
+    checker: for a span containing the entry
+    pc 282, the trace is in the failing class
+    exactly when the checker on the trace is
+    false, with the predecessor entry and edge
+    always present because the trace head is
+    pc 282. -/
+theorem serEntry_spanStartFailing_iff_checker_false_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    SpanStartFailing fp imageLen n lo hi
+        entries ix prog
+      ↔ spanStartProperOk
+          (traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+          = false := by
+  constructor
+  · intro hfailing
+    exact hfailing.1
+  · intro hcheck
+    obtain ⟨hlo0, hnot_shape, hnot_named, i,
+      hi, hlen, hget, hfirst, -⟩ :=
+      (serEntry_spanStartProperOk_eq_false_iff_of_span
+        hspan hlo hhi hslot).mp hcheck
+    obtain ⟨k, pred, hik, hpred, hpred_ne, -,
+      -, hedge⟩ :=
+      spanStartFirstZero_succ_predecessor_edge_of_head_ne_zero
+        (serEntry_trace_getElem?_zero_282_of_span
+          hspan)
+        (by decide) hi
+    exact ⟨hcheck, hlo0, hnot_shape,
+      hnot_named, i, k, pred, hi, hik, hlen,
+      hget, hfirst, hpred, hpred_ne, hedge⟩
+
+/-- The succeeding class characterized by the
+    span minimum: for a span containing the
+    entry pc 282, the trace is in the
+    succeeding class exactly when the minimum
+    is above 0. -/
+theorem serEntry_spanStartSucceeding_iff_lo_pos_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    SpanStartSucceeding fp imageLen n lo hi
+        entries ix prog
+      ↔ 0 < lo := by
+  constructor
+  · intro hsucceeding
+    exact hsucceeding.2.1
+  · intro hlo_pos
+    apply (serEntry_spanStartSucceeding_iff_checker_true_of_span
+      hspan hlo hhi hslot).mpr
+    rw [serEntry_spanStartProperOk_eq_decide_lo_pos_of_span
+      hspan hslot]
+    exact decide_eq_true hlo_pos
+
+/-- The failing class characterized by the
+    span minimum: for a span containing the
+    entry pc 282, the trace is in the failing
+    class exactly when the minimum is 0. -/
+theorem serEntry_spanStartFailing_iff_lo_eq_zero_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    SpanStartFailing fp imageLen n lo hi
+        entries ix prog
+      ↔ lo = 0 := by
+  constructor
+  · intro hfailing
+    exact hfailing.2.1
+  · intro hlo0
+    apply (serEntry_spanStartFailing_iff_checker_false_of_span
+      hspan hlo hhi hslot).mpr
+    rw [serEntry_spanStartProperOk_eq_decide_lo_pos_of_span
+      hspan hslot]
+    simp [hlo0]
+
+/-- The classification, exact: for a span
+    containing the entry pc 282, the trace is
+    in exactly one of the two classes,
+    succeeding and not failing, or failing and
+    not succeeding. There is no third case and
+    no overlap, so the 21 succeeding and 155
+    failing decided traces of iteration 67
+    (and any further decided trace) fall on
+    exactly one side each; which side an unrun
+    input falls on is not claimed. -/
+theorem serEntry_spanStart_classify_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    (SpanStartSucceeding fp imageLen n lo hi
+        entries ix prog
+      ∧ ¬ SpanStartFailing fp imageLen n lo hi
+          entries ix prog)
+      ∨ (SpanStartFailing fp imageLen n lo hi
+          entries ix prog
+        ∧ ¬ SpanStartSucceeding fp imageLen n
+            lo hi entries ix prog) := by
+  cases hcheck : spanStartProperOk
+      (traceFuel (absProg fp) n
+        (serAbsEntry imageLen 282 entries ix
+          prog)) with
+  | true =>
+    refine Or.inl
+      ⟨(serEntry_spanStartSucceeding_iff_checker_true_of_span
+          hspan hlo hhi hslot).mpr hcheck,
+        ?_⟩
+    intro hfailing
+    have hfalse :=
+      (serEntry_spanStartFailing_iff_checker_false_of_span
+        hspan hlo hhi hslot).mp hfailing
+    rw [hcheck] at hfalse
+    exact Bool.noConfusion hfalse
+  | false =>
+    refine Or.inr
+      ⟨(serEntry_spanStartFailing_iff_checker_false_of_span
+          hspan hlo hhi hslot).mpr hcheck,
+        ?_⟩
+    intro hsucceeding
+    have htrue :=
+      (serEntry_spanStartSucceeding_iff_checker_true_of_span
+        hspan hlo hhi hslot).mp hsucceeding
+    rw [hcheck] at htrue
+    exact Bool.noConfusion htrue
+
+/-- The succeeding class is decidable under
+    the span hypotheses, by transport along
+    its checker characterization: evaluating
+    the checker on the trace is the decision,
+    not a search over slices. -/
+def serEntry_spanStartSucceeding_decidable_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    Decidable (SpanStartSucceeding fp imageLen
+      n lo hi entries ix prog) :=
+  decidable_of_decidable_of_iff
+    (serEntry_spanStartSucceeding_iff_checker_true_of_span
+      hspan hlo hhi hslot).symm
+
+/-- The failing class is decidable under the
+    span hypotheses, by transport along its
+    checker characterization: evaluating the
+    checker on the trace is the decision, not
+    a search over slices. -/
+def serEntry_spanStartFailing_decidable_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    Decidable (SpanStartFailing fp imageLen n
+      lo hi entries ix prog) :=
+  decidable_of_decidable_of_iff
+    (serEntry_spanStartFailing_iff_checker_false_of_span
+      hspan hlo hhi hslot).symm
+
+/-- A succeeding trace gives the composed
+    correspondence at the computed proper
+    slice containing the entry pc 282, under
+    only the standing destination bound and
+    well-formedness. -/
+theorem serEntry_composed_of_spanStartSucceeding
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32)
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount)
+    (hsucceeding : SpanStartSucceeding fp
+      imageLen n lo hi entries ix prog) :
+    SerEntryComposed fp imageLen 282
+        (sliceGuardComputeMinimal fp lo hi).1
+        (sliceGuardComputeMinimal fp lo hi).2
+        n entries ix prog
+      ∧ 0 < (sliceGuardComputeMinimal fp lo
+          hi).1
+      ∧ (sliceGuardComputeMinimal fp lo hi).1
+          ≤ 282
+      ∧ 282 ≤ (sliceGuardComputeMinimal fp lo
+            hi).1
+          + (sliceGuardComputeMinimal fp lo
+              hi).2 :=
+  serEntry_composed_of_spanStartProperOk_true
+    hbound hWF hcount hix hprog hspan hlo hhi
+    hslot hsucceeding.1
+
+/-- A failing trace, unpacked: the span
+    minimum is 0, no proper satisfying slice
+    containing the entry pc 282 exists, and
+    the exact first hitting index of pc 0 is a
+    successor index with a named nonzero
+    predecessor entry and the predecessor edge
+    into pc 0 in the trace edges. The
+    predecessor pc is named per trace; that
+    the decided failing traces all enter pc 0
+    from pc 46 is not stated here for unrun
+    inputs. -/
+theorem serEntry_spanStartFailing_predecessor_edge
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hfailing : SpanStartFailing fp imageLen n
+      lo hi entries ix prog) :
+    lo = 0
+      ∧ (¬ ∃ base N, 0 < base ∧ base ≤ 282
+          ∧ 282 ≤ base + N
+          ∧ SerEntrySliceGuardCondition fp
+              imageLen 282 base N n entries ix
+              prog)
+      ∧ ∃ i k pred,
+          spanStartFirstZero
+              (traceFuel (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog))
+              = some i
+            ∧ i = k + 1
+            ∧ i < (traceFuel (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog)).length
+            ∧ (traceFuel (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog))[i]?
+                = some 0
+            ∧ (∀ j < i,
+                (traceFuel (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog))[j]?
+                  ≠ some 0)
+            ∧ (traceFuel (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog))[k]?
+                = some pred
+            ∧ pred ≠ 0
+            ∧ (pred, 0) ∈ traceEdges
+                (traceFuel (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog)) :=
+  ⟨hfailing.2.1, hfailing.2.2.2.1,
+    hfailing.2.2.2.2⟩
+
+/-- `BridgeDistance` at the concrete Memo
+    entry pc 282 with the succeeding and
+    failing traces characterized: under only
+    the standing destination bound and
+    well-formedness, for every slice the
+    bridge distance statement holds at entry
+    282, and for every trace span containing
+    282 the succeeding class holds exactly
+    when the checker is true and exactly when
+    the minimum is above 0, the failing class
+    holds exactly when the checker is false
+    and exactly when the minimum is 0, the
+    trace is in exactly one of the two
+    classes, the checker value is the decision
+    of `0 < lo`, and a succeeding trace gives
+    the composed correspondence at the
+    computed proper slice, all as the exactly
+    stated remainder. Which class an unrun
+    input falls in is not claimed. -/
+theorem serEntry_bridge_distance_guard_classify
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N n
+        entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen 282 n
+              entries ix prog lo hi
+            → lo ≤ 282 → 282 ≤ hi
+            → 0 < fp.slotCount
+            → (SpanStartSucceeding fp imageLen
+                  n lo hi entries ix prog
+                ↔ spanStartProperOk
+                    (traceFuel (absProg fp) n
+                      (serAbsEntry imageLen 282
+                        entries ix prog))
+                    = true)
+              ∧ (SpanStartFailing fp imageLen n
+                    lo hi entries ix prog
+                  ↔ spanStartProperOk
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog))
+                      = false)
+              ∧ (SpanStartSucceeding fp
+                    imageLen n lo hi entries ix
+                    prog
+                  ↔ 0 < lo)
+              ∧ (SpanStartFailing fp imageLen n
+                    lo hi entries ix prog
+                  ↔ lo = 0)
+              ∧ ((SpanStartSucceeding fp
+                      imageLen n lo hi entries
+                      ix prog
+                    ∧ ¬ SpanStartFailing fp
+                        imageLen n lo hi entries
+                        ix prog)
+                  ∨ (SpanStartFailing fp
+                        imageLen n lo hi entries
+                        ix prog
+                    ∧ ¬ SpanStartSucceeding fp
+                        imageLen n lo hi entries
+                        ix prog))
+              ∧ spanStartProperOk
+                    (traceFuel (absProg fp) n
+                      (serAbsEntry imageLen 282
+                        entries ix prog))
+                  = decide (0 < lo)
+              ∧ (SpanStartSucceeding fp
+                    imageLen n lo hi entries ix
+                    prog
+                  → SerEntryComposed fp
+                        imageLen 282
+                        (sliceGuardComputeMinimal
+                          fp lo hi).1
+                        (sliceGuardComputeMinimal
+                          fp lo hi).2
+                        n entries ix prog
+                      ∧ 0
+                          < (sliceGuardComputeMinimal
+                              fp lo hi).1
+                      ∧ (sliceGuardComputeMinimal
+                            fp lo hi).1 ≤ 282
+                      ∧ 282
+                          ≤ (sliceGuardComputeMinimal
+                                fp lo hi).1
+                            + (sliceGuardComputeMinimal
+                                fp lo hi).2) := by
+  refine ⟨serEntry_bridge_distance hbound hWF
+      hcount hix hprog,
+    fun lo hi hspan hlo hhi hslot => ?_⟩
+  exact ⟨
+    serEntry_spanStartSucceeding_iff_checker_true_of_span
+      hspan hlo hhi hslot,
+    serEntry_spanStartFailing_iff_checker_false_of_span
+      hspan hlo hhi hslot,
+    serEntry_spanStartSucceeding_iff_lo_pos_of_span
+      hspan hlo hhi hslot,
+    serEntry_spanStartFailing_iff_lo_eq_zero_of_span
+      hspan hlo hhi hslot,
+    serEntry_spanStart_classify_of_span hspan
+      hlo hhi hslot,
+    serEntry_spanStartProperOk_eq_decide_lo_pos_of_span
+      hspan hslot,
+    fun hsucceeding =>
+      serEntry_composed_of_spanStartSucceeding
+        hbound hWF hcount hix hprog hspan hlo
+        hhi hslot hsucceeding⟩
+
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
