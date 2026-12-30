@@ -8569,7 +8569,7 @@ def check_token_2022_multisig_cpi_guard_helper(out):
         cg["helper_fixture"] ==
         "proof/cpi-helper-program/deploy/"
         "meridian_cpi_helper.so" and
-        cg["helper_elf_bytes"] == 25576 and
+        cg["helper_elf_bytes"] == 26016 and
         cg["helper_elf_sha256"] == cg["helper_pin_sha256"] and
         cg["helper_fixture_matches_pin"] is True and
         cg["helper_sbpf_version"] == 3 and
@@ -8901,7 +8901,7 @@ def check_token_2022_multisig_cpi_guard_ops(out):
         cg["helper_fixture"] ==
         "proof/cpi-helper-program/deploy/"
         "meridian_cpi_helper.so" and
-        cg["helper_elf_bytes"] == 25576 and
+        cg["helper_elf_bytes"] == 26016 and
         cg["helper_elf_sha256"] == cg["helper_pin_sha256"] and
         cg["helper_fixture_matches_pin"] is True and
         cg["helper_sbpf_version"] == 3 and
@@ -9132,7 +9132,7 @@ def check_token_2022_multisig_cpi_guard_revoke(out):
         cg["helper_fixture"] ==
         "proof/cpi-helper-program/deploy/"
         "meridian_cpi_helper.so" and
-        cg["helper_elf_bytes"] == 25576 and
+        cg["helper_elf_bytes"] == 26016 and
         cg["helper_elf_sha256"] == cg["helper_pin_sha256"] and
         cg["helper_fixture_matches_pin"] is True and
         cg["helper_sbpf_version"] == 3 and
@@ -9273,7 +9273,7 @@ def check_token_2022_multisig_cpi_guard_permanent_delegate(
         cg["helper_fixture"] ==
         "proof/cpi-helper-program/deploy/"
         "meridian_cpi_helper.so" and
-        cg["helper_elf_bytes"] == 25576 and
+        cg["helper_elf_bytes"] == 26016 and
         cg["helper_elf_sha256"] == cg["helper_pin_sha256"] and
         cg["helper_fixture_matches_pin"] is True and
         cg["helper_sbpf_version"] == 3 and
@@ -12151,10 +12151,10 @@ def check_token_2022_multisig_cpi_guard_scaled_ui_amount(out):
         cs["helper_fixture"] ==
         "proof/cpi-helper-program/deploy/"
         "meridian_cpi_helper.so" and
-        cs["helper_elf_bytes"] == 25576 and
+        cs["helper_elf_bytes"] == 26016 and
         cs["helper_elf_sha256"] ==
-        "28bb2655cba8a1173787a685aa0e24b46a8faba12e700b9"
-        "a4063d9e0f0d1f5c6" and
+        "ec599eb1ff22a665e97356d339e8643ed2a5c6c377c041f8f"
+        "87b52288c9090be" and
         cs["helper_pin_sha256"] == cs["helper_elf_sha256"] and
         cs["helper_fixture_matches_pin"] is True and
         cs["helper_sbpf_version"] == 3 and
@@ -12409,6 +12409,273 @@ def check_token_2022_multisig_cpi_guard_scaled_ui_amount(out):
     ), cs
 
 
+def check_token_2022_multisig_cpi_guard_transfer_fee(out):
+    ct = out[
+        "token_2022_multisig_cpi_guard_transfer_fee"]
+    assert (
+        ct["preload"] == "agave genesis --bpf-program"
+    ), ct
+    assert ct["all_agree"] and ct["pre_state_match"], ct
+    assert (
+        ct["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), ct
+    assert (
+        ct["helper_fixture"] ==
+        "proof/cpi-helper-program/deploy/"
+        "meridian_cpi_helper.so" and
+        ct["helper_elf_bytes"] == 26016 and
+        ct["helper_elf_sha256"] ==
+        "ec599eb1ff22a665e97356d339e8643ed2a5c6c377c041f8f"
+        "87b52288c9090be" and
+        ct["helper_pin_sha256"] == ct["helper_elf_sha256"] and
+        ct["helper_fixture_matches_pin"] is True and
+        ct["helper_sbpf_version"] == 3 and
+        ct["helper_program_id"] not in ct["members"]
+    ), ct
+    assert (
+        ct["multisig_len"] == 355 and
+        len(set(ct["members"])) == 3
+    ), ct
+    assert (
+        ct["mint_len"] == 278 and
+        ct["account_len"] == 183 and
+        ct["required_account_len"] == 178
+    ), ct
+    assert (
+        ct["src_owner"] == ct["multisig_account"] and
+        ct["dst_owner"] == ct["holder_account"] and
+        ct["fee_dst_owner"] == ct["holder_account"] and
+        ct["config_authority_before"] ==
+        ct["multisig_account"] and
+        ct["withdraw_authority_before"] ==
+        ct["multisig_account"] and
+        ct["config_authority_after"] is None and
+        ct["withdraw_authority_after"] is None and
+        ct["config_authority_decoded"] is None and
+        ct["withdraw_authority_decoded"] is None and
+        ct["guard_src_after"] is True and
+        ct["guard_src_decoded"] is True and
+        ct["guard_dst_after"] is True and
+        ct["guard_dst_decoded"] is True and
+        ct["guard_fee_dst_after"] is True and
+        ct["guard_fee_dst_decoded"] is True and
+        ct["delegated_amount_after"] == 38889
+    ), ct
+    assert (
+        [st["step"] for st in ct["setup"]
+         if not st["step"].startswith("deploy-helper-")] ==
+        ['create-multisig', 'create-mint', 'create-src',
+        'create-dst', 'create-fee_dst',
+        'initialize-multisig',
+        'initialize-transfer-fee-config',
+        'initialize-mint', 'initialize-src',
+        'initialize-dst', 'initialize-fee-dst',
+        'mint-src-amount', 'mint-dst-amount',
+        'mint-fee-dst-amount']
+        and all(st["err"] is None for st in ct["setup"])
+    ), ct
+    assert (
+        ct["fee_basis_points"] == 250 and
+        ct["fee_maximum"] == 4000 and
+        ct["epoch_after"] == ct["fee_epoch"] and
+        ct["new_fee_epoch"] == ct["fee_epoch"] + 2 and
+        ct["new_fee_basis_points"] == 500 and
+        ct["new_fee_maximum"] == 9000 and
+        ct["rotated_fee_basis_points"] == 400 and
+        ct["rotated_fee_maximum"] == 7000 and
+        ct["older_fee_decoded"] ==
+        [ct["fee_epoch"], 4000, 250] and
+        ct["newer_fee_decoded"] ==
+        [ct["fee_epoch"] + 2, 7000, 400]
+    ), ct
+    assert (
+        ct["cpi_guard_locked_error_code"] == 42 and
+        ct["mint_required_error_code"] == 31 and
+        ct["fee_mismatch_error_code"] == 32 and
+        ct["owner_mismatch_error_code"] == 4 and
+        ct["no_authority_error_code"] == 29
+    ), ct
+    assert (
+        ct["supply_after"] == 1000520 and
+        ct["src_amount_after"] == 857274 and
+        ct["src_withheld_after"] == 0 and
+        ct["src_withheld_decoded"] == 0 and
+        ct["dst_amount_after"] == 137675 and
+        ct["dst_withheld_after"] == 0 and
+        ct["dst_withheld_decoded"] == 0 and
+        ct["fee_dst_amount_after"] == 5320 and
+        ct["fee_dst_withheld_after"] == 0 and
+        ct["fee_dst_withheld_decoded"] == 0 and
+        ct["mint_withheld_after"] == 251 and
+        ct["mint_withheld_decoded"] == 251 and
+        ct["src_tail_hex"] ==
+        "020200080000000000000000000b00010001" and
+        ct["dst_tail_hex"] ==
+        "020200080000000000000000000b00010001" and
+        ct["fee_dst_tail_hex"] ==
+        "020200080000000000000000000b00010001" and
+        ct["mint_tail_hex"] ==
+        "01" + "01006c00" + "00" * 64
+        + struct.pack("<Q", 251).hex()
+        + struct.pack(
+            "<QQH", ct["fee_epoch"], 4000, 250).hex()
+        + struct.pack(
+            "<QQH", ct["fee_epoch"] + 2, 7000, 400).hex()
+    ), ct
+    assert (
+        [c["label"] for c in ct["cases"]] ==
+        ['get-account-data-size',
+        'enable-cpi-guard-dst-by-holder',
+        'enable-cpi-guard-fee-dst-by-holder',
+        'cpi-transfer-with-fee-before-lock',
+        'enable-cpi-guard-src-one-member',
+        'enable-cpi-guard-src-duplicate-member',
+        'enable-cpi-guard-src-member-and-nonmember',
+        'enable-cpi-guard-src-unsigned-beside-one-member',
+        'enable-cpi-guard-src-wrong-authority',
+        'enable-cpi-guard-src-two-members',
+        'cpi-transfer-with-fee-correct-fee-from-locked-src',
+        'cpi-transfer-with-fee-wrong-fee-from-locked-src',
+        'cpi-transfer-checked-from-locked-src',
+        'cpi-transfer-plain-from-locked-src',
+        'cpi-transfer-with-fee-from-locked-src-one-member',
+        'direct-transfer-with-fee-wrong-fee-from-locked-src',
+        'direct-transfer-plain-from-locked-src',
+        'direct-transfer-with-fee-from-locked-src',
+        'mint-to-locked-src',
+        'approve-delegate-direct-while-locked',
+        'cpi-transfer-with-fee-by-delegate-wrong-fee',
+        'cpi-transfer-with-fee-by-delegate-from-locked-src',
+        'cpi-transfer-plain-by-delegate-from-locked-src',
+        'set-transfer-fee-one-member-while-locked',
+        'set-transfer-fee-member-and-nonmember-while-locked',
+        'set-transfer-fee-unsigned-beside-one-member-while-locked',
+        'set-transfer-fee-wrong-authority-while-locked',
+        'set-transfer-fee-two-members-while-locked',
+        'direct-transfer-with-fee-newer-fee-stated-while-locked',
+        'direct-transfer-with-fee-older-fee-while-locked',
+        'harvest-withheld-from-locked-accounts-to-mint',
+        'withdraw-from-mint-one-member-to-locked-fee-dst',
+        'withdraw-from-mint-wrong-authority-to-locked-fee-dst',
+        'withdraw-from-mint-two-members-to-locked-fee-dst',
+        'direct-transfer-with-fee-from-locked-dst-to-locked-src',
+        'withdraw-src-withheld-one-member-from-locked-src',
+        'withdraw-src-withheld-two-members-to-locked-fee-dst',
+        'rotate-fee-config-authority-two-members-while-locked',
+        'set-transfer-fee-by-former-multisig-while-locked',
+        'disable-cpi-guard-src-two-members',
+        'cpi-transfer-with-fee-from-unlocked-src',
+        'enable-cpi-guard-src-again-two-members',
+        'cpi-transfer-with-fee-from-relocked-src',
+        'set-transfer-fee-by-new-authority-while-locked',
+        'rotate-withdraw-authority-two-members-while-locked',
+        'withdraw-dst-withheld-by-former-multisig',
+        'withdraw-dst-withheld-by-new-authority-to-locked-fee-dst',
+        'clear-fee-config-authority-while-locked',
+        'set-transfer-fee-after-clear-while-locked',
+        'clear-withdraw-authority-while-locked',
+        'direct-transfer-with-fee-after-clears-while-locked',
+        'cpi-transfer-with-fee-after-clears-while-locked',
+        'harvest-dst-withheld-after-clears-while-locked',
+        'withdraw-from-mint-after-clear-while-locked']
+    ), ct
+    assert (
+        [c["actual_ok"] for c in ct["cases"]] ==
+        [True, True, True, True, False, False, False, False,
+        False, True, False, False, False, False, False, False,
+        False, True, True, True, False, True, False, False,
+        False, False, False, True, False, True, True, False,
+        False, True, True, False, True, True, False, True, True,
+        True, False, True, True, False, True, True, False, True,
+        True, False, True, False]
+    ), ct
+    assert (
+        [c["error_kind"] for c in ct["cases"]] ==
+        [None, None, None, None, 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, 'Custom',
+        'Custom', 'Custom', 'Custom', 'Custom', 'Custom',
+        'Custom', None, None, None, 'Custom', None, 'Custom',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, 'Custom',
+        None, None, 'MissingRequiredSignature', 'Custom', None,
+        None, 'MissingRequiredSignature', None, None, 'Custom',
+        None, None, None, 'Custom', None, None, 'Custom', None,
+        None, 'Custom', None, None, 'Custom', None, 'Custom']
+    ), ct
+    assert (
+        [c["error_code"] for c in ct["cases"]] ==
+        [None, None, None, None, None, None, None, None, 4,
+        None, 42, 32, 42, 31, 42, 32, 31, None, None, None, 32,
+        None, 31, None, None, None, 4, None, 32, None, None,
+        None, 4, None, None, None, None, None, 4, None, None,
+        None, 42, None, None, 4, None, None, 29, None, None, 42,
+        None, 29]
+    ), ct
+    assert (
+        [c["signers"] for c in ct["cases"]] ==
+        [[], ['holder'], ['holder'], ['member_a', 'member_b'],
+        ['member_a'], ['member_a'], ['member_a', 'mallory'],
+        ['member_a'], ['mallory'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'],
+        ['member_a'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'],
+        ['mint_key'], ['member_a', 'member_b'], ['delegate'],
+        ['delegate'], ['delegate'], ['member_c'],
+        ['member_c', 'mallory'], ['member_c'],
+        ['member_b', 'member_c'], ['member_b', 'member_c'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'], [],
+        ['member_a'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['holder'], ['member_c'],
+        ['member_b', 'member_c'], ['member_a', 'member_c'],
+        ['member_a', 'member_b'], ['member_a', 'member_c'],
+        ['member_a', 'member_b'], ['member_b', 'member_c'],
+        ['member_a', 'member_b'], ['new_key'],
+        ['member_b', 'member_c'], ['member_a', 'member_b'],
+        ['new_key'], ['new_key'], ['new_key'], ['new_key'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'], [],
+        ['new_key']]
+    ), ct
+    assert (
+        [c["via_cpi"] for c in ct["cases"]] ==
+        [False, False, False, True, False, False, False, False,
+        False, False, True, True, True, True, True, False,
+        False, False, False, False, True, True, True, False,
+        False, False, False, False, False, False, False, False,
+        False, False, False, False, False, False, False, False,
+        True, False, True, False, False, False, False, False,
+        False, False, False, True, False, False]
+    ), ct
+    assert (
+        [c["cpi_max_depth"] for c in ct["cases"]] ==
+        [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 1, 1, 1,
+        1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1]
+    ), ct
+    assert (
+        [c["return_data_hex"] for c in ct["cases"]]
+        ==
+        ['b200000000000000', None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None,
+        None, None]
+    ), ct
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["return_match"]
+        for c in ct["cases"]
+    ), ct
+    assert all(
+        c["unchanged"] for c in ct["cases"]
+        if not c["actual_ok"]
+    ), ct
+
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -12523,6 +12790,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_interest_transfer_fee,
     "token_2022_multisig_cpi_guard_scaled_ui_amount":
         check_token_2022_multisig_cpi_guard_scaled_ui_amount,
+    "token_2022_multisig_cpi_guard_transfer_fee":
+        check_token_2022_multisig_cpi_guard_transfer_fee,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,
