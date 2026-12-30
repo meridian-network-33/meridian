@@ -2528,6 +2528,7 @@ LEG_NAMES = (
     "token_2022_multisig_interest_scaled_ui_amount",
     "token_2022_multisig_pausable_scaled_ui_amount",
     "token_2022_multisig_nontransferable_scaled_ui_amount",
+    "token_2022_multisig_transfer_fee_default_state",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2662,6 +2663,8 @@ LEG_RESULT_VARS = {
         "multisig_pausable_scaled_ui_amount",
     "token_2022_multisig_nontransferable_scaled_ui_amount":
         "multisig_nontransferable_scaled_ui_amount",
+    "token_2022_multisig_transfer_fee_default_state":
+        "multisig_transfer_fee_default_state",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -36406,6 +36409,1017 @@ def _multisig_nontransferable_scaled_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 transfer-fee + default-state leg ----------
+# The transfer-fee legs ran a TransferFeeConfig mint
+# whose accounts start initialized, the default-state
+# legs DefaultAccountState beside a permanent
+# delegate, and the pausable + default-state leg
+# frozen against paused with no fee to charge. This
+# leg combines TransferFeeConfig (type 1, 108-byte
+# value) with DefaultAccountState (type 6, one-byte
+# state, initialized frozen) alone on one mint, in
+# that order before InitializeMint, so the mint is
+# 165 + 1 + 112 + 5 = 283 bytes and its accounts
+# carry only the TransferFeeAmount tail (178 bytes)
+# and start frozen and empty. One 2-of-3 multisig is
+# the freeze authority (the authority
+# UpdateDefaultAccountState validates against), the
+# transfer-fee config authority, and the
+# withdraw-withheld authority; a plain key is mint
+# authority. The interaction pinned is frozen
+# against fee: minting and every transfer form into
+# a default-frozen account refuse, the plain form
+# Custom 31 for want of the mint and the checked
+# and with-fee forms Custom 17 frozen, and the
+# precedence asymmetric: a wrong stated fee into a
+# frozen destination refuses Custom 32, the fee
+# mismatch checked before the destination state,
+# while a wrong stated fee out of a frozen source
+# refuses Custom 17, the source state first, and
+# thawing at threshold then landing the
+# same transfer with the fee withheld. Harvesting
+# withheld fees out of a frozen account and
+# withdrawing them from a frozen account land,
+# while withdrawing to a frozen fee destination
+# refuses frozen until it thaws. Rotating each of
+# the three authorities to a plain key strands the
+# former multisig for that authority alone --
+# SetTransferFee, withdrawing, thawing, and
+# UpdateDefaultAccountState each refuse it -- the
+# plain key updating the default to initialized so
+# the late account starts live and takes a fee
+# transfer, and clearing each authority in turn
+# locks it alone (set-fee and withdraw and update
+# Custom 29, thawing the stranded frozen
+# destination Custom 16) while harvesting, fee
+# transfers between live accounts, and the plain
+# refusal carry on. Every refusal leaves every
+# watched account's bytes and lamports unchanged,
+# exact modeled bytes after every case. Other
+# extensions are not exercised.
+TFD_MINT_LEN = 283
+TFD_ACCOUNT_LEN = 178
+TFD_SRC_AMOUNT = 1_000_000
+TFD_REFUSAL_AMOUNT = 111_111
+TFD_CAPPED_TRANSFER = 200_000
+TFD_CAPPED_FEE = 4_000
+TFD_BPS_TRANSFER = 100_000
+TFD_BPS_FEE = 2_500
+TFD_WRONG_FEE = 3_000
+TFD_NEWER_TRANSFER = 40_000
+TFD_NEWER_STATED_FEE = 2_000
+TFD_LATE_TRANSFER = 40_000
+TFD_LATE_FEE = 1_000
+TFD_FINAL_TRANSFER = 10_000
+TFD_FINAL_FEE = 250
+TFD_NEW_FEE_BASIS_POINTS = 500
+TFD_NEW_FEE_MAXIMUM = 9_000
+TFD_ROTATED_FEE_BASIS_POINTS = 400
+TFD_ROTATED_FEE_MAXIMUM = 7_000
+TFD_FROZEN_CODE = 17
+TFD_MINT_REQUIRED_CODE = 31
+TFD_FEE_MISMATCH_CODE = 32
+TFD_MINT_CANNOT_FREEZE_CODE = 16
+TFD_NO_AUTHORITY_CODE = 29
+
+
+def transfer_fee_default_state_mint_bytes(
+        mint_authority, epoch, model, pubkeys):
+    """Exact modeled bytes of the 283-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, the
+    modeled freeze authority role, zeroed once
+    cleared) zero-padded to 165 bytes, account type
+    1, the TransferFeeConfig TLV (the modeled config
+    and withdraw authority roles, the withheld total
+    harvested to the mint, the older fee stamped
+    with the initialization epoch and the newer fee
+    from the model), then the DefaultAccountState
+    TLV (the default state byte), in the order the
+    leg initializes them. Authority roles resolve
+    through pubkeys, None is the zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    def fee(triple):
+        fee_epoch, maximum, basis_points = triple
+        return struct.pack("<QQH", fee_epoch, maximum,
+                           basis_points)
+
+    freeze = model["freeze_authority"]
+    older = (epoch, EXT_FEE_MAXIMUM, EXT_FEE_BASIS_POINTS)
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": mint_authority,
+                "freeze_authority": (
+                    pubkeys[freeze] if freeze else None)})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 1, 108)
+            + slot(model["config_authority"])
+            + slot(model["withdraw_authority"])
+            + struct.pack("<Q", model["mint_withheld"])
+            + fee(older) + fee(model["newer"])
+            + struct.pack("<HH", 6, 1)
+            + bytes([model["default_state"]]))
+
+
+def transfer_fee_default_state_mint_decode(data):
+    """Decoded extension fields of a modeled combo
+    mint, or None if the tail is not account type 1,
+    the 108-byte type-1 TLV, then the one-byte
+    type-6 TLV. Pure. Authorities decode as raw
+    pubkeys, None for the all-zero
+    OptionalNonZeroPubkey; each fee is an (epoch,
+    maximum fee, basis points) triple."""
+    if not data or len(data) != TFD_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 1)
+    if (kind, size) != (1, 108):
+        return None
+    pos = behavior.ACCOUNT_LEN + 5
+    config_authority = data[pos:pos + 32]
+    withdraw_authority = data[pos + 32:pos + 64]
+    withheld = struct.unpack_from("<Q", data, pos + 64)[0]
+    older = struct.unpack_from("<QQH", data, pos + 72)
+    newer = struct.unpack_from("<QQH", data, pos + 90)
+    tail = pos + 108
+    kind, size = struct.unpack_from("<HH", data, tail)
+    if (kind, size) != (6, 1):
+        return None
+    return {
+        "config_authority": (None if config_authority
+                             == bytes(32)
+                             else config_authority),
+        "withdraw_authority": (None if withdraw_authority
+                               == bytes(32)
+                               else withdraw_authority),
+        "withheld": withheld,
+        "older": older,
+        "newer": newer,
+        "default_state": data[tail + 4],
+    }
+
+
+def multisig_transfer_fee_default_state_cases(
+        addresses, epoch):
+    """(label, instructions, expect_ok, reason,
+    signers, model) rows. Pure. instructions is a
+    tuple sent as one signed transaction, because
+    the late account is created and initialized in
+    one case. addresses carries member_a..c,
+    mallory, holder, mint_key, new_key, payer,
+    late_rent, multisig, mint, src, dst, fee_dst,
+    and late; epoch is the epoch the mint
+    initialized in, which the leg does not cross.
+    The multisig is already initialized 2-of-3 and
+    is the freeze, transfer-fee config, and
+    withdraw-withheld authority; mint_key is the
+    plain mint authority; the holder owns src, dst,
+    and fee_dst, all starting frozen and empty under
+    the frozen default, and the late account does
+    not exist. Model is the exact state after the
+    case: supply, each amount, withheld fee, and
+    base state, whether the late account exists,
+    the mint's harvested withheld total, the newer
+    fee triple, which role holds each of the three
+    authorities (None once cleared), and the mint's
+    default state. Each refusal differs from a
+    succeeding instruction in one respect --
+    threshold, repetition, signer set, authority
+    account, instruction form, the stated fee, or
+    an account being frozen."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    fee_dst, late = addresses["fee_dst"], addresses["late"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    payer = addresses["payer"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    token_key = chain.b58decode(token_2022)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+    frozen = ACCOUNT_STATE_FROZEN
+    live = ACCOUNT_STATE_INITIALIZED
+    model = {
+        "supply": 0,
+        "src_amount": 0, "src_withheld": 0,
+        "src_state": frozen,
+        "dst_amount": 0, "dst_withheld": 0,
+        "dst_state": frozen,
+        "fee_dst_amount": 0, "fee_dst_withheld": 0,
+        "fee_dst_state": frozen,
+        "late_exists": False, "late_amount": 0,
+        "late_withheld": 0, "late_state": live,
+        "mint_withheld": 0,
+        "newer": (epoch, EXT_FEE_MAXIMUM,
+                  EXT_FEE_BASIS_POINTS),
+        "config_authority": "multisig",
+        "withdraw_authority": "multisig",
+        "freeze_authority": "multisig",
+        "default_state": frozen}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason, signers,
+            **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok, reason,
+                     signers, model))
+
+    def thaw(account, authority, signer_accounts,
+             freeze=False, **kwargs):
+        return (multisig_freeze_instruction(
+            account, mint, authority, signer_accounts,
+            token_2022, thaw=not freeze, **kwargs),)
+
+    def mint_to(dest, amount):
+        return (multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True),)
+
+    def checked(source, dest, amount):
+        return (extension_transfer_checked_instruction(
+            source, mint, dest, holder, [], amount,
+            authority_signer=True),)
+
+    def with_fee(source, dest, amount, fee):
+        return (transfer_checked_with_fee_instruction(
+            source, mint, dest, holder, [], amount, fee,
+            authority_signer=True),)
+
+    def plain(source, dest, amount):
+        return ((token_key,
+                 [(source, False, True), (dest, False, True),
+                  (holder, True, False)],
+                 bytes([3]) + struct.pack("<Q", amount)),)
+
+    def set_fee(authority, signer_accounts, basis_points,
+                maximum, **kwargs):
+        return (set_transfer_fee_instruction(
+            mint, authority, signer_accounts, basis_points,
+            maximum, **kwargs),)
+
+    def withdraw_mint(authority, signer_accounts, **kwargs):
+        return (withdraw_withheld_from_mint_instruction(
+            mint, fee_dst, authority, signer_accounts,
+            **kwargs),)
+
+    def update_default(state, authority, signer_accounts,
+                       **kwargs):
+        return (update_default_account_state_instruction(
+            mint, authority, signer_accounts, state,
+            **kwargs),)
+
+    def set_authority(authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return (multisig_set_authority_instruction(
+            mint, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs),)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    frozen_reason = ("the account is frozen under the "
+                     "mint's default state")
+    plain_reason = ("the plain form carries no mint "
+                    "account to charge the fee from; the "
+                    "frozen destination does not change "
+                    "that")
+    refusal = TFD_REFUSAL_AMOUNT
+    # Minting into the default-frozen source refuses;
+    # thawing it takes the threshold and the right
+    # authority account, then the same mint lands.
+    add("mint-to-frozen-src", mint_to(src, TFD_SRC_AMOUNT),
+        False, frozen_reason, ("mint_key",))
+    add("thaw-src-one-member",
+        thaw(src, multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("thaw-src-duplicate-member",
+        thaw(src, multisig, [(a, True), (a, True)]),
+        False, duplicate, ("member_a",))
+    add("thaw-src-member-and-nonmember",
+        thaw(src, multisig, [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("thaw-src-unsigned-beside-one-member",
+        thaw(src, multisig, [(multisig, False), (a, True)]),
+        False, unsigned, ("member_a",))
+    add("thaw-src-wrong-authority",
+        thaw(src, holder, [(a, True), (b, True)]),
+        False, "the authority account is not the "
+               "mint's freeze authority",
+        ("member_a", "member_b"))
+    add("thaw-src-two-members",
+        thaw(src, multisig, [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        src_state=live)
+    add("mint-to-src", mint_to(src, TFD_SRC_AMOUNT),
+        True, None, ("mint_key",),
+        supply=TFD_SRC_AMOUNT, src_amount=TFD_SRC_AMOUNT)
+    # Into the still-frozen destination every form
+    # refuses: plain for want of the mint, checked
+    # and with-fee frozen, but a wrong stated fee
+    # refuses on the fee -- the mismatch is checked
+    # before the destination state.
+    add("transfer-plain-to-frozen-dst",
+        plain(src, dst, refusal),
+        False, plain_reason, ("holder",))
+    add("transfer-checked-to-frozen-dst",
+        checked(src, dst, refusal),
+        False, frozen_reason, ("holder",))
+    add("transfer-with-fee-wrong-fee-to-frozen-dst",
+        with_fee(src, dst, TFD_BPS_TRANSFER, TFD_WRONG_FEE),
+        False, "the destination is frozen and the "
+               "stated fee is also wrong; the fee "
+               "mismatch refusal wins",
+        ("holder",))
+    add("transfer-with-fee-to-frozen-dst",
+        with_fee(src, dst, TFD_BPS_TRANSFER, TFD_BPS_FEE),
+        False, frozen_reason, ("holder",))
+    # Thawed, the destination takes the capped fee;
+    # the same wrong stated fee now refuses on the
+    # fee alone, both accounts live.
+    add("thaw-dst-two-members",
+        thaw(dst, multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        dst_state=live)
+    add("transfer-with-fee-capped",
+        with_fee(src, dst, TFD_CAPPED_TRANSFER,
+                 TFD_CAPPED_FEE),
+        True, None, ("holder",),
+        src_amount=TFD_SRC_AMOUNT - TFD_CAPPED_TRANSFER,
+        dst_amount=TFD_CAPPED_TRANSFER - TFD_CAPPED_FEE,
+        dst_withheld=TFD_CAPPED_FEE)
+    add("transfer-with-fee-wrong-fee-live",
+        with_fee(src, dst, TFD_BPS_TRANSFER, TFD_WRONG_FEE),
+        False, "the stated fee is not the fee the "
+               "mint charges",
+        ("holder",))
+    # Re-frozen with the fee withheld in it, the
+    # destination still harvests to the mint;
+    # withdrawing that total takes the threshold
+    # and refuses into the frozen fee destination,
+    # then lands once it thaws.
+    add("freeze-dst-two-members",
+        thaw(dst, multisig, [(a, True), (c, True)],
+             freeze=True),
+        True, None, ("member_a", "member_c"),
+        dst_state=frozen)
+    add("harvest-frozen-dst-withheld",
+        (harvest_withheld_instruction(mint, [dst]),),
+        True, None, (),
+        dst_withheld=0, mint_withheld=TFD_CAPPED_FEE)
+    add("withdraw-from-mint-one-member",
+        withdraw_mint(multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("withdraw-from-mint-to-frozen-fee-dst",
+        withdraw_mint(multisig, [(a, True), (b, True)]),
+        False, "the fee destination is frozen under "
+               "the mint's default state",
+        ("member_a", "member_b"))
+    add("thaw-fee-dst-two-members",
+        thaw(fee_dst, multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        fee_dst_state=live)
+    add("withdraw-from-mint-after-thaw",
+        withdraw_mint(multisig, [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        mint_withheld=0, fee_dst_amount=TFD_CAPPED_FEE)
+    # Out of a frozen source the precedence flips:
+    # correct and wrong stated fees both refuse
+    # frozen, the source state checked before the
+    # fee, then thawing both accounts lands a
+    # checked transfer at the basis-points fee.
+    add("freeze-src-two-members",
+        thaw(src, multisig, [(a, True), (b, True)],
+             freeze=True),
+        True, None, ("member_a", "member_b"),
+        src_state=frozen)
+    add("transfer-with-fee-from-frozen-src",
+        with_fee(src, fee_dst, TFD_BPS_TRANSFER,
+                 TFD_BPS_FEE),
+        False, frozen_reason, ("holder",))
+    add("transfer-with-fee-wrong-fee-from-frozen-src",
+        with_fee(src, fee_dst, TFD_BPS_TRANSFER,
+                 TFD_WRONG_FEE),
+        False, "the source is frozen and the stated "
+               "fee is also wrong; the frozen refusal "
+               "wins",
+        ("holder",))
+    add("thaw-src-again-two-members",
+        thaw(src, multisig, [(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        src_state=live)
+    add("thaw-dst-again-two-members",
+        thaw(dst, multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        dst_state=live)
+    add("transfer-checked-bps-fee",
+        checked(src, dst, TFD_BPS_TRANSFER),
+        True, None, ("holder",),
+        src_amount=(TFD_SRC_AMOUNT - TFD_CAPPED_TRANSFER
+                    - TFD_BPS_TRANSFER),
+        dst_amount=(TFD_CAPPED_TRANSFER - TFD_CAPPED_FEE
+                    + TFD_BPS_TRANSFER - TFD_BPS_FEE),
+        dst_withheld=TFD_BPS_FEE)
+    # SetTransferFee takes the threshold, then lands
+    # stamped two epochs out: the older fee still
+    # charges, so stating the newer fee refuses.
+    add("set-transfer-fee-one-member",
+        set_fee(multisig, [(c, True)],
+                TFD_NEW_FEE_BASIS_POINTS,
+                TFD_NEW_FEE_MAXIMUM),
+        False, threshold, ("member_c",))
+    add("set-transfer-fee-two-members",
+        set_fee(multisig, [(b, True), (c, True)],
+                TFD_NEW_FEE_BASIS_POINTS,
+                TFD_NEW_FEE_MAXIMUM),
+        True, None, ("member_b", "member_c"),
+        newer=(epoch + 2, TFD_NEW_FEE_MAXIMUM,
+               TFD_NEW_FEE_BASIS_POINTS))
+    add("transfer-with-fee-newer-fee-stated",
+        with_fee(src, dst, TFD_NEWER_TRANSFER,
+                 TFD_NEWER_STATED_FEE),
+        False, "the fee just set is stamped two "
+               "epochs out, so the older fee still "
+               "charges and the newer stated fee "
+               "is wrong",
+        ("holder",))
+    # Rotating each authority to the plain key
+    # strands the former multisig for that authority
+    # alone: the fee config first (the rotated-in
+    # key sets the newer fee again), then the
+    # withdraw authority (the rotated-in key
+    # withdraws the re-frozen destination's withheld
+    # fee directly), then the freeze authority.
+    add("rotate-fee-config-two-members",
+        set_authority(multisig, [(a, True), (c, True)],
+                      4, new_key),
+        True, None, ("member_a", "member_c"),
+        config_authority="new_key")
+    add("set-transfer-fee-by-former-multisig",
+        set_fee(multisig, [(a, True), (b, True)],
+                TFD_ROTATED_FEE_BASIS_POINTS,
+                TFD_ROTATED_FEE_MAXIMUM),
+        False, "the multisig is no longer the "
+               "transfer-fee config authority",
+        ("member_a", "member_b"))
+    add("set-transfer-fee-by-new-authority",
+        set_fee(new_key, [],
+                TFD_ROTATED_FEE_BASIS_POINTS,
+                TFD_ROTATED_FEE_MAXIMUM,
+                authority_signer=True),
+        True, None, ("new_key",),
+        newer=(epoch + 2, TFD_ROTATED_FEE_MAXIMUM,
+               TFD_ROTATED_FEE_BASIS_POINTS))
+    add("rotate-withdraw-two-members",
+        set_authority(multisig, [(b, True), (c, True)],
+                      5, new_key),
+        True, None, ("member_b", "member_c"),
+        withdraw_authority="new_key")
+    add("withdraw-dst-withheld-by-former-multisig",
+        (withdraw_withheld_instruction(
+            mint, fee_dst, multisig, [dst],
+            [(a, True), (b, True)]),),
+        False, "the multisig is no longer the "
+               "withdraw-withheld authority",
+        ("member_a", "member_b"))
+    add("freeze-dst-again-two-members",
+        thaw(dst, multisig, [(a, True), (b, True)],
+             freeze=True),
+        True, None, ("member_a", "member_b"),
+        dst_state=frozen)
+    add("withdraw-frozen-dst-by-new-authority",
+        (withdraw_withheld_instruction(
+            mint, fee_dst, new_key, [dst], [],
+            authority_signer=True),),
+        True, None, ("new_key",),
+        dst_withheld=0,
+        fee_dst_amount=TFD_CAPPED_FEE + TFD_BPS_FEE)
+    add("rotate-freeze-two-members",
+        set_authority(multisig, [(a, True), (c, True)],
+                      1, new_key),
+        True, None, ("member_a", "member_c"),
+        freeze_authority="new_key")
+    add("update-default-by-former-multisig",
+        update_default(live, multisig,
+                       [(a, True), (b, True)]),
+        False, "the multisig is no longer the "
+               "freeze authority",
+        ("member_a", "member_b"))
+    add("thaw-dst-by-former-multisig",
+        thaw(dst, multisig, [(a, True), (b, True)]),
+        False, "the multisig is no longer the "
+               "freeze authority",
+        ("member_a", "member_b"))
+    # The rotated-in freeze authority updates the
+    # default to initialized; the late account
+    # created after it starts live, unlike the
+    # still-frozen destination, and takes a fee
+    # transfer.
+    add("update-default-to-initialized-by-new-authority",
+        update_default(live, new_key, [],
+                       authority_signer=True),
+        True, None, ("new_key",),
+        default_state=live)
+    add("create-late-account",
+        ((system_key,
+          [(payer, True, True), (late, True, True)],
+          struct.pack("<IQQ", 0, addresses["late_rent"],
+                      TFD_ACCOUNT_LEN) + token_key),
+         initialize_account3_instruction(
+             late, mint, holder, token_2022)),
+        True, None, ("late",),
+        late_exists=True)
+    add("transfer-with-fee-to-late",
+        with_fee(src, late, TFD_LATE_TRANSFER,
+                 TFD_LATE_FEE),
+        True, None, ("holder",),
+        src_amount=(TFD_SRC_AMOUNT - TFD_CAPPED_TRANSFER
+                    - TFD_BPS_TRANSFER
+                    - TFD_LATE_TRANSFER),
+        late_amount=TFD_LATE_TRANSFER - TFD_LATE_FEE,
+        late_withheld=TFD_LATE_FEE)
+    # Clearing each authority locks it alone: the
+    # fee once the config authority clears,
+    # withdrawing once the withdraw authority
+    # clears (harvesting still lands), and the
+    # default and thawing once the freeze authority
+    # clears, stranding the frozen destination
+    # while live accounts keep paying the fee and
+    # the plain form still refuses.
+    add("clear-fee-config-by-new-authority",
+        set_authority(new_key, [], 4, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        config_authority=None)
+    add("set-transfer-fee-after-clear",
+        set_fee(new_key, [],
+                TFD_ROTATED_FEE_BASIS_POINTS,
+                TFD_ROTATED_FEE_MAXIMUM,
+                authority_signer=True),
+        False, "the transfer-fee config authority "
+               "is cleared, so the fee is locked",
+        ("new_key",))
+    add("clear-withdraw-by-new-authority",
+        set_authority(new_key, [], 5, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        withdraw_authority=None)
+    add("harvest-late-withheld-after-clear",
+        (harvest_withheld_instruction(mint, [late]),),
+        True, None, (),
+        late_withheld=0, mint_withheld=TFD_LATE_FEE)
+    add("withdraw-from-mint-after-clear",
+        withdraw_mint(new_key, [],
+                      authority_signer=True),
+        False, "the withdraw-withheld authority "
+               "is cleared, so no account can "
+               "withdraw",
+        ("new_key",))
+    add("clear-freeze-by-new-authority",
+        set_authority(new_key, [], 1, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        freeze_authority=None)
+    add("update-default-after-clear",
+        update_default(frozen, new_key, [],
+                       authority_signer=True),
+        False, "the freeze authority was cleared; "
+               "no account can update the default",
+        ("new_key",))
+    add("thaw-frozen-dst-after-clear",
+        thaw(dst, new_key, [], authority_signer=True),
+        False, "the freeze authority was cleared, "
+               "so the frozen destination is "
+               "stranded",
+        ("new_key",))
+    add("transfer-plain-after-clears",
+        plain(src, late, refusal),
+        False, plain_reason, ("holder",))
+    add("transfer-with-fee-after-clears",
+        with_fee(src, late, TFD_FINAL_TRANSFER,
+                 TFD_FINAL_FEE),
+        True, None, ("holder",),
+        src_amount=(TFD_SRC_AMOUNT - TFD_CAPPED_TRANSFER
+                    - TFD_BPS_TRANSFER
+                    - TFD_LATE_TRANSFER
+                    - TFD_FINAL_TRANSFER),
+        late_amount=(TFD_LATE_TRANSFER - TFD_LATE_FEE
+                     + TFD_FINAL_TRANSFER
+                     - TFD_FINAL_FEE),
+        late_withheld=TFD_FINAL_FEE)
+    add("transfer-with-fee-to-stranded-frozen-dst",
+        with_fee(src, dst, TFD_BPS_TRANSFER, TFD_BPS_FEE),
+        False, frozen_reason, ("holder",))
+    return rows
+
+
+def _multisig_transfer_fee_default_state_leg(url, payer):
+    """Transfer-fee + DefaultAccountState combo leg.
+
+    Setup creates the 355-byte multisig, a 283-byte
+    mint whose TransferFeeConfig and
+    DefaultAccountState (initialized frozen)
+    extensions both name the multisig (initialized
+    in that order before InitializeMint, which names
+    a plain mint authority and the multisig freeze
+    authority), and 178-byte source, destination,
+    and fee destination accounts owned by a separate
+    holder, which start frozen and empty; the late
+    account is created in its case, after the
+    default updates. The
+    multisig_transfer_fee_default_state_cases
+    sequence then runs as signed transactions with
+    the validator payer as fee payer only; bytes and
+    lamports of the multisig, mint, source,
+    destination, fee destination, and late account
+    are read back after every case and compared to
+    the exact modeled state, refusals included. The
+    fee fields are stamped with the epoch read
+    before the mint initializes and the epoch is
+    read again after the last case. Other extensions
+    are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-transfer-fee-"
+            f"default-state-{name}".encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst",
+                     "fee_dst", "late")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": TFD_MINT_LEN,
+              "src": TFD_ACCOUNT_LEN,
+              "dst": TFD_ACCOUNT_LEN,
+              "fee_dst": TFD_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        if role == "late":
+            continue
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    late_rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                     [TFD_ACCOUNT_LEN])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    fee_dst = account_kps["fee_dst"].pubkey
+    late = account_kps["late"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    epoch = _rpc(url, "getEpochInfo", [])["epoch"]
+    send_step("initialize-transfer-fee-config", [payer], [
+        initialize_transfer_fee_config_instruction(
+            mint, multisig, multisig)])
+    send_step("initialize-default-account-state", [payer], [
+        initialize_default_account_state_instruction(
+            mint, ACCOUNT_STATE_FROZEN)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            multisig, behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst),
+                          ("initialize-fee-dst", fee_dst)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+
+    pubkeys = {"multisig": multisig,
+               "new_key": new_key.pubkey}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": transfer_fee_default_state_mint_bytes(
+                mint_key.pubkey, epoch, model, pubkeys),
+            "src": extension_account_bytes(
+                mint, holder.pubkey, model["src_amount"],
+                model["src_withheld"],
+                state=model["src_state"]),
+            "dst": extension_account_bytes(
+                mint, holder.pubkey, model["dst_amount"],
+                model["dst_withheld"],
+                state=model["dst_state"]),
+            "fee_dst": extension_account_bytes(
+                mint, holder.pubkey,
+                model["fee_dst_amount"],
+                model["fee_dst_withheld"],
+                state=model["fee_dst_state"]),
+            "late": (extension_account_bytes(
+                         mint, holder.pubkey,
+                         model["late_amount"],
+                         model["late_withheld"],
+                         state=model["late_state"])
+                     if model["late_exists"] else None),
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "late": late_rent
+                if model["late_exists"] else 0,
+                "holder": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst, "fee_dst": fee_dst,
+               "late": late, "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "late_rent": late_rent,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "new_key": new_key,
+                  "late": account_kps["late"]}
+    cases = multisig_transfer_fee_default_state_cases(
+        addresses, epoch)
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instructions, expect_ok, reason, signers, \
+            model in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            list(instructions))
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "instruction_count": len(instructions),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "model": model,
+            "evidence": _tx_evidence(url, sig),
+        })
+        previous = after
+        final_model = model
+    final = previous
+    epoch_after = _rpc(url, "getEpochInfo", [])["epoch"]
+    decoded = transfer_fee_default_state_mint_decode(
+        final["mint"][1]) or {}
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is the "
+                "freeze authority and both fee "
+                "authorities of a 283-byte mint "
+                "carrying TransferFeeConfig (type 1) "
+                "then DefaultAccountState (type 6) "
+                "initialized frozen, with a plain "
+                "mint authority, and the holder owns "
+                "178-byte source, destination, and "
+                "fee destination accounts carrying "
+                "only the TransferFeeAmount tail and "
+                "starting frozen by default, the "
+                "late account created after the "
+                "default updates. Minting and every "
+                "transfer form into a default-frozen "
+                "account refuse -- plain Custom 31, "
+                "checked and with-fee Custom 17, and "
+                "the precedence asymmetric: a wrong "
+                "stated fee into a frozen "
+                "destination refusing Custom 32 "
+                "before the destination state, out "
+                "of a frozen source Custom 17 "
+                "before the fee -- and thawing at "
+                "threshold lands "
+                "the same transfer with the fee "
+                "withheld. Harvesting out of a "
+                "frozen account and withdrawing from "
+                "a frozen account land, withdrawing "
+                "to a frozen fee destination refuses "
+                "frozen until it thaws. Rotating "
+                "each authority to a plain key "
+                "strands the former multisig for "
+                "that authority alone, the plain "
+                "key updates the default to "
+                "initialized so the late account "
+                "starts live, and clearing each "
+                "authority locks it alone (set-fee, "
+                "withdraw, and update Custom 29, "
+                "thawing the stranded frozen "
+                "destination Custom 16) while "
+                "harvesting, fee transfers between "
+                "live accounts, and the plain "
+                "refusal carry on. The fee payer is "
+                "a separate key and signs no case as "
+                "a member. Other extensions are not "
+                "exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": TFD_MINT_LEN,
+        "account_len": TFD_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "fee_dst": chain.b58encode(fee_dst),
+        "late": chain.b58encode(late),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "fee_dst_owner": chain.b58encode(holder.pubkey),
+        "late_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "freeze_authority_before": chain.b58encode(multisig),
+        "config_authority_before": chain.b58encode(multisig),
+        "withdraw_authority_before":
+            chain.b58encode(multisig),
+        "freeze_authority_after": None,
+        "config_authority_after": None,
+        "withdraw_authority_after": None,
+        "config_authority_decoded": b58_or_none(
+            decoded.get("config_authority")),
+        "withdraw_authority_decoded": b58_or_none(
+            decoded.get("withdraw_authority")),
+        "default_state_before": ACCOUNT_STATE_FROZEN,
+        "default_state_after": final_model["default_state"],
+        "default_state_decoded": decoded.get("default_state"),
+        "src_state_after": final_model["src_state"],
+        "dst_state_after": final_model["dst_state"],
+        "fee_dst_state_after": final_model["fee_dst_state"],
+        "late_state_after": final_model["late_state"],
+        "frozen_error_code": TFD_FROZEN_CODE,
+        "mint_required_error_code": TFD_MINT_REQUIRED_CODE,
+        "fee_mismatch_error_code": TFD_FEE_MISMATCH_CODE,
+        "mint_cannot_freeze_error_code":
+            TFD_MINT_CANNOT_FREEZE_CODE,
+        "no_authority_error_code": TFD_NO_AUTHORITY_CODE,
+        "fee_basis_points": EXT_FEE_BASIS_POINTS,
+        "fee_maximum": EXT_FEE_MAXIMUM,
+        "fee_epoch": epoch,
+        "epoch_after": epoch_after,
+        "new_fee_basis_points": TFD_NEW_FEE_BASIS_POINTS,
+        "new_fee_maximum": TFD_NEW_FEE_MAXIMUM,
+        "rotated_fee_basis_points":
+            TFD_ROTATED_FEE_BASIS_POINTS,
+        "rotated_fee_maximum": TFD_ROTATED_FEE_MAXIMUM,
+        "new_fee_epoch": epoch + 2,
+        "refusal_amount": TFD_REFUSAL_AMOUNT,
+        "src_amount_before": TFD_SRC_AMOUNT,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "dst_withheld_after": final_model["dst_withheld"],
+        "fee_dst_amount_after":
+            final_model["fee_dst_amount"],
+        "late_amount_after": final_model["late_amount"],
+        "late_withheld_after": final_model["late_withheld"],
+        "mint_withheld_after": final_model["mint_withheld"],
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "fee_dst_tail_hex": (final["fee_dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "late_tail_hex": (final["late"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_withheld_decoded": decoded.get("withheld"),
+        "older_fee_decoded": (list(decoded["older"])
+                              if "older" in decoded
+                              else None),
+        "newer_fee_decoded": (list(decoded["newer"])
+                              if "newer" in decoded
+                              else None),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+        "fee_dst_decoded": behavior.decode_account(
+            final["fee_dst"][1]),
+        "late_decoded": behavior.decode_account(
+            final["late"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and epoch_after == epoch
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["config_authority"] is None
+        and final_model["withdraw_authority"] is None
+        and final_model["freeze_authority"] is None
+        and final_model["default_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["dst_state"]
+            == ACCOUNT_STATE_FROZEN
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["fee_dst_amount"]
+            + final_model["late_amount"]
+            + final_model["dst_withheld"]
+            + final_model["late_withheld"]
+            + final_model["mint_withheld"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -43121,6 +44135,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_nontransferable_scaled_leg(
                         url, payer)
                 multisig_nontransferable_scaled_ui_amount[
+                    "preload"] = preload
+            if "token_2022_multisig_transfer_fee" \
+                    "_default_state" in selected:
+                multisig_transfer_fee_default_state = \
+                    _multisig_transfer_fee_default_state_leg(
+                        url, payer)
+                multisig_transfer_fee_default_state[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -51350,6 +52371,271 @@ def _multisig_nontransferable_scaled_leg_ok(leg):
             None, None, None])
 
 
+def _multisig_transfer_fee_default_state_leg_ok(leg):
+    """Main-gate shape for the transfer-fee +
+    DefaultAccountState combo multisig leg. Pure.
+    One 2-of-3 multisig is the 283-byte mint's
+    freeze, transfer-fee config, and
+    withdraw-withheld authority (TransferFeeConfig
+    type 1 beside DefaultAccountState type 6
+    initialized frozen), the holder owns 178-byte
+    accounts carrying only the TransferFeeAmount
+    tail and starting frozen by default, and the
+    late account is created after the default
+    updates. Minting and every transfer form into a
+    default-frozen account refuse -- plain Custom
+    31, checked and with-fee Custom 17 -- and the
+    precedence is asymmetric: a wrong stated fee
+    into a frozen destination refuses Custom 32
+    before the destination state, out of a frozen
+    source Custom 17 before the fee. Thawing takes
+    the threshold shapes and a wrong authority
+    (Custom 4), then the fee lands withheld;
+    harvesting out of a frozen account and
+    withdrawing from a frozen account land,
+    withdrawing to a frozen fee destination
+    refuses Custom 17 until it thaws. Rotating
+    each authority to a plain key strands the
+    former multisig for that authority alone
+    (Custom 4), the plain key updates the default
+    to initialized so the late account starts live
+    and takes a fee transfer, and clearing each
+    authority locks it alone (set-fee, withdraw,
+    and update Custom 29, thawing the stranded
+    frozen destination Custom 16) while harvesting,
+    fee transfers between live accounts, and the
+    plain refusal carry on."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == TFD_MINT_LEN
+        and leg.get("account_len") == TFD_ACCOUNT_LEN
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("fee_dst_owner")
+            == leg.get("holder_account")
+        and leg.get("late_owner") == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("freeze_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("config_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("withdraw_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("freeze_authority_after") is None
+        and leg.get("config_authority_after") is None
+        and leg.get("withdraw_authority_after") is None
+        and leg.get("config_authority_decoded") is None
+        and leg.get("withdraw_authority_decoded") is None
+        and leg.get("default_state_before")
+            == ACCOUNT_STATE_FROZEN
+        and leg.get("default_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("default_state_decoded")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("src_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("dst_state_after")
+            == ACCOUNT_STATE_FROZEN
+        and leg.get("fee_dst_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("late_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("frozen_error_code") == TFD_FROZEN_CODE
+        and leg.get("mint_required_error_code")
+            == TFD_MINT_REQUIRED_CODE
+        and leg.get("fee_mismatch_error_code")
+            == TFD_FEE_MISMATCH_CODE
+        and leg.get("mint_cannot_freeze_error_code")
+            == TFD_MINT_CANNOT_FREEZE_CODE
+        and leg.get("no_authority_error_code")
+            == TFD_NO_AUTHORITY_CODE
+        and leg.get("fee_basis_points")
+            == EXT_FEE_BASIS_POINTS
+        and leg.get("fee_maximum") == EXT_FEE_MAXIMUM
+        and leg.get("epoch_after") == leg.get("fee_epoch")
+        and leg.get("new_fee_basis_points")
+            == TFD_NEW_FEE_BASIS_POINTS
+        and leg.get("new_fee_maximum")
+            == TFD_NEW_FEE_MAXIMUM
+        and leg.get("rotated_fee_basis_points")
+            == TFD_ROTATED_FEE_BASIS_POINTS
+        and leg.get("rotated_fee_maximum")
+            == TFD_ROTATED_FEE_MAXIMUM
+        and leg.get("new_fee_epoch")
+            == (leg.get("fee_epoch") or 0) + 2
+        and leg.get("refusal_amount") == TFD_REFUSAL_AMOUNT
+        and leg.get("src_amount_before") == TFD_SRC_AMOUNT
+        and leg.get("supply_after") == 1000000
+        and leg.get("src_amount_after") == 650000
+        and leg.get("dst_amount_after") == 293500
+        and leg.get("dst_withheld_after") == 0
+        and leg.get("fee_dst_amount_after") == 6500
+        and leg.get("late_amount_after") == 48750
+        and leg.get("late_withheld_after") == 250
+        and leg.get("mint_withheld_after") == 1000
+        and leg.get("mint_withheld_decoded") == 1000
+        and leg.get("older_fee_decoded")
+            == [leg.get("fee_epoch"), EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS]
+        and leg.get("newer_fee_decoded")
+            == [leg.get("new_fee_epoch"),
+                TFD_ROTATED_FEE_MAXIMUM,
+                TFD_ROTATED_FEE_BASIS_POINTS]
+        and leg.get("src_tail_hex")
+            == "02020008000000000000000000"
+        and leg.get("dst_tail_hex")
+            == "02020008000000000000000000"
+        and leg.get("fee_dst_tail_hex")
+            == "02020008000000000000000000"
+        and leg.get("late_tail_hex")
+            == "0202000800fa00000000000000"
+        and leg.get("mint_tail_hex")
+            == "01" + "01006c00" + "00" * 64
+            + struct.pack("<Q", TFD_LATE_FEE).hex()
+            + struct.pack(
+                "<QQH", leg.get("fee_epoch") or 0,
+                EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS).hex()
+            + struct.pack(
+                "<QQH", leg.get("new_fee_epoch") or 0,
+                TFD_ROTATED_FEE_MAXIMUM,
+                TFD_ROTATED_FEE_BASIS_POINTS).hex()
+            + "06000100" + "01"
+        and final_model.get("config_authority") is None
+        and final_model.get("withdraw_authority") is None
+        and final_model.get("freeze_authority") is None
+        and final_model.get("default_state")
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model.get("dst_state")
+            == ACCOUNT_STATE_FROZEN
+        and all(c.get("state_match")
+                and c.get("lamports_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] == [
+            'mint-to-frozen-src', 'thaw-src-one-member',
+            'thaw-src-duplicate-member',
+            'thaw-src-member-and-nonmember',
+            'thaw-src-unsigned-beside-one-member',
+            'thaw-src-wrong-authority',
+            'thaw-src-two-members', 'mint-to-src',
+            'transfer-plain-to-frozen-dst',
+            'transfer-checked-to-frozen-dst',
+            'transfer-with-fee-wrong-fee-to-frozen-dst',
+            'transfer-with-fee-to-frozen-dst',
+            'thaw-dst-two-members',
+            'transfer-with-fee-capped',
+            'transfer-with-fee-wrong-fee-live',
+            'freeze-dst-two-members',
+            'harvest-frozen-dst-withheld',
+            'withdraw-from-mint-one-member',
+            'withdraw-from-mint-to-frozen-fee-dst',
+            'thaw-fee-dst-two-members',
+            'withdraw-from-mint-after-thaw',
+            'freeze-src-two-members',
+            'transfer-with-fee-from-frozen-src',
+            'transfer-with-fee-wrong-fee-from-frozen-src',
+            'thaw-src-again-two-members',
+            'thaw-dst-again-two-members',
+            'transfer-checked-bps-fee',
+            'set-transfer-fee-one-member',
+            'set-transfer-fee-two-members',
+            'transfer-with-fee-newer-fee-stated',
+            'rotate-fee-config-two-members',
+            'set-transfer-fee-by-former-multisig',
+            'set-transfer-fee-by-new-authority',
+            'rotate-withdraw-two-members',
+            'withdraw-dst-withheld-by-former-multisig',
+            'freeze-dst-again-two-members',
+            'withdraw-frozen-dst-by-new-authority',
+            'rotate-freeze-two-members',
+            'update-default-by-former-multisig',
+            'thaw-dst-by-former-multisig',
+            'update-default-to-initialized-by-new-authority',
+            'create-late-account',
+            'transfer-with-fee-to-late',
+            'clear-fee-config-by-new-authority',
+            'set-transfer-fee-after-clear',
+            'clear-withdraw-by-new-authority',
+            'harvest-late-withheld-after-clear',
+            'withdraw-from-mint-after-clear',
+            'clear-freeze-by-new-authority',
+            'update-default-after-clear',
+            'thaw-frozen-dst-after-clear',
+            'transfer-plain-after-clears',
+            'transfer-with-fee-after-clears',
+            'transfer-with-fee-to-stranded-frozen-dst']
+        and [c.get("actual_ok") for c in cases] == [
+            False, False, False, False, False, False, True,
+            True, False, False, False, False, True, True,
+            False, True, True, False, False, True, True,
+            True, False, False, True, True, True, False,
+            True, False, True, False, True, True, False,
+            True, True, True, False, False, True, True,
+            True, True, False, True, True, False, True,
+            False, False, False, True, False]
+        and [c.get("error_kind") for c in cases] == [
+            'Custom', missing, missing, missing, missing,
+            'Custom', None, None, 'Custom', 'Custom',
+            'Custom', 'Custom', None, None, 'Custom', None,
+            None, missing, 'Custom', None, None, None,
+            'Custom', 'Custom', None, None, None, missing,
+            None, 'Custom', None, 'Custom', None, None,
+            'Custom', None, None, None, 'Custom', 'Custom',
+            None, None, None, None, 'Custom', None, None,
+            'Custom', None, 'Custom', 'Custom', 'Custom',
+            None, 'Custom']
+        and [c.get("error_code") for c in cases] == [
+            17, None, None, None, None, 4, None, None, 31,
+            17, 32, 17, None, None, 32, None, None, None,
+            17, None, None, None, 17, 17, None, None, None,
+            None, None, 32, None, 4, None, None, 4, None,
+            None, None, 4, 4, None, None, None, None, 29,
+            None, None, 29, None, 29, 16, 31, None, 17]
+        and [c.get("signers") for c in cases] == [
+            ['mint_key'], ['member_a'], ['member_a'],
+            ['member_a', 'mallory'], ['member_a'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['mint_key'],
+            ['holder'], ['holder'], ['holder'], ['holder'],
+            ['member_b', 'member_c'], ['holder'], ['holder'],
+            ['member_a', 'member_c'], [], ['member_a'],
+            ['member_a', 'member_b'],
+            ['member_b', 'member_c'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['holder'], ['holder'],
+            ['member_a', 'member_c'],
+            ['member_b', 'member_c'], ['holder'],
+            ['member_c'], ['member_b', 'member_c'],
+            ['holder'], ['member_a', 'member_c'],
+            ['member_a', 'member_b'], ['new_key'],
+            ['member_b', 'member_c'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['new_key'],
+            ['member_a', 'member_c'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['new_key'], ['late'],
+            ['holder'], ['new_key'], ['new_key'], ['new_key'],
+            [], ['new_key'], ['new_key'], ['new_key'],
+            ['new_key'], ['holder'], ['holder'], ['holder']])
+
+
 def _multisig_pausable_leg_ok(leg):
     """Main-gate shape for the Pausable multisig leg.
     Pure. One 2-of-3 multisig is the 203-byte mint's
@@ -54112,6 +55398,13 @@ def _run_ok(out):
                     "token_2022_multisig"
                     "_nontransferable_scaled_ui_amount")
                 or {}),
+        "token_2022_multisig_transfer_fee_default_state":
+            lambda:
+                _multisig_transfer_fee_default_state_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_transfer_fee_default_state")
+                    or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
