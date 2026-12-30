@@ -25478,6 +25478,740 @@ theorem serEntry_bridge_distance_guard_minimal
             hspan⟩⟩⟩
 
 
+/- The hull of satisfying slices, and the
+   uniqueness of the minimal satisfying
+   slice, composed into `BridgeDistance`.
+   Iteration 62 named the least satisfying
+   slice for a trace span `(lo, hi)`: the
+   span hull `[lo, sliceGuardMinimalEnd fp
+   hi]`, satisfying the condition, widened
+   by every satisfying slice, with
+   minimality decidable given the span.
+   This section takes the hull of two
+   slices, the interval intersection
+   `[max base1 base2, min (base1 + N1)
+   (base2 + N2)]` (`sliceGuardHullBase`,
+   `sliceGuardHullEnd`, `sliceGuardHullWidth`),
+   the meet in the widening order of
+   iteration 60. The hull of two slices
+   satisfying the span shape satisfies it
+   again (`sliceGuardSpanShape_hull`), so
+   the hull of two slices satisfying the
+   named guard condition satisfies it too
+   (`serEntrySliceGuardCondition_hull_of_
+   span`) and gives the composed
+   correspondence there
+   (`serEntry_composed_of_span_hull`). Each
+   of the two slices widens their hull and
+   the hull is the greatest slice widened
+   by both (`sliceGuardHull_widened_by_both`,
+   `sliceGuardHull_greatest_of_widened_by_
+   both`); the hull is commutative and
+   idempotent (`sliceGuardHull_comm`,
+   `sliceGuardHull_self`). The hull of two
+   satisfying slices is the minimal slice
+   exactly when one of them is tight on
+   the left and one, possibly the other,
+   is tight on the right
+   (`sliceGuardHull_eq_minimal_iff_of_
+   spanShape`). In particular the hull of
+   the minimal slice with any satisfying
+   slice, in either order, is the minimal
+   slice itself
+   (`serEntrySliceGuardCondition_hull_
+   minimal_of_span`), and the minimal slice
+   is in hull form: it is the hull of the
+   two canonical one-sided widenings, the
+   slice from `lo` ending one past the
+   minimal end and the slice from `0`
+   ending at the minimal end, both
+   satisfying and neither minimal in
+   general (`serEntrySliceGuardCondition_
+   minimal_eq_hull_of_span`). Uniqueness is
+   stated without assuming the bounds of
+   iteration 62 first: any satisfying slice
+   that every satisfying slice widens is
+   exactly the span hull
+   (`serEntrySliceGuardCondition_least_
+   unique_of_span`), so any two such least
+   satisfying slices have the same base and
+   the same width
+   (`serEntrySliceGuardCondition_least_eq_
+   least_of_span`). `BridgeDistance` for
+   the slice comes with the hull facts,
+   the uniqueness and the hull form of the
+   minimal slice as the exactly stated
+   remainder (`serEntry_bridge_distance_
+   guard_hull`). What remains for an input
+   not run is still its span: these
+   theorems say what the hull and the least
+   slice are once the span is known, not
+   which span an unrun input has, and the
+   empty-trace case of iteration 57 has no
+   span and no least slice stated here. The
+   callx register check is still discharged
+   only over the decided executions, opcode
+   0xaf at 2985 / 2992 and 65 of 67 abort
+   sites stay unvisited, unvisited does not
+   mean unreachable, and whole-program
+   equivalence is not proved. This is the
+   model against itself; it does not prove
+   the model matches the ELF, the
+   interpreter or Agave on any input.
+   proof/sbpf_slice_guard_hull.py
+   kernel-decides the census over one
+   hundred sixty-four executions and the
+   concrete remainder counts. -/
+
+/-- The base of the hull of two slices: the
+    later of the two bases, so the hull is
+    the interval intersection, the meet in
+    the widening order. -/
+def sliceGuardHullBase (base1 base2 : Nat) :
+    Nat :=
+  max base1 base2
+
+/-- The end of the hull of two slices: the
+    earlier of the two ends. -/
+def sliceGuardHullEnd (base1 N1 base2 N2 :
+    Nat) : Nat :=
+  min (base1 + N1) (base2 + N2)
+
+/-- The width of the hull of two slices, so
+    the hull slice is base
+    `sliceGuardHullBase base1 base2`, width
+    this, end `sliceGuardHullEnd base1 N1
+    base2 N2` whenever both slices satisfy
+    a common span shape. -/
+def sliceGuardHullWidth (base1 N1 base2 N2 :
+    Nat) : Nat :=
+  sliceGuardHullEnd base1 N1 base2 N2
+    - sliceGuardHullBase base1 base2
+
+/-- The hull endpoints join up: for two
+    slices satisfying a common span shape
+    with `lo ≤ hi`, the hull base plus the
+    hull width is the hull end. -/
+theorem sliceGuardHullBase_add_width_of_spanShape
+    {fp : FProg} {lo hi base1 N1 base2 N2 : Nat}
+    (hle : lo ≤ hi)
+    (h1 : SliceGuardSpanShape fp lo hi base1 N1)
+    (h2 : SliceGuardSpanShape fp lo hi base2
+      N2) :
+    sliceGuardHullBase base1 base2
+        + sliceGuardHullWidth base1 N1 base2 N2
+      = sliceGuardHullEnd base1 N1 base2 N2 := by
+  have hb1 := h1.1
+  have hb2 := h2.1
+  have he1 := h1.2.1
+  have he2 := h2.2.1
+  have hb : sliceGuardHullBase base1 base2
+      ≤ lo := by
+    unfold sliceGuardHullBase
+    omega
+  have he : hi
+      ≤ sliceGuardHullEnd base1 N1 base2 N2 := by
+    unfold sliceGuardHullEnd
+    omega
+  unfold sliceGuardHullWidth
+  omega
+
+/-- The hull of two slices satisfying the
+    span shape satisfies the span shape:
+    its base is at most `lo`, its end is at
+    least `hi`, and ending exactly at `hi`
+    forces the minimal end to be `hi`
+    itself, so the guard decode check there
+    passes. -/
+theorem sliceGuardSpanShape_hull
+    {fp : FProg} {lo hi base1 N1 base2 N2 : Nat}
+    (hle : lo ≤ hi)
+    (h1 : SliceGuardSpanShape fp lo hi base1 N1)
+    (h2 : SliceGuardSpanShape fp lo hi base2
+      N2) :
+    SliceGuardSpanShape fp lo hi
+      (sliceGuardHullBase base1 base2)
+      (sliceGuardHullWidth base1 N1 base2 N2) := by
+  have hjoin :=
+    sliceGuardHullBase_add_width_of_spanShape
+      hle h1 h2
+  have hb1 := h1.1
+  have hb2 := h2.1
+  have he1 := h1.2.1
+  have he2 := h2.2.1
+  have hb : sliceGuardHullBase base1 base2
+      ≤ lo := by
+    unfold sliceGuardHullBase
+    omega
+  have he : hi
+      ≤ sliceGuardHullEnd base1 N1 base2 N2 := by
+    unfold sliceGuardHullEnd
+    omega
+  refine ⟨hb, by rw [hjoin]; exact he,
+    fun hend => ?_⟩
+  rw [hjoin] at hend
+  by_cases hok : guardDecodeOk fp hi = true
+  · exact hok
+  · exfalso
+    have hmin1 :=
+      (sliceGuardSpanShape_minimal_le h1).2
+    have hmin2 :=
+      (sliceGuardSpanShape_minimal_le h2).2
+    rw [show sliceGuardMinimalEnd fp hi
+        = hi + 1 by
+      simp [sliceGuardMinimalEnd, hok]] at hmin1
+    rw [show sliceGuardMinimalEnd fp hi
+        = hi + 1 by
+      simp [sliceGuardMinimalEnd, hok]] at hmin2
+    unfold sliceGuardHullEnd at hend
+    omega
+
+/-- Each of two slices widens their hull: it
+    starts at or before the hull base and
+    ends at or past the hull end. -/
+theorem sliceGuardHull_widened_by_both
+    {base1 N1 base2 N2 : Nat} :
+    base1 ≤ sliceGuardHullBase base1 base2
+      ∧ sliceGuardHullEnd base1 N1 base2 N2
+          ≤ base1 + N1
+      ∧ base2 ≤ sliceGuardHullBase base1 base2
+      ∧ sliceGuardHullEnd base1 N1 base2 N2
+          ≤ base2 + N2 := by
+  unfold sliceGuardHullBase sliceGuardHullEnd
+  omega
+
+/-- The hull is the greatest slice widened
+    by both: any slice both of the two
+    widen is widened by their hull, starting
+    at or after the hull base and ending at
+    or before the hull end. -/
+theorem sliceGuardHull_greatest_of_widened_by_both
+    {base1 N1 base2 N2 base N : Nat}
+    (hbase1 : base1 ≤ base)
+    (hend1 : base + N ≤ base1 + N1)
+    (hbase2 : base2 ≤ base)
+    (hend2 : base + N ≤ base2 + N2) :
+    sliceGuardHullBase base1 base2 ≤ base
+      ∧ base + N
+          ≤ sliceGuardHullEnd base1 N1 base2
+              N2 := by
+  unfold sliceGuardHullBase sliceGuardHullEnd
+  omega
+
+/-- The hull is commutative: swapping the
+    two slices changes neither the hull base
+    nor the hull end. -/
+theorem sliceGuardHull_comm
+    {base1 N1 base2 N2 : Nat} :
+    sliceGuardHullBase base1 base2
+        = sliceGuardHullBase base2 base1
+      ∧ sliceGuardHullEnd base1 N1 base2 N2
+          = sliceGuardHullEnd base2 N2 base1
+              N1 := by
+  unfold sliceGuardHullBase sliceGuardHullEnd
+  omega
+
+/-- The hull is idempotent: the hull of a
+    slice with itself is that slice, base
+    and end. -/
+theorem sliceGuardHull_self
+    {base N : Nat} :
+    sliceGuardHullBase base base = base
+      ∧ sliceGuardHullEnd base N base N
+          = base + N := by
+  unfold sliceGuardHullBase sliceGuardHullEnd
+  omega
+
+/-- The hull of two satisfying slices is
+    the minimal slice exactly when one of
+    them is tight on the left, starting
+    exactly at `lo`, and one of them,
+    possibly the other, is tight on the
+    right, ending exactly at the minimal
+    end. -/
+theorem sliceGuardHull_eq_minimal_iff_of_spanShape
+    {fp : FProg} {lo hi base1 N1 base2 N2 : Nat}
+    (h1 : SliceGuardSpanShape fp lo hi base1 N1)
+    (h2 : SliceGuardSpanShape fp lo hi base2
+      N2) :
+    (sliceGuardHullBase base1 base2 = lo
+        ∧ sliceGuardHullEnd base1 N1 base2 N2
+            = sliceGuardMinimalEnd fp hi)
+      ↔ (base1 = lo ∨ base2 = lo)
+          ∧ (base1 + N1
+                = sliceGuardMinimalEnd fp hi
+              ∨ base2 + N2
+                  = sliceGuardMinimalEnd fp
+                      hi) := by
+  have hb1 := h1.1
+  have hb2 := h2.1
+  have hmin1 :=
+    (sliceGuardSpanShape_minimal_le h1).2
+  have hmin2 :=
+    (sliceGuardSpanShape_minimal_le h2).2
+  unfold sliceGuardHullBase sliceGuardHullEnd
+  omega
+
+/-- The hull of two slices satisfying the
+    named guard condition for a trace with
+    span `(lo, hi)` satisfies the named
+    condition too. -/
+theorem serEntrySliceGuardCondition_hull_of_span
+    {fp : FProg}
+    {imageLen entryPc base1 N1 base2 N2 n lo hi :
+      Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hcond1 : SerEntrySliceGuardCondition fp
+      imageLen entryPc base1 N1 n entries ix
+        prog)
+    (hcond2 : SerEntrySliceGuardCondition fp
+      imageLen entryPc base2 N2 n entries ix
+        prog) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc (sliceGuardHullBase base1 base2)
+      (sliceGuardHullWidth base1 N1 base2 N2)
+      n entries ix prog := by
+  have hle : lo ≤ hi :=
+    hspan.2.2.1 hi hspan.2.2.2.1 hspan.2.2.2.2.1
+  have hiff := fun base N =>
+    serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+      (fp := fp) (imageLen := imageLen)
+      (entryPc := entryPc) (base := base)
+      (N := N) (n := n) (lo := lo) (hi := hi)
+      (entries := entries) (ix := ix)
+      (prog := prog)
+      hspan.1 hspan.2.1 hspan.2.2.1
+      hspan.2.2.2.1 hspan.2.2.2.2.1
+      hspan.2.2.2.2.2
+  exact (hiff _ _).mpr
+    (sliceGuardSpanShape_hull hle
+      ((hiff base1 N1).mp hcond1)
+      ((hiff base2 N2).mp hcond2))
+
+/-- The minimal satisfying slice is unique
+    with no bounds assumed first: a
+    satisfying slice that every satisfying
+    slice widens is exactly the span hull,
+    base `lo` and end the minimal end. -/
+theorem serEntrySliceGuardCondition_least_unique_of_span
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix
+        prog)
+    (hleast : ∀ base' N',
+      SerEntrySliceGuardCondition fp imageLen
+          entryPc base' N' n entries ix prog
+        → base' ≤ base
+          ∧ base + N ≤ base' + N') :
+    base = lo
+      ∧ base + N = sliceGuardMinimalEnd fp hi := by
+  have hle : lo ≤ hi :=
+    hspan.2.2.1 hi hspan.2.2.2.1 hspan.2.2.2.2.1
+  have hmin := hi_le_sliceGuardMinimalEnd
+    (fp := fp) (hi := hi)
+  have h := hleast lo
+    (sliceGuardMinimalWidth fp lo hi)
+    (serEntrySliceGuardCondition_minimal_of_span
+      hspan)
+  unfold sliceGuardMinimalWidth at h
+  exact
+    serEntrySliceGuardCondition_minimal_unique_of_span
+      hspan hcond h.1 (by omega)
+
+/-- Any two least satisfying slices are the
+    same slice: same base and same width,
+    each being the span hull. -/
+theorem serEntrySliceGuardCondition_least_eq_least_of_span
+    {fp : FProg}
+    {imageLen entryPc base1 N1 base2 N2 n lo hi :
+      Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hcond1 : SerEntrySliceGuardCondition fp
+      imageLen entryPc base1 N1 n entries ix
+        prog)
+    (hleast1 : ∀ base' N',
+      SerEntrySliceGuardCondition fp imageLen
+          entryPc base' N' n entries ix prog
+        → base' ≤ base1
+          ∧ base1 + N1 ≤ base' + N')
+    (hcond2 : SerEntrySliceGuardCondition fp
+      imageLen entryPc base2 N2 n entries ix
+        prog)
+    (hleast2 : ∀ base' N',
+      SerEntrySliceGuardCondition fp imageLen
+          entryPc base' N' n entries ix prog
+        → base' ≤ base2
+          ∧ base2 + N2 ≤ base' + N') :
+    base1 = base2 ∧ N1 = N2 := by
+  obtain ⟨hb1, he1⟩ :=
+    serEntrySliceGuardCondition_least_unique_of_span
+      hspan hcond1 hleast1
+  obtain ⟨hb2, he2⟩ :=
+    serEntrySliceGuardCondition_least_unique_of_span
+      hspan hcond2 hleast2
+  omega
+
+/-- The hull of the minimal slice with any
+    satisfying slice, in either order, is
+    the minimal slice itself: base `lo` and
+    end the minimal end. -/
+theorem serEntrySliceGuardCondition_hull_minimal_of_span
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix
+        prog) :
+    sliceGuardHullBase lo base = lo
+      ∧ sliceGuardHullEnd lo
+            (sliceGuardMinimalWidth fp lo hi)
+            base N
+          = sliceGuardMinimalEnd fp hi
+      ∧ sliceGuardHullBase base lo = lo
+      ∧ sliceGuardHullEnd base N lo
+            (sliceGuardMinimalWidth fp lo hi)
+          = sliceGuardMinimalEnd fp hi := by
+  have hle : lo ≤ hi :=
+    hspan.2.2.1 hi hspan.2.2.2.1 hspan.2.2.2.2.1
+  have hmin := hi_le_sliceGuardMinimalEnd
+    (fp := fp) (hi := hi)
+  obtain ⟨hbase, hend⟩ :=
+    serEntrySliceGuardCondition_minimal_le_of_span
+      hspan hcond
+  unfold sliceGuardHullBase sliceGuardHullEnd
+    sliceGuardMinimalWidth
+  omega
+
+/-- The minimal slice in hull form: it is
+    the hull of the two canonical one-sided
+    widenings, the slice from `lo` ending
+    one past the minimal end and the slice
+    from `0` ending at the minimal end.
+    Both satisfy the named condition, and
+    their hull has base `lo`, end the
+    minimal end and the minimal width. -/
+theorem serEntrySliceGuardCondition_minimal_eq_hull_of_span
+    {fp : FProg}
+    {imageLen entryPc n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi) :
+    SerEntrySliceGuardCondition fp imageLen
+        entryPc lo
+        (sliceGuardMinimalWidth fp lo hi + 1)
+        n entries ix prog
+      ∧ SerEntrySliceGuardCondition fp
+          imageLen entryPc 0
+          (sliceGuardMinimalEnd fp hi)
+          n entries ix prog
+      ∧ sliceGuardHullBase lo 0 = lo
+      ∧ sliceGuardHullEnd lo
+            (sliceGuardMinimalWidth fp lo hi + 1)
+            0 (sliceGuardMinimalEnd fp hi)
+          = sliceGuardMinimalEnd fp hi
+      ∧ sliceGuardHullWidth lo
+            (sliceGuardMinimalWidth fp lo hi + 1)
+            0 (sliceGuardMinimalEnd fp hi)
+          = sliceGuardMinimalWidth fp lo hi := by
+  have hle : lo ≤ hi :=
+    hspan.2.2.1 hi hspan.2.2.2.1 hspan.2.2.2.2.1
+  have hmin := hi_le_sliceGuardMinimalEnd
+    (fp := fp) (hi := hi)
+  have hiff := fun base N =>
+    serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+      (fp := fp) (imageLen := imageLen)
+      (entryPc := entryPc) (base := base)
+      (N := N) (n := n) (lo := lo) (hi := hi)
+      (entries := entries) (ix := ix)
+      (prog := prog)
+      hspan.1 hspan.2.1 hspan.2.2.1
+      hspan.2.2.2.1 hspan.2.2.2.2.1
+      hspan.2.2.2.2.2
+  have hshapeA : SliceGuardSpanShape fp lo hi
+      lo (sliceGuardMinimalWidth fp lo hi + 1) := by
+    refine ⟨Nat.le_refl lo, ?_, fun hend => ?_⟩
+    · unfold sliceGuardMinimalWidth
+      omega
+    · exfalso
+      unfold sliceGuardMinimalWidth at hend
+      omega
+  have hshapeB : SliceGuardSpanShape fp lo hi
+      0 (sliceGuardMinimalEnd fp hi) := by
+    refine ⟨Nat.zero_le lo, ?_, fun hend => ?_⟩
+    · omega
+    · by_cases hok : guardDecodeOk fp hi = true
+      · exact hok
+      · exfalso
+        rw [show sliceGuardMinimalEnd fp hi
+            = hi + 1 by
+          simp [sliceGuardMinimalEnd, hok]] at hend
+        omega
+  refine ⟨(hiff _ _).mpr hshapeA,
+    (hiff _ _).mpr hshapeB, ?_, ?_, ?_⟩ <;>
+    simp only [sliceGuardHullBase,
+      sliceGuardHullEnd, sliceGuardHullWidth,
+      sliceGuardMinimalWidth] <;>
+    omega
+
+/-- The composed correspondence at the hull
+    of two satisfying slices, under only the
+    standing destination bound and
+    well-formedness. -/
+theorem serEntry_composed_of_span_hull
+    {fp : FProg}
+    {imageLen entryPc base1 N1 base2 N2 n lo hi :
+      Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32)
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hcond1 : SerEntrySliceGuardCondition fp
+      imageLen entryPc base1 N1 n entries ix
+        prog)
+    (hcond2 : SerEntrySliceGuardCondition fp
+      imageLen entryPc base2 N2 n entries ix
+        prog) :
+    SerEntryComposed fp imageLen entryPc
+      (sliceGuardHullBase base1 base2)
+      (sliceGuardHullWidth base1 N1 base2 N2)
+      n entries ix prog :=
+  serEntry_composed_of_sliceGuardCondition
+    hbound hWF hcount hix hprog
+    (serEntrySliceGuardCondition_hull_of_span
+      hspan hcond1 hcond2)
+
+/-- `BridgeDistance` with the hull of
+    satisfying slices and the uniqueness of
+    the minimal slice stated exactly: under
+    only the standing destination bound and
+    well-formedness, for every slice the
+    bridge distance statement holds, and for
+    every trace span the hull of any two
+    satisfying slices satisfies the named
+    condition and gives the composed
+    correspondence there, each of the two
+    widens their hull, the hull is the
+    greatest slice widened by both, and the
+    hull is the minimal slice exactly when
+    one of the two is tight on the left and
+    one is tight on the right; any least
+    satisfying slice is exactly the span
+    hull and any two least satisfying slices
+    are the same slice; the hull of the
+    minimal slice with any satisfying slice,
+    in either order, is the minimal slice;
+    and the minimal slice is the hull of
+    the two canonical one-sided widenings,
+    both satisfying. Which span an unrun
+    input has is not claimed. -/
+theorem serEntry_bridge_distance_guard_hull
+    {fp : FProg}
+    {imageLen entryPc base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen entryPc base N n
+        entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen entryPc n
+              entries ix prog lo hi
+            → (∀ base1 N1 base2 N2,
+                SerEntrySliceGuardCondition fp
+                    imageLen entryPc base1 N1 n
+                    entries ix prog
+                  → SerEntrySliceGuardCondition fp
+                      imageLen entryPc base2 N2 n
+                      entries ix prog
+                  → SerEntrySliceGuardCondition fp
+                        imageLen entryPc
+                        (sliceGuardHullBase base1
+                          base2)
+                        (sliceGuardHullWidth base1
+                          N1 base2 N2)
+                        n entries ix prog
+                      ∧ SerEntryComposed fp
+                          imageLen entryPc
+                          (sliceGuardHullBase base1
+                            base2)
+                          (sliceGuardHullWidth base1
+                            N1 base2 N2)
+                          n entries ix prog
+                      ∧ (base1
+                            ≤ sliceGuardHullBase
+                                base1 base2
+                          ∧ sliceGuardHullEnd base1
+                                N1 base2 N2
+                              ≤ base1 + N1
+                          ∧ base2
+                              ≤ sliceGuardHullBase
+                                  base1 base2
+                          ∧ sliceGuardHullEnd base1
+                                N1 base2 N2
+                              ≤ base2 + N2)
+                      ∧ (∀ base' N',
+                          base1 ≤ base'
+                            → base' + N'
+                                ≤ base1 + N1
+                            → base2 ≤ base'
+                            → base' + N'
+                                ≤ base2 + N2
+                            → sliceGuardHullBase
+                                  base1 base2
+                                ≤ base'
+                                ∧ base' + N'
+                                    ≤ sliceGuardHullEnd
+                                        base1 N1
+                                        base2 N2)
+                      ∧ ((sliceGuardHullBase base1
+                              base2 = lo
+                            ∧ sliceGuardHullEnd
+                                  base1 N1 base2 N2
+                                = sliceGuardMinimalEnd
+                                    fp hi)
+                          ↔ (base1 = lo ∨ base2 = lo)
+                              ∧ (base1 + N1
+                                    = sliceGuardMinimalEnd
+                                        fp hi
+                                  ∨ base2 + N2
+                                      = sliceGuardMinimalEnd
+                                          fp hi)))
+                ∧ (∀ base' N',
+                    SerEntrySliceGuardCondition fp
+                        imageLen entryPc base' N' n
+                        entries ix prog
+                      → (∀ base'' N'',
+                          SerEntrySliceGuardCondition
+                              fp imageLen entryPc
+                              base'' N'' n entries
+                              ix prog
+                            → base'' ≤ base'
+                              ∧ base' + N'
+                                  ≤ base'' + N'')
+                      → base' = lo
+                          ∧ base' + N'
+                              = sliceGuardMinimalEnd
+                                  fp hi)
+                ∧ (∀ base1 N1 base2 N2,
+                    SerEntrySliceGuardCondition fp
+                        imageLen entryPc base1 N1 n
+                        entries ix prog
+                      → (∀ base' N',
+                          SerEntrySliceGuardCondition
+                              fp imageLen entryPc
+                              base' N' n entries ix
+                              prog
+                            → base' ≤ base1
+                              ∧ base1 + N1
+                                  ≤ base' + N')
+                      → SerEntrySliceGuardCondition
+                          fp imageLen entryPc base2
+                          N2 n entries ix prog
+                      → (∀ base' N',
+                          SerEntrySliceGuardCondition
+                              fp imageLen entryPc
+                              base' N' n entries ix
+                              prog
+                            → base' ≤ base2
+                              ∧ base2 + N2
+                                  ≤ base' + N')
+                      → base1 = base2 ∧ N1 = N2)
+                ∧ (∀ base' N',
+                    SerEntrySliceGuardCondition fp
+                        imageLen entryPc base' N' n
+                        entries ix prog
+                      → sliceGuardHullBase lo base'
+                            = lo
+                          ∧ sliceGuardHullEnd lo
+                                (sliceGuardMinimalWidth
+                                  fp lo hi)
+                                base' N'
+                              = sliceGuardMinimalEnd
+                                  fp hi
+                          ∧ sliceGuardHullBase base'
+                                lo = lo
+                          ∧ sliceGuardHullEnd base'
+                                N' lo
+                                (sliceGuardMinimalWidth
+                                  fp lo hi)
+                              = sliceGuardMinimalEnd
+                                  fp hi)
+                ∧ (SerEntrySliceGuardCondition fp
+                      imageLen entryPc lo
+                      (sliceGuardMinimalWidth fp lo
+                          hi + 1)
+                      n entries ix prog
+                    ∧ SerEntrySliceGuardCondition
+                        fp imageLen entryPc 0
+                        (sliceGuardMinimalEnd fp hi)
+                        n entries ix prog
+                    ∧ sliceGuardHullBase lo 0 = lo
+                    ∧ sliceGuardHullEnd lo
+                          (sliceGuardMinimalWidth fp
+                              lo hi + 1)
+                          0 (sliceGuardMinimalEnd fp
+                              hi)
+                        = sliceGuardMinimalEnd fp hi
+                    ∧ sliceGuardHullWidth lo
+                          (sliceGuardMinimalWidth fp
+                              lo hi + 1)
+                          0 (sliceGuardMinimalEnd fp
+                              hi)
+                        = sliceGuardMinimalWidth fp
+                            lo hi) :=
+  ⟨serEntry_bridge_distance hbound hWF hcount
+      hix hprog,
+    fun lo hi hspan =>
+      ⟨fun base1 N1 base2 N2 hcond1 hcond2 =>
+        ⟨serEntrySliceGuardCondition_hull_of_span
+            hspan hcond1 hcond2,
+          serEntry_composed_of_span_hull hbound
+            hWF hcount hix hprog hspan hcond1
+            hcond2,
+          sliceGuardHull_widened_by_both,
+          fun base' N' hbase1 hend1 hbase2
+              hend2 =>
+            sliceGuardHull_greatest_of_widened_by_both
+              hbase1 hend1 hbase2 hend2,
+          sliceGuardHull_eq_minimal_iff_of_spanShape
+            ((serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+              hspan.1 hspan.2.1 hspan.2.2.1
+              hspan.2.2.2.1 hspan.2.2.2.2.1
+              hspan.2.2.2.2.2).mp hcond1)
+            ((serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+              hspan.1 hspan.2.1 hspan.2.2.1
+              hspan.2.2.2.1 hspan.2.2.2.2.1
+              hspan.2.2.2.2.2).mp hcond2)⟩,
+        fun base' N' hcond hleast =>
+          serEntrySliceGuardCondition_least_unique_of_span
+            hspan hcond hleast,
+        fun base1 N1 base2 N2 hcond1 hleast1
+            hcond2 hleast2 =>
+          serEntrySliceGuardCondition_least_eq_least_of_span
+            hspan hcond1 hleast1 hcond2 hleast2,
+        fun base' N' hcond =>
+          serEntrySliceGuardCondition_hull_minimal_of_span
+            hspan hcond,
+        serEntrySliceGuardCondition_minimal_eq_hull_of_span
+          hspan⟩⟩
+
+
 
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
