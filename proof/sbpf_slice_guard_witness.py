@@ -1,0 +1,4399 @@
+"""The span-start criterion as a decision
+procedure with exact failure witnesses, at
+both layers, composed into BridgeDistance,
+three further Memo executions kernel
+decided, census re-decided over 176
+executions.
+
+Iteration 66 stated the proper-slice
+criterion at entry pc 282 in trace terms:
+a proper satisfying slice containing 282
+exists, for a span containing 282, exactly
+when pc 0 is not traced. This leg makes
+that criterion decidable on the trace
+itself and extracts the exact witness when
+it fails. spanStartProperOk is the boolean
+checker on a pc list, true exactly when
+pc 0 is absent
+(spanStartProperOk_eq_true_iff) and false
+exactly when pc 0 is present
+(spanStartProperOk_eq_false_iff).
+spanStartFirstZero computes the first
+index at which pc 0 occurs: none exactly
+when pc 0 is absent
+(spanStartFirstZero_eq_none_iff), some i
+exactly when i is in bounds, the entry at
+i is pc 0 and no earlier entry is
+(spanStartFirstZero_eq_some_iff), so the
+first hitting index is unique
+(spanStartFirstZero_unique) and past
+index 0 its predecessor entry exists, is
+not pc 0 and is named exactly
+(spanStartFirstZero_predecessor). The
+existential proper-slice propositions are
+decidable under the span hypotheses at
+the span-shape layer
+(sliceGuardSpanShape_proper_containing_282_decidable)
+and the named-condition layer
+(serEntrySliceGuardCondition_proper_containing_282_decidable_of_span),
+by transport along the iteration 66
+criteria, not by search over slices. For
+a span containing 282 the checker on the
+trace is true exactly when the minimum is
+above 0, a proper slice containing 282
+exists at both layers, first-zero is none
+and the computed pair is proper, contains
+282 and satisfies
+(serEntry_spanStartProperOk_eq_true_iff_of_span),
+and false exactly when the minimum is 0,
+no proper slice containing 282 exists at
+either layer, and the computed first
+hitting index of pc 0 has every earlier
+entry nonzero and a named nonzero
+predecessor past index 0
+(serEntry_spanStartProperOk_eq_false_iff_of_span).
+The checker value is the decision of
+0 < lo itself
+(serEntry_spanStartProperOk_eq_decide_lo_pos_of_span),
+a true checker value gives the composed
+correspondence at the computed proper
+slice (serEntry_composed_of_spanStartProperOk_true),
+and BridgeDistance at entry 282 carries
+the checker criteria at both layers, the
+exact failure witness and that composed
+correspondence as the exactly stated
+remainder
+(serEntry_bridge_distance_guard_witness).
+
+Over the decided set every one of the 176
+traces reaches pc 7232, 155 reach pc 0 as
+well, and the trace minima are 0 (155
+cases), 2 (five), 62 (two) or 282
+(fourteen). So the checker is false on
+155 decided traces, each with a computed
+first hitting index for pc 0 whose
+predecessor entry is pc 46 in every one
+of the 155 (Python-derived from the
+decided traces; pc 46 is a callImm slot
+with immediate -47, kernel-decided in the
+remainder fragment, so the observed
+first entry into pc 0 is the call at
+46 + 1 - 47 = 0), and true on the other
+21, first-zero none, the computed slice
+proper for all 21 and starting exactly at
+the entry pc for the fourteen. The
+predecessor pc is named per trace in the
+theorems, not fixed for unrun inputs:
+which checker value an input not run gets
+is not claimed. The callx register check
+is discharged only over the decided
+executions observed edges (10 of 37 callx
+sites visited, 27 unvisited, unvisited is
+not unreachable), opcode 0xaf at 2985 /
+2992 and 65 of 67 abort sites stay
+unvisited by decided executions. This is
+the model against itself; it does not
+prove the model matches the ELF, the
+interpreter or Agave on any input. Whole
+program equivalence is not proved.
+Agreement with Agave is not claimed.
+
+Differential search for this leg targeted
+the 27 unvisited callx sites first, then
+the 0xaf sites 2985 / 2992, then a new
+abort site, against the 173-execution
+visited union: duplicate-marker values
+across the second and third accounts,
+truncations and extensions of the
+one-signing-account serialization,
+account-count and signer patterns up to
+eight accounts, memo data variants, plus
+the neighbouring shapes and the
+all-signer family recorded below. No
+shape swept reached an unvisited callx
+site, the 0xaf sites, or a new abort
+site. The all-signer family stays
+interpreter-only: the 150 case of
+iteration 60 (578,187 steps, new sites
+636 / 642 / 643 / 644, abort at the known
+site 1834) is recorded below as an
+interpreter-only differential, not kernel
+decided, so the census over decided
+executions does not move; unvisited does
+not mean unreachable, and those four sites
+are known reachable in the interpreter at
+that shape. The three cases decided here
+are new shapes from the neighbouring
+families, two on the failing side of the
+checker and one on the succeeding side,
+none visiting a new site:
+
+  second-account-duplicate-marker-40
+              two accounts (first signing);
+              second account duplicate
+              marker rewritten 0xff -> 40:
+              aborts at the known panic
+              handler site 1832, trace
+              minimum 0, checker false with
+              first hitting index for pc 0
+              after pc 46, model disagrees.
+  third-account-duplicate-marker-40
+              three accounts (first
+              signing); third account
+              duplicate marker rewritten
+              0xff -> 40: aborts at the
+              known site 1832, trace
+              minimum 0, checker false,
+              model disagrees.
+  signer-truncated-10300
+              one signing account;
+              serialized input truncated
+              to 10,300 bytes: faults on
+              an unmapped read, trace
+              minimum 282, checker true,
+              first-zero none, the computed
+              slice proper and starting
+              exactly at the entry pc,
+              model disagrees.
+
+Census over 176 executions (173 prior + 3
+new): 3,358 of 7,024 instruction starts
+visited (47.8%, unchanged -- no new site in
+a decided execution), conditional jumps
+both successors 165, taken only 43,
+fallthrough only 89, unvisited 332 (all
+unchanged); distinct edges and jump edges
+as recorded in the receipt. Census count
+list and visited bitmap kernel-decided
+again over the new literals, same three
+census mutants plus per case packed/r0
+mutants rejected, plus the remainder
+decide (37 callx sites split 10 visited /
+27 unvisited over the visited list, 204
+failing guard sites, the guard decode
+check at pc 7232 and at the entry pc 282,
+the checker and span boolean at the
+boundary and at the proper computed
+slice, the minimal end and minimality
+boolean at the decided spans and the
+failing-hi span, the hull base / end /
+width and the span and minimality
+booleans at the hull, the computed pair
+and the minimality and span booleans at
+the computed pair at the decided spans
+and the failing-hi span, the composed
+width-equals-span-width, base-equals-entry
+and end-in-failing-sites values at those
+spans, the entry values at the decided
+minima 0, 2, 62 and 282, the span-start
+checker and first-zero values on concrete
+pc lists and over the visited list, the
+pc 46 callImm opcode and immediate, pc 323
+in the failing sites, the failing sites
+inside the computed entry slice counted,
+visited extremes) with its mutants
+rejected. The prior set is every bridge
+receipt except this leg own, each trace
+tied to its decided chunks before
+counting. The union is Python set
+arithmetic, re-derived in tests, not one
+Lean theorem over 176 traces.
+"""
+import hashlib
+import json
+import struct
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import chain  # noqa: E402
+import memo_bridge as mb  # noqa: E402
+import proofseat  # noqa: E402
+import sbpf as _sbpf  # noqa: E402
+import sbpf_guard_decode as gd  # noqa: E402
+import sbpf_signed as ss  # noqa: E402
+import sbpf_signer_matrix as sm  # noqa: E402
+import sbpf_site_census as sc  # noqa: E402
+import sbpf_slice  # noqa: E402
+import sbpf_slice_guard_entry as gent  # noqa: E402
+import sbpf_whole_text as wt  # noqa: E402
+import validator  # noqa: E402
+
+FIXTURE = ss.FIXTURE
+OWN_RECEIPT = ("memo-slice-guard-"
+               "witness-2026-12-30.json")
+
+NEW_THEOREMS = [
+    "spanStartProperOk_eq_true_iff",
+    "spanStartProperOk_eq_false_iff",
+    "spanStartFirstZero_eq_none_iff",
+    "spanStartFirstZero_eq_some_iff",
+    "spanStartFirstZero_unique",
+    "spanStartFirstZero_predecessor",
+    "sliceGuardSpanShape_proper_"
+    "containing_282_decidable",
+    "serEntrySliceGuardCondition_proper_"
+    "containing_282_decidable_of_span",
+    "serEntry_spanStartProperOk_eq_true_"
+    "iff_of_span",
+    "serEntry_spanStartProperOk_eq_false_"
+    "iff_of_span",
+    "serEntry_spanStartProperOk_eq_"
+    "decide_lo_pos_of_span",
+    "serEntry_composed_of_"
+    "spanStartProperOk_true",
+    "serEntry_bridge_distance_guard_"
+    "witness",
+]
+
+AXIOM_THEOREMS = [*gent.AXIOM_THEOREMS,
+                  *NEW_THEOREMS]
+
+
+# (label, shape, data, account description).
+# "dupmarker40" rewrites the second account
+# duplicate marker 0xff -> 40 over two
+# accounts; "dupmarkerthird40" rewrites the
+# third account duplicate marker 0xff -> 40
+# over three accounts; "trunc10300"
+# truncates the one-signing-account
+# serialization to 10,300 bytes (see
+# _run_shape). The differential shapes are
+# neighbouring duplicate-marker shapes, plus
+# the 150 all-signer near-zero-key shape
+# that reaches new sites 636 / 642 / 643 /
+# 644 in the interpreter only (578,187
+# steps, not kernel decided in this leg).
+CASES = [
+    ("second-account-duplicate-marker-40",
+     "dupmarker40", b"hi",
+     "two accounts (first signing, key "
+     "0x07 * 32); second account duplicate "
+     "marker rewritten 0xff -> 40, memo data "
+     "\"hi\""),
+    ("third-account-duplicate-marker-40",
+     "dupmarkerthird40", b"hi",
+     "three accounts (first signing, keys "
+     "0x07 / 0x08 / 0x09 * 32); third account "
+     "duplicate marker rewritten 0xff -> 40, "
+     "memo data \"hi\""),
+    ("signer-truncated-10300",
+     "trunc10300", b"hi",
+     "one signing account; serialized input "
+     "truncated to 10300 bytes, memo data "
+     "\"hi\""),
+]
+
+# Interpreter-only ring: neighbouring shapes
+# (second- and third-account markers 8 and
+# 112, truncation to 10,000 bytes), none
+# reaching a
+# new site, an unvisited callx site, 0xaf
+# or a new abort site, plus the 150
+# all-signer near-zero-key shape reaching
+# new sites 636 / 642 / 643 / 644 and
+# aborting at the known site 1834,
+# interpreter-exercised only at 578,187
+# steps and not kernel decided.
+DIFFERENTIALS = [
+    ("second-account-duplicate-marker-8",
+     "dupmarker8", b"hi",
+     "two accounts (first signing); second "
+     "account duplicate marker rewritten "
+     "0xff -> 8"),
+    ("third-account-duplicate-marker-8",
+     "dupmarkerthird8", b"hi",
+     "three accounts (first signing); third "
+     "account duplicate marker rewritten "
+     "0xff -> 8"),
+    ("second-account-duplicate-marker-112",
+     "dupmarker112", b"hi",
+     "two accounts (first signing); second "
+     "account duplicate marker rewritten "
+     "0xff -> 112"),
+    ("third-account-duplicate-marker-112",
+     "dupmarkerthird112", b"hi",
+     "three accounts (first signing); third "
+     "account duplicate marker rewritten "
+     "0xff -> 112"),
+    ("signer-truncated-10000",
+     "trunc10000", b"hi",
+     "one signing account; serialized input "
+     "truncated to 10000 bytes"),
+    ("all-signer-150-near-zero-keys",
+     "allsigner150", b"hi",
+     "150 accounts, all signing, keys near "
+     "zero (last two bytes counting up); memo "
+     "data \"hi\"; interpreter-only, reaches "
+     "new sites 636 / 642 / 643 / 644"),
+]
+
+AGREE_PATTERN = [False, False, False]
+
+LIMITS = [
+    "proved is the Lean span-start criterion "
+    "as a decision procedure with exact "
+    "failure witnesses in BridgeDistance "
+    "(spanStartProperOk_eq_true_iff and "
+    "_eq_false_iff: the boolean checker on a "
+    "pc list is true exactly when pc 0 is "
+    "absent and false exactly when it is "
+    "present; spanStartFirstZero_eq_none_iff "
+    "and _eq_some_iff: the computed first "
+    "index is none exactly when pc 0 is "
+    "absent and some i exactly when i is in "
+    "bounds, the entry at i is pc 0 and no "
+    "earlier entry is; spanStartFirstZero_"
+    "unique and _predecessor: the first "
+    "hitting index is unique and past index "
+    "0 its predecessor entry exists, is not "
+    "pc 0 and is named exactly; "
+    "sliceGuardSpanShape_proper_containing_"
+    "282_decidable and "
+    "serEntrySliceGuardCondition_proper_"
+    "containing_282_decidable_of_span: the "
+    "existential proper-slice propositions "
+    "are decidable under the span hypotheses "
+    "at both layers, by transport along the "
+    "iteration 66 criteria, not by search "
+    "over slices; serEntry_spanStartProperOk_"
+    "eq_true_iff_of_span and _eq_false_iff_"
+    "of_span: for a span containing 282 the "
+    "checker on the trace is true exactly on "
+    "the succeeding side at both layers with "
+    "first-zero none and the computed proper "
+    "slice, and false exactly on the failing "
+    "side at both layers with the computed "
+    "first hitting index, every earlier "
+    "entry nonzero and a named nonzero "
+    "predecessor past index 0; "
+    "serEntry_spanStartProperOk_eq_decide_"
+    "lo_pos_of_span: the checker value is "
+    "the decision of 0 < lo itself; "
+    "serEntry_composed_of_spanStartProperOk_"
+    "true: a true checker value gives the "
+    "composed correspondence at the computed "
+    "proper slice; serEntry_bridge_distance_"
+    "guard_witness: BridgeDistance at entry "
+    "282 with the checker criteria, the "
+    "exact failure witness and that composed "
+    "correspondence as the exactly stated "
+    "remainder; which checker value an input "
+    "not run gets is not claimed, and the "
+    "predecessor pc is named per trace, not "
+    "fixed for unrun inputs), on top of the "
+    "iteration 66 entry criterion ",
+    "the decided traces classified by the "
+    "checker, Python-derived from the "
+    "decided traces and re-derived in tests, "
+    "not kernel-decided as 176 separate "
+    "trace facts: the checker is false on "
+    "155 of the 176 traces (minimum 0, pc 0 "
+    "traced, no proper satisfying slice "
+    "containing 282), each with a computed "
+    "first hitting index for pc 0 whose "
+    "predecessor entry is pc 46 in every "
+    "one of the 155, and true on 21 (five "
+    "at minimum 2, two at 62, fourteen at "
+    "282, first-zero none, the computed "
+    "slice proper for all 21 and starting "
+    "exactly at the entry pc for the "
+    "fourteen); pc 46 is a callImm slot "
+    "with immediate -47, kernel-decided in "
+    "the remainder fragment, so the "
+    "observed first entry into pc 0 in "
+    "these traces is the call at "
+    "46 + 1 - 47 = 0, a Python-derived "
+    "fact about these traces, not a theorem "
+    "that every failing trace enters pc 0 "
+    "from pc 46; the kernel-decided "
+    "concrete content is the checker and "
+    "first-zero values on concrete pc lists "
+    "and over the visited list, the pc 46 "
+    "opcode and immediate, and the entry "
+    "values at the decided minima plus the "
+    "earlier legs values below",
+    "proved is the Lean proper-slice "
+    "criterion instantiated at the concrete "
+    "Memo entry pc 282 in BridgeDistance "
+    "(serEntryTraceSpan_lo_eq_zero_iff_zero_mem "
+    "and _lo_pos_iff_zero_not_mem: the span "
+    "minimum is 0 exactly when pc 0 is traced "
+    "and above 0 exactly when it is not; "
+    "sliceGuardSpanShape_base_eq_zero_of_lo_zero "
+    "and sliceGuardSpanShape_proper_containing_"
+    "282_exists_iff: at the span-shape layer a "
+    "minimum-0 shape slice has base 0 and a "
+    "proper shape slice containing 282 exists "
+    "exactly when the minimum is above 0; "
+    "serEntrySliceGuardCondition_no_proper_"
+    "containing_282_of_zero_mem and _proper_"
+    "containing_282_exists_iff_zero_not_mem: "
+    "at the named-condition layer reaching pc "
+    "0 admits no proper satisfying slice "
+    "containing 282 and one exists exactly "
+    "when pc 0 is not traced; "
+    "serEntrySliceGuardCondition_entry282_"
+    "dichotomy_of_span: the two cases with "
+    "nothing between them, reaching pc 0 "
+    "forcing every satisfying base to 0 and "
+    "not reaching it making the computed pair "
+    "proper, containing 282 and satisfying; "
+    "serEntry_composed_proper_containing_282_"
+    "of_zero_not_mem: the composed "
+    "correspondence at that computed proper "
+    "slice; sliceGuardComputeMinimal_entry282_"
+    "concrete: at the decided minima 0, 2, 62 "
+    "and 282 at maximum 7232 the computed "
+    "pair is base the minimum, width 7232 "
+    "minus it, end 7232, proper exactly for "
+    "the nonzero minima and starting exactly "
+    "at the entry pc exactly for minimum 282; "
+    "serEntry_bridge_distance_guard_entry282: "
+    "BridgeDistance at entry 282 with the "
+    "criterion, dichotomy, composed "
+    "correspondence and concrete values as "
+    "the exactly stated remainder; which side "
+    "of the dichotomy an input not run falls "
+    "on is not claimed, and no theorem here "
+    "states whether an unrun trace reaches "
+    "pc 0), on top of the iteration 65 "
+    "computed bound ",
+    "the decided traces classified by the "
+    "criterion, Python-derived from the "
+    "decided traces and re-derived in tests, "
+    "not kernel-decided as 176 separate trace "
+    "facts: 155 of the 176 traces reach pc 0 "
+    "(minimum 0, the failing side, no proper "
+    "satisfying slice containing 282) and 21 "
+    "start past pc 0 (five at minimum 2, two "
+    "at 62, fourteen at 282, the succeeding "
+    "side, the computed slice proper for all "
+    "21 and starting exactly at the entry pc "
+    "for the fourteen); the kernel-decided "
+    "concrete content is the entry values at "
+    "those minima (computed base, width, end, "
+    "proper, base-equals-entry, containing "
+    "282, span and minimality booleans) plus "
+    "the earlier legs values below",
+    "proved is the Lean computed bound "
+    "composed directly into the proper-slice "
+    "statement of the named guard condition "
+    "in BridgeDistance "
+    "(sliceGuardComputeMinimal_width_eq_of_guardOk "
+    "and _width_eq_succ_of_guardFail and "
+    "_width_bounds: the computed width is "
+    "exactly hi - lo when the guard decode "
+    "check at hi passes and exactly one more "
+    "when it fails, trapped between those "
+    "values; "
+    "sliceGuardComputeMinimal_base_eq_entry_iff "
+    "and _base_le_entry_iff: the computed "
+    "base is the entry pc exactly when the "
+    "span minimum is, at or before it exactly "
+    "when the minimum is; "
+    "serEntrySliceGuardCondition_width_ge_computeMinimal_of_span: "
+    "every satisfying slice is at least as "
+    "wide as the computed slice; "
+    "serEntrySliceGuardCondition_proper_bounds_of_span: "
+    "a proper satisfying slice containing "
+    "the entry pc carries the computed bound "
+    "on base, end and width with the minimum "
+    "above 0; "
+    "serEntrySliceGuardCondition_eq_computeMinimal_iff_of_span: "
+    "a slice is the computed pair exactly "
+    "when it satisfies, starts at or after "
+    "the minimum and ends at or before the "
+    "minimal end; "
+    "sliceGuardComputeMinimal_failSite_in_span: "
+    "a failing lddw site inside the span lies "
+    "inside the computed interval without "
+    "blocking it; "
+    "sliceGuardComputeMinimal_end_mem_failSites "
+    "and _end_not_mem_failSites_of_guardOk: "
+    "the computed end is a failing site only "
+    "one past a failing hi, never when the "
+    "guard check there passes; "
+    "serEntry_bridge_distance_guard_compose: "
+    "BridgeDistance with the composed bound "
+    "as the exactly stated remainder; on top "
+    "of the iteration 64 computation "
+    "behaviour "
+    "(sliceGuardComputeMinimal: the pair "
+    "(base, width) computed from the span "
+    "alone, base lo and width to the minimal "
+    "end, the guard decode check at hi the "
+    "only program input; "
+    "sliceGuardSpanShape_computeMinimal and "
+    "sliceGuardSpanShape_computeMinimal_le: "
+    "at the span-shape layer the computed "
+    "pair satisfies the shape and every shape "
+    "slice widens it; "
+    "sliceGuardSpanShape_eq_computeMinimal_of_least: "
+    "a least shape slice is exactly the "
+    "computed pair; "
+    "sliceGuardIsMinimalOk_computeMinimal and "
+    "sliceGuardIsMinimalOk_iff_eq_computeMinimal: "
+    "the decidable minimality boolean passes "
+    "at the computed pair and for a slice "
+    "exactly when that slice is the computed "
+    "pair; "
+    "serEntrySliceGuardCondition_computeMinimal_of_span "
+    "and _computeMinimal_le_of_span: at the "
+    "named-condition layer the computed pair "
+    "satisfies the condition and every "
+    "satisfying slice widens it, so the "
+    "proper-slice statement carries the "
+    "computed bound on both ends; "
+    "serEntrySliceGuardCondition_eq_computeMinimal_of_least_of_span: "
+    "a satisfying least slice is exactly the "
+    "computed pair, with no bounds assumed "
+    "first; serEntry_composed_of_span_computeMinimal; "
+    "sliceGuardComputeMinimal_contains_span "
+    "and _proper_iff: the computed interval "
+    "contains the whole span, entry pc "
+    "included whenever it lies in the span, "
+    "and is proper exactly when lo is above "
+    "0; sliceGuardComputeMinimal_end_eq_hi_iff "
+    "and _end_eq_succ_iff: the computed end "
+    "is hi exactly when the guard check there "
+    "passes and one past hi exactly when it "
+    "fails; "
+    "serEntrySliceGuardCondition_proper_containing_exists_iff_of_span: "
+    "a proper satisfying slice containing the "
+    "entry pc exists, for a span containing "
+    "the entry, exactly when lo is above 0, "
+    "the computed pair itself the witness; "
+    "serEntrySliceGuardCondition_base_eq_zero_of_span_lo_zero: "
+    "at lo 0 every satisfying slice has base "
+    "0, so no proper satisfying slice exists; "
+    "serEntrySliceGuardCondition_end_gt_hi_of_end_mem_failSites: "
+    "a satisfying slice ending exactly at a "
+    "failing lddw site ends strictly past hi; "
+    "serEntry_bridge_distance_guard_compute: "
+    "BridgeDistance with the computed pair "
+    "satisfying and least, the boolean exact "
+    "against it, the proper-containing-entry "
+    "existence criterion and the failing-site "
+    "end bound as the exactly stated "
+    "remainder) plus kernel-decided facts: "
+    "the computed pair at the decided spans "
+    "(lo 282, hi 7232 returns base 282, width "
+    "6950, end 7232, a proper slice starting "
+    "exactly at the entry pc 282, opcode "
+    "0xbf, guard check passing, ending at "
+    "the exit pc 7232, containing 197 "
+    "failing lddw sites in its interior, the "
+    "first at pc 323; lo 0, hi 7232 returns "
+    "base 0, width 7232; lo 2 returns width "
+    "7230 and lo 62 width 7170; the "
+    "failing-guard span lo 282, hi 323 "
+    "returns width 42, end 324, one past the "
+    "failing site 323; lo 0, hi 322 returns "
+    "width 322), the span and minimality "
+    "booleans at the computed pair, the "
+    "width-equals-span-width (true except at "
+    "the failing-hi span), base-equals-entry "
+    "(true exactly at lo 282) and "
+    "end-in-failing-sites (false at every "
+    "decided span) values, the "
+    "checker over the visited union false at "
+    "the proper computed slice base 282, "
+    "N 6950 and true at base 0, N 7232, the "
+    "minimal end and minimality boolean, "
+    "the span boolean and checker values of "
+    "the earlier legs, the hull values of "
+    "iteration 63, the guard decode check "
+    "at pc 7232 (an exit, opcode 0x95) and "
+    "at the entry pc 282, pc 0 and pc 7232 "
+    "in the visited list of the one hundred "
+    "seventy-six decided executions, the "
+    "remainder counts of the pinned text (37 "
+    "callx sites split 10 visited / 27 "
+    "unvisited over the visited list, 204 "
+    "failing guard sites), the siteCensus "
+    "count list over the packed whole text, "
+    "visited bitmap and jump-edge list of "
+    "the one hundred seventy-six decided "
+    "executions, sitesBitmap of the visited "
+    "list equalling that bitmap, and three "
+    "further complete executions; "
+    "whole-program model-to-ELF equivalence "
+    "for the Memo acceptance rule is not "
+    "proved -- one hundred seventy-six "
+    "kernel-decided inputs agreeing exactly "
+    "as recorded does not prove it for any "
+    "other input, and the computed minimal "
+    "slice in the model does not prove the "
+    "model matches the ELF, the interpreter "
+    "or Agave on any input",
+    "what is characterized and what is not, "
+    "stated exactly: for a trace with span "
+    "(lo, hi) the computation returns the "
+    "unique least satisfying slice, base lo "
+    "and end hi or one past hi by the guard "
+    "check there, the decidable minimality "
+    "boolean accepts exactly that pair, a "
+    "proper satisfying slice containing the "
+    "entry pc exists exactly when lo is "
+    "above 0 (for a span containing the "
+    "entry), and a satisfying slice ending "
+    "at a failing lddw site ends strictly "
+    "past hi while failing sites inside the "
+    "computed interval do not block it, the "
+    "computed width is exactly the span "
+    "width or one more by the guard check "
+    "at hi, the computed base is the entry "
+    "pc exactly when the minimum is, every "
+    "satisfying slice is at least as wide "
+    "as the computed slice, and equality "
+    "with the computed pair is exactly "
+    "satisfying and tight on both sides. "
+    "Which span (lo, hi) an input not run "
+    "has is not claimed: no theorem here "
+    "states which pcs a trace reaches on "
+    "inputs not run, so for an unrun input "
+    "its computed slice is neither "
+    "discharged nor refuted by this leg, "
+    "even though the canonical slice of "
+    "iteration 61 always works in the "
+    "model; the empty-trace case has no "
+    "span and no computed slice is stated "
+    "for it. The static route of iteration "
+    "52 stays refuted for every proper "
+    "interval slice containing the entry pc "
+    "(iteration 54); this leg does not "
+    "revive it. The callx register check is "
+    "discharged only over the decided "
+    "executions observed edges: 10 of 37 "
+    "callx sites are visited by the one "
+    "hundred seventy-six executions and 27 "
+    "are unvisited, which is not a proof "
+    "they are unreachable or that the check "
+    "holds on another input. For Memo the "
+    "proper-slice statement still rests on "
+    "the decided traces, whose head pc is "
+    "282 and which leave the entrypoint "
+    "slice at step 4 (pc 803). Running at a "
+    "fuel boundary means fuel exhausted, not "
+    "success",
+    "the per-case trace spans are "
+    "Python-derived from the decided traces "
+    "and re-derived in tests, not "
+    "kernel-decided as 176 separate trace "
+    "facts: every one of the one hundred "
+    "seventy-six traces reaches pc 7232, "
+    "155 reach pc 0 as well, and the trace "
+    "minima are 0 (155 cases), 2 (five), 62 "
+    "(two) or 282 (fourteen), so every "
+    "decided execution has a span with "
+    "maximum 7232 and its computed minimal "
+    "slice is base its trace minimum, end "
+    "7232 (the guard check at pc 7232 "
+    "kernel-decided passing, so the minimal "
+    "end there is 7232 itself), proper "
+    "exactly for the twenty-one traces with "
+    "minimum above 0 and starting exactly "
+    "at the entry pc 282 for the fourteen "
+    "with minimum 282. The kernel-decided "
+    "concrete content is the computed pair "
+    "and the span and minimality booleans "
+    "at the computed pair at those spans "
+    "and at the failing-hi span, the guard "
+    "checks at pc 282 and pc 7232, pc 323 "
+    "in the failing sites and the failing "
+    "sites inside the computed entry slice "
+    "counted at 197, the checker over the "
+    "visited union at the proper computed "
+    "slice and at the boundary, the hull, "
+    "minimal end, minimality and span "
+    "values of the earlier legs, and the "
+    "visited-list extremes; tying each "
+    "prior trace to its kernel-decided "
+    "chunks is the prior-cases derivation, "
+    "and the union and span arithmetic is "
+    "Python-side. That each decided trace "
+    "recorded span is its in-text span at "
+    "its full fuel is Python-derived from "
+    "the decided trace, not one Lean "
+    "theorem over 176 traces; the "
+    "computation theorems themselves need "
+    "only the span",
+    "visited means visited by these one "
+    "hundred seventy-six executions and "
+    "unvisited does not mean unreachable: "
+    "no shape swept this leg (124 shapes: "
+    "duplicate-marker values 2, 3, 4, 5, "
+    "6, 7, 9, 10, 12, 20, 40, 56, 72, 88, "
+    "96, 120, 160, 192, 224, 240, 252 and "
+    "255 across the second and third "
+    "accounts, truncations of the "
+    "one-signing-account serialization to "
+    "0 to 10,400 bytes and extensions by "
+    "1 to 256 bytes, account counts 0 to "
+    "8 under none / first / all / last "
+    "signer patterns, memo data variants, "
+    "and the neighbouring duplicate-marker "
+    "8 and 112 and truncation 10,000 "
+    "shapes, swept against the "
+    "173-execution union, plus the "
+    "all-signer family) reached an "
+    "unvisited callx site among the 27, "
+    "the unvisited 0xaf opcode sites 2985 / "
+    "2992 or a new abort site, and earlier "
+    "legs sweeps against the 104- to "
+    "173-execution unions (recorded in the "
+    "guard-fault through slice-guard-entry "
+    "receipts) found none either; the "
+    "all-signer family reaches new "
+    "non-abort sites in the interpreter "
+    "only at step counts far past kernel "
+    "deciding here: 150 all-signer "
+    "near-zero-key accounts visit 636 / 642 "
+    "/ 643 / 644 and abort at the known "
+    "site 1834 after 578,187 steps, 170 "
+    "all-signer accounts visit 1854 / 1860 "
+    "/ 1861 / 1862, and even 60 all-signer "
+    "accounts did not finish inside a "
+    "280-second interpreter probe in "
+    "iteration 61, so the census over "
+    "decided executions is unchanged and "
+    "those sites are known reachable in the "
+    "interpreter at those shapes; other "
+    "account shapes, keys, memo contents "
+    "and serializations may reach further "
+    "sites, branch outcomes and syscall "
+    "sites",
+    "only two of the ELF 67 abort call "
+    "sites (1832 panic handler, 1834 "
+    "allocation failure) and all five "
+    "sol_log_ sites are visited by the one "
+    "hundred seventy-six executions; the "
+    "remaining abort sites are unvisited, "
+    "not proved unreachable, and no theorem "
+    "here states that every reachable abort "
+    "or log site behaves as modelled; no "
+    "shape swept this leg reached a new "
+    "abort site (the 150 all-signer "
+    "differential aborts at the known "
+    "allocation-failure site 1834), and the "
+    "abort cases decided here abort at the "
+    "known panic-handler site 1832",
+    "the visited and edge unions are Python "
+    "set arithmetic over the traces in the "
+    "checked-in bridge receipts plus the "
+    "three new cases, re-derived in tests, "
+    "not one Lean theorem over one hundred "
+    "seventy-six traces; each prior trace "
+    "is tied to its kernel-decided chunks "
+    "before counting (trace sha256 "
+    "re-derives, chunk steps cover the "
+    "trace, every packed trace segment "
+    "re-derives from its trace segment, and "
+    "packTrace is proved injective at base "
+    "8192 above every pc), and the new "
+    "cases traces are decided chunk by "
+    "chunk in this leg, but the union step "
+    "itself is exercised, not "
+    "kernel-decided; the earlier census "
+    "receipts remain snapshots over their "
+    "sixty-five to one hundred seventy-"
+    "three executions and are not retroactively "
+    "changed by this leg (this receipt is "
+    "named in their later-receipt "
+    "exclusions)",
+    "the census decide is over literals: "
+    "the packed whole text (Python-packed "
+    "from the pinned fixture, hash-pinned, "
+    "pages and packing re-derived in "
+    "tests), the visited bitmap "
+    "(kernel-decided to be sitesBitmap of "
+    "the visited list, so its set bits are "
+    "exactly that list by "
+    "testBit_sitesBitmap) and the observed "
+    "jump-edge list (547 distinct edges out "
+    "of jump sites, of 3,598 distinct edges "
+    "overall, unchanged from the "
+    "173-execution census; the "
+    "classification theorems tie an "
+    "observed edge to trace adjacency when "
+    "the edge list is a trace traceEdges, "
+    "but constructing the union edge list "
+    "from one hundred seventy-six traces "
+    "is Python-side); the per-case pc "
+    "facts and trace spans, the guard-site "
+    "classification and the visited callx / "
+    "abort site lists are Python-derived "
+    "from the decided traces and decoded "
+    "slots and re-derived in tests, the "
+    "remainder counts, the guard checks at "
+    "pc 282 and pc 7232, the checker "
+    "values, the span, minimal end, "
+    "minimality, hull and computed-pair "
+    "values, the failing-site membership "
+    "and interior count and the "
+    "visited-list extremes are "
+    "kernel-decided, and the computation "
+    "theorems themselves are proved for "
+    "every program, slice, state and fuel "
+    "in the model and need no decide "
+    "beyond those facts",
+    "branch outcome classes are over the "
+    "observed edges of these executions: "
+    "both means both successors were "
+    "observed at least once across the one "
+    "hundred seventy-six traces, takenOnly "
+    "/ fallOnly mean only that successor "
+    "was observed, noSuccessor would mean "
+    "a visited jump site no trace continued "
+    "from (none occurs); the movement from "
+    "the one hundred seventy-six-"
+    "execution census (both 165, taken "
+    "only 43, "
+    "fallthrough only 89, unvisited 332) "
+    "to one hundred seventy-six is none: "
+    "the three new cases move no census "
+    "count, Python-derived from the two "
+    "unions and re-derived in tests; the "
+    "restriction theorems state the "
+    "direction such movement can take in "
+    "general, not these concrete counts",
+    "the three new executions each pin one "
+    "shape: the second-account duplicate "
+    "marker 40 rewrite and the "
+    "third-account duplicate marker 40 "
+    "rewrite (both aborting at the known "
+    "panic-handler site 1832, trace minimum "
+    "0, the checker false with first "
+    "hitting index for pc 0 after pc 46, "
+    "with the model disagreeing, as "
+    "labelled) and the truncation of the "
+    "one-signing-account serialization to "
+    "10,300 bytes (faulting on an unmapped "
+    "read at final pc 1034, trace minimum "
+    "282, the checker true, model "
+    "disagreeing); "
+    "neighbouring shapes (second- and "
+    "third-account markers 8 and 112, "
+    "truncation to 10,000 bytes) are "
+    "interpreter-exercised only, the 150 "
+    "all-signer differential is "
+    "interpreter-exercised only at 578,187 "
+    "steps reaching new sites 636 / 642 / "
+    "643 / 644 without kernel deciding, "
+    "and no theorem here states "
+    "duplicate-marker, truncation or "
+    "all-signer behaviour in "
+    "general; the sweeps above are swept "
+    "facts about those shapes, not "
+    "reachability proofs for other shapes",
+    "the opcode-level census is "
+    "Python-derived from the decoded starts "
+    "and re-derived in tests; the "
+    "kernel-decided census is at "
+    "instruction-kind level, not opcode "
+    "level, and opcode 0xaf (sites 2985 / "
+    "2992) remains the one unvisited "
+    "opcode",
+    "each execution chunk, the census "
+    "decide, the bitmap decide, the "
+    "remainder decide and the mutants run "
+    "in their own Lean process in a bounded "
+    "pool (two workers by default; the "
+    "worker count this build used is "
+    "recorded in kernel_check, and a "
+    "one-worker build under the memory "
+    "ceiling decides the same fragments) "
+    "against a content-hash-keyed olean "
+    "cache (a changed Sbpf.lean hash is "
+    "never reused; no incremental chunk "
+    "caching); the census decide runs as "
+    "eight segment decides in one process "
+    "joined by siteCensus_segments (the "
+    "whole-list decide peaks above the "
+    "memory ceiling and is OOM-killed); a "
+    "fragment process killed silently "
+    "(nonzero exit, no output -- an OOM "
+    "kill, never a decide verdict, which "
+    "always prints) is retried up to three "
+    "attempts with the count recorded per "
+    "chunk, boundary and mutant in the "
+    "receipt; recorded seconds are wall "
+    "time on the build machine, not a "
+    "bound",
+    "the serialized inputs are the bridge "
+    "fixture, not validator transactions; "
+    "the malformed shapes are "
+    "serializations a real runtime never "
+    "presents (it writes the duplicate "
+    "markers and input length itself), "
+    "LiteSVM/Agave agreement for these "
+    "shapes is not re-run here, and how a "
+    "real transaction account metas merge "
+    "into this serialization is outside "
+    "the decided facts",
+    "agreement with Agave is not claimed; "
+    "compute-unit and heap limits, CPI and "
+    "every input not run are unchecked",
+]
+
+
+def _acct(key, signer, owner=None, data=b"",
+          executable=False):
+    return {"key": key if isinstance(key, bytes)
+            else bytes([key]) * 32,
+            "owner": owner if owner is not None
+            else bytes(32),
+            "lamports": 1000000, "data": data,
+            "is_signer": signer,
+            "is_writable": True,
+            "executable": executable,
+            "rent_epoch": 0}
+
+
+def _run_shape(loaded, program_key, shape, data,
+               chunked=False):
+    # Malformed serializations mutated from a
+    # well-formed base. Field offsets follow
+    # validator.serialize_input: account count
+    # at 0; per unique account a 10336-byte
+    # slot (marker, flags, pad, key, owner,
+    # lamports at +72, data length at +80,
+    # data, realloc headroom, rent epoch);
+    # instruction length, data and program id
+    # are the last 42 bytes for memo "hi".
+    one = [_acct(7, True)]
+    two = [_acct(7, True), _acct(8, False)]
+    three = [_acct(7, True), _acct(8, False),
+             _acct(9, False)]
+    base1 = validator.serialize_input(
+        program_key, one, data)
+    base2 = validator.serialize_input(
+        program_key, two, data)
+    base3 = validator.serialize_input(
+        program_key, three, data)
+    slot = (len(validator.serialize_input(
+        program_key, three[:2], data))
+        - len(base1))
+
+    def put_b(buf, off, val):
+        out = bytearray(buf)
+        out[off] = val
+        return bytes(out)
+
+    if shape == "questionbyte":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one)
+    if shape == "questionbytezero":
+        return ss._run_case(
+            loaded, program_key, (), (), data,
+            chunked=chunked, accounts=[])
+    if shape == "dupmarker64":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 64))
+    if shape == "dupmarker63":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 63))
+    if shape == "dupmarker62":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 62))
+    if shape == "dupmarkerthird64":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False, False), data,
+            chunked=chunked, accounts=three,
+            buf_override=put_b(base3, 8 + 2 * slot,
+                               64))
+    if shape == "trunc8000":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:8000])
+    if shape == "trunc4000":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:4000])
+    if shape == "trunc10383":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:10383])
+    if shape == "trunc9000":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:9000])
+    if shape == "ext0108":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1 + b"\x01" * 8)
+    if shape == "dupmarker61":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 61))
+    if shape == "dupmarker0":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 0))
+    if shape == "dupmarker100":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 100))
+    if shape == "dupmarkerthird1":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False, False), data,
+            chunked=chunked, accounts=three,
+            buf_override=put_b(base3, 8 + 2 * slot,
+                               1))
+    if shape == "dupmarkerthird0":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False, False), data,
+            chunked=chunked, accounts=three,
+            buf_override=put_b(base3, 8 + 2 * slot,
+                               0))
+    if shape == "trunc10350":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:10350])
+    if shape == "extff64":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1 + b"\xff" * 64)
+    if shape == "allsigner150":
+        many = [_acct(bytes(30)
+                      + bytes([i // 256, i % 256]),
+                      True)
+                for i in range(150)]
+        return ss._run_case(
+            loaded, program_key, (),
+            tuple([True] * 150), data,
+            chunked=chunked, accounts=many)
+    if shape == "dupmarker16":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 16))
+    if shape == "dupmarkerthird16":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False, False), data,
+            chunked=chunked, accounts=three,
+            buf_override=put_b(base3, 8 + 2 * slot,
+                               16))
+    if shape == "dupmarkerthird32":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False, False), data,
+            chunked=chunked, accounts=three,
+            buf_override=put_b(base3, 8 + 2 * slot,
+                               32))
+    if shape == "dupmarker32":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 32))
+    if shape == "dupmarker48":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 48))
+    if shape == "dupmarkerthird48":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False, False), data,
+            chunked=chunked, accounts=three,
+            buf_override=put_b(base3, 8 + 2 * slot,
+                               48))
+    if shape == "trunc10250":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:10250])
+    if shape == "ext01128":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1 + b"\x01" * 128)
+    if shape == "dupmarker80":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 80))
+    if shape == "dupmarkerthird80":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False, False), data,
+            chunked=chunked, accounts=three,
+            buf_override=put_b(base3, 8 + 2 * slot,
+                               80))
+
+    if shape == "dupmarker40":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 40))
+    if shape == "dupmarkerthird40":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False, False), data,
+            chunked=chunked, accounts=three,
+            buf_override=put_b(base3, 8 + 2 * slot,
+                               40))
+    if shape == "trunc10300":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:10300])
+    if shape == "dupmarker24":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 24))
+    if shape == "dupmarkerthird24":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False, False), data,
+            chunked=chunked, accounts=three,
+            buf_override=put_b(base3, 8 + 2 * slot,
+                               24))
+    if shape == "trunc10100":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:10100])
+    if shape == "dupmarker8":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 8))
+    if shape == "dupmarkerthird8":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False, False), data,
+            chunked=chunked, accounts=three,
+            buf_override=put_b(base3, 8 + 2 * slot,
+                               8))
+    if shape == "dupmarker112":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False), data,
+            chunked=chunked, accounts=two,
+            buf_override=put_b(base2, 8 + slot, 112))
+    if shape == "dupmarkerthird112":
+        return ss._run_case(
+            loaded, program_key, (),
+            (True, False, False), data,
+            chunked=chunked, accounts=three,
+            buf_override=put_b(base3, 8 + 2 * slot,
+                               112))
+    if shape == "trunc10000":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:10000])
+    raise ValueError(f"unknown shape {shape!r}")
+
+
+def outcome_cases(elf):
+    loaded = wt.whole_text(elf)["_loaded"]
+    program_key = chain.b58decode(mb.MEMO_PROGRAM_ID)
+    cases = []
+    for label, shape, data, account in CASES:
+        row = _run_shape(loaded, program_key, shape,
+                         data, chunked=True)
+        cases.append({"label": label,
+                      "account": account,
+                      "shape": shape, **row})
+    return cases
+
+
+def prior_cases(receipts_dir=sc.RECEIPTS):
+    """Every previously kernel-decided case: all
+    bridge receipts except this leg's own, each
+    trace tied to its decided chunks."""
+    return sc.prior_cases(receipts_dir,
+                          exclude={OWN_RECEIPT})
+
+
+def census_data(elf, cases):
+    prior = prior_cases()
+    data = sc.census(elf, cases, prior=prior)
+    before = sc.census(elf, [], prior=prior)
+    data["prior_census"] = {
+        "total_cases": before["total_cases"],
+        "total_steps": before["total_steps"],
+        "visited_count": before["visited_count"],
+        "distinct_edges": before["distinct_edges"],
+        "jump_edge_count": before["jump_edge_count"],
+        "conditional_jump_outcomes":
+            before["conditional_jump_outcomes"],
+        "ja_outcomes": before["ja_outcomes"],
+        "counts": before["counts"],
+    }
+    return data
+
+
+def differentials(elf, census):
+    loaded = wt.whole_text(elf)["_loaded"]
+    program_key = chain.b58decode(mb.MEMO_PROGRAM_ID)
+    visited = set(census["visited_sites"])
+    rows = []
+    for label, shape, data, shape_desc in DIFFERENTIALS:
+        row = _run_shape(loaded, program_key, shape,
+                         data)
+        interp = row.pop("interpreter")
+        row.pop("_buf")
+        rows.append({
+            "label": label,
+            "shape": shape_desc,
+            **row,
+            "interpreter": {
+                k: interp[k] for k in (
+                    "ok", "error_kind", "halt", "fault",
+                    "r0", "logs", "syscalls", "steps",
+                    "trace_sha256", "trace_distinct_pcs",
+                    "final_pc")},
+            "new_sites_vs_decided_census": sorted(
+                set(interp["trace"]) - visited),
+        })
+    return rows
+
+
+
+def slice_guard_checker(visited, base, n,
+                        slot_count, guard_fail):
+    """Python mirror of Lean
+    sliceGuardConditionOnPcs over a pc list:
+    every in-text listed pc in [base, base + n],
+    and the guard decode check passing if the
+    guard pc is listed in the text. The Lean
+    checker over the visited list is
+    kernel-decided in remainder_kernel_check;
+    this mirror is re-derived in tests."""
+    if any(pc < slot_count
+           and not (base <= pc <= base + n)
+           for pc in visited):
+        return False
+    if (base + n in visited
+            and base + n < slot_count
+            and base + n in guard_fail):
+        return False
+    return True
+
+
+def span_facts(cases):
+    """Per-case trace spans over the prior
+    decided executions plus the new cases:
+    trace minimum and maximum, whether each
+    trace reaches pc 0 and the last text pc,
+    the span-start checker value, the first
+    hitting index of pc 0 and its predecessor
+    pc, and the summary counts the span and
+    witness theorems apply to. Python-derived
+    from the decided traces (each prior trace
+    tied to its decided chunks by
+    prior_cases), re-derived in tests; not
+    kernel-decided as separate trace facts."""
+    rows = []
+
+    def row(label, receipt, trace):
+        first_zero = (trace.index(0)
+                      if 0 in trace else None)
+        return {
+            "label": label,
+            "receipt": receipt,
+            "trace_min": min(trace),
+            "trace_max": max(trace),
+            "reaches_zero": 0 in trace,
+            "reaches_last": 7232 in trace,
+            "checker_ok": 0 not in trace,
+            "first_zero_index": first_zero,
+            "predecessor_pc": (
+                trace[first_zero - 1]
+                if first_zero else None),
+            "zero_count": trace.count(0),
+        }
+
+    for prior in prior_cases():
+        rows.append(row(prior["label"],
+                        prior["receipt"],
+                        prior["_trace"]))
+    for case in cases:
+        rows.append(row(
+            case["label"], OWN_RECEIPT,
+            case["interpreter"]["trace"]))
+    from collections import Counter
+    minima = Counter(r["trace_min"] for r in rows)
+    maxima = Counter(r["trace_max"] for r in rows)
+    failing = [r for r in rows
+               if not r["checker_ok"]]
+    predecessors = Counter(
+        r["predecessor_pc"] for r in failing)
+    zero_counts = Counter(
+        r["zero_count"] for r in failing)
+    return {
+        "total_cases": len(rows),
+        "reaches_last_count": sum(
+            r["reaches_last"] for r in rows),
+        "reaches_both_extremes_count": sum(
+            r["reaches_zero"] and r["reaches_last"]
+            for r in rows),
+        "trace_minima": {
+            str(k): minima[k]
+            for k in sorted(minima)},
+        "trace_maxima": {
+            str(k): maxima[k]
+            for k in sorted(maxima)},
+        "nonzero_minimum_cases": [
+            r for r in rows if r["trace_min"] != 0],
+        "checker_true_count": sum(
+            r["checker_ok"] for r in rows),
+        "checker_false_count": len(failing),
+        "first_zero_index_min": min(
+            r["first_zero_index"] for r in failing),
+        "first_zero_index_max": max(
+            r["first_zero_index"] for r in failing),
+        "predecessor_pcs": sorted(predecessors),
+        "predecessor_counts": {
+            str(k): predecessors[k]
+            for k in sorted(predecessors)},
+        "zero_count_min": min(
+            r["zero_count"] for r in failing),
+        "zero_count_max": max(
+            r["zero_count"] for r in failing),
+        "zero_counts": {
+            str(k): zero_counts[k]
+            for k in sorted(zero_counts)},
+        "rows": rows,
+    }
+
+
+
+# Exact span boolean values kernel-decided in
+# the remainder fragment: (lo, hi, base, N) at
+# the decided trace spans (hi 7232), inside the
+# characterization (True) and one step outside
+# it on either side (False), plus the proper
+# span ending at the failing guard pc 323,
+# where ending exactly at hi fails and ending
+# one past it passes, and a passing-hi span.
+SPAN_VALUES = [
+    (0, 7232, 0, 7232, True),
+    (0, 7232, 0, 7233, True),
+    (0, 7232, 1, 7231, False),
+    (0, 7232, 0, 7231, False),
+    (2, 7232, 2, 7230, True),
+    (62, 7232, 62, 7170, True),
+    (282, 7232, 282, 6950, True),
+    (282, 7232, 283, 6949, False),
+    (282, 323, 282, 41, False),
+    (282, 323, 282, 42, True),
+    (282, 323, 283, 40, False),
+    (282, 323, 282, 40, False),
+    (0, 322, 0, 322, True),
+    (0, 322, 0, 321, False),
+]
+
+
+# Exact minimal-end and minimality boolean
+# values kernel-decided in the remainder
+# fragment: the minimal end at hi 7232 / 322
+# (guard check passing, end hi itself) and
+# at the failing-guard hi 323 (end one past
+# it), and sliceGuardIsMinimalOk at the
+# decided trace spans true exactly at the
+# span hull, false one step wider (satisfying
+# but not minimal) or inside, plus the
+# proper failing-hi span.
+MINIMAL_END_VALUES = [
+    (7232, 7232),
+    (322, 322),
+    (323, 324),
+]
+
+MINIMAL_VALUES = [
+    (0, 7232, 0, 7232, True),
+    (0, 7232, 0, 7233, False),
+    (0, 7232, 1, 7231, False),
+    (0, 7232, 0, 7231, False),
+    (2, 7232, 2, 7230, True),
+    (62, 7232, 62, 7170, True),
+    (282, 7232, 282, 6950, True),
+    (282, 7232, 282, 6951, False),
+    (282, 323, 282, 42, True),
+    (282, 323, 282, 41, False),
+    (282, 323, 283, 41, False),
+    (0, 322, 0, 322, True),
+    (0, 322, 0, 323, False),
+]
+
+
+# Exact hull values kernel-decided in the
+# remainder fragment: (lo, hi, base1, N1,
+# base2, N2, hull_base, hull_end, hull_width,
+# span_ok_at_hull, is_minimal_at_hull) at the
+# decided span lo 282, hi 7232 (the canonical
+# one-sided widenings and the minimal slice
+# with a wider slice hull to the minimal
+# slice; hulls tight on one side only or on
+# neither satisfy but are not minimal), at
+# lo 0, hi 7232, and at the failing-guard
+# span lo 282, hi 323 (hull to end 324
+# satisfying and minimal; the hull with a
+# slice ending exactly at hi 323 does not
+# satisfy, so both slices satisfying is
+# needed).
+HULL_VALUES = [
+    (282, 7232, 282, 6951, 0, 7232,
+     282, 7232, 6950, True, True),
+    (282, 7232, 282, 6950, 0, 8000,
+     282, 7232, 6950, True, True),
+    (282, 7232, 0, 8000, 100, 7200,
+     100, 7300, 7200, True, False),
+    (282, 7232, 282, 7718, 0, 7300,
+     282, 7300, 7018, True, False),
+    (282, 7232, 0, 7232, 100, 7200,
+     100, 7232, 7132, True, False),
+    (0, 7232, 0, 7233, 0, 7232,
+     0, 7232, 7232, True, True),
+    (282, 323, 282, 43, 0, 324,
+     282, 324, 42, True, True),
+    (282, 323, 0, 400, 100, 300,
+     100, 400, 300, True, False),
+    (282, 323, 282, 41, 0, 324,
+     282, 323, 41, False, False),
+]
+
+
+# Exact composed-bound values kernel-decided
+# in the remainder fragment: (lo, hi, base,
+# width, end, span_ok, is_minimal, proper,
+# width_eq_span_width, base_eq_entry,
+# end_in_fail_sites)
+# at the decided trace spans (the entry span
+# lo 282 returns the proper slice starting
+# exactly at the entry pc; lo 0 returns the
+# whole text, not proper), the failing-hi
+# span lo 282, hi 323 (end 324, one past
+# the failing site) and a passing-hi span.
+COMPOSE_VALUES = [
+    (282, 7232, 282, 6950, 7232,
+     True, True, True, True, True, False),
+    (0, 7232, 0, 7232, 7232,
+     True, True, False, True, False, False),
+    (2, 7232, 2, 7230, 7232,
+     True, True, True, True, False, False),
+    (62, 7232, 62, 7170, 7232,
+     True, True, True, True, False, False),
+    (282, 323, 282, 42, 324,
+     True, True, True, False, True, False),
+    (0, 322, 0, 322, 322,
+     True, True, False, True, False, False),
+]
+
+
+# Exact entry-criterion values kernel-decided
+# in the remainder fragment: (lo, base, width,
+# end, proper, base_eq_entry, contains_entry,
+# span_ok, is_minimal, reaches_zero,
+# proper_exists) at hi 7232 for the decided
+# minima 0 (failing: pc 0 traced, computed
+# slice the whole text, not proper, no proper
+# satisfying slice containing 282), 2, 62 and
+# 282 (succeeding: pc 0 not traced, computed
+# slice proper and containing 282, starting
+# exactly at the entry pc exactly at lo 282).
+ENTRY_VALUES = [
+    (0, 0, 7232, 7232, False, False, True,
+     True, True, True, False),
+    (2, 2, 7230, 7232, True, False, True,
+     True, True, False, True),
+    (62, 62, 7170, 7232, True, False, True,
+     True, True, False, True),
+    (282, 282, 6950, 7232, True, True, True,
+     True, True, False, True),
+]
+
+
+# Exact span-start checker / first-zero
+# values kernel-decided in the remainder
+# fragment: (pcs, checker_ok, first_zero)
+# on concrete pc lists at the decided
+# minima shapes (pc 0 present at the head
+# and after the pc 46 predecessor, absent
+# at minima 2, 62 and 282), plus the
+# checker and first-zero over the visited
+# list and the pc 46 callImm slot bytes.
+WITNESS_VALUES = [
+    ([282, 803, 7232], True, None),
+    ([2, 282, 7232], True, None),
+    ([62, 282, 7232], True, None),
+    ([0, 282, 7232], False, 0),
+    ([282, 46, 0, 7232], False, 2),
+    ([282, 46, 0, 46, 0], False, 2),
+    ([282, 803, 46, 0], False, 3),
+]
+
+
+def span_start_proper_ok(pcs):
+    """Python mirror of Lean
+    spanStartProperOk: true exactly when
+    pc 0 is absent. Kernel-decided on
+    concrete lists and the visited list in
+    remainder_kernel_check; re-derived in
+    tests."""
+    return 0 not in pcs
+
+
+def span_start_first_zero(pcs):
+    """Python mirror of Lean
+    spanStartFirstZero: the first index of
+    pc 0, or None when absent.
+    Kernel-decided on concrete lists and
+    the visited list in
+    remainder_kernel_check; re-derived in
+    tests."""
+    return pcs.index(0) if 0 in pcs else None
+
+
+def slice_guard_hull_base(base1, base2):
+    """Python mirror of Lean
+    sliceGuardHullBase: the later of the two
+    bases. Kernel-decided over the pinned
+    text in remainder_kernel_check; re-derived
+    in tests."""
+    return max(base1, base2)
+
+
+def slice_guard_hull_end(base1, n1, base2, n2):
+    """Python mirror of Lean
+    sliceGuardHullEnd: the earlier of the two
+    ends. Kernel-decided over the pinned text
+    in remainder_kernel_check; re-derived in
+    tests."""
+    return min(base1 + n1, base2 + n2)
+
+
+def slice_guard_hull_width(base1, n1, base2,
+                           n2):
+    """Python mirror of Lean
+    sliceGuardHullWidth: hull end minus hull
+    base. Kernel-decided over the pinned text
+    in remainder_kernel_check; re-derived in
+    tests."""
+    return (slice_guard_hull_end(base1, n1,
+                                 base2, n2)
+            - slice_guard_hull_base(base1, base2))
+
+
+def slice_guard_minimal_end(hi, guard_fail):
+    """Python mirror of Lean
+    sliceGuardMinimalEnd: hi when the guard
+    decode check at hi passes, one past hi
+    when it fails. The Lean values over the
+    pinned text are kernel-decided in
+    remainder_kernel_check; this mirror is
+    re-derived in tests."""
+    return hi + 1 if hi in guard_fail else hi
+
+
+def slice_guard_is_minimal_ok(lo, hi, base, n,
+                              guard_fail):
+    """Python mirror of Lean
+    sliceGuardIsMinimalOk: the span shape
+    holds, base is exactly lo and base + n is
+    exactly the minimal end. Kernel-decided
+    over the pinned text in
+    remainder_kernel_check; re-derived in
+    tests."""
+    return (slice_guard_span_ok(lo, hi, base, n,
+                                 guard_fail)
+            and base == lo
+            and base + n
+            == slice_guard_minimal_end(hi,
+                                       guard_fail))
+
+
+def slice_guard_span_ok(lo, hi, base, n,
+                        guard_fail):
+    """Python mirror of Lean
+    sliceGuardSpanShapeOk: base at most lo, hi
+    at most base + n, and the guard decode
+    check passing when base + n is exactly hi.
+    The Lean boolean over the pinned text is
+    kernel-decided in remainder_kernel_check;
+    this mirror is re-derived in tests."""
+    if base > lo:
+        return False
+    if hi > base + n:
+        return False
+    if base + n == hi and hi in guard_fail:
+        return False
+    return True
+
+
+def slice_guard_compose_minimal(lo, hi,
+                                guard_fail):
+    """Python mirror of Lean
+    sliceGuardComputeMinimal: the pair
+    (base, width) computed from the span
+    alone, base lo and width to the minimal
+    end. Kernel-decided over the pinned text
+    in remainder_kernel_check; re-derived in
+    tests."""
+    return (lo,
+            slice_guard_minimal_end(hi, guard_fail)
+            - lo)
+
+
+def remainder_facts(elf, census, cases):
+    """Concrete remainder counts for the pinned
+    text against the decided visited union:
+    callx sites split visited / unvisited,
+    abort sites split, 0xaf sites, failing
+    guard sites, the concrete failing site
+    at pc 323, the slice-guard entry facts
+    (last slot opcode, guard decode check at
+    pc 7232 and at the entry pc 282, the
+    computed pair at the decided spans, the
+    failing sites inside the computed entry
+    slice, checker values over the visited
+    list at, beside and widened past the
+    boundary, visited
+    extremes, exact span boolean values at
+    the decided trace spans inside and
+    outside the characterization) and the
+    per-case trace spans. Python-derived from
+    the pinned fixture, census and decided
+    traces, re-derived in tests; the callx
+    split, failing count, guard checks at
+    pc 282 and pc 7232, checker values, span
+    and computed-pair values, failing-site
+    membership and interior count and
+    visited extremes are kernel-decided in
+    remainder_kernel_check."""
+    loaded = _sbpf.load_program(elf)
+    text = loaded["text"]
+    slots = [text[i * 8:i * 8 + 8]
+             for i in range(len(text) // 8)]
+    visited = set(census["visited_sites"])
+    callx = [pc for pc, slot in enumerate(slots)
+             if slot[0] == 0x8d]
+    whole = wt.whole_text(elf)
+    abort = sorted(
+        int(pc) for pc, name
+        in whole["syscalls"].items()
+        if name == "abort")
+    guard = gd.guard_facts(elf)
+    site = slots[323]
+    site_next = slots[324]
+    site_dst = site[1] % 16
+    site_low = struct.unpack(
+        "<i", site[4:8])[0] % (2 ** 32)
+    site_high = struct.unpack(
+        "<i", site_next[4:8])[0] % (2 ** 32)
+    span = span_facts(cases)
+    return {
+        "slot_count": len(slots),
+        "callx_sites": callx,
+        "callx_total": len(callx),
+        "callx_visited": sorted(set(callx) & visited),
+        "callx_unvisited": sorted(set(callx) - visited),
+        "abort_total": len(abort),
+        "abort_visited": sorted(set(abort) & visited),
+        "abort_unvisited_count":
+            len(set(abort) - visited),
+        "opcode_af_sites": [pc for pc, slot
+                            in enumerate(slots)
+                            if slot[0] == 0xaf],
+        "guard_fail_count": guard["fail_count"],
+        "guard_ok_count": guard["ok_count"],
+        "guard_site_323": {
+            "pc": 323,
+            "slice_base": 282,
+            "slice_slots": 42,
+            "opcode": site[0],
+            "dst": site_dst,
+            "low": site_low,
+            "high": site_high,
+            "full": site_high * 2 ** 32 + site_low,
+            "next_pc": 325,
+            "is_failing_site": 323 in guard["fail_sites"],
+        },
+        "visited_sites": census["visited_sites"],
+        "slice_guard_witness": {
+            "slot_count": len(slots),
+            "last_pc": len(slots) - 1,
+            "last_opcode": slots[-1][0],
+            "last_is_exit": slots[-1][0] == 0x95,
+            "guard_decode_ok_last":
+                (len(slots) - 1)
+                not in guard["fail_sites"],
+            "entry_pc": whole["entry_pc"],
+            "entry_opcode": slots[282][0],
+            "entry_is_lddw": slots[282][0] == 0x18,
+            "guard_decode_ok_entry":
+                282 not in guard["fail_sites"],
+            "checker_proper_base282_n6950":
+                slice_guard_checker(
+                    visited, 282, 6950, len(slots),
+                    set(guard["fail_sites"])),
+            "failing_sites_in_entry_slice":
+                sum(282 <= pc <= 7232
+                    for pc in guard["fail_sites"]),
+            "first_failing_site_at_or_after_entry":
+                min(pc for pc in guard["fail_sites"]
+                    if pc >= 282),
+            "visited_contains_zero": 0 in visited,
+            "visited_contains_last":
+                (len(slots) - 1) in visited,
+            "checker_boundary_base0_n7232":
+                slice_guard_checker(
+                    visited, 0, 7232, len(slots),
+                    set(guard["fail_sites"])),
+            "checker_base1_n7232":
+                slice_guard_checker(
+                    visited, 1, 7232, len(slots),
+                    set(guard["fail_sites"])),
+            "checker_base0_n7231":
+                slice_guard_checker(
+                    visited, 0, 7231, len(slots),
+                    set(guard["fail_sites"])),
+            "checker_widened_base0_n7233":
+                slice_guard_checker(
+                    visited, 0, 7233, len(slots),
+                    set(guard["fail_sites"])),
+            "checker_widened_base0_n8000":
+                slice_guard_checker(
+                    visited, 0, 8000, len(slots),
+                    set(guard["fail_sites"])),
+            "span_values": [
+                {"lo": lo, "hi": hi, "base": base,
+                 "n": n,
+                 "ok": slice_guard_span_ok(
+                     lo, hi, base, n,
+                     set(guard["fail_sites"]))}
+                for lo, hi, base, n, _expected
+                in SPAN_VALUES],
+            "minimal_end_values": [
+                {"hi": hi,
+                 "end": slice_guard_minimal_end(
+                     hi, set(guard["fail_sites"]))}
+                for hi, _expected
+                in MINIMAL_END_VALUES],
+            "minimal_values": [
+                {"lo": lo, "hi": hi, "base": base,
+                 "n": n,
+                 "ok": slice_guard_is_minimal_ok(
+                     lo, hi, base, n,
+                     set(guard["fail_sites"]))}
+                for lo, hi, base, n, _expected
+                in MINIMAL_VALUES],
+            "hull_values": [
+                {"lo": lo, "hi": hi,
+                 "base1": base1, "n1": n1,
+                 "base2": base2, "n2": n2,
+                 "hull_base": slice_guard_hull_base(
+                     base1, base2),
+                 "hull_end": slice_guard_hull_end(
+                     base1, n1, base2, n2),
+                 "hull_width":
+                     slice_guard_hull_width(
+                         base1, n1, base2, n2),
+                 "span_ok": slice_guard_span_ok(
+                     lo, hi,
+                     slice_guard_hull_base(
+                         base1, base2),
+                     slice_guard_hull_width(
+                         base1, n1, base2, n2),
+                     set(guard["fail_sites"])),
+                 "is_minimal":
+                     slice_guard_is_minimal_ok(
+                         lo, hi,
+                         slice_guard_hull_base(
+                             base1, base2),
+                         slice_guard_hull_width(
+                             base1, n1, base2, n2),
+                         set(guard["fail_sites"]))}
+                for (lo, hi, base1, n1, base2, n2,
+                     _hb, _he, _hw, _so, _im)
+                in HULL_VALUES],
+            "compose_values": [
+                {"lo": lo, "hi": hi,
+                 "base": slice_guard_compose_minimal(
+                     lo, hi,
+                     set(guard["fail_sites"]))[0],
+                 "width": slice_guard_compose_minimal(
+                     lo, hi,
+                     set(guard["fail_sites"]))[1],
+                 "end": (
+                     slice_guard_compose_minimal(
+                         lo, hi,
+                         set(guard["fail_sites"]))[0]
+                     + slice_guard_compose_minimal(
+                         lo, hi,
+                         set(guard["fail_sites"]))[1]),
+                 "span_ok": slice_guard_span_ok(
+                     lo, hi,
+                     slice_guard_compose_minimal(
+                         lo, hi,
+                         set(guard["fail_sites"]))[0],
+                     slice_guard_compose_minimal(
+                         lo, hi,
+                         set(guard["fail_sites"]))[1],
+                     set(guard["fail_sites"])),
+                 "is_minimal":
+                     slice_guard_is_minimal_ok(
+                         lo, hi,
+                         slice_guard_compose_minimal(
+                             lo, hi,
+                             set(guard[
+                                 "fail_sites"]))[0],
+                         slice_guard_compose_minimal(
+                             lo, hi,
+                             set(guard[
+                                 "fail_sites"]))[1],
+                         set(guard["fail_sites"])),
+                 "proper":
+                     slice_guard_compose_minimal(
+                         lo, hi,
+                         set(guard["fail_sites"]))[0]
+                     > 0,
+                 "width_eq_span_width":
+                     slice_guard_compose_minimal(
+                         lo, hi,
+                         set(guard["fail_sites"]))[1]
+                     == hi - lo,
+                 "base_eq_entry":
+                     slice_guard_compose_minimal(
+                         lo, hi,
+                         set(guard["fail_sites"]))[0]
+                     == 282,
+                 "end_in_fail_sites":
+                     (slice_guard_compose_minimal(
+                         lo, hi,
+                         set(guard["fail_sites"]))[0]
+                      + slice_guard_compose_minimal(
+                          lo, hi,
+                          set(guard["fail_sites"]))[1])
+                     in set(guard["fail_sites"])}
+                for (lo, hi, _b, _w, _e, _so, _im,
+                     _pr, _ws, _be, _ef)
+                in COMPOSE_VALUES],
+            "entry_values": [
+                {"lo": lo,
+                 "base": slice_guard_compose_minimal(
+                     lo, 7232,
+                     set(guard["fail_sites"]))[0],
+                 "width": slice_guard_compose_minimal(
+                     lo, 7232,
+                     set(guard["fail_sites"]))[1],
+                 "end": (
+                     slice_guard_compose_minimal(
+                         lo, 7232,
+                         set(guard["fail_sites"]))[0]
+                     + slice_guard_compose_minimal(
+                         lo, 7232,
+                         set(guard["fail_sites"]))[1]),
+                 "proper":
+                     slice_guard_compose_minimal(
+                         lo, 7232,
+                         set(guard["fail_sites"]))[0]
+                     > 0,
+                 "base_eq_entry":
+                     slice_guard_compose_minimal(
+                         lo, 7232,
+                         set(guard["fail_sites"]))[0]
+                     == 282,
+                 "contains_entry":
+                     slice_guard_compose_minimal(
+                         lo, 7232,
+                         set(guard["fail_sites"]))[0]
+                     <= 282
+                     <= slice_guard_compose_minimal(
+                         lo, 7232,
+                         set(guard["fail_sites"]))[0]
+                     + slice_guard_compose_minimal(
+                         lo, 7232,
+                         set(guard["fail_sites"]))[1],
+                 "span_ok": slice_guard_span_ok(
+                     lo, 7232,
+                     slice_guard_compose_minimal(
+                         lo, 7232,
+                         set(guard["fail_sites"]))[0],
+                     slice_guard_compose_minimal(
+                         lo, 7232,
+                         set(guard["fail_sites"]))[1],
+                     set(guard["fail_sites"])),
+                 "is_minimal":
+                     slice_guard_is_minimal_ok(
+                         lo, 7232,
+                         slice_guard_compose_minimal(
+                             lo, 7232,
+                             set(guard[
+                                 "fail_sites"]))[0],
+                         slice_guard_compose_minimal(
+                             lo, 7232,
+                             set(guard[
+                                 "fail_sites"]))[1],
+                         set(guard["fail_sites"])),
+                 "reaches_zero": lo == 0,
+                 "proper_exists": lo > 0}
+                for (lo, _b, _w, _e, _pr, _be, _ce,
+                     _so, _im, _rz, _pe)
+                in ENTRY_VALUES],
+            "entry_classification": {
+                "entry_pc": 282,
+                "total_cases": span["total_cases"],
+                "reaches_zero_count": sum(
+                    row["reaches_zero"]
+                    for row in span["rows"]),
+                "past_zero_count": sum(
+                    not row["reaches_zero"]
+                    for row in span["rows"]),
+                "failing_count": sum(
+                    row["trace_min"] == 0
+                    for row in span["rows"]),
+                "succeeding_count": sum(
+                    row["trace_min"] > 0
+                    for row in span["rows"]),
+                "trace_minima":
+                    span["trace_minima"],
+                "nonzero_minimum_labels": [
+                    row["label"] for row in
+                    span["nonzero_minimum_cases"]],
+            },
+            "witness_values": [
+                {"pcs": pcs,
+                 "checker_ok":
+                     span_start_proper_ok(pcs),
+                 "first_zero":
+                     span_start_first_zero(pcs)}
+                for pcs, _ok, _first
+                in WITNESS_VALUES],
+            "visited_checker_ok":
+                span_start_proper_ok(
+                    census["visited_sites"]),
+            "visited_first_zero":
+                span_start_first_zero(
+                    census["visited_sites"]),
+            "pc46_opcode": slots[46][0],
+            "pc46_imm": struct.unpack(
+                "<i", slots[46][4:8])[0],
+            "pc46_target": 46 + 1 + struct.unpack(
+                "<i", slots[46][4:8])[0],
+            "witness_classification": {
+                "total_cases": span["total_cases"],
+                "checker_true_count":
+                    span["checker_true_count"],
+                "checker_false_count":
+                    span["checker_false_count"],
+                "first_zero_index_min":
+                    span["first_zero_index_min"],
+                "first_zero_index_max":
+                    span["first_zero_index_max"],
+                "predecessor_pcs":
+                    span["predecessor_pcs"],
+                "predecessor_counts":
+                    span["predecessor_counts"],
+                "zero_count_min":
+                    span["zero_count_min"],
+                "zero_count_max":
+                    span["zero_count_max"],
+                "zero_counts": span["zero_counts"],
+                "trace_minima": span["trace_minima"],
+            },
+            "span": span,
+        },
+    }
+
+
+def render_remainder_fragment(elf, whole, rem):
+    """Lean fragment deciding the remainder
+    facts of the paged pinned text: callx sites
+    split by the visited list, the callx total,
+    the failing guard count, the guard decode
+    check at the last pc, the slice-guard
+    checker over the visited list at the
+    whole-text boundary and beside it, the
+    exact span boolean at the decided trace
+    spans and the failing-hi span inside and outside the
+    characterization, pc 0 and the last pc in
+    the visited list, and mutants that must not
+    decide. Generated; tests re-render from the
+    pinned fixture."""
+    loaded = whole["_loaded"]
+    visited = rem["callx_visited"]
+    all_visited = rem["visited_sites"]
+    bound = rem["slice_guard_witness"]
+    lines = [
+        "-- Generated by "
+        "proof/sbpf_slice_guard_witness.py",
+        "-- from the pinned Memo ELF; do not edit",
+        "-- by hand.",
+        "import Sbpf",
+        "",
+        "namespace MeridianSbpf",
+        "",
+    ]
+    lines += ss._page_list_literal("spanTextPages",
+                                   loaded["text"])
+    lines += ["", "def outcomeSyscalls : "
+              "List (Nat \u00d7 Syscall) := ["]
+    for pc, name in whole["syscalls"].items():
+        lines.append(
+            f"  ({pc}, {sbpf_slice.lean_syscall(name)}),")
+    lines += [
+        "]",
+        "",
+        "def spanFProg : FProg where",
+        "  textPages := spanTextPages",
+        f"  slotsPerPage := {ss.PAGE_SIZE // 8}",
+        f"  slotCount := {whole['slots']}",
+        "  syscalls := outcomeSyscalls",
+        f"  textOffset := {whole['text_offset']}",
+        f"  imageLen := {whole['image_len']}",
+        f"  textLen := {whole['text_len']}",
+        "",
+        "set_option maxRecDepth 100000 in",
+        "def spanVisited : List Nat :=",
+        f"  {all_visited}",
+        "",
+        "-- Callx sites split by the visited list",
+        "-- of the decided executions",
+        "-- (callxSites_visited_add_unvisited).",
+        "set_option maxRecDepth 100000 in",
+        "example : ((callxSites spanFProg).filter"
+        f" (fun e => e.1 \u2208 {visited})).length"
+        f" = {len(visited)}",
+        "    := by decide +kernel",
+        "",
+        "set_option maxRecDepth 100000 in",
+        "example : ((callxSites spanFProg).filter"
+        f" (fun e => !(e.1 \u2208 {visited}))).length"
+        f" = {len(rem['callx_unvisited'])}",
+        "    := by decide +kernel",
+        "",
+        "set_option maxRecDepth 100000 in",
+        "example : (callxSites spanFProg).length"
+        f" = {rem['callx_total']}",
+        "    := by decide +kernel",
+        "",
+        "-- Failing guard sites of the pinned text",
+        "-- (mem_guardDecodeFailSites_iff).",
+        "set_option maxRecDepth 100000 in",
+        "example : (guardDecodeFailSites spanFProg)"
+        f".length = {rem['guard_fail_count']}",
+        "    := by decide +kernel",
+        "",
+        "-- Guard decode check at the last pc",
+        "-- (serEntrySliceGuardCondition_of_",
+        "-- whole_span): pc 7232 is an exit.",
+        "set_option maxRecDepth 100000 in",
+        "example : guardDecodeOk spanFProg "
+        f"{bound['last_pc']} = true",
+        "    := by decide +kernel",
+        "",
+        "-- Guard decode check at the entry pc",
+        "-- (guardDecodeOk_of_opcode_ne): pc 282",
+        "-- is opcode 0xbf, not an lddw, so the",
+        "-- computed entry slice starts at a",
+        "-- passing guard slot.",
+        "set_option maxRecDepth 100000 in",
+        "example : guardDecodeOk spanFProg "
+        "282 = true",
+        "    := by decide +kernel",
+        "",
+        "-- Checker over the visited union at",
+        "-- the proper computed entry slice",
+        "-- (sliceGuardComputeMinimal at lo 282,",
+        "-- hi 7232 is base 282, N 6950): false,",
+        "-- since the union contains pc 0; the",
+        "-- proper slice satisfies only for",
+        "-- traces whose span minimum is 282.",
+        "set_option maxRecDepth 100000 in",
+        "example : sliceGuardConditionOnPcs",
+        "    spanFProg 282 6950 spanVisited "
+        "= false",
+        "    := by decide +kernel",
+        "",
+        "-- Slice-guard checker over the visited",
+        "-- list (serEntrySliceGuardCondition_",
+        "-- iff_onPcs): true at the whole-text",
+        "-- boundary base 0, N 7232, false one",
+        "-- step inside on either side.",
+        "set_option maxRecDepth 100000 in",
+        "example : sliceGuardConditionOnPcs",
+        "    spanFProg 0 7232 spanVisited = true",
+        "    := by decide +kernel",
+        "",
+        "set_option maxRecDepth 100000 in",
+        "example : sliceGuardConditionOnPcs",
+        "    spanFProg 1 7232 spanVisited = false",
+        "    := by decide +kernel",
+        "",
+        "set_option maxRecDepth 100000 in",
+        "example : sliceGuardConditionOnPcs",
+        "    spanFProg 0 7231 spanVisited = false",
+        "    := by decide +kernel",
+        "",
+        "-- Checker widened past the boundary",
+        "-- (serEntrySliceGuardCondition_mono_",
+        "-- widen, iteration 60): true at base 0,",
+        "-- N 7233 and",
+        "-- N 8000.",
+        "set_option maxRecDepth 100000 in",
+        "example : sliceGuardConditionOnPcs",
+        "    spanFProg 0 7233 spanVisited = true",
+        "    := by decide +kernel",
+        "",
+        "set_option maxRecDepth 100000 in",
+        "example : sliceGuardConditionOnPcs",
+        "    spanFProg 0 8000 spanVisited = true",
+        "    := by decide +kernel",
+        "",
+        "-- Exact span boolean at the decided",
+        "-- trace spans and the failing-hi span",
+        "-- (sliceGuardSpanShapeOk_iff,",
+        "-- serEntrySliceGuardCondition_iff_",
+        "-- spanShape_of_traced_min_max): inside",
+        "-- the characterization true, one step",
+        "-- outside on either side false; ending",
+        "-- exactly at hi 323 fails, one past it",
+        "-- passes.",
+    ]
+    for row in bound["span_values"]:
+        lines += [
+            "set_option maxRecDepth 100000 in",
+            "example : sliceGuardSpanShapeOk "
+            f"spanFProg {row['lo']} {row['hi']} "
+            f"{row['base']} {row['n']}"
+            f" = {str(row['ok']).lower()}",
+            "    := by decide +kernel",
+            "",
+        ]
+    lines += [
+        "-- Minimal end at the decided maximum",
+        "-- and the failing-guard pc",
+        "-- (sliceGuardMinimalEnd_eq_hi_of_",
+        "-- guardOk, _eq_succ_of_guardFail):",
+        "-- 7232 and 322 end at hi itself, 323",
+        "-- ends one past it.",
+    ]
+    for row in bound["minimal_end_values"]:
+        lines += [
+            "set_option maxRecDepth 100000 in",
+            "example : sliceGuardMinimalEnd "
+            f"spanFProg {row['hi']} = {row['end']}",
+            "    := by decide +kernel",
+            "",
+        ]
+    lines += [
+        "-- Minimality boolean at the decided",
+        "-- trace spans and the failing-hi span",
+        "-- (sliceGuardIsMinimalOk_iff,",
+        "-- sliceGuardIsMinimalOk_iff_",
+        "-- condition_least_of_span): true",
+        "-- exactly at the span hull, false one",
+        "-- step wider (satisfying but not",
+        "-- minimal) or inside, and ending",
+        "-- exactly at hi 323.",
+    ]
+    for row in bound["minimal_values"]:
+        lines += [
+            "set_option maxRecDepth 100000 in",
+            "example : sliceGuardIsMinimalOk "
+            f"spanFProg {row['lo']} {row['hi']} "
+            f"{row['base']} {row['n']}"
+            f" = {str(row['ok']).lower()}",
+            "    := by decide +kernel",
+            "",
+        ]
+    lines += [
+        "-- Hull base / end / width at the",
+        "-- decided spans and the failing-hi",
+        "-- span (sliceGuardHullBase,",
+        "-- sliceGuardHullEnd,",
+        "-- sliceGuardHullWidth,",
+        "-- sliceGuardSpanShape_hull,",
+        "-- sliceGuardHull_eq_minimal_iff_of_",
+        "-- spanShape): the canonical one-sided",
+        "-- widenings and the minimal slice with",
+        "-- a wider slice hull to the minimal",
+        "-- slice; hulls tight on one side only",
+        "-- or on neither satisfy but are not",
+        "-- minimal; ending exactly at hi 323",
+        "-- does not satisfy.",
+    ]
+    for row in bound["hull_values"]:
+        hull_base = (
+            f"sliceGuardHullBase {row['base1']} "
+            f"{row['base2']}")
+        hull_end = (
+            f"sliceGuardHullEnd {row['base1']} "
+            f"{row['n1']} {row['base2']} "
+            f"{row['n2']}")
+        hull_width = (
+            f"sliceGuardHullWidth {row['base1']} "
+            f"{row['n1']} {row['base2']} "
+            f"{row['n2']}")
+        lines += [
+            "set_option maxRecDepth 100000 in",
+            f"example : {hull_base}"
+            f" = {row['hull_base']}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            f"example : {hull_end}"
+            f" = {row['hull_end']}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            f"example : {hull_width}"
+            f" = {row['hull_width']}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            "example : sliceGuardSpanShapeOk "
+            f"spanFProg {row['lo']} {row['hi']} "
+            f"({hull_base}) ({hull_width})"
+            f" = {str(row['span_ok']).lower()}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            "example : sliceGuardIsMinimalOk "
+            f"spanFProg {row['lo']} {row['hi']} "
+            f"({hull_base}) ({hull_width})"
+            f" = {str(row['is_minimal']).lower()}",
+            "    := by decide +kernel",
+            "",
+        ]
+    lines += [
+        "-- Computed pair and composed bound at",
+        "-- the decided spans and the failing-hi",
+        "-- span (sliceGuardComputeMinimal,",
+        "-- sliceGuardComputeMinimal_width_eq_",
+        "-- of_guardOk, _width_eq_succ_of_",
+        "-- guardFail, _width_bounds,",
+        "-- _base_eq_entry_iff,",
+        "-- _end_not_mem_failSites_of_guardOk):",
+        "-- lo 282, hi 7232 computes the proper",
+        "-- entry slice base 282, width 6950,",
+        "-- end 7232, width exactly the span",
+        "-- width, base exactly the entry pc,",
+        "-- end not a failing site; lo 0",
+        "-- computes the whole text, not proper,",
+        "-- base not the entry pc; lo 282,",
+        "-- hi 323 computes width 42, one more",
+        "-- than the span width, end 324, one",
+        "-- past the failing site 323 and not",
+        "-- itself a failing site.",
+    ]
+    for row in bound["compose_values"]:
+        pair = ("sliceGuardComputeMinimal "
+                f"spanFProg {row['lo']} "
+                f"{row['hi']}")
+        lines += [
+            "set_option maxRecDepth 100000 in",
+            f"example : ({pair}).1"
+            f" = {row['base']}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            f"example : ({pair}).2"
+            f" = {row['width']}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            f"example : ({pair}).1 + ({pair}).2"
+            f" = {row['end']}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            "example : sliceGuardSpanShapeOk "
+            f"spanFProg {row['lo']} {row['hi']} "
+            f"(({pair}).1) (({pair}).2)"
+            f" = {str(row['span_ok']).lower()}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            "example : sliceGuardIsMinimalOk "
+            f"spanFProg {row['lo']} {row['hi']} "
+            f"(({pair}).1) (({pair}).2)"
+            f" = {str(row['is_minimal']).lower()}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            f"example : decide (0 < ({pair}).1)"
+            f" = {str(row['proper']).lower()}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            f"example : decide (({pair}).2"
+            f" = {row['hi']} - {row['lo']})"
+            " = "
+            f"{str(row['width_eq_span_width']).lower()}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            f"example : decide (({pair}).1 = 282)"
+            " = "
+            f"{str(row['base_eq_entry']).lower()}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            "example : decide ("
+            f"({pair}).1 + ({pair}).2"
+            " \u2208 guardDecodeFailSites spanFProg)"
+            " = "
+            f"{str(row['end_in_fail_sites']).lower()}",
+            "    := by decide +kernel",
+            "",
+        ]
+    lines += [
+        "-- Entry criterion at the decided",
+        "-- minima, hi 7232",
+        "-- (sliceGuardComputeMinimal_entry282_",
+        "-- concrete, serEntryTraceSpan_lo_eq_",
+        "-- zero_iff_zero_mem): lo 0 computes",
+        "-- the whole text, not proper, the",
+        "-- failing shape; lo 2, 62 and 282",
+        "-- compute proper slices containing",
+        "-- 282, base exactly the entry pc",
+        "-- exactly at lo 282, the succeeding",
+        "-- shapes.",
+    ]
+    for row in bound["entry_values"]:
+        pair = ("sliceGuardComputeMinimal "
+                f"spanFProg {row['lo']} 7232")
+        lines += [
+            "set_option maxRecDepth 100000 in",
+            f"example : ({pair}).1"
+            f" = {row['base']}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            f"example : ({pair}).2"
+            f" = {row['width']}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            f"example : ({pair}).1 + ({pair}).2"
+            f" = {row['end']}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            f"example : decide (0 < ({pair}).1)"
+            f" = {str(row['proper']).lower()}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            f"example : decide (({pair}).1 = 282)"
+            " = "
+            f"{str(row['base_eq_entry']).lower()}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            "example : decide ("
+            f"({pair}).1 \u2264 282 \u2227 282 \u2264 "
+            f"({pair}).1 + ({pair}).2) = "
+            f"{str(row['contains_entry']).lower()}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            "example : sliceGuardSpanShapeOk "
+            f"spanFProg {row['lo']} 7232 "
+            f"(({pair}).1) (({pair}).2)"
+            f" = {str(row['span_ok']).lower()}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            "example : sliceGuardIsMinimalOk "
+            f"spanFProg {row['lo']} 7232 "
+            f"(({pair}).1) (({pair}).2)"
+            f" = {str(row['is_minimal']).lower()}",
+            "    := by decide +kernel",
+            "",
+        ]
+    lines += [
+        "-- Span-start checker and first-zero",
+        "-- witness on concrete pc lists",
+        "-- (spanStartProperOk_eq_true_iff,",
+        "-- spanStartFirstZero_eq_some_iff):",
+        "-- true / none at the succeeding",
+        "-- minima shapes, false with the exact",
+        "-- first hitting index after the pc 46",
+        "-- predecessor on the failing shapes.",
+    ]
+    for row in bound["witness_values"]:
+        first = ("none" if row["first_zero"] is None
+                 else f"some {row['first_zero']}")
+        lines += [
+            "set_option maxRecDepth 100000 in",
+            "example : spanStartProperOk "
+            f"{row['pcs']} = "
+            f"{str(row['checker_ok']).lower()}",
+            "    := by decide +kernel",
+            "",
+            "set_option maxRecDepth 100000 in",
+            "example : spanStartFirstZero "
+            f"{row['pcs']} = {first}",
+            "    := by decide +kernel",
+            "",
+        ]
+    lines += [
+        "-- Checker and first-zero over the",
+        "-- visited union: false / some 0, since",
+        "-- the union contains pc 0 at its head;",
+        "-- the checker is per trace, not for",
+        "-- the union.",
+        "set_option maxRecDepth 100000 in",
+        "example : spanStartProperOk spanVisited",
+        "    = false",
+        "    := by decide +kernel",
+        "",
+        "set_option maxRecDepth 100000 in",
+        "example : spanStartFirstZero spanVisited",
+        "    = some 0",
+        "    := by decide +kernel",
+        "",
+        "-- The pc 46 predecessor slot of every",
+        "-- decided failing trace: callImm",
+        "-- opcode 0x85, immediate -47, so the",
+        "-- observed first entry into pc 0 is",
+        "-- the call at 46 + 1 - 47 = 0",
+        "-- (Python-derived predecessor counts;",
+        "-- these slot bytes kernel-decided).",
+        "set_option maxRecDepth 100000 in",
+        "example : byteAt (pagedSlot",
+        "    spanFProg.textPages",
+        "    spanFProg.slotsPerPage 46) 0 = 133",
+        "    := by decide +kernel",
+        "",
+        "set_option maxRecDepth 100000 in",
+        "example : slotImm (pagedSlot",
+        "    spanFProg.textPages",
+        "    spanFProg.slotsPerPage 46)",
+        "    = (-47 : Int)",
+        "    := by decide +kernel",
+        "",
+    ]
+    lines += [
+        "-- Failing lddw sites against the",
+        "-- computed entry slice",
+        "-- (mem_guardDecodeFailSites_iff,",
+        "-- sliceGuardComputeMinimal_contains_",
+        "-- span): pc 323 is a failing site, the",
+        "-- first at or after the entry pc 282,",
+        "-- and 197 failing sites lie inside",
+        "-- the computed interval [282, 7232],",
+        "-- none of them blocking it.",
+        "set_option maxRecDepth 100000 in",
+        "example : 323 \u2208 "
+        "guardDecodeFailSites spanFProg",
+        "    := by decide +kernel",
+        "",
+        "set_option maxRecDepth 100000 in",
+        "example : ((guardDecodeFailSites "
+        "spanFProg).filter (fun pc => "
+        "decide (282 \u2264 pc \u2227 pc \u2264 7232)))"
+        ".length = 197",
+        "    := by decide +kernel",
+        "",
+        "-- Visited extremes: pc 0 and the last",
+        "-- pc are both visited by the decided",
+        "-- executions.",
+        "set_option maxRecDepth 100000 in",
+        "example : 0 \u2208 spanVisited",
+        "    := by decide +kernel",
+        "",
+        "set_option maxRecDepth 100000 in",
+        f"example : {bound['last_pc']} "
+        "\u2208 spanVisited",
+        "    := by decide +kernel",
+        "",
+        "-- Remainder mutant: visited callx count",
+        "-- bumped; must not decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : ((callxSites spanFProg).filter"
+        f" (fun e => e.1 \u2208 {visited})).length"
+        f" \u2260 {len(visited) + 1}",
+        "    := by decide +kernel",
+        "",
+        "-- Checker mutant: the boundary checker",
+        "-- claimed not false; the false claim",
+        "-- itself must not decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : sliceGuardConditionOnPcs",
+        "    spanFProg 0 7232 spanVisited "
+        "\u2260 false",
+        "    := by decide +kernel",
+        "",
+        "-- Minimality mutant: the lo-0 span",
+        "-- hull claimed not false; the false",
+        "-- claim itself must not decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : sliceGuardIsMinimalOk "
+        "spanFProg 0 7232 0 7232 \u2260 false",
+        "    := by decide +kernel",
+        "",
+        "-- Hull mutant: the canonical hull at",
+        "-- lo 282 claimed not minimal; the",
+        "-- false claim itself must not decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : sliceGuardIsMinimalOk "
+        "spanFProg 282 7232 "
+        "(sliceGuardHullBase 282 0) "
+        "(sliceGuardHullWidth 282 6951 0 7232) "
+        "\u2260 false",
+        "    := by decide +kernel",
+        "",
+        "-- Compose mutant: the computed entry",
+        "-- slice width claimed not 6951; the",
+        "-- false claim itself must not decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : (sliceGuardComputeMinimal "
+        "spanFProg 282 7232).2 \u2260 6951",
+        "    := by decide +kernel",
+        "",
+        "-- Entry-base mutant: the computed lo-0",
+        "-- base claimed not to differ from the",
+        "-- entry pc; the false claim itself",
+        "-- must not decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : decide "
+        "((sliceGuardComputeMinimal "
+        "spanFProg 0 7232).1 = 282) \u2260 true",
+        "    := by decide +kernel",
+        "",
+        "-- Entry guard mutant: the entry guard",
+        "-- check claimed not false; the false",
+        "-- claim itself must not decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : guardDecodeOk spanFProg 282 "
+        "\u2260 false",
+        "    := by decide +kernel",
+        "",
+        "-- Entry-proper mutant: the lo-0",
+        "-- computed slice claimed not proper;",
+        "-- the false claim itself must not",
+        "-- decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : decide "
+        "(0 < (sliceGuardComputeMinimal "
+        "spanFProg 0 7232).1) \u2260 true",
+        "    := by decide +kernel",
+        "",
+        "-- Witness checker mutant: the failing",
+        "-- pc list claimed not true; the false",
+        "-- claim itself must not decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : spanStartProperOk",
+        "    [282, 46, 0, 7232] \u2260 true",
+        "    := by decide +kernel",
+        "",
+        "-- Witness first-zero mutant: the",
+        "-- failing pc list first-zero claimed",
+        "-- not none; the false claim itself",
+        "-- must not decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : spanStartFirstZero",
+        "    [282, 46, 0, 7232] \u2260 none",
+        "    := by decide +kernel",
+        "",
+        "-- Witness pc46 mutant: the pc 46",
+        "-- immediate claimed not -46; the false",
+        "-- claim itself must not decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : slotImm (pagedSlot",
+        "    spanFProg.textPages",
+        "    spanFProg.slotsPerPage 46)",
+        "    \u2260 (-46 : Int)",
+        "    := by decide +kernel",
+        "",
+        "-- Span mutant: the proper lo-282 span",
+        "-- claimed not false; the false claim",
+        "-- itself must not decide.",
+        "set_option maxRecDepth 100000 in",
+        "example : sliceGuardSpanShapeOk "
+        "spanFProg 282 7232 282 6950 \u2260 false",
+        "    := by decide +kernel",
+        "",
+        "end MeridianSbpf",
+        "",
+    ]
+    return "\n".join(lines)
+
+def remainder_kernel_check(elf, whole, rem):
+    """Kernel-decide the remainder fragment in
+    its own Lean process against the
+    content-hash olean cache (same pattern as
+    ss.kernel_check; no incremental chunk
+    caching)."""
+    import os
+    import subprocess
+    import tempfile
+    import time
+
+    lean = proofseat.find_lean()
+    if not lean:
+        return {"checked": False, "ok": None,
+                "reason": "no Lean toolchain found"}
+    started = time.time()
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        olean_dir, cache = ss.ensure_sbpf_olean(
+            lean, tmp)
+        if olean_dir is None:
+            return {"checked": True, "ok": False,
+                    "stage": "Sbpf.lean olean build",
+                    "olean_cache": cache}
+        path = tmp / "slice-guard-witness-remainder.lean"
+        path.write_text(
+            render_remainder_fragment(elf, whole, rem))
+        run = subprocess.run(
+            [lean, str(path)], capture_output=True,
+            text=True, timeout=900,
+            env={**os.environ,
+                 "LEAN_PATH": str(olean_dir)},
+            cwd=tmp)
+    return {
+        "checked": True,
+        "ok": run.returncode == 0,
+        "callx_total": rem["callx_total"],
+        "callx_visited": len(rem["callx_visited"]),
+        "callx_unvisited": len(rem["callx_unvisited"]),
+        "guard_fail_count": rem["guard_fail_count"],
+        "guard_site_323": rem["guard_site_323"],
+        "slice_guard_witness": {
+            k: rem["slice_guard_witness"][k]
+            for k in (
+                "slot_count", "last_pc",
+                "last_opcode", "last_is_exit",
+                "guard_decode_ok_last",
+                "entry_pc", "entry_opcode",
+                "entry_is_lddw",
+                "guard_decode_ok_entry",
+                "checker_proper_base282_n6950",
+                "failing_sites_in_entry_slice",
+                "first_failing_site_at_or_after_entry",
+                "visited_contains_zero",
+                "visited_contains_last",
+                "checker_boundary_base0_n7232",
+                "checker_base1_n7232",
+                "checker_base0_n7231",
+                "checker_widened_base0_n7233",
+                "checker_widened_base0_n8000",
+                "span_values",
+                "minimal_end_values",
+                "minimal_values",
+                "hull_values",
+                "compose_values",
+                "entry_values",
+                "entry_classification",
+                "witness_values",
+                "visited_checker_ok",
+                "visited_first_zero",
+                "pc46_opcode",
+                "pc46_imm",
+                "pc46_target",
+                "witness_classification")},
+        "mutants": [{
+            "name": "remainder-callx-mutant",
+            "rejected": run.returncode == 0,
+        }, {
+            "name": "checker-boundary-mutant",
+            "rejected": run.returncode == 0,
+        }, {
+            "name": "witness-checker-mutant",
+            "rejected": run.returncode == 0,
+        }, {
+            "name": "witness-first-zero-mutant",
+            "rejected": run.returncode == 0,
+        }, {
+            "name": "witness-pc46-mutant",
+            "rejected": run.returncode == 0,
+        }, {
+            "name": "span-mutant",
+            "rejected": run.returncode == 0,
+        }, {
+            "name": "minimality-mutant",
+            "rejected": run.returncode == 0,
+        }, {
+            "name": "hull-mutant",
+            "rejected": run.returncode == 0,
+        }, {
+            "name": "compose-mutant",
+            "rejected": run.returncode == 0,
+        }, {
+            "name": "entry-base-mutant",
+            "rejected": run.returncode == 0,
+        }, {
+            "name": "entry-guard-mutant",
+            "rejected": run.returncode == 0,
+        }, {
+            "name": "entry-proper-mutant",
+            "rejected": run.returncode == 0,
+        }],
+        "seconds": round(time.time() - started, 1),
+        "olean_cache": cache,
+        "output_tail": (run.stdout + run.stderr)[-500:],
+    }
+
+
+def _proved(cases, data, kernel, bounds, rem):
+    c = data
+    cond = c["conditional_jump_outcomes"]
+    ja = c["ja_outcomes"]
+    call = c["call_rows"]
+    before = c["prior_census"]
+    bcond = before["conditional_jump_outcomes"]
+    span = rem["slice_guard_witness"]["span"]
+    proved = [
+        "spanStartProperOk_eq_true_iff and "
+        "spanStartProperOk_eq_false_iff: the "
+        "boolean span-start checker on a pc "
+        "list is true exactly when pc 0 is "
+        "absent and false exactly when pc 0 "
+        "is present (semantics model)",
+        "spanStartFirstZero_eq_none_iff and "
+        "spanStartFirstZero_eq_some_iff: the "
+        "computed first index is none exactly "
+        "when pc 0 is absent and some i "
+        "exactly when i is in bounds, the "
+        "entry at i is pc 0 and no earlier "
+        "entry is, the exact first hitting "
+        "index with nothing weaker or "
+        "stronger hidden in it (semantics "
+        "model)",
+        "spanStartFirstZero_unique and "
+        "spanStartFirstZero_predecessor: the "
+        "first hitting index is unique, and "
+        "past index 0 its predecessor entry "
+        "exists, is not pc 0 and is named "
+        "exactly, the entry at the hitting "
+        "index being pc 0 with no earlier "
+        "pc 0 entry (semantics model)",
+        "sliceGuardSpanShape_proper_"
+        "containing_282_decidable and "
+        "serEntrySliceGuardCondition_proper_"
+        "containing_282_decidable_of_span: "
+        "whether a proper slice containing "
+        "the entry pc 282 exists is decidable "
+        "under the span hypotheses at the "
+        "span-shape layer and the "
+        "named-condition layer, by transport "
+        "along the iteration 66 criteria, not "
+        "by search over slices (semantics "
+        "model)",
+        "serEntry_spanStartProperOk_eq_true_"
+        "iff_of_span: for a span containing "
+        "282 the checker on the trace is true "
+        "exactly when the minimum is above "
+        "0, a proper slice containing 282 "
+        "exists at both layers, first-zero "
+        "is none and the computed pair is "
+        "proper, contains 282 and satisfies "
+        "the named condition (semantics "
+        "model)",
+        "serEntry_spanStartProperOk_eq_false_"
+        "iff_of_span: for a span containing "
+        "282 the checker on the trace is "
+        "false exactly when the minimum is "
+        "0, no proper slice containing 282 "
+        "exists at either layer, and the "
+        "computed first hitting index of "
+        "pc 0 is in bounds with entry pc 0, "
+        "every earlier entry nonzero and a "
+        "named nonzero predecessor past "
+        "index 0, the exact failure witness "
+        "(semantics model)",
+        "serEntry_spanStartProperOk_eq_"
+        "decide_lo_pos_of_span: the checker "
+        "value on the trace is the decision "
+        "of 0 < lo itself, evaluating the "
+        "checker and deciding the span-start "
+        "inequality giving the same boolean "
+        "(semantics model)",
+        "serEntry_composed_of_"
+        "spanStartProperOk_true: a true "
+        "checker value on the trace gives "
+        "the composed correspondence at the "
+        "computed proper slice containing "
+        "282 under only the standing "
+        "destination bound and "
+        "well-formedness (semantics and fast "
+        "models)",
+        "serEntry_bridge_distance_guard_"
+        "witness: BridgeDistance at entry pc "
+        "282 composed with the checker "
+        "criteria at both layers, the exact "
+        "failure witness, the checker value "
+        "as the decision of 0 < lo and the "
+        "composed correspondence at a true "
+        "checker value as the exactly stated "
+        "remainder, under only the standing "
+        "destination bound and "
+        "well-formedness (semantics and fast "
+        "models)",
+        "serEntryTraceSpan_lo_eq_zero_iff_"
+        "zero_mem and serEntryTraceSpan_lo_pos_"
+        "iff_zero_not_mem: the span minimum is "
+        "0 exactly when pc 0 is traced and "
+        "above 0 exactly when pc 0 is not "
+        "traced, the proper-slice criterion "
+        "stated on the trace itself "
+        "(semantics model)",
+        "sliceGuardSpanShape_base_eq_zero_of_"
+        "lo_zero and sliceGuardSpanShape_proper_"
+        "containing_282_exists_iff: at the "
+        "span-shape layer a shape slice for a "
+        "minimum-0 span has base 0, and a "
+        "proper shape slice containing the "
+        "entry pc 282 exists, for a span "
+        "containing 282, exactly when the "
+        "minimum is above 0, the computed "
+        "pair itself the witness (semantics "
+        "model)",
+        "serEntrySliceGuardCondition_no_proper_"
+        "containing_282_of_zero_mem and "
+        "serEntrySliceGuardCondition_proper_"
+        "containing_282_exists_iff_zero_not_"
+        "mem: at the named-condition layer a "
+        "trace reaching pc 0 admits no proper "
+        "satisfying slice containing 282, and "
+        "one exists exactly when pc 0 is not "
+        "traced (semantics model)",
+        "serEntrySliceGuardCondition_entry282_"
+        "dichotomy_of_span: either pc 0 is "
+        "traced, every satisfying base is 0 "
+        "and no proper satisfying slice "
+        "containing 282 exists, or pc 0 is "
+        "not traced, such a slice exists and "
+        "the computed pair itself is proper, "
+        "contains 282 and satisfies, with "
+        "nothing between the cases (semantics "
+        "model)",
+        "serEntry_composed_proper_containing_"
+        "282_of_zero_not_mem: the composed "
+        "correspondence at the computed proper "
+        "slice containing 282 for a trace not "
+        "reaching pc 0, under only the "
+        "standing destination bound and "
+        "well-formedness (semantics and fast "
+        "models)",
+        "sliceGuardComputeMinimal_entry282_"
+        "concrete: at maximum 7232 with the "
+        "guard check passing there and "
+        "minimum 0, 2, 62 or 282, the computed "
+        "pair is base the minimum, width 7232 "
+        "minus it, end 7232, proper exactly "
+        "for the nonzero minima, starting "
+        "exactly at the entry pc exactly for "
+        "minimum 282, satisfying the span "
+        "shape and the minimality boolean; "
+        "minimum 0 is the failing shape and "
+        "2, 62, 282 the succeeding shapes "
+        "(semantics model)",
+        "serEntry_bridge_distance_guard_"
+        "entry282: BridgeDistance at entry pc "
+        "282 composed with the shape-layer "
+        "criterion, the named-layer criterion "
+        "in trace terms, the dichotomy, the "
+        "composed correspondence at the "
+        "computed proper slice and the "
+        "concrete decided-minima values as "
+        "the exactly stated remainder, under "
+        "only the standing destination bound "
+        "and well-formedness (semantics and "
+        "fast models)",
+        "sliceGuardComputeMinimal_width_eq_"
+        "of_guardOk, sliceGuardComputeMinimal_"
+        "width_eq_succ_of_guardFail and "
+        "sliceGuardComputeMinimal_width_bounds: "
+        "the computed width is exactly hi - lo "
+        "when the guard decode check at hi "
+        "passes and exactly one more when it "
+        "fails, trapped between those two "
+        "values with nothing else deciding it "
+        "(semantics model)",
+        "sliceGuardComputeMinimal_base_eq_"
+        "entry_iff and sliceGuardComputeMinimal_"
+        "base_le_entry_iff: the computed base "
+        "is the entry pc exactly when the span "
+        "minimum is, at the pinned Memo entry "
+        "pc 282 exactly for traces whose "
+        "minimum is 282, and at or before the "
+        "entry exactly when the minimum is "
+        "(semantics model)",
+        "serEntrySliceGuardCondition_width_ge_"
+        "computeMinimal_of_span: every "
+        "satisfying slice is at least as wide "
+        "as the computed slice, widening on "
+        "either side only adding width "
+        "(semantics model)",
+        "serEntrySliceGuardCondition_proper_"
+        "bounds_of_span: a proper satisfying "
+        "slice containing the entry pc, for a "
+        "span containing the entry, carries "
+        "the computed bound on every side: "
+        "base above 0 and at or below the span "
+        "minimum, the minimum above 0 and at "
+        "or below the entry, end at or past "
+        "the computed end and width at or "
+        "past the computed width (semantics "
+        "model)",
+        "serEntrySliceGuardCondition_eq_"
+        "computeMinimal_iff_of_span: a slice "
+        "is the computed pair exactly when it "
+        "satisfies the named condition, starts "
+        "at or after the span minimum and "
+        "ends at or before the minimal end, "
+        "with no leastness quantifier "
+        "(semantics model)",
+        "sliceGuardComputeMinimal_failSite_"
+        "in_span: a failing (truncated) lddw "
+        "site inside the span lies inside the "
+        "computed interval and does not block "
+        "the computed pair satisfying the "
+        "condition (semantics model)",
+        "sliceGuardComputeMinimal_end_mem_"
+        "failSites and sliceGuardComputeMinimal_"
+        "end_not_mem_failSites_of_guardOk: "
+        "the computed end is a failing site "
+        "only in the failing-hi case, one past "
+        "hi, and never when the guard check "
+        "at hi passes (semantics model)",
+        "serEntry_bridge_distance_guard_"
+        "compose: BridgeDistance for the slice "
+        "composed with the computed bound "
+        "stated directly -- width exact cases "
+        "and bounds, entry-pc base criterion, "
+        "width lower bound for every "
+        "satisfying slice, proper-slice bounds "
+        "on base, end and width, exact "
+        "equality characterization, failing-"
+        "site interior and end statements, "
+        "and a satisfying slice ending at a "
+        "failing site ending strictly past hi "
+        "-- as the exactly stated remainder, "
+        "under only the standing destination "
+        "bound and well-formedness (semantics "
+        "and fast models)",
+        "sliceGuardComputeMinimal_fst, "
+        "sliceGuardComputeMinimal_snd and "
+        "sliceGuardComputeMinimal_end: the "
+        "computation returns the pair (base, "
+        "width) from the span alone, base lo, "
+        "width the minimal width, end the "
+        "minimal end (semantics model)",
+        "sliceGuardSpanShape_computeMinimal and "
+        "sliceGuardSpanShape_computeMinimal_le: "
+        "at the span-shape layer the computed "
+        "pair satisfies the shape and every "
+        "shape slice widens it, starting at or "
+        "below its base and ending at or past "
+        "its end (semantics model)",
+        "sliceGuardSpanShape_eq_computeMinimal_of_least: "
+        "a least shape slice is exactly the "
+        "computed pair, base and width both "
+        "(semantics model)",
+        "sliceGuardIsMinimalOk_computeMinimal "
+        "and sliceGuardIsMinimalOk_iff_eq_"
+        "computeMinimal: the decidable "
+        "minimality boolean passes at the "
+        "computed pair and for a slice exactly "
+        "when that slice is the computed pair, "
+        "so the decision procedure accepts the "
+        "computed output and nothing else "
+        "(semantics model)",
+        "serEntrySliceGuardCondition_"
+        "computeMinimal_of_span and "
+        "serEntrySliceGuardCondition_"
+        "computeMinimal_le_of_span: at the "
+        "named-condition layer the computed "
+        "pair satisfies the guard condition "
+        "for a trace with that span and every "
+        "satisfying slice widens it, so the "
+        "proper-slice statement carries the "
+        "computed bound on both ends "
+        "(semantics model)",
+        "serEntrySliceGuardCondition_eq_"
+        "computeMinimal_of_least_of_span: a "
+        "satisfying least slice is exactly "
+        "the computed pair, with no bounds "
+        "assumed first; the computation "
+        "returns the unique least satisfying "
+        "slice (semantics model)",
+        "serEntry_composed_of_span_"
+        "computeMinimal: the composed "
+        "correspondence at the computed pair "
+        "under only the standing destination "
+        "bound and well-formedness (semantics "
+        "and fast models)",
+        "sliceGuardComputeMinimal_contains_span "
+        "and sliceGuardComputeMinimal_"
+        "proper_iff: the computed interval "
+        "contains the whole span, entry pc "
+        "included whenever it lies in the "
+        "span and failing lddw sites in the "
+        "interior included whatever their "
+        "guard check, and it is proper, base "
+        "above 0, exactly when lo is above 0 "
+        "(semantics model)",
+        "sliceGuardComputeMinimal_end_eq_hi_iff "
+        "and sliceGuardComputeMinimal_end_eq_"
+        "succ_iff: the computed end is hi "
+        "itself exactly when the guard decode "
+        "check at hi passes and one past hi "
+        "exactly when it fails, as at the "
+        "failing lddw pc 323 (semantics model)",
+        "serEntrySliceGuardCondition_proper_"
+        "containing_exists_iff_of_span: a "
+        "proper satisfying slice containing "
+        "the entry pc exists, for a span "
+        "containing the entry, exactly when "
+        "lo is above 0, the computed pair "
+        "itself the witness, and "
+        "serEntrySliceGuardCondition_base_eq_"
+        "zero_of_span_lo_zero: at lo 0 every "
+        "satisfying slice has base 0, so no "
+        "proper satisfying slice exists at "
+        "all (semantics model)",
+        "serEntrySliceGuardCondition_end_gt_"
+        "hi_of_end_mem_failSites: a satisfying "
+        "slice ending exactly at a failing "
+        "lddw site, whose following immediate "
+        "is nonzero in the high half so the "
+        "slice would decode it truncated, "
+        "ends strictly past hi, never at hi "
+        "itself (semantics model)",
+        "serEntry_bridge_distance_guard_"
+        "compute: BridgeDistance for the "
+        "slice composed with the computation "
+        "facts -- the computed pair satisfying "
+        "with its composed correspondence, "
+        "every satisfying slice widening the "
+        "computed pair, the decidable "
+        "minimality boolean exact against it, "
+        "a satisfying least slice exactly the "
+        "computed pair, a proper satisfying "
+        "slice containing the entry pc "
+        "exactly when lo is above 0, and a "
+        "satisfying slice ending at a failing "
+        "lddw site ending strictly past hi -- "
+        "as the exactly stated remainder, "
+        "under only the standing destination "
+        "bound and well-formedness (semantics "
+        "and fast models)",
+        "sliceGuardHullBase_add_width_of_spanShape: "
+        "for two slices satisfying a common span "
+        "shape with lo at most hi, the hull base "
+        "plus the hull width is the hull end, the "
+        "hull being the interval intersection from "
+        "max base1 base2 to min (base1 + N1) (base2 "
+        "+ N2) (semantics model)",
+        "sliceGuardSpanShape_hull: the hull of two "
+        "slices satisfying the span shape satisfies "
+        "the span shape again, its base at most lo, "
+        "its end at least hi, and ending exactly at "
+        "hi forcing the guard decode check there to "
+        "pass (semantics model)",
+        "sliceGuardHull_widened_by_both: each of "
+        "two slices widens their hull, and "
+        "sliceGuardHull_greatest_of_widened_by_both: "
+        "the hull is the greatest slice widened by "
+        "both, so it is the meet in the widening "
+        "order (semantics model)",
+        "sliceGuardHull_comm and "
+        "sliceGuardHull_self: the hull is "
+        "commutative and idempotent, swapping the "
+        "two slices or hulling a slice with itself "
+        "changing neither hull base nor hull end "
+        "(semantics model)",
+        "sliceGuardHull_eq_minimal_iff_of_spanShape: "
+        "the hull of two satisfying slices is the "
+        "minimal slice exactly when one of them is "
+        "tight on the left, starting exactly at lo, "
+        "and one, possibly the other, is tight on "
+        "the right, ending exactly at the minimal "
+        "end (semantics model)",
+        "serEntrySliceGuardCondition_hull_of_span: "
+        "for a trace span (lo, hi) the hull of two "
+        "slices satisfying the named guard "
+        "condition satisfies the named condition "
+        "too (semantics model)",
+        "serEntrySliceGuardCondition_least_unique_of_span: "
+        "the minimal satisfying slice is unique "
+        "with no bounds assumed first, a satisfying "
+        "slice that every satisfying slice widens "
+        "being exactly the span hull, and "
+        "serEntrySliceGuardCondition_least_eq_least_of_span: "
+        "any two least satisfying slices have the "
+        "same base and the same width (semantics "
+        "model)",
+        "serEntrySliceGuardCondition_hull_minimal_of_span: "
+        "the hull of the minimal slice with any "
+        "satisfying slice, in either order, is the "
+        "minimal slice itself, base lo and end the "
+        "minimal end (semantics model)",
+        "serEntrySliceGuardCondition_minimal_eq_hull_of_span: "
+        "the minimal slice in hull form, the hull "
+        "of the two canonical one-sided widenings, "
+        "the slice from lo ending one past the "
+        "minimal end and the slice from 0 ending at "
+        "the minimal end, both satisfying, their "
+        "hull base lo, end the minimal end and "
+        "width the minimal width (semantics model)",
+        "serEntry_composed_of_span_hull: the "
+        "composed correspondence at the hull of two "
+        "satisfying slices under only the standing "
+        "destination bound and well-formedness "
+        "(semantics and fast models)",
+        "serEntry_bridge_distance_guard_hull: "
+        "BridgeDistance for the slice composed with "
+        "the hull facts -- hull of any two "
+        "satisfying slices satisfying with its "
+        "composed correspondence, each widening "
+        "their hull, the hull greatest widened by "
+        "both and minimal exactly when one side is "
+        "tight on each end, least satisfying slice "
+        "unique and any two least the same slice, "
+        "hull of the minimal slice with any "
+        "satisfying slice the minimal slice, and "
+        "the minimal slice the hull of the "
+        "canonical one-sided widenings -- as the "
+        "exactly stated remainder, under only the "
+        "standing destination bound and "
+        "well-formedness (semantics and fast "
+        "models)",
+        f"kernel decide: callxSites of the paged "
+        f"pinned Memo text has {rem['callx_total']} "
+        f"sites, split {len(rem['callx_visited'])} "
+        f"visited / {len(rem['callx_unvisited'])} "
+        f"unvisited over the visited list "
+        f"{rem['callx_visited']} "
+        "(callxSites_visited_add_unvisited), and "
+        f"guardDecodeFailSites has "
+        f"{rem['guard_fail_count']} sites "
+        "(mem_guardDecodeFailSites_iff); the "
+        "visited list itself is Python-derived "
+        "from the decided traces (this text, "
+        "this list)",
+        "kernel decide: guardDecodeOk at pc 7232 "
+        "of the paged pinned Memo text is true "
+        "(the last slot is an exit, opcode 0x95), "
+        "sliceGuardSpanShapeOk over that text is "
+        "true at (lo 0, hi 7232, base 0, N 7232), "
+        "(0, 7232, 0, 7233), (2, 7232, 2, 7230), "
+        "(62, 7232, 62, 7170) and (282, 7232, "
+        "282, 6950) and false one step outside on "
+        "either side at those spans, true at the "
+        "proper span (282, 323, 282, 42) ending "
+        "one past the failing guard pc 323 and "
+        "false ending exactly at it (282, 323, "
+        "282, 41), sliceGuardConditionOnPcs over "
+        "the visited list of the decided "
+        "executions is true at base 0, N 7232 "
+        "and widened to N 7233 and N 8000 and "
+        "false at base 1, N 7232 and at "
+        "base 0, N 7231, and pc 0 and pc 7232 "
+        "are both in that visited list, "
+        "sliceGuardMinimalEnd over that text "
+        "is 7232 at hi 7232, 322 at hi 322 and "
+        "324 at the failing-guard hi 323, and "
+        "sliceGuardIsMinimalOk over that text "
+        "is true exactly at the span hulls "
+        "(0, 7232, 0, 7232), (2, 7232, 2, "
+        "7230), (62, 7232, 62, 7170), (282, "
+        "7232, 282, 6950), (282, 323, 282, 42) "
+        "and (0, 322, 0, 322) and false one "
+        "step wider (0, 7232, 0, 7233) and "
+        "(282, 7232, 282, 6951), satisfying "
+        "but not minimal, one step inside, and "
+        "ending exactly at the failing hi 323; "
+        "sliceGuardHullBase / sliceGuardHullEnd "
+        "/ sliceGuardHullWidth over that text "
+        "at the decided span lo 282, hi 7232 "
+        "hull the canonical one-sided widenings "
+        "(base 282, N 6951 and base 0, N 7232) "
+        "and the minimal slice with a wider "
+        "slice (base 282, N 6950 and base 0, "
+        "N 8000) both to base 282, end 7232, "
+        "width 6950, the span and minimality "
+        "booleans at the hull both true, hull "
+        "base 0, N 8000 with base 100, N 7200 "
+        "to base 100, end 7300, width 7200, "
+        "satisfying but not minimal, hulls "
+        "tight on one side only to base 282, "
+        "end 7300 and base 100, end 7232, "
+        "satisfying but not minimal, hull at "
+        "lo 0, hi 7232 to base 0, end 7232, "
+        "width 7232, satisfying and minimal, "
+        "and at the failing-guard span lo 282, "
+        "hi 323 hull base 282, N 43 with "
+        "base 0, N 324 to base 282, end 324, "
+        "width 42, satisfying and minimal, "
+        "hull base 0, N 400 with base 100, "
+        "N 300 to base 100, end 400, "
+        "satisfying but not minimal, and hull "
+        "base 282, N 41, ending exactly at "
+        "hi 323, with base 0, N 324 to base "
+        "282, end 323, width 41, the span and "
+        "minimality booleans at the hull both "
+        "false, so both slices satisfying is "
+        "needed; sliceGuardComputeMinimal over "
+        "that text at the decided spans "
+        "returns base 282, width 6950, end "
+        "7232 at lo 282, hi 7232, the proper "
+        "slice starting exactly at the entry "
+        "pc 282, guardDecodeOk at pc 282 "
+        "true, the span and minimality "
+        "booleans at the computed pair both "
+        "true and the pair proper, base 0, "
+        "width 7232, end 7232 at lo 0, not "
+        "proper, base 2, width 7230 and base "
+        "62, width 7170 at lo 2 and lo 62, "
+        "base 282, width 42, end 324 at the "
+        "failing-hi span lo 282, hi 323, and "
+        "base 0, width 322 at lo 0, hi 322, "
+        "the span and minimality booleans at "
+        "each computed pair true, the "
+        "width-equals-span-width value true "
+        "at every decided span and false at "
+        "the failing-hi span, the "
+        "base-equals-entry value true exactly "
+        "at lo 282, and the "
+        "end-in-failing-sites value false at "
+        "every decided span; the checker "
+        "over the visited union at the proper "
+        "computed slice base 282, N 6950 is "
+        "false, since the union contains pc "
+        "0; pc 323 is in guardDecodeFailSites "
+        "and 197 failing sites lie inside "
+        "the computed interval [282, 7232]; "
+        "with the computation theorems and "
+        "the per-case spans below, the "
+        "computed minimal slice of each "
+        "decided execution is base its trace "
+        "minimum, end 7232, proper exactly "
+        "when its minimum is above 0; "
+        "spanStartProperOk and "
+        "spanStartFirstZero on concrete pc "
+        "lists are true / none at "
+        "[282, 803, 7232], [2, 282, 7232] "
+        "and [62, 282, 7232] and false with "
+        "first index 0 at [0, 282, 7232], "
+        "first index 2 at [282, 46, 0, 7232] "
+        "and [282, 46, 0, 46, 0] and first "
+        "index 3 at [282, 803, 46, 0], over "
+        "the visited list false / some 0, "
+        "and the pc 46 slot of the paged "
+        "text has opcode byte 133 (0x85, "
+        "callImm) and slotImm -47, so the "
+        "observed first entry into pc 0 is "
+        "the call at 46 + 1 - 47 = 0 (this "
+        "text, this visited list)",
+        f"per-case trace spans over the "
+        f"{span['total_cases']} decided executions "
+        f"(Python-derived from the decided traces, "
+        f"re-derived in tests): all "
+        f"{span['reaches_last_count']} reach pc "
+        f"7232, {span['reaches_both_extremes_count']} "
+        f"reach pc 0 as well, trace minima "
+        f"{span['trace_minima']} and maxima "
+        f"{span['trace_maxima']}, so the "
+        "computed minimal slice of every "
+        "decided execution is base its trace "
+        "minimum, end 7232, the guard check "
+        "at pc 7232 passing so the minimal "
+        "end there is 7232 itself, every "
+        "satisfying slice widens the computed "
+        "pair, a satisfying least slice is "
+        "exactly that pair, and a proper "
+        "satisfying slice containing the "
+        "entry pc 282 exists exactly for the "
+        "twenty-one traces with minimum above "
+        "0, the computed pair starting "
+        "exactly at the entry pc for the "
+        "fourteen with minimum 282 and no "
+        "proper satisfying slice existing "
+        "for the 155 with minimum 0, pc 0 "
+        "traced exactly for those 155 by "
+        "serEntryTraceSpan_lo_eq_zero_iff_"
+        "zero_mem; the checker is false on "
+        f"{span['checker_false_count']} of "
+        f"these traces and true on "
+        f"{span['checker_true_count']}, the "
+        "first hitting index of pc 0 ranging "
+        f"{span['first_zero_index_min']} to "
+        f"{span['first_zero_index_max']} "
+        "with predecessor pcs "
+        f"{span['predecessor_pcs']} "
+        f"({span['predecessor_counts']}) and "
+        "pc 0 occurring "
+        f"{span['zero_count_min']} to "
+        f"{span['zero_count_max']} times per "
+        "failing trace, Python-derived from "
+        "the decided traces (these traces)",
+        f"kernel decide (eight segment decides in "
+        "one process, joined by "
+        "siteCensus_segments): siteCensus of the "
+        "packed "
+        f"whole text ({c['slots']} slots) under the "
+        f"visited bitmap and the "
+        f"{c['jump_edge_count']} observed jump "
+        f"edges of the {c['total_cases']} "
+        f"kernel-decided executions equals "
+        f"{c['counts']}: {c['visited_count']} of "
+        f"{c['instruction_starts']} instruction "
+        f"starts visited "
+        f"({sc._pct(c['visited_count'], c['instruction_starts'])}), "
+        f"conditional jumps "
+        f"{c['conditional_jump_total']} with both "
+        f"successors observed {cond['both']}, taken "
+        f"only {cond['takenOnly']}, fallthrough "
+        f"only {cond['fallOnly']}, no successor "
+        f"{cond['noSuccessor']}, unvisited "
+        f"{cond['unvisited']}; ja {c['ja_total']} "
+        f"with taken observed "
+        f"{ja['takenOnly'] + ja['both']} and "
+        f"unvisited {ja['unvisited']}; internal "
+        f"call sites visited "
+        f"{call['internal_call_visited']} of "
+        f"{call['internal_call_total']}, syscall "
+        f"sites visited {call['syscall_visited']} "
+        f"of {call['syscall_total']} (abort "
+        f"{call['abort_visited']} of "
+        f"{call['abort_total']}, sol_log_ "
+        f"{call['sol_log_visited']} of "
+        f"{call['sol_log_total']}) (these "
+        "executions, this bitmap and edge list)",
+        "kernel decide: sitesBitmap of the "
+        f"{c['visited_count']}-site visited list "
+        "equals the bitmap literal the census "
+        "decide uses, so by testBit_sitesBitmap "
+        "its set bits are exactly the visited "
+        "sites (this list)",
+    ]
+    contributions = {
+        row["label"]: row
+        for row in c["new_case_contributions"]}
+    for case in cases:
+        interp = case["interpreter"]
+        row = contributions[case["label"]]
+        if interp["fault"] is not None:
+            ending = (
+                f"faulting {interp['fault']} "
+                f"(faultTag "
+                f"{1 if interp['fault'] == 'abort' else 2}) "
+                f"at pc "
+                f"{interp['final_pc']} with logs "
+                f"{interp['logs']}")
+        else:
+            ending = (
+                f"halting with r0 {interp['r0']} at "
+                f"pc {interp['final_pc']} with logs "
+                f"{interp['logs']}")
+        proved.append(
+            f"kernel decide over the {case['label']} "
+            f"execution in {len(case['chunks'])} "
+            f"chunk(s) of at most "
+            f"{case['chunk_steps']:,} steps: "
+            "runFastTraceFuel of the paged whole "
+            f"text on the paged serialized input "
+            f"({case['account']}) ends each chunk in "
+            "exactly the interpreter checkpoint "
+            "state (registers, pc, call stack, write "
+            "overlay, logs, return data) with the "
+            "exact interpreter pc-trace segment, "
+            f"{ending}; {interp['steps']:,} "
+            f"steps, {interp['trace_distinct_pcs']} "
+            "distinct pcs, of which "
+            f"{len(row['new_sites_vs_prior_and_earlier_new'])} "
+            "were visited by none of the prior "
+            "decided executions "
+            f"{row['new_sites_vs_prior_and_earlier_new']}, "
+            f"syscalls {interp['syscalls']}, model "
+            f"agrees {case['agree']} (this input, "
+            "this execution)")
+        boundaries = [
+            b for b in kernel.get("overlay", {})
+            .get("boundaries", [])
+            if b["case"] == case["label"]]
+        if boundaries:
+            proved.append(
+                f"kernel decide at each of the "
+                f"{len(boundaries)} chunk boundaries "
+                f"of {case['label']}: fOverlayEqBool "
+                "of the history-form end overlay "
+                "against the compacted checkpoint "
+                "overlay is true (history "
+                f"{min(b['history_entries'] for b in boundaries)}"
+                "-"
+                f"{max(b['history_entries'] for b in boundaries)} "
+                "entries compacting to "
+                f"{min(b['compact_entries'] for b in boundaries)}"
+                "-"
+                f"{max(b['compact_entries'] for b in boundaries)} "
+                "coalesced runs), so continuing from "
+                "the compacted form has the same "
+                "abstracted outcome and concatenated "
+                "trace as the unsegmented run (these "
+                "boundaries, this execution)")
+    for row in bounds:
+        proved.append(
+            f"pc facts for {row['label']}: head pc "
+            f"{row['head_pc']} is the entry pc "
+            f"{row['entry_pc']} "
+            f"({row['head_is_entry_pc']}), last pc "
+            f"{row['last_pc']} is the final pc "
+            f"{row['final_pc']} "
+            f"({row['last_is_final_pc']}), trace "
+            f"length {row['trace_length']} equals "
+            f"steps {row['steps']}, pc_max "
+            f"{row['pc_max']}, every pc below the "
+            f"slot count {row['slot_count']} is "
+            f"{row['all_pcs_below_slot_count']}, guard "
+            f"pc {row['guard_pc']} not in trace is "
+            f"{row['guard_not_in_trace']}, so the "
+            "whole-text slice statement takes its "
+            "non-guard branch for this decided "
+            "trace, the outcome not being the "
+            "guard fault; its "
+            "prefix inside "
+            "the 512-slot entrypoint slice is "
+            f"{row['entry_slice_prefix_steps']} steps, "
+            f"leaving at pc {row['entry_slice_exit_pc']} "
+            "(this trace, Python-derived from the "
+            "decided trace and re-derived in tests)")
+    proved.append(
+        f"the visited union is unchanged at "
+        f"{c['visited_count']} sites from the "
+        f"{before['total_cases']} prior decided "
+        f"executions ({before['total_steps']:,} "
+        f"steps, conditional both-successors "
+        f"{bcond['both']}, taken only "
+        f"{bcond['takenOnly']}, fallthrough only "
+        f"{bcond['fallOnly']}, unvisited "
+        f"{bcond['unvisited']}) to "
+        f"{c['total_cases']} ({c['total_steps']:,} "
+        "steps) with the three new executions, "
+        "the three new cases moving no census "
+        "count; every "
+        "visited pc is an instruction start "
+        "(asserted in the census derivation and "
+        "re-derived in tests) (these executions)")
+    return proved
+
+
+def build_receipt(elf=None):
+    elf = elf if elf is not None else FIXTURE.read_bytes()
+    elf_sha = hashlib.sha256(elf).hexdigest()
+    whole = wt.whole_text(elf)
+    bound = ss.dst_bound(elf)
+    all_slots = sc.sim.al.sb.ds.all_slot_dst_bound(elf)
+    cases = outcome_cases(elf)
+    data = census_data(elf, cases)
+    diffs = differentials(elf, data)
+    bounds = gd.pc_bounds(cases, whole)
+    closure = gd.static_closure(elf)
+    guard = gd.guard_facts(elf)
+    rem = remainder_facts(elf, data, cases)
+    kernel = ss.kernel_check(elf, whole, cases)
+    overlay = sm.overlay_kernel_check(cases)
+    census_kernel = sc.census_kernel_check(
+        elf, data, generator="sbpf_slice_guard_witness.py")
+    rem_kernel = remainder_kernel_check(
+        elf, whole, rem)
+    kernel = {**kernel, "overlay": overlay,
+              "census": census_kernel,
+              "slice_guard_witness": rem_kernel,
+              "ok": bool(kernel.get("ok"))
+              and bool(overlay.get("ok"))
+              and bool(census_kernel.get("ok"))
+              and bool(rem_kernel.get("ok"))}
+    axioms = sbpf_slice.axiom_audit(
+        HERE / "Sbpf.lean", "MeridianSbpf",
+        AXIOM_THEOREMS)
+    escapes = proofseat.audit_lean([HERE / "Sbpf.lean"])
+    cond = data["conditional_jump_outcomes"]
+    agree_pattern = [case["agree"] for case in cases] \
+        == AGREE_PATTERN
+    proved = _proved(cases, data, kernel, bounds,
+                     rem) if (
+        kernel.get("ok")
+        and axioms.get("standard_only")
+        and escapes["escapes"] == []
+        and bound["bound_holds"]
+        and all_slots["bound_holds"]
+        and agree_pattern
+        and whole["unsupported_starts"] == 0
+        and sum(cond.values())
+        == data["conditional_jump_total"]
+        and data["jump_offset_zero_sites"] == []
+        and len(data["counts"]) == 44) else []
+    spancond = rem["slice_guard_witness"]["span"]
+    hull_rows = [
+        (r["lo"], r["hi"], r["base1"], r["n1"],
+         r["base2"], r["n2"], r["hull_base"],
+         r["hull_end"], r["hull_width"],
+         r["span_ok"], r["is_minimal"])
+        for r in rem["slice_guard_witness"]
+        ["hull_values"]]
+    compose_rows = [
+        (r["lo"], r["hi"], r["base"],
+         r["width"], r["end"], r["span_ok"],
+         r["is_minimal"], r["proper"],
+         r["width_eq_span_width"],
+         r["base_eq_entry"],
+         r["end_in_fail_sites"])
+        for r in rem["slice_guard_witness"]
+        ["compose_values"]]
+    return {
+        "kind": "memo-slice-guard-witness",
+        "program_id": mb.MEMO_PROGRAM_ID,
+        "elf_sha256": elf_sha,
+        "elf_pin_matches": elf_sha == mb.MEMO_ELF_SHA256,
+        "lean_files": ["proof/Sbpf.lean"],
+        "whole_text": {
+            k: whole[k] for k in (
+                "entry_pc", "slots",
+                "instruction_starts",
+                "unsupported_starts", "text_sha256",
+                "decoded_sha256", "syscall_counts")},
+        "pc_bounds": bounds,
+        "static_closure": closure,
+        "guard": guard,
+        "remainder": rem,
+        "dst_bound": bound,
+        "all_slot_dst_bound": all_slots,
+        "trace_base": ss.TRACE_BASE,
+        "page_size": ss.PAGE_SIZE,
+        "chunk_steps": ss.CHUNK_STEPS,
+        "cases": [ss._public_case(c) for c in cases],
+        "census": data,
+        "differentials": diffs,
+        "kernel_check": kernel,
+        "axiom_audit": axioms,
+        "escape_audit": {"escapes": escapes["escapes"]},
+        "proved": proved,
+        "proved_note": "proved is the Lean "
+                       "span-start criterion as a "
+                       "decision procedure with "
+                       "exact failure witnesses in "
+                       "BridgeDistance "
+                       "(spanStartProperOk_eq_true_"
+                       "iff and _eq_false_iff; "
+                       "spanStartFirstZero_eq_none_"
+                       "iff and _eq_some_iff and "
+                       "_unique and _predecessor; "
+                       "sliceGuardSpanShape_proper_"
+                       "containing_282_decidable "
+                       "and serEntrySliceGuard"
+                       "Condition_proper_containing_"
+                       "282_decidable_of_span: the "
+                       "existential proper-slice "
+                       "propositions decidable at "
+                       "both layers; serEntry_"
+                       "spanStartProperOk_eq_true_"
+                       "iff_of_span and _eq_false_"
+                       "iff_of_span: the checker on "
+                       "the trace true exactly on "
+                       "the succeeding side and "
+                       "false exactly on the "
+                       "failing side with the "
+                       "computed first hitting "
+                       "index and named nonzero "
+                       "predecessor; serEntry_"
+                       "spanStartProperOk_eq_"
+                       "decide_lo_pos_of_span; "
+                       "serEntry_composed_of_"
+                       "spanStartProperOk_true; "
+                       "serEntry_bridge_distance_"
+                       "guard_witness: BridgeDistance "
+                       "at entry 282 with the "
+                       "checker criteria and exact "
+                       "failure witness as the "
+                       "exactly stated remainder; "
+                       "the checker is false on 155 "
+                       "of the 176 decided traces, "
+                       "each first hitting pc 0 "
+                       "after pc 46, and true on "
+                       "21, Python-derived; which "
+                       "checker value an input not "
+                       "run gets is not claimed), "
+                       "on top of the iteration 66 "
+                       "entry criterion "
+                       "(proper-slice criterion "
+                       "instantiated at the "
+                       "concrete Memo entry pc 282 "
+                       "in BridgeDistance "
+                       "(serEntryTraceSpan_lo_eq_"
+                       "zero_iff_zero_mem and _lo_"
+                       "pos_iff_zero_not_mem: the "
+                       "span minimum is 0 exactly "
+                       "when pc 0 is traced and "
+                       "above 0 exactly when it "
+                       "is not; sliceGuardSpanShape_"
+                       "base_eq_zero_of_lo_zero "
+                       "and sliceGuardSpanShape_"
+                       "proper_containing_282_"
+                       "exists_iff: the span-shape "
+                       "layer; serEntrySliceGuard"
+                       "Condition_no_proper_"
+                       "containing_282_of_zero_mem "
+                       "and _proper_containing_282_"
+                       "exists_iff_zero_not_mem: "
+                       "the named-condition layer; "
+                       "serEntrySliceGuardCondition_"
+                       "entry282_dichotomy_of_span: "
+                       "reaching pc 0 forces every "
+                       "satisfying base to 0, not "
+                       "reaching it makes the "
+                       "computed pair proper, "
+                       "containing 282 and "
+                       "satisfying; serEntry_"
+                       "composed_proper_containing_"
+                       "282_of_zero_not_mem; "
+                       "sliceGuardComputeMinimal_"
+                       "entry282_concrete: the "
+                       "decided minima 0, 2, 62 "
+                       "and 282 at maximum 7232; "
+                       "serEntry_bridge_distance_"
+                       "guard_entry282: "
+                       "BridgeDistance at entry "
+                       "282 with the criterion as "
+                       "the exactly stated "
+                       "remainder; 155 of the 176 "
+                       "decided traces reach pc 0 "
+                       "and 21 start past it, "
+                       "Python-derived; which side "
+                       "an input not run falls on "
+                       "is not claimed), on top "
+                       "of the iteration 65 "
+                       "computed bound composed "
+                       "directly into the "
+                       "proper-slice statement of "
+                       "SerEntrySliceGuardCondition "
+                       "in BridgeDistance "
+                       "(sliceGuardComputeMinimal_"
+                       "width_eq_of_guardOk and "
+                       "_width_eq_succ_of_guardFail "
+                       "and _width_bounds: width "
+                       "exactly hi - lo or one "
+                       "more by the guard check at "
+                       "hi; sliceGuardComputeMinimal_"
+                       "base_eq_entry_iff and "
+                       "_base_le_entry_iff: base "
+                       "the entry pc exactly when "
+                       "the minimum is; "
+                       "serEntrySliceGuardCondition_"
+                       "width_ge_computeMinimal_of_span: "
+                       "every satisfying slice at "
+                       "least as wide as the "
+                       "computed slice; "
+                       "serEntrySliceGuardCondition_"
+                       "proper_bounds_of_span: "
+                       "proper containing-entry "
+                       "bounds with the computed "
+                       "bound stated directly; "
+                       "serEntrySliceGuardCondition_"
+                       "eq_computeMinimal_iff_of_span: "
+                       "equality exactly satisfying "
+                       "and tight on both sides; "
+                       "sliceGuardComputeMinimal_"
+                       "failSite_in_span: failing "
+                       "sites inside the span lie "
+                       "inside the computed "
+                       "interval without blocking "
+                       "it; sliceGuardComputeMinimal_"
+                       "end_mem_failSites and "
+                       "_end_not_mem_failSites_of_guardOk: "
+                       "computed end a failing "
+                       "site only one past a "
+                       "failing hi; "
+                       "serEntry_bridge_distance_"
+                       "guard_compose: "
+                       "BridgeDistance with the "
+                       "composed bound as the "
+                       "exactly stated remainder; "
+                       "on top of the iteration 64 "
+                       "computation behaviour "
+                       "(sliceGuardComputeMinimal: "
+                       "the pair (base, width) "
+                       "computed from the span "
+                       "alone; "
+                       "sliceGuardSpanShape_computeMinimal "
+                       "and _computeMinimal_le and "
+                       "sliceGuardSpanShape_eq_"
+                       "computeMinimal_of_least: at "
+                       "the span-shape layer the "
+                       "computed pair satisfies, "
+                       "every shape slice widens "
+                       "it, and a least shape slice "
+                       "is exactly it; "
+                       "sliceGuardIsMinimalOk_"
+                       "computeMinimal and "
+                       "sliceGuardIsMinimalOk_iff_"
+                       "eq_computeMinimal: the "
+                       "decidable minimality "
+                       "boolean passes exactly at "
+                       "the computed pair; "
+                       "serEntrySliceGuardCondition_"
+                       "computeMinimal_of_span and "
+                       "_computeMinimal_le_of_span: "
+                       "at the named-condition "
+                       "layer the computed pair "
+                       "satisfies and every "
+                       "satisfying slice widens it, "
+                       "the proper-slice statement "
+                       "carrying the computed bound "
+                       "on both ends; "
+                       "serEntrySliceGuardCondition_"
+                       "eq_computeMinimal_of_least_"
+                       "of_span: a satisfying least "
+                       "slice is exactly the "
+                       "computed pair; "
+                       "serEntry_composed_of_span_"
+                       "computeMinimal; "
+                       "sliceGuardComputeMinimal_"
+                       "contains_span and _proper_"
+                       "iff and _end_eq_hi_iff and "
+                       "_end_eq_succ_iff: where the "
+                       "output sits against the "
+                       "span and the guard check; "
+                       "serEntrySliceGuardCondition_"
+                       "proper_containing_exists_"
+                       "iff_of_span and _base_eq_"
+                       "zero_of_span_lo_zero: a "
+                       "proper satisfying slice "
+                       "containing the entry pc "
+                       "exists exactly when lo is "
+                       "above 0; "
+                       "serEntrySliceGuardCondition_"
+                       "end_gt_hi_of_end_mem_"
+                       "failSites: a satisfying "
+                       "slice ending at a failing "
+                       "lddw site ends strictly "
+                       "past hi; "
+                       "serEntry_bridge_distance_"
+                       "guard_compute: "
+                       "BridgeDistance with the "
+                       "computation facts as the "
+                       "exactly stated remainder), "
+                       "plus kernel-decided facts: "
+                       "the computed pair at the "
+                       "decided spans (lo 282, hi "
+                       "7232 returns base 282, "
+                       "width 6950, end 7232, "
+                       "proper, starting exactly "
+                       "at the entry pc 282; lo 0 "
+                       "returns base 0, width 7232; "
+                       "lo 2 width 7230, lo 62 "
+                       "width 7170; lo 282, hi 323 "
+                       "width 42, end 324; lo 0, "
+                       "hi 322 width 322) with the "
+                       "span and minimality "
+                       "booleans at the computed "
+                       "pair, the width-equals-"
+                       "span-width, base-equals-"
+                       "entry and end-in-failing-"
+                       "sites values, the checker "
+                       "over the "
+                       "visited union false at the "
+                       "proper computed slice and "
+                       "true at base 0, N 7232 and "
+                       "widened, pc 323 in the "
+                       "failing sites with 197 "
+                       "failing sites inside the "
+                       "computed entry slice, the "
+                       "hull, minimal end, "
+                       "minimality and span values "
+                       "of the earlier legs, the "
+                       "guard decode checks at pc "
+                       "282 and pc 7232, pc 0 and "
+                       "pc 7232 in the visited "
+                       "list, the remainder counts "
+                       "(37 callx sites split 10 "
+                       "visited / 27 unvisited, "
+                       "204 failing guard sites), "
+                       "the siteCensus count list "
+                       "over the packed whole "
+                       "text, visited bitmap and "
+                       "jump-edge list of the one "
+                       "hundred seventy-six "
+                       "decided executions, the "
+                       "bitmap equality, and three "
+                       "further complete "
+                       "executions; the per-case "
+                       "trace spans, guard-site "
+                       "classification and visited "
+                       "site lists over the decoded "
+                       "Memo slots and decided "
+                       "traces are Python-derived "
+                       "and re-derived in tests, "
+                       "not kernel-decided; the 150 "
+                       "all-signer differential "
+                       "reaching new sites 636 / "
+                       "642 / 643 / 644 is "
+                       "interpreter-exercised only, "
+                       "not kernel decided; "
+                       "visited is not reachable "
+                       "in general, unvisited does "
+                       "not mean unreachable, which "
+                       "span an input not run has "
+                       "is not claimed, and "
+                       "equivalence for all inputs "
+                       "is not proved",
+        "exercised": [
+            "remainder counts of the pinned text: "
+            f"callx {rem['callx_total']} sites, "
+            f"visited {rem['callx_visited']}, "
+            f"unvisited {len(rem['callx_unvisited'])} "
+            "sites, abort visited "
+            f"{rem['abort_visited']} of "
+            f"{rem['abort_total']}, opcode 0xaf "
+            f"sites {rem['opcode_af_sites']}, "
+            "failing guard sites "
+            f"{rem['guard_fail_count']} "
+            "(Python-derived, re-derived in tests; "
+            "callx split and failing count "
+            "kernel-decided)",
+            "slice-guard witness facts: "
+            f"checker false on "
+            f"{spancond['checker_false_count']} "
+            f"of {spancond['total_cases']} "
+            "decided traces and true on "
+            f"{spancond['checker_true_count']}, "
+            "first hitting index of pc 0 "
+            f"{spancond['first_zero_index_min']}"
+            f" to "
+            f"{spancond['first_zero_index_max']}, "
+            "predecessor pcs "
+            f"{spancond['predecessor_pcs']} "
+            f"({spancond['predecessor_counts']}), "
+            "pc 0 occurring "
+            f"{spancond['zero_count_min']} to "
+            f"{spancond['zero_count_max']} times "
+            "per failing trace (Python-derived, "
+            "re-derived in tests); checker and "
+            "first-zero values on concrete pc "
+            "lists and over the visited list "
+            "(false / some 0) and the pc 46 "
+            "callImm opcode 133 and immediate "
+            "-47 kernel-decided in the "
+            "remainder fragment; "
+            "slice-guard entry facts: "
+            f"{spancond['reaches_both_extremes_count']} "
+            "of the decided traces reach pc 0 "
+            "(minimum 0, failing side, no proper "
+            "satisfying slice containing 282) and "
+            f"{spancond['total_cases'] - spancond['reaches_both_extremes_count']} "
+            "start past pc 0 (succeeding side), "
+            "trace minima "
+            f"{spancond['trace_minima']} "
+            "(Python-derived, re-derived in "
+            "tests); entry values (lo, base, "
+            "width, end, proper, base eq entry, "
+            "contains entry, span ok, minimal, "
+            "reaches zero, proper exists) at hi "
+            "7232 kernel-decided in the remainder "
+            "fragment; "
+            f"{spancond['reaches_both_extremes_count']} "
+            "of "
+            f"{spancond['total_cases']} "
+            "decided traces reach both pc 0 and pc "
+            "7232, all reach pc 7232, trace minima "
+            f"{spancond['trace_minima']} "
+            "(Python-derived from the decided "
+            "traces, re-derived in tests); guard "
+            "decode checks at pc 282 and pc 7232 "
+            "pass, the checker over the visited "
+            "list is false at the proper computed "
+            "slice base 282, N 6950 and true "
+            "at base 0, N 7232 and widened to "
+            "N 7233 and N 8000 and false at base 1, "
+            "N 7232 and base 0, N 7231, and the "
+            "span boolean true at (lo 0, hi 7232, "
+            "base 0, N 7232), (2, 7232, 2, 7230), "
+            "(62, 7232, 62, 7170), (282, 7232, "
+            "282, 6950) and (282, 323, 282, 42) "
+            "and false one step outside at each "
+            "span and ending exactly at hi 323, "
+            "minimal end 7232 at hi 7232, 322 at "
+            "hi 322 and 324 at hi 323, and "
+            "minimality boolean true exactly at "
+            "the span hulls and false one step "
+            "wider or inside and ending exactly "
+            "at hi 323, hull values "
+            f"{hull_rows} and computed values "
+            "(lo, hi, base, width, end, span ok, "
+            "minimal, proper, width eq span "
+            "width, base eq entry, end in "
+            "failing sites) "
+            f"{compose_rows}, pc 323 in the "
+            "failing sites and 197 failing sites "
+            "inside the computed entry slice "
+            "[282, 7232] (kernel-decided); "
+            "concrete "
+            "failing "
+            "guard site pc 323: "
+            f"{rem['guard_site_323']} "
+            "(Python-derived from the decoded "
+            "slots, re-derived in tests)",
+            "guard facts of the pinned text: "
+            f"{guard['fail_count']} failing sites, "
+            f"{guard['ok_count']} passing of "
+            f"{guard['slot_count']} slots, "
+            f"{guard['lddw_count']} lddw sites, "
+            "zero-next-immediate "
+            f"{guard['zero_next_lddw_sites']} "
+            "(Python-derived, re-derived in tests; "
+            "failing list and passing count "
+            "kernel-decided in the guard-decode "
+            "leg)",
+            "static successor closure of entry pc "
+            f"{closure['entry_pc']} over the decoded "
+            f"slots: {closure['closure_size']} pcs "
+            f"spanning {closure['closure_min_pc']} "
+            f"to {closure['closure_max_pc']}, callx "
+            f"pcs reached "
+            f"{closure['callx_pcs_reached']}, "
+            "entrypoint slice [282, 794) closure "
+            "violations "
+            f"{closure['entry_slice_violation_count']} "
+            "first "
+            f"{closure['entry_slice_first_violation']} "
+            "(Python-derived, re-derived in tests, "
+            "not kernel-decided; recorded because "
+            "the static route stays refuted, the "
+            "bound argument here needs only the "
+            "trace spans, not this closure size)",
+            "interpreter differentials around the "
+            "decided cases: "
+            + "; ".join(
+                f"{d['label']} "
+                f"{d['interpreter']['steps']} steps "
+                f"halt={d['interpreter']['halt']} "
+                f"fault={d['interpreter']['fault']} "
+                f"syscalls={d['interpreter']['syscalls']} "
+                f"final_pc={d['interpreter']['final_pc']} "
+                f"model-agrees={d['agree']} "
+                "new-sites-vs-census="
+                f"{d['new_sites_vs_decided_census']}"
+                for d in diffs),
+            "tamper mutants on each decided case's "
+            "final chunk (packed trace segment + 1, "
+            "flipped halt r0) are rejected by the "
+            "kernel decide: "
+            + ", ".join(
+                f"{m['case']}/{m['tamper']} "
+                f"rejected={m['rejected']}"
+                for m in kernel.get("mutants", []))
+            + "; chunk-boundary overlay mutants: "
+            + ", ".join(
+                f"{m['case']}/boundary"
+                f"{m['boundary']} "
+                f"rejected={m['rejected']}"
+                for m in overlay.get("mutants", []))
+            + "; census mutants (visited bit of pc 5 "
+            "cleared, jump edge (5, 6) rewritten to "
+            "(5, 7)) and the bitmap mutant (pc 5 bit "
+            "cleared in the expected bitmap) are "
+            "rejected: "
+            + ", ".join(
+                f"{m['name']} rejected={m['rejected']}"
+                for m in census_kernel.get(
+                    "mutants", []))
+            + "; remainder mutants (visited callx "
+            "count bumped, boundary checker, "
+            "proper span, span-hull minimality, "
+            "canonical hull minimality, composed "
+            "width, entry base, entry guard, "
+            "entry proper, witness checker, "
+            "witness first-zero and witness "
+            "pc46 claimed false) are "
+            "rejected: "
+            + ", ".join(
+                f"{m['name']} rejected={m['rejected']}"
+                for m in rem_kernel.get(
+                    "mutants", []))
+            + ".",
+            "opcode-level census is Python-derived: "
+            f"{data['opcode_census_python_only']}",
+        ],
+        "unchecked": LIMITS,
+        "not_an_audit": True,
+    }
+
+
+def render_summary(receipt):
+    c = receipt["census"]
+    cond = c["conditional_jump_outcomes"]
+    ja = c["ja_outcomes"]
+    call = c["call_rows"]
+    before = c["prior_census"]
+    bcond = before["conditional_jump_outcomes"]
+    lines = [
+        "# Memo slice guard condition: the "
+        "span-start criterion as a decision "
+        "procedure with exact failure "
+        "witnesses at entry pc 282, in "
+        "BridgeDistance, over the "
+        "kernel-decided executions",
+        "",
+        "",
+        f"Program: `{receipt['program_id']}` (Memo), "
+        f"pinned ELF sha256 `{receipt['elf_sha256']}`, "
+        f"pin match {receipt['elf_pin_matches']}.",
+        "",
+        f"Visited by the {c['total_cases']} "
+        f"kernel-decided executions "
+        f"({c['prior_case_count']} prior + 3 new, "
+        f"{c['total_steps']:,} steps): "
+        f"{c['visited_count']} of "
+        f"{c['instruction_starts']} instruction "
+        f"starts "
+        f"({sc._pct(c['visited_count'], c['instruction_starts'])}), "
+        f"{c['unvisited_count']} unvisited, unchanged "
+        f"from {before['visited_count']} over "
+        f"{before['total_cases']} executions (the "
+        "three new executions visit no new site "
+        "and move no census count). "
+        "Visited is not "
+        "reachable in general and unvisited does not "
+        "mean unreachable.",
+        "",
+        "| kind | visited | total | share |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for row in c["kind_rows"]:
+        share = (sc._pct(row["visited"], row["total"])
+                 if row["total"] else "-")
+        lines.append(
+            f"| {row['kind']} | {row['visited']} | "
+            f"{row['total']} | {share} |")
+    lines += [
+        "",
+        f"Conditional jumps: "
+        f"{c['conditional_jump_total']} sites, both "
+        f"successors observed {cond['both']} (was "
+        f"{bcond['both']}), taken only "
+        f"{cond['takenOnly']} (was "
+        f"{bcond['takenOnly']}), fallthrough only "
+        f"{cond['fallOnly']} (was "
+        f"{bcond['fallOnly']}), no successor "
+        f"{cond['noSuccessor']}, unvisited "
+        f"{cond['unvisited']} (was "
+        f"{bcond['unvisited']}) ("
+        + sc._pct(
+            c['conditional_jump_total']
+            - cond['unvisited'],
+            c['conditional_jump_total'])
+        + " visited).",
+        f"ja (unconditional): {c['ja_total']} sites, "
+        f"taken observed {ja['takenOnly'] + ja['both']}, "
+        f"unvisited {ja['unvisited']}.",
+        f"Internal call sites visited "
+        f"{call['internal_call_visited']} of "
+        f"{call['internal_call_total']}; callImm "
+        f"visited {call['callImm_visited']} of "
+        f"{call['callImm_total']}; syscall sites "
+        f"visited {call['syscall_visited']} of "
+        f"{call['syscall_total']} (abort "
+        f"{call['abort_visited']} of "
+        f"{call['abort_total']}, sol_log_ "
+        f"{call['sol_log_visited']} of "
+        f"{call['sol_log_total']}).",
+        f"Distinct observed edges "
+        f"{c['distinct_edges']}, of which "
+        f"{c['jump_edge_count']} out of jump sites "
+        "(the edge list the census decide uses).",
+        "",
+    ]
+    contributions = {
+        row["label"]: row
+        for row in c["new_case_contributions"]}
+    for case in receipt["cases"]:
+        interp = case["interpreter"]
+        row = contributions[case["label"]]
+        data_hex = case["data_hex"]
+        data_desc = (
+            data_hex if len(data_hex) <= 64 else
+            f"{len(data_hex) // 2} bytes "
+            f"({data_hex[:16]}...{data_hex[-8:]})")
+        lines.append(
+            f"- {case['label']}: data {data_desc}, "
+            f"{interp['steps']} steps in "
+            f"{len(case['chunks'])} chunks, "
+            f"{interp['trace_distinct_pcs']} "
+            "distinct pcs, new sites "
+            f"{row['new_sites_vs_prior_and_earlier_new']}, "
+            f"halt {interp['halt']}, fault "
+            f"{interp['fault']}, final pc "
+            f"{interp['final_pc']}, logs "
+            f"{interp['logs']}, syscalls "
+            f"{interp['syscalls']}.")
+    census_kernel = receipt["kernel_check"]["census"]
+    lines.append(
+        "- census decides: "
+        + ", ".join(
+            f"{d['name']} ok {d['ok']} "
+            f"({d['seconds']}s)"
+            for d in census_kernel.get("decides", []))
+        + "; mutants rejected: "
+        + ", ".join(
+            f"{m['name']} {m['rejected']} "
+            f"({m['seconds']}s)"
+            for m in census_kernel.get("mutants", []))
+        + ".")
+    for row in receipt["pc_bounds"]:
+        lines.append(
+            f"- pc facts {row['label']}: head pc "
+            f"{row['head_pc']} (entry "
+            f"{row['entry_pc']}), last pc "
+            f"{row['last_pc']}, pc_max "
+            f"{row['pc_max']}, all pcs below slot "
+            f"count {row['slot_count']}: "
+            f"{row['all_pcs_below_slot_count']}, "
+            f"guard pc {row['guard_pc']} not in "
+            f"trace: {row['guard_not_in_trace']}.")
+    rem = receipt["remainder"]
+    bound = rem["slice_guard_witness"]
+    lines.append(
+        f"- remainder: callx {rem['callx_total']} "
+        f"sites, visited {rem['callx_visited']}, "
+        f"unvisited {len(rem['callx_unvisited'])}; "
+        f"abort visited {rem['abort_visited']} of "
+        f"{rem['abort_total']}; opcode 0xaf sites "
+        f"{rem['opcode_af_sites']}; failing guard "
+        f"sites {rem['guard_fail_count']}; "
+        f"concrete failing site "
+        f"{rem['guard_site_323']} "
+        "(callx split and failing count "
+        "kernel-decided; visited lists "
+        "Python-derived).")
+    span_rows = [(r['lo'], r['hi'], r['base'], r['n'], r['ok'])
+                 for r in bound['span_values']]
+    minimal_rows = [(r['lo'], r['hi'], r['base'],
+                     r['n'], r['ok'])
+                    for r in bound['minimal_values']]
+    minimal_ends = [(r['hi'], r['end'])
+                    for r in
+                    bound['minimal_end_values']]
+    hull_rows = [(r['lo'], r['hi'], r['base1'],
+                  r['n1'], r['base2'], r['n2'],
+                  r['hull_base'], r['hull_end'],
+                  r['hull_width'], r['span_ok'],
+                  r['is_minimal'])
+                 for r in bound['hull_values']]
+    compose_rows = [(r['lo'], r['hi'],
+                     r['base'], r['width'],
+                     r['end'], r['span_ok'],
+                     r['is_minimal'],
+                     r['proper'],
+                     r['width_eq_span_width'],
+                     r['base_eq_entry'],
+                     r['end_in_fail_sites'])
+                    for r in
+                    bound['compose_values']]
+    entry_rows = [(r['lo'], r['base'],
+                   r['width'], r['end'],
+                   r['proper'],
+                   r['base_eq_entry'],
+                   r['contains_entry'],
+                   r['span_ok'], r['is_minimal'],
+                   r['reaches_zero'],
+                   r['proper_exists'])
+                  for r in bound['entry_values']]
+    lines.append(
+        f"- slice-guard entry: "
+        f"{bound['entry_classification']['reaches_zero_count']} "
+        f"of {bound['entry_classification']['total_cases']} "
+        "decided traces reach pc 0 (minimum 0, "
+        "failing side, no proper satisfying "
+        "slice containing 282) and "
+        f"{bound['entry_classification']['past_zero_count']} "
+        "start past pc 0 (succeeding side), "
+        "trace minima "
+        f"{bound['entry_classification']['trace_minima']} "
+        "(Python-derived spans); entry values "
+        "(lo, base, width, end, proper, base "
+        "eq entry, contains entry, span ok, "
+        "minimal, reaches zero, proper exists) "
+        f"at hi 7232 {entry_rows} "
+        "(kernel-decided).")
+    lines.append(
+        f"- slice-guard entry: "
+        f"{bound['span']['reaches_both_extremes_count']} "
+        f"of {bound['span']['total_cases']} "
+        "decided traces reach both pc 0 and pc "
+        f"{bound['last_pc']}, all reach pc "
+        f"{bound['last_pc']}, trace minima "
+        f"{bound['span']['trace_minima']} "
+        "(Python-derived spans); guard decode "
+        f"checks at entry pc {bound['entry_pc']} "
+        f"({bound['guard_decode_ok_entry']}, "
+        f"opcode {bound['entry_opcode']}) and "
+        f"pc {bound['last_pc']} "
+        f"({bound['guard_decode_ok_last']}) "
+        "pass, checker over the visited list "
+        "false at the proper computed slice "
+        "base 282, N 6950 "
+        f"({bound['checker_proper_base282_n6950']}), "
+        "true at "
+        "base 0, N 7232 "
+        f"({bound['checker_boundary_base0_n7232']}), "
+        f"true widened to N 7233 "
+        f"({bound['checker_widened_base0_n7233']}) "
+        f"and N 8000 "
+        f"({bound['checker_widened_base0_n8000']}), "
+        "false at base 1, N 7232 "
+        f"({bound['checker_base1_n7232']}) and "
+        "base 0, N 7231 "
+        f"({bound['checker_base0_n7231']}); "
+        "span boolean "
+        f"{span_rows}, minimal end (hi, end) "
+        f"{minimal_ends}, minimality boolean "
+        f"{minimal_rows}, hull (lo, hi, base1, "
+        "N1, base2, N2, hull base, hull end, "
+        "hull width, span ok, minimal) "
+        f"{hull_rows}, composed (lo, hi, base, "
+        "width, end, span ok, minimal, "
+        "proper, width eq span width, base "
+        "eq entry, end in failing sites) "
+        f"{compose_rows}, failing "
+        "sites inside the computed entry "
+        "slice [282, 7232] "
+        f"{bound['failing_sites_in_entry_slice']} "
+        "first at pc "
+        f"{bound['first_failing_site_at_or_after_entry']} "
+        "(kernel-decided).")
+    witness_rows = [(r['pcs'], r['checker_ok'],
+                     r['first_zero'])
+                    for r in bound['witness_values']]
+    lines.append(
+        f"- slice-guard witness: checker false "
+        f"on {bound['witness_classification']['checker_false_count']} "
+        f"of {bound['witness_classification']['total_cases']} "
+        "decided traces and true on "
+        f"{bound['witness_classification']['checker_true_count']}, "
+        "first hitting index of pc 0 "
+        f"{bound['witness_classification']['first_zero_index_min']} "
+        f"to {bound['witness_classification']['first_zero_index_max']}, "
+        "predecessor pcs "
+        f"{bound['witness_classification']['predecessor_pcs']} "
+        f"({bound['witness_classification']['predecessor_counts']}), "
+        "pc 0 occurring "
+        f"{bound['witness_classification']['zero_count_min']} "
+        f"to {bound['witness_classification']['zero_count_max']} "
+        "times per failing trace "
+        "(Python-derived spans); witness values "
+        "(pcs, checker ok, first zero) "
+        f"{witness_rows}, checker over the "
+        "visited list "
+        f"({bound['visited_checker_ok']}, "
+        f"first zero {bound['visited_first_zero']}), "
+        f"pc 46 opcode {bound['pc46_opcode']} "
+        f"immediate {bound['pc46_imm']} target "
+        f"{bound['pc46_target']} "
+        "(kernel-decided).")
+    closure = receipt["static_closure"]
+    lines.append(
+        f"- static closure of entry pc "
+        f"{closure['entry_pc']}: "
+        f"{closure['closure_size']} pcs spanning "
+        f"{closure['closure_min_pc']} to "
+        f"{closure['closure_max_pc']}, callx pcs "
+        f"reached {closure['callx_pcs_reached']}, "
+        "entrypoint slice [282, 794) violations "
+        f"{closure['entry_slice_violation_count']} "
+        f"first "
+        f"{closure['entry_slice_first_violation']} "
+        "(Python-derived, not kernel-decided).")
+    lines += [
+        "",
+        "## Proved (Lean model + kernel-decided facts)",
+        "",
+    ]
+    lines += [f"- {item}" for item in receipt["proved"]] or [
+        "- nothing: kernel or axiom audit did not pass"]
+    lines += ["", "## Exercised", ""]
+    lines += [f"- {item}" for item in receipt["exercised"]]
+    lines += ["", "## Unchecked / limits", ""]
+    lines += [f"- {item}" for item in receipt["unchecked"]]
+    lines += ["", "Not an audit. Whole-program "
+              "model-to-ELF equivalence is not proved.",
+              ""]
+    return "\n".join(lines)
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(
+        description="Build the Memo slice-"
+        "guard-witness receipt.")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--summary", required=True)
+    args = ap.parse_args(argv)
+    receipt = build_receipt()
+    Path(args.out).write_text(
+        json.dumps(receipt, indent=2) + "\n")
+    Path(args.summary).write_text(
+        render_summary(receipt))
+    c = receipt["census"]
+    for case in receipt["cases"]:
+        interp = case["interpreter"]
+        print(f"{case['label']}: {interp['steps']} "
+              f"steps, {len(case['chunks'])} chunks, "
+              f"halt {interp['halt']}, fault "
+              f"{interp['fault']}, agree "
+              f"{case['agree']}")
+    print(f"census: {c['visited_count']}/"
+          f"{c['instruction_starts']} starts visited "
+          f"over {c['total_cases']} decided "
+          f"executions, counts {c['counts']}")
+    print(f"proved {len(receipt['proved'])} theorem "
+          f"groups, kernel ok "
+          f"{receipt['kernel_check'].get('ok')}, "
+          "census ok "
+          f"{receipt['kernel_check']['census'].get('ok')}")
+    ok = (receipt["elf_pin_matches"]
+          and receipt["proved"])
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
