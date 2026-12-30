@@ -636,8 +636,11 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
     """Every previously kernel-decided case: all
     bridge receipts except this leg's own, each
     trace tied to its decided chunks."""
-    return sc.prior_cases(receipts_dir,
-                          exclude={OWN_RECEIPT})
+    return sc.prior_cases(
+        receipts_dir,
+        exclude={OWN_RECEIPT,
+                 "memo-slice-guard-widen-"
+                 "2026-12-29.json"})
 
 
 def census_data(elf, cases):

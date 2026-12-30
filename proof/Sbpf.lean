@@ -24347,6 +24347,380 @@ theorem serEntry_bridge_distance_guard_fuel
         hterm⟩
 
 
+/- The named guard condition under slice
+   widening, composed into `BridgeDistance`.
+   Iteration 59 shrank what must be known
+   across fuel; this section shrinks it across
+   slices. The condition is monotone under
+   widening the slice interval: lowering the
+   base or raising the end preserves it
+   outright (`serEntrySliceGuardCondition_
+   mono_widen`). The guard clause is the only
+   apparent obstruction, and it is not one: a
+   new guard pc that is traced in the text
+   already lies at or below the old end by
+   the old in-text bound and at or above it
+   by widening, so it is the old guard pc,
+   whose decode check the old condition
+   already gives. Failure therefore persists
+   under shrinking
+   (`not_serEntrySliceGuardCondition_of_
+   not_widen`): a slice that fails fails for
+   every narrower slice, so checking the
+   widest slice in question is the weakest
+   check and checking a narrower one is
+   stronger than needed. Extending the end
+   alone and lowering the base at the same
+   end are the two one-sided forms. The
+   satisfying slices are also closed under
+   interval hull and under nonempty interval
+   intersection: the hull widens either
+   slice, and at an intersection endpoint,
+   which is one slice's endpoint, that
+   slice's guard clause applies, while the
+   bound holds in both intervals. The span
+   condition of iteration 58 inherits the
+   widening monotonicity through its exact
+   iff, and widening composes with the fuel
+   antitonicity of iteration 59: the
+   condition at a larger fuel for a narrower
+   slice gives it at every smaller fuel for
+   every wider slice. Discharging the
+   condition for any narrower slice therefore
+   gives the composed correspondence for
+   every wider slice
+   (`serEntry_composed_of_sliceGuardCondition_
+   widen`), and `BridgeDistance` for the slice
+   comes with that behaviour as the exactly
+   stated remainder
+   (`serEntry_bridge_distance_guard_widen`).
+   What remains for an input not run is
+   still its trace span: widening says which
+   slices work once one does, not which span
+   an unrun input has, and the converse is
+   false in general, a wider slice can hold
+   where a narrower one fails (the proper
+   span ending at the failing guard pc 323
+   of the earlier legs). The callx register
+   check is still discharged only over the
+   decided executions, opcode 0xaf at 2985 /
+   2992 and 65 of 67 abort sites stay
+   unvisited, unvisited does not mean
+   unreachable, and whole-program equivalence
+   is not proved. This is the model against
+   itself; it does not prove the model
+   matches the ELF, the interpreter or Agave
+   on any input.
+   proof/sbpf_slice_guard_widen.py
+   kernel-decides the census over
+   one hundred fifty-five executions and the
+   concrete remainder counts. -/
+
+/-- The named guard condition is monotone
+    under slice widening: lowering the base
+    and raising the end preserves it. A traced
+    in-text new guard pc equals the old guard
+    pc, by the old in-text bound one way and
+    widening the other, so the old guard
+    clause already covers it; no extra guard
+    hypothesis is needed. -/
+theorem serEntrySliceGuardCondition_mono_widen
+    {fp : FProg}
+    {imageLen entryPc base N base' N' n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbase : base' ≤ base)
+    (hend : base + N ≤ base' + N')
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix prog) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc base' N' n entries ix prog :=
+  ⟨fun pc hpc htext => by
+      obtain ⟨hlo, hhi⟩ :=
+        hcond.1 pc hpc htext
+      exact ⟨by omega, by omega⟩,
+    fun hmem htext => by
+      obtain ⟨-, hle⟩ :=
+        hcond.1 (base' + N') hmem htext
+      have heq : base' + N' = base + N := by
+        omega
+      rw [heq] at hmem htext ⊢
+      exact hcond.2 hmem htext⟩
+
+/-- Failure persists under shrinking: if the
+    condition fails for a wider slice it fails
+    for every narrower slice inside it, by
+    widening monotonicity contraposed. A
+    failure at the widest slice in question
+    therefore refutes every narrower one, and
+    no narrower check can succeed where the
+    wider one failed. -/
+theorem not_serEntrySliceGuardCondition_of_not_widen
+    {fp : FProg}
+    {imageLen entryPc base N base' N' n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbase : base' ≤ base)
+    (hend : base + N ≤ base' + N')
+    (hfail : ¬ SerEntrySliceGuardCondition fp
+      imageLen entryPc base' N' n entries ix
+        prog) :
+    ¬ SerEntrySliceGuardCondition fp imageLen
+      entryPc base N n entries ix prog :=
+  fun hcond =>
+    hfail
+      (serEntrySliceGuardCondition_mono_widen
+        hbase hend hcond)
+
+/-- Extending the end alone preserves the
+    condition: same base, larger `N`. -/
+theorem serEntrySliceGuardCondition_extend_end
+    {fp : FProg}
+    {imageLen entryPc base N N' n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hN : N ≤ N')
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix prog) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc base N' n entries ix prog :=
+  serEntrySliceGuardCondition_mono_widen
+    (Nat.le_refl base) (by omega) hcond
+
+/-- Lowering the base at the same end
+    preserves the condition: the guard pc
+    does not move, and the bound only loosens
+    below. -/
+theorem serEntrySliceGuardCondition_lower_base_same_end
+    {fp : FProg}
+    {imageLen entryPc base N base' N' n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbase : base' ≤ base)
+    (hend : base' + N' = base + N)
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix prog) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc base' N' n entries ix prog :=
+  serEntrySliceGuardCondition_mono_widen
+    hbase (by omega) hcond
+
+/-- The satisfying slices are closed under
+    interval hull: if the condition holds for
+    two slices it holds for the smallest
+    interval containing both, since the hull
+    widens each of them. -/
+theorem serEntrySliceGuardCondition_hull
+    {fp : FProg}
+    {imageLen entryPc base N base2 N2 n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix prog)
+    (hcond2 : SerEntrySliceGuardCondition fp
+      imageLen entryPc base2 N2 n entries ix
+        prog) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc (min base base2)
+      (max (base + N) (base2 + N2)
+        - min base base2)
+      n entries ix prog :=
+  serEntrySliceGuardCondition_mono_widen
+    (Nat.min_le_left base base2) (by omega)
+    hcond
+
+/-- The satisfying slices are closed under
+    nonempty interval intersection: if the
+    condition holds for two slices whose
+    intervals overlap, it holds for the
+    overlap. The bound holds in both
+    intervals, and the overlap endpoint is
+    one slice's endpoint, whose guard clause
+    applies there. -/
+theorem serEntrySliceGuardCondition_inter
+    {fp : FProg}
+    {imageLen entryPc base N base2 N2 n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hoverlap : max base base2
+      ≤ min (base + N) (base2 + N2))
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix prog)
+    (hcond2 : SerEntrySliceGuardCondition fp
+      imageLen entryPc base2 N2 n entries ix
+        prog) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc (max base base2)
+      (min (base + N) (base2 + N2)
+        - max base base2)
+      n entries ix prog := by
+  refine ⟨fun pc hpc htext => by
+      obtain ⟨hlo, hhi⟩ :=
+        hcond.1 pc hpc htext
+      obtain ⟨hlo2, hhi2⟩ :=
+        hcond2.1 pc hpc htext
+      exact ⟨by omega, by omega⟩, ?_⟩
+  intro hmem htext
+  have hE : max base base2
+      + (min (base + N) (base2 + N2)
+        - max base base2)
+      = min (base + N) (base2 + N2) := by omega
+  rw [hE] at hmem htext ⊢
+  rcases Nat.le_total (base + N) (base2 + N2)
+    with h | h
+  · rw [Nat.min_eq_left h] at hmem htext ⊢
+    exact hcond.2 hmem htext
+  · rw [Nat.min_eq_right h] at hmem htext ⊢
+    exact hcond2.2 hmem htext
+
+/-- The span condition of iteration 58 is
+    monotone under slice widening too,
+    through its exact iff with the named
+    condition. -/
+theorem serEntrySliceGuardSpanCondition_mono_widen
+    {fp : FProg}
+    {imageLen entryPc base N base' N' n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbase : base' ≤ base)
+    (hend : base + N ≤ base' + N')
+    (hcond : SerEntrySliceGuardSpanCondition fp
+      imageLen entryPc base N n entries ix
+        prog) :
+    SerEntrySliceGuardSpanCondition fp
+      imageLen entryPc base' N' n entries ix
+        prog :=
+  serEntrySliceGuardCondition_iff_spanCondition.mp
+    (serEntrySliceGuardCondition_mono_widen
+      hbase hend
+      (serEntrySliceGuardCondition_iff_spanCondition.mpr
+        hcond))
+
+/-- Widening composes with fuel antitonicity:
+    the condition at a larger fuel for a
+    narrower slice gives it at every smaller
+    fuel for every wider slice. -/
+theorem serEntrySliceGuardCondition_of_le_fuel_widen
+    {fp : FProg}
+    {imageLen entryPc base N base' N' m n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hmn : m ≤ n)
+    (hbase : base' ≤ base)
+    (hend : base + N ≤ base' + N')
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix prog) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc base' N' m entries ix prog :=
+  serEntrySliceGuardCondition_mono_widen
+    hbase hend
+    (serEntrySliceGuardCondition_antitone_fuel
+      hmn hcond)
+
+/-- Discharging the named condition for a
+    narrower slice gives the composed
+    correspondence for every wider slice,
+    under only the standing destination bound
+    and serialized-entry well-formedness. -/
+theorem serEntry_composed_of_sliceGuardCondition_widen
+    {fp : FProg}
+    {imageLen entryPc base N base' N' n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32)
+    (hbase : base' ≤ base)
+    (hend : base + N ≤ base' + N')
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix prog) :
+    SerEntryComposed fp imageLen entryPc base'
+      N' n entries ix prog :=
+  serEntry_composed_of_sliceGuardCondition
+    hbound hWF hcount hix hprog
+    (serEntrySliceGuardCondition_mono_widen
+      hbase hend hcond)
+
+/-- `BridgeDistance` with the remainder stated
+    exactly under widening: under only the
+    standing destination bound and
+    well-formedness, for every slice, the
+    bridge distance statement holds, the
+    named condition for that slice gives the
+    condition and the composed correspondence
+    for every wider slice, failure for a
+    wider slice gives failure for this one,
+    and the satisfying slices are closed
+    under hull and nonempty intersection.
+    Which span an unrun input has is not
+    claimed. -/
+theorem serEntry_bridge_distance_guard_widen
+    {fp : FProg}
+    {imageLen entryPc base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen entryPc base N n
+        entries ix prog
+      ∧ (∀ _base' _N', _base' ≤ base
+          → base + N ≤ _base' + _N'
+          → SerEntrySliceGuardCondition fp
+              imageLen entryPc base N n entries
+                ix prog
+            → SerEntrySliceGuardCondition fp
+                imageLen entryPc _base' _N' n
+                  entries ix prog
+              ∧ SerEntryComposed fp imageLen
+                  entryPc _base' _N' n entries ix
+                    prog)
+      ∧ (∀ _base' _N', _base' ≤ base
+          → base + N ≤ _base' + _N'
+          → ¬ SerEntrySliceGuardCondition fp
+              imageLen entryPc _base' _N' n
+                entries ix prog
+            → ¬ SerEntrySliceGuardCondition fp
+                imageLen entryPc base N n entries
+                  ix prog)
+      ∧ (∀ _base2 _N2,
+          SerEntrySliceGuardCondition fp
+            imageLen entryPc base N n entries ix
+              prog
+          → SerEntrySliceGuardCondition fp
+              imageLen entryPc _base2 _N2 n
+                entries ix prog
+          → SerEntrySliceGuardCondition fp
+              imageLen entryPc (min base _base2)
+              (max (base + N) (_base2 + _N2)
+                - min base _base2)
+              n entries ix prog)
+      ∧ (∀ _base2 _N2,
+          max base _base2
+            ≤ min (base + N) (_base2 + _N2)
+          → SerEntrySliceGuardCondition fp
+              imageLen entryPc base N n entries ix
+                prog
+          → SerEntrySliceGuardCondition fp
+              imageLen entryPc _base2 _N2 n
+                entries ix prog
+          → SerEntrySliceGuardCondition fp
+              imageLen entryPc (max base _base2)
+              (min (base + N) (_base2 + _N2)
+                - max base _base2)
+              n entries ix prog) :=
+  ⟨serEntry_bridge_distance hbound hWF hcount
+      hix hprog,
+    fun base' N' hbase hend hcond =>
+      ⟨serEntrySliceGuardCondition_mono_widen
+          hbase hend hcond,
+        serEntry_composed_of_sliceGuardCondition_widen
+          hbound hWF hcount hix hprog hbase hend
+          hcond⟩,
+    fun base' N' hbase hend hfail =>
+      not_serEntrySliceGuardCondition_of_not_widen
+        hbase hend hfail,
+    fun base2 N2 hcond hcond2 =>
+      serEntrySliceGuardCondition_hull hcond
+        hcond2,
+    fun base2 N2 hoverlap hcond hcond2 =>
+      serEntrySliceGuardCondition_inter hoverlap
+        hcond hcond2⟩
+
 
 
 -- Kernel-checked step examples over the executed subset. Each
