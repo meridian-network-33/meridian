@@ -1774,3 +1774,25 @@ official ID account is empty system-owned on mainnet. Outreach
 check hit GitHub API rate limit, starter issue 15 open
 unclaimed, forks last known clean.
 1225 tests.
+
+## 2026-12-30 iteration 64
+Validator: InterestBearing + DefaultAccountState combo multisig
+leg 54 cases exact bytes refusals unchanged. Combo coexists,
+conversions answer while frozen throughout, rate updates land
+while frozen at threshold and fold the pre-update average
+exactly, mint/transfer/burn/approve/revoke on frozen refuse
+Custom 17, authorities rotate and clear independently,
+clearing freeze strands the frozen destination. Bridge:
+minimal slice computation verified at both layers in Lean,
+computed pair is the least satisfying slice, proper slice
+containing entry exists iff span starts past pc 0, composed
+into BridgeDistance, census 3358/7024 47.8% over 167
+executions jumps165/629 opcode 0xaf and 65/67 abort sites
+unvisited equivalence not proved. Receipt Jito Vault
+sixty-seventh, ID verified official jito-foundation/restaking
+repo config, docs ID conflict not trusted, off-curve PDA
+authority, no verified build record, IDL/security absent,
+behavior unchecked, verified fresh, not an audit. Outreach
+0 stars 3 forks, saviorand awesome-lean-programming PR merged,
+issue checks hit GitHub API rate limit, forks last known clean.
+1240 tests.
