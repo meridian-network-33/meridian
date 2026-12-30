@@ -132,8 +132,7 @@ def stamp(text, tests, receipts, full=True):
             spelled = spelled.capitalize()
         return spelled + " tests"
     text = re.sub(
-        r"\b([A-Za-z]+ (?:thousand|hundred)"
-        r"(?: [a-z]+(?: [a-z]+)?(?:-[a-z]+)?)?) tests\b",
+        r"\b((?:(?:[Oo]ne|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)[ -]){2,7}(?:[Oo]ne|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)) tests\b",
         _spelled, text)
     return text
 
