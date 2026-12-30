@@ -1868,3 +1868,25 @@ verified build record, IDL/security absent, behavior unchecked,
 verified fresh, not an audit. Outreach 0 stars 3 forks, starter
 issues open, forks last known clean.
 1285 tests.
+
+## 2026-12-30 iteration 68
+Validator: CpiGuard + ScaledUiAmount combo multisig leg 54
+cases exact bytes refusals unchanged. Owner CPI transfer out
+while locked refuses Custom 42 ahead of threshold, direct and
+approved delegate CPI land raw, scheduled multiplier takes
+effect while locked without lifting the lock. Authorities
+rotate and clear independently, clearing the owner while
+locked refuses Custom 47 guard first, multiplier frozen at
+6.25 after clear. Bridge: succeeding and failing traces
+classified exactly in Lean composed into BridgeDistance,
+22 succeeding and 157 failing, every failing trace first hits
+pc 0 at a successor index with predecessor edge 46 to 0,
+census 3358/7024 47.8% over 179 executions jumps165/629
+opcode 0xaf and 65/67 abort sites unvisited equivalence not
+proved. Receipt Metaplex Candy Machine v2 seventy-first,
+legacy deprecated, ID verified official metaplex-program-
+library declare_id, off-curve PDA authority, no verified
+build record, IDL/security absent, behavior unchecked,
+verified fresh, not an audit. Outreach 0 stars 3 forks,
+starter issues open, forks last known clean.
+1300 tests.
