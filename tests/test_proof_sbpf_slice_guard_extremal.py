@@ -71,11 +71,11 @@ import sbpf_site_census as sc  # noqa: E402
 import sbpf_slice  # noqa: E402
 import sbpf_slice_guard as sg  # noqa: E402
 import sbpf_slice_guard_bound as gb  # noqa: E402
+import sbpf_slice_guard_extremal as gfu  # noqa: E402
 import sbpf_slice_guard_fuel as gfuel  # noqa: E402
 import sbpf_slice_guard_shape as gs  # noqa: E402
 import sbpf_slice_guard_span as gsp  # noqa: E402
 import sbpf_slice_guard_span_condition as gsc  # noqa: E402
-import sbpf_slice_guard_extremal as gfu
 import sbpf_slice_guard_widen as gwiden  # noqa: E402
 import sbpf_slice_p as sp  # noqa: E402
 import sbpf_static_antecedent as sa  # noqa: E402
