@@ -1842,3 +1842,29 @@ authority, no verified build record, IDL/security absent,
 behavior unchecked, verified fresh, not an audit. Outreach
 0 stars 3 forks, starter issues open, forks last known clean.
 1270 tests.
+
+## 2026-12-30 iteration 67
+Validator: InterestBearing + TransferFee combo multisig leg 54
+cases exact bytes refusals unchanged. Combo coexists in both
+InitializeMint orders, no Custom 51. Fee charges on raw units
+while display conversion accrues independently, plain transfer
+Custom 31, wrong fee Custom 32, correct fee withholds exactly,
+round trip leaves source short exactly both withheld fees. Rate
+update with fees withheld folds pre-update average exactly,
+SetTransferFee stamps epoch+2 while interest accrues and the
+older fee still charges, harvest and withdraw do not disturb
+accrual. Authorities rotate and clear independently, clearing
+rate strands display while fee admin still works and vice versa.
+Bridge: span start criterion decidable in Lean with exact first
+failure witnesses composed into BridgeDistance, checker false on
+155 of 176 decided traces and every failing trace first hits pc 0
+from predecessor pc 46, targeting sweep reached no unvisited
+callx, 0xaf or abort site, census 3358/7024 47.8% over 176
+executions jumps165/629 opcode 0xaf and 65/67 abort sites
+unvisited equivalence not proved. Receipt Metaplex Fixed Price
+Sale seventieth, legacy deprecated, ID verified official
+metaplex-program-library declare_id, off-curve PDA authority, no
+verified build record, IDL/security absent, behavior unchecked,
+verified fresh, not an audit. Outreach 0 stars 3 forks, starter
+issues open, forks last known clean.
+1285 tests.
