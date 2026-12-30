@@ -27496,6 +27496,556 @@ theorem serEntry_bridge_distance_guard_compose
         hspan hcond hmem⟩
 
 
+/- The proper-slice criterion instantiated at
+   the concrete Memo entry pc 282. Iteration 64
+   proved, for a span containing the entry pc,
+   that a proper satisfying slice containing
+   the entry exists exactly when the span
+   minimum is above 0, and iteration 65
+   composed the computed bound into that
+   statement. What neither leg stated is the
+   criterion in terms of the trace itself at
+   the concrete entry: the span minimum is 0
+   exactly when pc 0 is traced
+   (`serEntryTraceSpan_lo_eq_zero_iff_zero_mem`),
+   so the minimum is above 0 exactly when pc
+   0 is not traced
+   (`serEntryTraceSpan_lo_pos_iff_zero_not_mem`).
+   At the span-shape layer a shape slice for a
+   minimum-0 span has base 0
+   (`sliceGuardSpanShape_base_eq_zero_of_lo_zero`)
+   and a proper shape slice containing pc 282
+   exists, for a span containing 282, exactly
+   when the minimum is above 0
+   (`sliceGuardSpanShape_proper_containing_282_exists_iff`).
+   At the named-condition layer a trace
+   reaching pc 0 admits no proper satisfying
+   slice containing 282 at all
+   (`serEntrySliceGuardCondition_no_proper_containing_282_of_zero_mem`),
+   and such a slice exists exactly when pc 0
+   is not traced
+   (`serEntrySliceGuardCondition_proper_containing_282_exists_iff_zero_not_mem`).
+   The two cases are a dichotomy with nothing
+   between them: reaching pc 0 forces every
+   satisfying base to 0, and not reaching it
+   makes the computed pair itself a proper
+   satisfying slice containing 282
+   (`serEntrySliceGuardCondition_entry282_dichotomy_of_span`),
+   at which the composed correspondence holds
+   under only the standing hypotheses
+   (`serEntry_composed_proper_containing_282_of_zero_not_mem`).
+   The concrete decided shapes are the minima
+   0, 2, 62 and 282 at maximum 7232: given the
+   guard decode check passing at 7232, the
+   computed pair is base the minimum, width
+   7232 minus the minimum, end 7232, proper
+   exactly for the three nonzero minima and
+   starting exactly at the entry pc exactly
+   for minimum 282, satisfying the span shape
+   and the decidable minimality boolean
+   (`sliceGuardComputeMinimal_entry282_concrete`).
+   `BridgeDistance` at entry pc 282 comes with
+   the shape-layer criterion, the named-layer
+   criterion in trace terms, the dichotomy and
+   the composed correspondence at the computed
+   proper slice as the exactly stated
+   remainder (`serEntry_bridge_distance_guard_entry282`).
+   Which side of the dichotomy an input not
+   run falls on is not claimed: no theorem
+   here states whether an unrun trace reaches
+   pc 0. The callx register check is still
+   discharged only over the decided
+   executions, opcode 0xaf at 2985 / 2992 and
+   65 of 67 abort sites stay unvisited,
+   unvisited does not mean unreachable, and
+   whole-program equivalence is not proved.
+   This is the model against itself; it does
+   not prove the model matches the ELF, the
+   interpreter or Agave on any input.
+   proof/sbpf_slice_guard_entry.py
+   kernel-decides the census over one hundred
+   seventy-three executions, the concrete
+   entry values at the decided minima and the
+   remainder counts. -/
+
+/-- The span minimum is 0 exactly when pc 0
+    is traced: the minimum is itself traced,
+    and every traced in-text pc is at or past
+    it. This is the failing side of the
+    proper-slice criterion stated on the trace
+    itself. -/
+theorem serEntryTraceSpan_lo_eq_zero_iff_zero_mem
+    {fp : FProg}
+    {imageLen entryPc n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hslot : 0 < fp.slotCount) :
+    lo = 0
+      ↔ 0 ∈ traceFuel (absProg fp) n
+          (serAbsEntry imageLen entryPc entries
+            ix prog) := by
+  constructor
+  · intro hlo
+    rw [hlo] at hspan
+    exact hspan.1
+  · intro hzero
+    have hle := hspan.2.2.1 0 hzero hslot
+    omega
+
+/-- The span minimum starts past pc 0 exactly
+    when pc 0 is not traced: the succeeding
+    side of the proper-slice criterion, in
+    trace terms. -/
+theorem serEntryTraceSpan_lo_pos_iff_zero_not_mem
+    {fp : FProg}
+    {imageLen entryPc n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hslot : 0 < fp.slotCount) :
+    0 < lo
+      ↔ 0 ∉ traceFuel (absProg fp) n
+          (serAbsEntry imageLen entryPc entries
+            ix prog) := by
+  have hiff :=
+    serEntryTraceSpan_lo_eq_zero_iff_zero_mem
+      hspan hslot
+  constructor
+  · intro hlo hzero
+    have : lo = 0 := hiff.mpr hzero
+    omega
+  · intro hzero
+    by_cases hlo : lo = 0
+    · exact absurd (hiff.mp hlo) hzero
+    · omega
+
+/-- Span-shape layer, failing side: a shape
+    slice for a span with minimum 0 has base
+    0, so no proper shape slice exists for
+    such a span, containing the entry pc 282
+    or not. -/
+theorem sliceGuardSpanShape_base_eq_zero_of_lo_zero
+    {fp : FProg} {hi base N : Nat}
+    (hshape : SliceGuardSpanShape fp 0 hi
+      base N) :
+    base = 0 := by
+  have hle := hshape.1
+  omega
+
+/-- Span-shape layer, the criterion at the
+    concrete entry pc 282: for a span
+    containing 282, a proper shape slice
+    containing 282 exists exactly when the
+    span minimum is above 0, and then the
+    computed pair itself is such a slice. -/
+theorem sliceGuardSpanShape_proper_containing_282_exists_iff
+    {fp : FProg} {lo hi : Nat}
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi) :
+    (∃ base N, 0 < base ∧ base ≤ 282
+        ∧ 282 ≤ base + N
+        ∧ SliceGuardSpanShape fp lo hi base N)
+      ↔ 0 < lo := by
+  constructor
+  · rintro ⟨base, N, hproper, -, -, hshape⟩
+    have hle := hshape.1
+    omega
+  · intro hlo_pos
+    have hle : lo ≤ hi := by omega
+    obtain ⟨hc1, hc2⟩ :=
+      sliceGuardComputeMinimal_contains_span
+        (fp := fp) hlo hhi
+    exact ⟨(sliceGuardComputeMinimal fp lo hi).1,
+      (sliceGuardComputeMinimal fp lo hi).2,
+      hlo_pos, hc1, hc2,
+      sliceGuardSpanShape_computeMinimal hle⟩
+
+/-- The concrete decided shapes at the entry
+    pc 282: at maximum 7232 with the guard
+    decode check passing there, and minimum
+    one of the decided minima 0, 2, 62 or 282,
+    the computed pair is base the minimum,
+    width 7232 minus the minimum, end 7232,
+    proper exactly for the nonzero minima,
+    starting exactly at the entry pc exactly
+    for minimum 282, and it satisfies the span
+    shape and the decidable minimality
+    boolean. Minimum 0 is the failing shape;
+    2, 62 and 282 are the succeeding shapes. -/
+theorem sliceGuardComputeMinimal_entry282_concrete
+    {fp : FProg} {lo : Nat}
+    (hlo : lo = 0 ∨ lo = 2 ∨ lo = 62
+      ∨ lo = 282)
+    (hok : guardDecodeOk fp 7232 = true) :
+    (sliceGuardComputeMinimal fp lo 7232).1
+        = lo
+      ∧ (sliceGuardComputeMinimal fp lo 7232).2
+          = 7232 - lo
+      ∧ (sliceGuardComputeMinimal fp lo 7232).1
+          + (sliceGuardComputeMinimal fp lo
+              7232).2
+          = 7232
+      ∧ (0 < (sliceGuardComputeMinimal fp lo
+              7232).1
+          ↔ lo ≠ 0)
+      ∧ ((sliceGuardComputeMinimal fp lo
+              7232).1 = 282
+          ↔ lo = 282)
+      ∧ SliceGuardSpanShape fp lo 7232
+          (sliceGuardComputeMinimal fp lo 7232).1
+          (sliceGuardComputeMinimal fp lo 7232).2
+      ∧ sliceGuardIsMinimalOk fp lo 7232
+            (sliceGuardComputeMinimal fp lo
+              7232).1
+            (sliceGuardComputeMinimal fp lo
+              7232).2
+          = true := by
+  have hle : lo ≤ 7232 := by
+    rcases hlo with h | h | h | h <;> omega
+  have hwidth :=
+    sliceGuardComputeMinimal_width_eq_of_guardOk
+      (fp := fp) (lo := lo) (hi := 7232) hok
+  refine ⟨rfl, hwidth, ?_, ?_, ?_,
+    sliceGuardSpanShape_computeMinimal hle,
+    sliceGuardIsMinimalOk_computeMinimal hle⟩
+  · show lo + (sliceGuardComputeMinimal fp lo
+        7232).2 = 7232
+    rw [hwidth]
+    omega
+  · rw [sliceGuardComputeMinimal_fst]
+    constructor <;> intro h <;> omega
+  · rw [sliceGuardComputeMinimal_fst]
+
+/-- Named-condition layer, failing side at
+    the entry pc 282: a trace reaching pc 0
+    admits no proper satisfying slice
+    containing 282 at all. -/
+theorem serEntrySliceGuardCondition_no_proper_containing_282_of_zero_mem
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hslot : 0 < fp.slotCount)
+    (hzero : 0 ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog)) :
+    ¬ ∃ base N, 0 < base ∧ base ≤ 282
+        ∧ 282 ≤ base + N
+        ∧ SerEntrySliceGuardCondition fp
+            imageLen 282 base N n entries ix
+            prog := by
+  have hlo : lo = 0 :=
+    (serEntryTraceSpan_lo_eq_zero_iff_zero_mem
+      hspan hslot).mpr hzero
+  rintro ⟨base, N, hproper, -, -, hcond⟩
+  rw [hlo] at hspan
+  have hbase :=
+    serEntrySliceGuardCondition_base_eq_zero_of_span_lo_zero
+      hspan hcond
+  omega
+
+/-- Named-condition layer, the criterion at
+    the concrete entry pc 282 in trace terms:
+    for a span containing 282, a proper
+    satisfying slice containing 282 exists
+    exactly when pc 0 is not traced. -/
+theorem serEntrySliceGuardCondition_proper_containing_282_exists_iff_zero_not_mem
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    (∃ base N, 0 < base ∧ base ≤ 282
+        ∧ 282 ≤ base + N
+        ∧ SerEntrySliceGuardCondition fp
+            imageLen 282 base N n entries ix
+            prog)
+      ↔ 0 ∉ traceFuel (absProg fp) n
+          (serAbsEntry imageLen 282 entries ix
+            prog) := by
+  rw [serEntrySliceGuardCondition_proper_containing_exists_iff_of_span
+    hspan hlo hhi]
+  exact serEntryTraceSpan_lo_pos_iff_zero_not_mem
+    hspan hslot
+
+/-- The dichotomy at the entry pc 282, with
+    nothing between the cases: either the
+    trace reaches pc 0, every satisfying slice
+    has base 0 and no proper satisfying slice
+    containing 282 exists; or pc 0 is not
+    traced, a proper satisfying slice
+    containing 282 exists, and the computed
+    pair itself is proper, contains 282 and
+    satisfies the named condition. -/
+theorem serEntrySliceGuardCondition_entry282_dichotomy_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    (0 ∈ traceFuel (absProg fp) n
+          (serAbsEntry imageLen 282 entries ix
+            prog)
+        ∧ (∀ base N,
+            SerEntrySliceGuardCondition fp
+                imageLen 282 base N n entries ix
+                prog
+              → base = 0)
+        ∧ ¬ ∃ base N, 0 < base ∧ base ≤ 282
+            ∧ 282 ≤ base + N
+            ∧ SerEntrySliceGuardCondition fp
+                imageLen 282 base N n entries ix
+                prog)
+      ∨ (0 ∉ traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)
+          ∧ (∃ base N, 0 < base ∧ base ≤ 282
+              ∧ 282 ≤ base + N
+              ∧ SerEntrySliceGuardCondition fp
+                  imageLen 282 base N n entries
+                  ix prog)
+          ∧ 0 < (sliceGuardComputeMinimal fp lo
+              hi).1
+          ∧ (sliceGuardComputeMinimal fp lo
+              hi).1 ≤ 282
+          ∧ 282 ≤ (sliceGuardComputeMinimal fp
+                lo hi).1
+              + (sliceGuardComputeMinimal fp lo
+                  hi).2
+          ∧ SerEntrySliceGuardCondition fp
+              imageLen 282
+              (sliceGuardComputeMinimal fp lo
+                hi).1
+              (sliceGuardComputeMinimal fp lo
+                hi).2
+              n entries ix prog) := by
+  by_cases hzero : 0 ∈ traceFuel (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix prog)
+  · refine Or.inl ⟨hzero, ?_,
+      serEntrySliceGuardCondition_no_proper_containing_282_of_zero_mem
+        hspan hslot hzero⟩
+    intro base N hcond
+    have hlo0 : lo = 0 :=
+      (serEntryTraceSpan_lo_eq_zero_iff_zero_mem
+        hspan hslot).mpr hzero
+    rw [hlo0] at hspan
+    exact
+      serEntrySliceGuardCondition_base_eq_zero_of_span_lo_zero
+        hspan hcond
+  · have hlo_pos : 0 < lo :=
+      (serEntryTraceSpan_lo_pos_iff_zero_not_mem
+        hspan hslot).mpr hzero
+    obtain ⟨hc1, hc2⟩ :=
+      sliceGuardComputeMinimal_contains_span
+        (fp := fp) hlo hhi
+    exact Or.inr ⟨hzero,
+      (serEntrySliceGuardCondition_proper_containing_282_exists_iff_zero_not_mem
+        hspan hlo hhi hslot).mpr hzero,
+      hlo_pos, hc1, hc2,
+      serEntrySliceGuardCondition_computeMinimal_of_span
+        hspan⟩
+
+/-- The composed correspondence at the
+    computed proper slice containing the entry
+    pc 282, for a trace not reaching pc 0,
+    under only the standing destination bound
+    and well-formedness. -/
+theorem serEntry_composed_proper_containing_282_of_zero_not_mem
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32)
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount)
+    (hzero : 0 ∉ traceFuel (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog)) :
+    SerEntryComposed fp imageLen 282
+        (sliceGuardComputeMinimal fp lo hi).1
+        (sliceGuardComputeMinimal fp lo hi).2
+        n entries ix prog
+      ∧ 0 < (sliceGuardComputeMinimal fp lo
+          hi).1
+      ∧ (sliceGuardComputeMinimal fp lo hi).1
+          ≤ 282
+      ∧ 282 ≤ (sliceGuardComputeMinimal fp lo
+            hi).1
+          + (sliceGuardComputeMinimal fp lo
+              hi).2 := by
+  have hlo_pos : 0 < lo :=
+    (serEntryTraceSpan_lo_pos_iff_zero_not_mem
+      hspan hslot).mpr hzero
+  obtain ⟨hc1, hc2⟩ :=
+    sliceGuardComputeMinimal_contains_span
+      (fp := fp) hlo hhi
+  exact ⟨serEntry_composed_of_span_computeMinimal
+      hbound hWF hcount hix hprog hspan,
+    hlo_pos, hc1, hc2⟩
+
+/-- `BridgeDistance` at the concrete Memo
+    entry pc 282 with the proper-slice
+    criterion instantiated exactly: under only
+    the standing destination bound and
+    well-formedness, for every slice the
+    bridge distance statement holds at entry
+    282, and for every trace span containing
+    282 the span-shape criterion, the
+    named-condition criterion in trace terms
+    (proper containing 282 exactly when pc 0
+    is not traced), the reaching-pc-0
+    dichotomy, the composed correspondence at
+    the computed proper slice when pc 0 is not
+    traced, and the concrete computed values
+    at the decided minima 0, 2, 62 and 282 at
+    maximum 7232 all hold as the exactly
+    stated remainder. Which side of the
+    dichotomy an unrun input falls on is not
+    claimed. -/
+theorem serEntry_bridge_distance_guard_entry282
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N n
+        entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen 282 n
+              entries ix prog lo hi
+            → lo ≤ 282 → 282 ≤ hi
+            → 0 < fp.slotCount
+            → ((∃ base' N', 0 < base'
+                    ∧ base' ≤ 282
+                    ∧ 282 ≤ base' + N'
+                    ∧ SliceGuardSpanShape fp lo
+                        hi base' N')
+                  ↔ 0 < lo)
+                ∧ ((∃ base' N', 0 < base'
+                        ∧ base' ≤ 282
+                        ∧ 282 ≤ base' + N'
+                        ∧ SerEntrySliceGuardCondition
+                            fp imageLen 282 base'
+                            N' n entries ix prog)
+                      ↔ 0 ∉ traceFuel
+                          (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog))
+                ∧ ((0 ∈ traceFuel (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog)
+                        ∧ (∀ base' N',
+                            SerEntrySliceGuardCondition
+                                fp imageLen 282
+                                base' N' n entries
+                                ix prog
+                              → base' = 0)
+                        ∧ ¬ ∃ base' N',
+                            0 < base'
+                            ∧ base' ≤ 282
+                            ∧ 282 ≤ base' + N'
+                            ∧ SerEntrySliceGuardCondition
+                                fp imageLen 282
+                                base' N' n entries
+                                ix prog)
+                      ∨ (0 ∉ traceFuel
+                            (absProg fp) n
+                            (serAbsEntry imageLen
+                              282 entries ix
+                              prog)
+                          ∧ (∃ base' N',
+                              0 < base'
+                              ∧ base' ≤ 282
+                              ∧ 282 ≤ base' + N'
+                              ∧ SerEntrySliceGuardCondition
+                                  fp imageLen 282
+                                  base' N' n
+                                  entries ix prog)
+                          ∧ 0 < (sliceGuardComputeMinimal
+                                fp lo hi).1
+                          ∧ (sliceGuardComputeMinimal
+                                fp lo hi).1 ≤ 282
+                          ∧ 282
+                              ≤ (sliceGuardComputeMinimal
+                                    fp lo hi).1
+                                  + (sliceGuardComputeMinimal
+                                      fp lo hi).2
+                          ∧ SerEntrySliceGuardCondition
+                              fp imageLen 282
+                              (sliceGuardComputeMinimal
+                                fp lo hi).1
+                              (sliceGuardComputeMinimal
+                                fp lo hi).2
+                              n entries ix prog))
+                ∧ (0 ∉ traceFuel (absProg fp) n
+                      (serAbsEntry imageLen 282
+                        entries ix prog)
+                    → SerEntryComposed fp
+                          imageLen 282
+                          (sliceGuardComputeMinimal
+                            fp lo hi).1
+                          (sliceGuardComputeMinimal
+                            fp lo hi).2
+                          n entries ix prog
+                        ∧ 0 < (sliceGuardComputeMinimal
+                              fp lo hi).1
+                        ∧ (sliceGuardComputeMinimal
+                              fp lo hi).1 ≤ 282
+                        ∧ 282
+                            ≤ (sliceGuardComputeMinimal
+                                  fp lo hi).1
+                                + (sliceGuardComputeMinimal
+                                    fp lo hi).2)
+                ∧ (hi = 7232
+                    → (lo = 0 ∨ lo = 2 ∨ lo = 62
+                        ∨ lo = 282)
+                    → guardDecodeOk fp 7232 = true
+                    → (sliceGuardComputeMinimal
+                          fp lo 7232).1 = lo
+                        ∧ (sliceGuardComputeMinimal
+                              fp lo 7232).2
+                            = 7232 - lo
+                        ∧ (0 < (sliceGuardComputeMinimal
+                                  fp lo 7232).1
+                            ↔ lo ≠ 0)
+                        ∧ ((sliceGuardComputeMinimal
+                                  fp lo 7232).1
+                                = 282
+                            ↔ lo = 282)) := by
+  refine ⟨serEntry_bridge_distance hbound hWF
+      hcount hix hprog,
+    fun lo hi hspan hlo hhi hslot => ?_⟩
+  refine ⟨
+    sliceGuardSpanShape_proper_containing_282_exists_iff
+      hlo hhi,
+    serEntrySliceGuardCondition_proper_containing_282_exists_iff_zero_not_mem
+      hspan hlo hhi hslot,
+    serEntrySliceGuardCondition_entry282_dichotomy_of_span
+      hspan hlo hhi hslot,
+    fun hzero =>
+      serEntry_composed_proper_containing_282_of_zero_not_mem
+        hbound hWF hcount hix hprog hspan hlo
+        hhi hslot hzero,
+    fun _hhi_eq hlo_cases hok => ?_⟩
+  obtain ⟨h1, h2, -, h4, h5, -, -⟩ :=
+    sliceGuardComputeMinimal_entry282_concrete
+      (fp := fp) hlo_cases hok
+  exact ⟨h1, h2, h4, h5⟩
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
