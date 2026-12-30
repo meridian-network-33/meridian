@@ -15762,6 +15762,555 @@ class TransactionShapeTest(unittest.TestCase):
                 for i, case in enumerate(leg["cases"])]}
         ))
 
+    def _multisig_interest_default_state_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "new_key", "payer",
+                 "multisig", "mint", "src", "dst", "late")
+        addresses = {role: bytes([n]) * 32
+                     for n, role in enumerate(roles,
+                                              start=201)}
+        addresses["late_rent"] = 2039280
+        return addresses
+
+    def _multisig_interest_default_state_cases(self):
+        addresses = \
+            self._multisig_interest_default_state_addresses()
+        return list(test_validator
+                    .multisig_interest_default_state_cases(
+                        addresses))
+
+    def test_multisig_interest_default_state_shapes(self):
+        addresses = \
+            self._multisig_interest_default_state_addresses()
+        cases = self._multisig_interest_default_state_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e, _w
+                in cases), 24)
+        # Every instruction targets Token-2022 or the
+        # system program (creating the late account,
+        # case 47, then InitializeAccount3).
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        system = chain.b58decode(
+            test_validator.SYSTEM_PROGRAM)
+
+        def instructions(case):
+            ix = case[1]
+            return ([ix] if isinstance(ix[0],
+                                       (bytes, bytearray))
+                    else list(ix))
+
+        self.assertTrue(all(
+            ix[0] in (token_2022, system)
+            for case in cases
+            for ix in instructions(case)))
+        self.assertEqual(cases[47][1][0][0], system)
+        self.assertEqual(cases[47][1][1][0], token_2022)
+        # Refusals leave the model untouched and answer
+        # no return data; no case waits on the clock.
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+                self.assertIsNone(case[6])
+        self.assertTrue(all(case[7] is None
+                            for case in cases))
+        # The source thaws at 9 and funds at 10, the
+        # destination thaws at 25, takes the checked
+        # transfer and the delegate at 27 and 28, and
+        # re-freezes at 29 with the delegate still
+        # approved through the frozen approve and revoke
+        # refusals; the default updates at 46 and the
+        # late account starts live at 47.
+        self.assertEqual(
+            [cases[i][5]["src_state"]
+             for i in (0, 9, 53)],
+            [2, 1, 1])
+        self.assertEqual(
+            [cases[i][5]["dst_state"]
+             for i in (0, 25, 29, 53)],
+            [2, 1, 2, 2])
+        self.assertEqual(
+            [cases[i][5]["default_state"]
+             for i in (0, 45, 46, 53)],
+            [2, 2, 1, 1])
+        self.assertEqual(
+            [cases[i][5]["dst_delegate"]
+             for i in (27, 28, 33, 53)],
+            [None, "delegate", "delegate", "delegate"])
+        self.assertEqual(
+            cases[53][5]["dst_delegated_amount"], 50000)
+        # The freeze authority rotates at 35 and clears
+        # at 49, the rate authority rotates at 39 and
+        # clears at 42, and the rate moves 500 to 1000
+        # while frozen at 20, to 250 after the freeze
+        # rotation at 38, and to 750 by the plain key
+        # while frozen at 41.
+        self.assertEqual(
+            [cases[i][5]["freeze_authority"]
+             for i in (34, 35, 48, 49)],
+            ["multisig", "new_key", "new_key", None])
+        self.assertEqual(
+            [cases[i][5]["rate_authority"]
+             for i in (38, 39, 41, 42)],
+            ["multisig", "new_key", "new_key", None])
+        self.assertEqual(
+            [cases[i][5]["current_rate"]
+             for i in (0, 20, 38, 41, 53)],
+            [500, 1000, 250, 750, 750])
+        self.assertEqual(
+            [cases[i][5]["rate_stage"]
+             for i in (0, 20, 38, 41)],
+            [0, 1, 2, 3])
+        self.assertEqual(
+            [cases[i][5]["late_exists"]
+             for i in (46, 47)],
+            [False, True])
+        self.assertEqual(cases[47][5]["late_state"], 1)
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 1000000)
+        self.assertEqual(final["src_amount"], 889994)
+        self.assertEqual(final["dst_amount"], 100003)
+        self.assertEqual(final["late_amount"], 10003)
+        # Thaw is [11] on the account writable, the
+        # mint, the multisig freeze authority
+        # unsigned, then the member signer accounts;
+        # the unsigned form lists the multisig itself
+        # unsigned beside one member, and freeze is
+        # [10].
+        self.assertEqual(cases[9][1][2], bytes([11]))
+        self.assertEqual(
+            cases[9][1][1],
+            [(addresses["src"], False, True),
+             (addresses["mint"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[7][1][1],
+            [(addresses["src"], False, True),
+             (addresses["mint"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False)])
+        self.assertEqual(cases[29][1][2], bytes([10]))
+        # The plain transfer into the frozen
+        # destination (11) carries no mint account,
+        # the checked form (12) names it with the
+        # decimals byte, and both state the same raw
+        # refusal amount.
+        self.assertEqual(
+            cases[11][1][2],
+            bytes([3]) + struct.pack("<Q", 111111))
+        self.assertEqual(
+            [account for account, _s, _w
+             in cases[11][1][1]],
+            [addresses["src"], addresses["dst"],
+             addresses["holder"], addresses["holder"]])
+        self.assertEqual(
+            cases[12][1][2],
+            bytes([12]) + struct.pack("<Q", 111111)
+            + bytes([behavior.DECIMALS]))
+        # Updating the rate is [33, 1] plus the i16
+        # rate on the mint writable, the rate
+        # authority, then the members;
+        # UpdateDefaultAccountState is [28, 1, state];
+        # rotating the freeze and rate authorities is
+        # SetAuthority types 1 and 7, clearing each to
+        # none.
+        self.assertEqual(
+            cases[20][1][2],
+            bytes([33, 1]) + struct.pack("<h", 1000))
+        self.assertEqual(
+            cases[20][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(cases[46][1][2],
+                         bytes([28, 1, 1]))
+        self.assertEqual(cases[35][1][2][:3],
+                         bytes([6, 1, 1]))
+        self.assertEqual(cases[39][1][2][:3],
+                         bytes([6, 7, 1]))
+        self.assertEqual(cases[42][1][2],
+                         bytes([6, 7, 0]))
+        self.assertEqual(cases[49][1][2],
+                         bytes([6, 1, 0]))
+        # Burn from the frozen destination is [8],
+        # approve is [4] with the amount (the frozen
+        # attempt naming a different amount), and
+        # revoke is [5].
+        self.assertEqual(
+            cases[31][1][2],
+            bytes([8]) + struct.pack("<Q", 111111))
+        self.assertEqual(
+            cases[28][1][2],
+            bytes([4]) + struct.pack("<Q", 50000))
+        self.assertEqual(
+            cases[32][1][2],
+            bytes([4]) + struct.pack("<Q", 60000))
+        self.assertEqual(cases[33][1][2], bytes([5]))
+        # The late account is created at 165 bytes for
+        # the modeled rent, owned by Token-2022, then
+        # InitializeAccount3 names the holder owner.
+        self.assertEqual(
+            cases[47][1][0][2],
+            struct.pack("<IQQ", 0, 2039280, 165)
+            + token_2022)
+        self.assertEqual(
+            cases[47][1][1][2],
+            bytes([18]) + addresses["holder"])
+        # Conversions answer "1" at every rate stage,
+        # frozen or thawed, converting "1" back rounds
+        # to the full raw amount, and the account size
+        # is the plain 165.
+        for index in (0, 14, 26, 34, 45, 52):
+            self.assertEqual(cases[index][6], b"1")
+        self.assertEqual(
+            cases[1][6], struct.pack("<Q", 1000000))
+        self.assertEqual(
+            cases[2][6], struct.pack("<Q", 165))
+
+    def test_multisig_interest_default_state_layout(self):
+        addresses = \
+            self._multisig_interest_default_state_addresses()
+        cases = self._multisig_interest_default_state_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "mint_key": addresses["mint_key"],
+                   "new_key": addresses["new_key"]}
+        initial_interest = {
+            "initialization_timestamp": 1000,
+            "pre_update_average_rate": 500,
+            "last_update_timestamp": 1000,
+            "current_rate": 500}
+        final_interest = {
+            "initialization_timestamp": 1000,
+            "pre_update_average_rate": 600,
+            "last_update_timestamp": 1010,
+            "current_rate": 750}
+
+        # Mint before the first case and final: 227
+        # bytes, zero padding to the account-type byte
+        # at 165, then the InterestBearingConfig TLV
+        # (type 10, length 52) and the
+        # DefaultAccountState TLV (type 6, length 1)
+        # in initialization order.
+        def mint_bytes(index, interest):
+            return test_validator \
+                .interest_default_state_mint_bytes(
+                    cases[index][5], pubkeys, interest)
+
+        for index, interest in ((0, initial_interest),
+                                (53, final_interest)):
+            data = mint_bytes(index, interest)
+            self.assertEqual(len(data), 227)
+            self.assertEqual(data[82:165], bytes(83))
+            self.assertEqual(data[165], 1)
+            self.assertEqual(
+                data[166:170], struct.pack("<HH", 10, 52))
+            self.assertEqual(
+                data[222:226], struct.pack("<HH", 6, 1))
+        self.assertEqual(mint_bytes(0, initial_interest)[226],
+                         2)
+        self.assertEqual(mint_bytes(53, final_interest)[226],
+                         1)
+        self.assertEqual(
+            mint_bytes(0, initial_interest)[170:202],
+            addresses["multisig"])
+        self.assertEqual(
+            mint_bytes(53, final_interest)[170:202],
+            bytes(32))
+        self.assertEqual(
+            mint_bytes(0, initial_interest)[202:222],
+            struct.pack("<qhqh", 1000, 500, 1000, 500))
+        self.assertEqual(
+            mint_bytes(53, final_interest)[202:222],
+            struct.pack("<qhqh", 1000, 600, 1010, 750))
+        self.assertEqual(
+            test_validator
+            .interest_default_state_mint_decode(
+                mint_bytes(0, initial_interest)),
+            {"rate_authority": addresses["multisig"],
+             "initialization_timestamp": 1000,
+             "pre_update_average_rate": 500,
+             "last_update_timestamp": 1000,
+             "current_rate": 500,
+             "default_state": 2})
+        self.assertEqual(
+            test_validator
+            .interest_default_state_mint_decode(
+                mint_bytes(53, final_interest)),
+            {"rate_authority": None,
+             "initialization_timestamp": 1000,
+             "pre_update_average_rate": 600,
+             "last_update_timestamp": 1010,
+             "current_rate": 750,
+             "default_state": 1})
+        # A swapped TLV type or a truncated mint does
+        # not decode.
+        data = bytearray(mint_bytes(53, final_interest))
+        data[166:168] = struct.pack("<H", 6)
+        self.assertIsNone(test_validator
+                          .interest_default_state_mint_decode(
+                              bytes(data)))
+        self.assertIsNone(test_validator
+                          .interest_default_state_mint_decode(
+                              mint_bytes(53,
+                                         final_interest)
+                              [:226]))
+        decoded_before = behavior.decode_mint(
+            mint_bytes(0, initial_interest))
+        self.assertEqual(
+            decoded_before["mint_authority"],
+            chain.b58encode(addresses["mint_key"]))
+        self.assertEqual(
+            decoded_before["freeze_authority"],
+            chain.b58encode(addresses["multisig"]))
+        decoded_final = behavior.decode_mint(
+            mint_bytes(53, final_interest))
+        self.assertIsNone(decoded_final["freeze_authority"])
+        self.assertEqual(decoded_final["supply"], 1000000)
+        # Accounts are plain 165 bytes with no tail,
+        # in the modeled base state, the frozen
+        # destination keeping its delegate.
+        frozen_account = behavior.encode_account({
+            "initialized": True, "mint": addresses["mint"],
+            "owner": addresses["holder"], "amount": 100003,
+            "delegate": addresses["delegate"], "state": 2,
+            "is_native": None, "delegated_amount": 50000,
+            "close_authority": None})
+        self.assertEqual(len(frozen_account), 165)
+        decoded_account = behavior.decode_account(
+            frozen_account)
+        self.assertEqual(decoded_account["amount"], 100003)
+        self.assertEqual(decoded_account["state"], 2)
+        self.assertEqual(
+            decoded_account["delegate"],
+            chain.b58encode(addresses["delegate"]))
+        self.assertEqual(
+            decoded_account["delegated_amount"], 50000)
+
+    def _multisig_interest_default_state_leg(self):
+        cases = self._multisig_interest_default_state_cases()
+        missing = "MissingRequiredSignature"
+        kinds = [None] * 54
+        codes = [None] * 54
+        for i in (4, 5, 6, 7, 15, 16, 17, 18, 21, 23):
+            kinds[i] = missing
+        for i, code in ((3, 17), (8, 4), (11, 17),
+                        (12, 17), (13, 17), (19, 4),
+                        (22, 4), (24, 4), (30, 17),
+                        (31, 17), (32, 17), (33, 17),
+                        (36, 4), (37, 4), (40, 4),
+                        (43, 29), (44, 15), (50, 16),
+                        (51, 29), (53, 17)):
+            kinds[i] = "Custom"
+            codes[i] = code
+        members = ["member-a", "member-b", "member-c"]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "src": "src", "dst": "dst",
+            "late": "late",
+            "mint_len": 227, "account_len": 165,
+            "src_owner": "holder", "dst_owner": "holder",
+            "late_owner": "holder",
+            "holder_account": "holder",
+            "delegate_account": "delegate",
+            "mint_authority_account": "mint-key",
+            "new_key_account": "new-key",
+            "freeze_authority_before": "multisig",
+            "rate_authority_before": "multisig",
+            "freeze_authority_after": None,
+            "rate_authority_after": None,
+            "rate_authority_decoded": None,
+            "default_state_before": 2,
+            "default_state_after": 1,
+            "default_state_decoded": 1,
+            "src_state_after": 1, "dst_state_after": 2,
+            "late_state_after": 1,
+            "initial_rate": 500,
+            "updated_rate": 1000,
+            "rotated_rate": 250,
+            "final_rate": 750,
+            "current_rate_after": 750,
+            "current_rate_decoded": 750,
+            "initialization_timestamp": 1000,
+            "last_update_timestamp_after_first_update":
+                1005,
+            "pre_update_average_rate_after_first_update":
+                500,
+            "last_update_timestamp_after": 1010,
+            "pre_update_average_rate_after": 600,
+            "clock_at_start": 990,
+            "clock_at_end": 1020,
+            "waits": [],
+            "frozen_error_code": 17,
+            "mint_cannot_freeze_error_code": 16,
+            "no_authority_error_code": 29,
+            "authority_not_supported_error_code": 15,
+            "supply_after": 1000000,
+            "src_amount_after": 889994,
+            "dst_amount_after": 100003,
+            "late_amount_after": 10003,
+            "dst_delegate_after": "delegate",
+            "dst_delegated_amount_after": 50000,
+            "src_tail_hex": "", "dst_tail_hex": "",
+            "late_tail_hex": "",
+            "mint_tail_hex":
+                "01" + "0a003400" + "00" * 32
+                + struct.pack(
+                    "<qhqh", 1000, 600, 1010, 750).hex()
+                + "06000100" + "01",
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "return_data_hex": (
+                     ret.hex() if ret is not None
+                     else None),
+                 "return_match": True,
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "interest_match": True,
+                 "clock_before_send": 0,
+                 "wait_until": wait,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model,
+                     ret, wait), kind, code in zip(
+                    cases, kinds, codes, strict=True)]}
+
+    def test_multisig_interest_default_state_gate(self):
+        gate = test_validator \
+            ._multisig_interest_default_state_leg_ok
+        leg = self._multisig_interest_default_state_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "current_rate_after": 250}))
+        self.assertFalse(gate(
+            {**leg, "final_rate": 1000}))
+        self.assertFalse(gate(
+            {**leg, "default_state_after": 2}))
+        self.assertFalse(gate(
+            {**leg, "dst_state_after": 1}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1000001}))
+        self.assertFalse(gate(
+            {**leg, "dst_delegate_after": None}))
+        self.assertFalse(gate(
+            {**leg, "dst_delegated_amount_after": 60000}))
+        self.assertFalse(gate(
+            {**leg, "frozen_error_code": 31}))
+        self.assertFalse(gate(
+            {**leg, "mint_cannot_freeze_error_code": 29}))
+        self.assertFalse(gate(
+            {**leg, "no_authority_error_code": 15}))
+        self.assertFalse(gate(
+            {**leg,
+             "authority_not_supported_error_code": 29}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 228}))
+        self.assertFalse(gate(
+            {**leg, "account_len": 170}))
+        self.assertFalse(gate(
+            {**leg,
+             "pre_update_average_rate_after_first_update":
+             1000}))
+        self.assertFalse(gate(
+            {**leg, "pre_update_average_rate_after": 100}))
+        self.assertFalse(gate(
+            {**leg, "last_update_timestamp_after": 999}))
+        self.assertFalse(gate(
+            {**leg, "rate_authority_decoded": "new-key"}))
+
+    def test_multisig_interest_default_state_mutations(self):
+        gate = test_validator \
+            ._multisig_interest_default_state_leg_ok
+        leg = self._multisig_interest_default_state_leg()
+        # Minting or transferring into a frozen
+        # account, thawing, updating the rate, or
+        # updating the default below threshold or by
+        # the wrong authority, burning, approving, or
+        # revoking on the frozen destination, a
+        # former-multisig act after a rotation, or an
+        # act after a clear succeeding each fails.
+        for index in (3, 4, 6, 8, 11, 12, 13, 15, 19,
+                      21, 22, 23, 24, 30, 31, 32, 33,
+                      36, 37, 40, 43, 44, 50, 51, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # A conversion, a threshold thaw, rate update,
+        # transfer, approve, or freeze, a rotation,
+        # updating the default, creating the late
+        # account, or a clear failing each fails.
+        for index in (0, 1, 2, 9, 10, 14, 20, 25, 26,
+                      27, 28, 29, 34, 35, 38, 39, 41,
+                      42, 45, 46, 47, 48, 49, 52):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 17}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The plain or checked transfer into the
+        # frozen destination reading as the missing
+        # mint (Custom 31), updating the rate after
+        # the clear reading as AuthorityNotSupported
+        # (Custom 15) or rotating back as
+        # NoAuthorityExists (Custom 29), thawing after
+        # the freeze clear reading as NoAuthorityExists
+        # (Custom 29), updating the default after the
+        # clear reading as MintCannotFreeze (Custom
+        # 16), a conversion answering past the accrued
+        # display, an interest mismatch, or a refusal
+        # that moved state each fail.
+        for index, kind, code in (
+                (11, "Custom", 31), (12, "Custom", 31),
+                (43, "Custom", 15), (44, "Custom", 29),
+                (50, "Custom", 29), (51, "Custom", 16)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "return_data_hex": "312e30"}
+                if i == 14 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "interest_match": False}
+                if i == 20 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 11 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
     def _multisig_cpi_guard_helper_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "delegate",

@@ -11207,6 +11207,209 @@ def check_token_2022_multisig_memo_scaled_ui_amount(out):
     ), ms
 
 
+def check_token_2022_multisig_interest_default_state(out):
+    ids = out[
+        "token_2022_multisig_interest_default_state"]
+    assert (
+        ids["preload"] == "agave genesis --bpf-program"
+    ), ids
+    assert ids["all_agree"] and ids["pre_state_match"], ids
+    assert (
+        ids["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), ids
+    assert (
+        ids["multisig_len"] == 355 and
+        len(set(ids["members"])) == 3
+    ), ids
+    assert (
+        ids["mint_len"] == 227 and ids["account_len"] == 165
+    ), ids
+    assert (
+        ids["freeze_authority_before"] ==
+        ids["multisig_account"] and
+        ids["rate_authority_before"] ==
+        ids["multisig_account"] and
+        ids["freeze_authority_after"] is None and
+        ids["rate_authority_after"] is None and
+        ids["rate_authority_decoded"] is None and
+        ids["default_state_before"] == 2 and
+        ids["default_state_after"] == 1 and
+        ids["default_state_decoded"] == 1 and
+        ids["src_state_after"] == 1 and
+        ids["dst_state_after"] == 2 and
+        ids["late_state_after"] == 1
+    ), ids
+    assert (
+        ids["initial_rate"] == 500 and
+        ids["updated_rate"] == 1000 and
+        ids["rotated_rate"] == 250 and
+        ids["final_rate"] == 750 and
+        ids["current_rate_after"] == 750 and
+        ids["current_rate_decoded"] == 750 and
+        ids["initialization_timestamp"] <=
+        ids["last_update_timestamp_after_first_update"] <=
+        ids["last_update_timestamp_after"] <=
+        ids["clock_at_end"] and
+        ids["pre_update_average_rate_after_first_update"]
+        == 500 and
+        250 <= ids["pre_update_average_rate_after"] <= 1000
+    ), ids
+    assert ids["waits"] == [], ids
+    assert (
+        ids["frozen_error_code"] == 17 and
+        ids["mint_cannot_freeze_error_code"] == 16 and
+        ids["no_authority_error_code"] == 29 and
+        ids["authority_not_supported_error_code"] == 15
+    ), ids
+    assert (
+        ids["supply_after"] == 1000000 and
+        ids["src_amount_after"] == 889994 and
+        ids["dst_amount_after"] == 100003 and
+        ids["late_amount_after"] == 10003 and
+        ids["dst_delegate_after"] ==
+        ids["delegate_account"] and
+        ids["dst_delegated_amount_after"] == 50000 and
+        ids["src_tail_hex"] == "" and
+        ids["dst_tail_hex"] == "" and
+        ids["late_tail_hex"] == "" and
+        ids["mint_tail_hex"] ==
+        "01" + "0a003400" + "00" * 32
+        + struct.pack(
+            "<qhqh", ids["initialization_timestamp"],
+            ids["pre_update_average_rate_after"],
+            ids["last_update_timestamp_after"], 750).hex()
+        + "06000100" + "01"
+    ), ids
+    assert (
+        [c["label"] for c in ids["cases"]] ==
+        ['amount-to-ui-amount-initial-frozen',
+        'ui-amount-to-amount-initial-frozen',
+        'get-account-data-size', 'mint-to-frozen-src',
+        'thaw-src-one-member', 'thaw-src-duplicate-member',
+        'thaw-src-member-and-nonmember',
+        'thaw-src-unsigned-beside-one-member',
+        'thaw-src-wrong-authority', 'thaw-src-two-members',
+        'mint-to-src', 'transfer-plain-to-frozen-dst',
+        'transfer-checked-to-frozen-dst',
+        'mint-to-frozen-dst',
+        'amount-to-ui-amount-while-dst-frozen',
+        'update-rate-one-member-while-frozen',
+        'update-rate-duplicate-member-while-frozen',
+        'update-rate-member-and-nonmember-while-frozen',
+        'update-rate-unsigned-beside-one-member-while-frozen',
+        'update-rate-wrong-authority-while-frozen',
+        'update-rate-two-members-while-frozen',
+        'update-default-one-member-while-frozen',
+        'update-default-wrong-authority-while-frozen',
+        'thaw-dst-one-member', 'thaw-dst-wrong-authority',
+        'thaw-dst-two-members',
+        'amount-to-ui-amount-after-thaw',
+        'transfer-checked-after-thaw', 'approve-delegate-dst',
+        'freeze-dst-again-two-members',
+        'transfer-plain-to-refrozen-dst',
+        'burn-from-frozen-dst',
+        'approve-delegate-on-frozen-dst',
+        'revoke-delegate-dst-while-frozen',
+        'amount-to-ui-amount-while-refrozen',
+        'rotate-freeze-authority-two-members',
+        'thaw-dst-by-former-multisig',
+        'update-default-by-former-multisig',
+        'update-rate-by-multisig-after-freeze-rotate',
+        'rotate-rate-authority-two-members',
+        'update-rate-by-former-multisig',
+        'update-rate-by-new-authority-while-frozen',
+        'clear-rate-authority-while-frozen',
+        'update-rate-after-clear',
+        'rotate-rate-authority-after-clear',
+        'amount-to-ui-amount-after-rate-clear-while-frozen',
+        'update-default-to-initialized-by-new-authority',
+        'create-late-account', 'transfer-plain-to-late',
+        'clear-freeze-authority-by-new-authority',
+        'thaw-stranded-dst-after-clear',
+        'update-default-after-clear',
+        'amount-to-ui-amount-after-both-clears-while-frozen',
+        'transfer-checked-to-stranded-frozen-dst']
+    ), ids
+    assert (
+        [c["actual_ok"] for c in ids["cases"]] ==
+        [True, True, True, False, False, False, False, False,
+        False, True, True, False, False, False, True, False,
+        False, False, False, False, True, False, False, False,
+        False, True, True, True, True, True, False, False,
+        False, False, True, True, False, False, True, True,
+        False, True, True, False, False, True, True, True,
+        True, True, False, False, True, False]
+    ), ids
+    assert (
+        [c["error_kind"] for c in ids["cases"]] ==
+        [None, None, None, 'Custom',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, None,
+        'Custom', 'Custom', 'Custom', None,
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None,
+        'MissingRequiredSignature', 'Custom',
+        'MissingRequiredSignature', 'Custom', None, None,
+        None, None, None, 'Custom', 'Custom', 'Custom',
+        'Custom', None, None, 'Custom', 'Custom', None, None,
+        'Custom', None, None, 'Custom', 'Custom', None, None,
+        None, None, None, 'Custom', 'Custom', None, 'Custom']
+    ), ids
+    assert (
+        [c["error_code"] for c in ids["cases"]] ==
+        [None, None, None, 17, None, None, None, None, 4,
+        None, None, 17, 17, 17, None, None, None, None, None,
+        4, None, None, 4, None, 4, None, None, None, None,
+        None, 17, 17, 17, 17, None, None, 4, 4, None, None, 4,
+        None, None, 29, 15, None, None, None, None, None, 16,
+        29, None, 17]
+    ), ids
+    assert (
+        [c["signers"] for c in ids["cases"]] ==
+        [[], [], [], ['mint_key'], ['member_a'], ['member_a'],
+        ['member_a', 'mallory'], ['member_a'], ['member_a',
+        'member_b'], ['member_a', 'member_b'], ['mint_key'],
+        ['holder'], ['holder'], ['mint_key'], [],
+        ['member_a'], ['member_a'], ['member_a', 'mallory'],
+        ['member_a'], ['member_a', 'member_b'], ['member_a',
+        'member_b'], ['member_a'], ['member_a', 'member_b'],
+        ['member_b'], ['member_b', 'member_c'], ['member_b',
+        'member_c'], [], ['holder'], ['holder'], ['member_a',
+        'member_c'], ['holder'], ['holder'], ['holder'],
+        ['holder'], [], ['member_a', 'member_c'], ['member_a',
+        'member_c'], ['member_a', 'member_b'], ['member_a',
+        'member_b'], ['member_a', 'member_b'], ['member_a',
+        'member_b'], ['new_key'], ['new_key'], ['new_key'],
+        ['new_key'], [], ['new_key'], ['late'], ['holder'],
+        ['new_key'], ['new_key'], ['new_key'], [], ['holder']]
+    ), ids
+    assert (
+        [c["return_data_hex"] for c in ids["cases"]]
+        ==
+        ['31', '40420f0000000000', 'a500000000000000', None,
+        None, None, None, None, None, None, None, None, None,
+        None, '31', None, None, None, None, None, None, None,
+        None, None, None, None, '31', None, None, None, None,
+        None, None, None, '31', None, None, None, None, None,
+        None, None, None, None, None, '31', None, None, None,
+        None, None, None, '31', None]
+    ), ids
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["interest_match"] and c["return_match"]
+        for c in ids["cases"]
+    ), ids
+    assert all(
+        c["unchanged"] for c in ids["cases"]
+        if not c["actual_ok"]
+    ), ids
+
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -11311,6 +11514,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_default_state_scaled_ui_amount,
     "token_2022_multisig_memo_scaled_ui_amount":
         check_token_2022_multisig_memo_scaled_ui_amount,
+    "token_2022_multisig_interest_default_state":
+        check_token_2022_multisig_interest_default_state,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,

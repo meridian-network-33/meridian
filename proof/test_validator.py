@@ -1661,6 +1661,49 @@ watched account's bytes and lamports unchanged, exact
 modeled bytes after every case. Other extensions are
 not exercised.
 
+Then the Token-2022 interest-bearing + default-state
+combo leg: the interest legs ran InterestBearingConfig
+beside NonTransferable and the other display
+extension and the default-state legs
+DefaultAccountState beside fee, permanent-delegate,
+pausable, memo, and scaled-ui extensions with no
+interest accrual, so this leg combines
+InterestBearingConfig (type 10) with
+DefaultAccountState (type 6, initialized frozen) on
+one 227-byte mint with one 2-of-3 multisig as rate
+authority at 500 basis points and freeze authority
+and plain 165-byte accounts starting frozen and
+empty, so GetAccountDataSize answers 165. Minting
+into and transferring into a default-frozen account
+refuse Custom 17 in both transfer forms, and burning
+from, approving on, and revoking on the funded
+frozen destination refuse Custom 17 with its
+delegate left approved, while the conversions answer
+throughout: updating the rate while the destination
+is frozen refuses the threshold shapes and a wrong
+authority (Custom 4), then lands at threshold to
+1000, folding the initial rate into the pre-update
+average over the read-back timestamps, and thawing
+and re-freezing move neither the timestamps nor the
+rate. Updating the default likewise refuses below
+threshold and a wrong authority while frozen.
+Rotating the freeze authority strands the former
+multisig for thawing and updating the default alone
+-- it still updates the rate to 250 while the
+destination is frozen -- and rotating the rate
+authority strands it for updating alone; the plain
+key updates the rate to 750 and clears the rate
+authority while the destination is frozen (update
+Custom 29, rotate Custom 15 after), and updates the
+default so the late account starts live and takes a
+plain transfer. Clearing the freeze authority
+strands the frozen destination (thaw Custom 16,
+update-default Custom 29), conversions answering and
+the stranded destination still refusing. Every
+refusal leaves every watched account's bytes and
+lamports unchanged, exact modeled bytes after every
+case. Other extensions are not exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2606,6 +2649,7 @@ LEG_NAMES = (
     "token_2022_multisig_transfer_fee_default_state",
     "token_2022_multisig_default_state_scaled_ui_amount",
     "token_2022_multisig_memo_scaled_ui_amount",
+    "token_2022_multisig_interest_default_state",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2746,6 +2790,8 @@ LEG_RESULT_VARS = {
         "multisig_default_state_scaled_ui_amount",
     "token_2022_multisig_memo_scaled_ui_amount":
         "multisig_memo_scaled_ui_amount",
+    "token_2022_multisig_interest_default_state":
+        "multisig_interest_default_state",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -39588,6 +39634,1050 @@ def _multisig_memo_scaled_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 interest + default-state leg --------------
+# The interest legs ran InterestBearingConfig beside
+# NonTransferable and the other display extension, and
+# the default-state legs DefaultAccountState beside fee,
+# permanent-delegate, pausable, memo, and scaled-ui
+# extensions with no interest accrual; this leg combines
+# InterestBearingConfig (type 10, 52-byte value) with
+# DefaultAccountState (type 6, one-byte state,
+# initialized frozen) alone on one mint, in that order
+# before InitializeMint, so the mint is 165 + 1 + 56 + 5
+# = 227 bytes and its accounts are plain 165-byte
+# accounts (neither extension adds an account tail, so
+# GetAccountDataSize answers 165) starting frozen and
+# empty. One 2-of-3 multisig is the rate authority at
+# 500 basis points and the freeze authority (the
+# authority UpdateDefaultAccountState validates
+# against); a plain key is mint authority. The
+# interaction pinned is frozen against accrual:
+# minting into and transferring into a default-frozen
+# account refuse Custom 17 in both transfer forms,
+# burning from, approving on, and revoking on the
+# funded frozen destination refuse Custom 17 with its
+# delegate left in place, while the conversions answer
+# throughout -- before funding, while the destination
+# is frozen, after thawing and re-freezing, and after
+# both authorities clear (seconds of accrual at these
+# rates round away at six decimals, so the raw 1000000
+# displays "1" and converting "1" back rounds to the
+# full 1000000). Updating the rate while the
+# destination is frozen refuses the threshold shapes
+# and a wrong authority account (Custom 4), then lands
+# at threshold to 1000, folding the old rate into the
+# pre-update average by the time-weighted formula over
+# the read-back timestamps; thawing and re-freezing do
+# not move the timestamps or the rate, and the display
+# answers the same on both sides. Updating the default
+# likewise refuses below threshold and a wrong
+# authority while frozen. Rotating the freeze authority
+# (SetAuthority type 1) to a plain key strands the
+# former multisig for thawing and updating the default
+# alone -- it still updates the rate to 250 while the
+# destination is frozen -- and rotating the rate
+# authority (type 7) then strands it for updating
+# alone; the plain key updates the rate to 750 and
+# clears the rate authority while the destination is
+# frozen, after which updating refuses Custom 29 and
+# rotating back Custom 15 with the rate and timestamps
+# frozen, and updates the default to initialized so
+# the late account starts live and takes a plain
+# transfer while the destination stays frozen.
+# Clearing the freeze authority strands the frozen
+# destination (thaw Custom 16, update-default Custom
+# 29) with its delegate still approved, conversions
+# answering and the stranded destination still
+# refusing. Interest timestamps are read back and
+# checked monotonic with the pre-update average
+# recomputed exactly at every update, as in the
+# non-transferable interest leg; every other byte and
+# every lamport is exact modeled state after every
+# case, refusals unchanged. A negative rate and other
+# extensions are not exercised.
+IDS_MINT_LEN = 227
+IDS_ACCOUNT_LEN = 165
+IDS_SRC_AMOUNT = 1_000_000
+IDS_REFUSAL_AMOUNT = 111_111
+IDS_TRANSFER_AMOUNT = 100_003
+IDS_PLAIN_TO_LATE_AMOUNT = 10_003
+IDS_APPROVED_AMOUNT = 50_000
+IDS_FROZEN_APPROVE_AMOUNT = 60_000
+IDS_INITIAL_RATE = 500
+IDS_UPDATED_RATE = 1_000
+IDS_ROTATED_RATE = 250
+IDS_FINAL_RATE = 750
+IDS_FROZEN_CODE = 17
+IDS_MINT_CANNOT_FREEZE_CODE = 16
+IDS_NO_AUTHORITY_CODE = 29
+IDS_AUTHORITY_NOT_SUPPORTED_CODE = 15
+
+
+def interest_default_state_mint_bytes(model, pubkeys,
+                                      interest):
+    """Exact modeled bytes of the 227-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, the
+    modeled freeze authority role, zeroed once cleared)
+    zero-padded to 165 bytes, account type 1, the
+    InterestBearingConfig TLV (the modeled rate
+    authority role and the interest timestamps, average,
+    and current rate read back from the mint), then the
+    DefaultAccountState TLV (the default state byte),
+    in the order the leg initializes them. Authority
+    roles resolve through pubkeys, None is the zero
+    slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    freeze = model["freeze_authority"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": (
+                    pubkeys[freeze] if freeze else None)})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + _interest_tlv(
+                slot(model["rate_authority"]), interest)
+            + struct.pack("<HH", 6, 1)
+            + bytes([model["default_state"]]))
+
+
+def interest_default_state_mint_decode(data):
+    """Decoded extension fields of a modeled combo mint,
+    or None if the tail is not account type 1, the
+    52-byte type-10 TLV, then the one-byte type-6 TLV.
+    Pure. The rate authority decodes as a raw pubkey,
+    None for the all-zero OptionalNonZeroPubkey."""
+    if not data or len(data) != IDS_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    interest = _decode_interest_tlv(
+        data, behavior.ACCOUNT_LEN + 1)
+    if interest is None:
+        return None
+    tail = behavior.ACCOUNT_LEN + 1 + 56
+    if struct.unpack_from("<HH", data, tail) != (6, 1):
+        return None
+    return {**interest, "default_state": data[tail + 4]}
+
+
+def multisig_interest_default_state_cases(addresses):
+    """Generator of (label, instruction, expect_ok,
+    reason, signers, model, expected_return, wait_until)
+    rows. Pure. instruction is one instruction tuple, or
+    a tuple of them sent as one signed transaction for
+    the late account's creation. addresses carries
+    member_a..c, mallory, holder, delegate, mint_key,
+    new_key, payer, late_rent, multisig, mint, src, dst,
+    and late. The multisig is already initialized 2-of-3
+    and is the rate authority at 500 basis points and
+    the freeze authority; mint_key is the plain mint
+    authority; the holder owns src and dst, both
+    starting frozen and empty under the frozen default,
+    and the late account does not exist. Model is the
+    exact state after the case: supply, each amount and
+    base state, whether the late account exists, the
+    destination delegate and delegated amount, which
+    role holds each authority (None once cleared), the
+    mint's default state, and the current rate and rate
+    stage (0 initial, then one per landed update; the
+    runner derives the pre-update average and timestamps
+    from the read-back mint). expected_return is the
+    exact return-data bytes a conversion answers, or
+    None where nothing is answered; wait_until is
+    always None, no case waits on the clock. Each
+    refusal differs from a succeeding instruction in
+    one respect -- threshold, repetition, signer set,
+    authority account, instruction form, an account
+    being frozen, or an authority being cleared."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    late = addresses["late"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    payer = addresses["payer"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    token_key = chain.b58decode(token_2022)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+    frozen = ACCOUNT_STATE_FROZEN
+    live = ACCOUNT_STATE_INITIALIZED
+    model = {
+        "supply": 0,
+        "src_amount": 0, "src_state": frozen,
+        "dst_amount": 0, "dst_state": frozen,
+        "dst_delegate": None, "dst_delegated_amount": 0,
+        "late_exists": False, "late_amount": 0,
+        "late_state": live,
+        "freeze_authority": "multisig",
+        "rate_authority": "multisig",
+        "default_state": frozen,
+        "current_rate": IDS_INITIAL_RATE, "rate_stage": 0}
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        return (label, instruction, expect_ok, reason,
+                signers, model, expected_return, None)
+
+    def thaw(account, authority, signer_accounts,
+             freeze=False, **kwargs):
+        return multisig_freeze_instruction(
+            account, mint, authority, signer_accounts,
+            token_2022, thaw=not freeze, **kwargs)
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def transfer(dest, amount):
+        return multisig_transfer_instruction(
+            src, mint, dest, holder, [(holder, True)],
+            amount, token_2022)
+
+    def plain(dest, amount):
+        return multisig_plain_transfer_instruction(
+            src, dest, holder, [(holder, True)], amount,
+            token_2022)
+
+    def update_rate(authority, signer_accounts, rate,
+                    **kwargs):
+        return update_rate_instruction(
+            mint, authority, signer_accounts, rate, **kwargs)
+
+    def update_default(state, authority, signer_accounts,
+                       **kwargs):
+        return update_default_account_state_instruction(
+            mint, authority, signer_accounts, state,
+            **kwargs)
+
+    def set_authority(authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts, authority_type,
+            new_authority, token_2022, **kwargs)
+
+    def amount_to_ui(amount):
+        return amount_to_ui_amount_instruction(
+            mint, amount, token_2022)
+
+    def ui_to_amount(text):
+        return ui_amount_to_amount_instruction(
+            mint, text, token_2022)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    frozen_reason = ("the account is frozen under the "
+                     "mint's default state")
+    refusal = IDS_REFUSAL_AMOUNT
+    # The display answers before any account is funded
+    # or thawed, and the account size is the plain 165:
+    # neither extension adds an account tail.
+    yield add("amount-to-ui-amount-initial-frozen",
+              amount_to_ui(IDS_SRC_AMOUNT),
+              True, None, (), b"1")
+    yield add("ui-amount-to-amount-initial-frozen",
+              ui_to_amount("1"),
+              True, None, (), u64(IDS_SRC_AMOUNT))
+    yield add("get-account-data-size",
+              get_account_data_size_instruction(
+                  mint, token_2022),
+              True, None, (), u64(IDS_ACCOUNT_LEN))
+    # Minting into the default-frozen source refuses;
+    # thawing it takes the threshold and the right
+    # authority account, then the same mint lands raw.
+    yield add("mint-to-frozen-src",
+              mint_to(src, IDS_SRC_AMOUNT),
+              False, frozen_reason, ("mint_key",))
+    yield add("thaw-src-one-member",
+              thaw(src, multisig, [(a, True)]),
+              False, threshold, ("member_a",))
+    yield add("thaw-src-duplicate-member",
+              thaw(src, multisig, [(a, True), (a, True)]),
+              False, duplicate, ("member_a",))
+    yield add("thaw-src-member-and-nonmember",
+              thaw(src, multisig, [(a, True), (mallory, True)]),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("thaw-src-unsigned-beside-one-member",
+              thaw(src, multisig, [(multisig, False), (a, True)]),
+              False, unsigned, ("member_a",))
+    yield add("thaw-src-wrong-authority",
+              thaw(src, holder, [(a, True), (b, True)]),
+              False, "the authority account is not the "
+                     "mint's freeze authority",
+              ("member_a", "member_b"))
+    yield add("thaw-src-two-members",
+              thaw(src, multisig, [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              src_state=live)
+    yield add("mint-to-src", mint_to(src, IDS_SRC_AMOUNT),
+              True, None, ("mint_key",),
+              supply=IDS_SRC_AMOUNT, src_amount=IDS_SRC_AMOUNT)
+    # Into the still-frozen destination both transfer
+    # forms and MintTo refuse frozen -- the plain form
+    # included, there being no account tail for it to
+    # want the mint for -- while the conversion keeps
+    # answering at the initial rate.
+    yield add("transfer-plain-to-frozen-dst",
+              plain(dst, refusal),
+              False, frozen_reason, ("holder",))
+    yield add("transfer-checked-to-frozen-dst",
+              transfer(dst, refusal),
+              False, frozen_reason, ("holder",))
+    yield add("mint-to-frozen-dst",
+              mint_to(dst, refusal),
+              False, frozen_reason, ("mint_key",))
+    yield add("amount-to-ui-amount-while-dst-frozen",
+              amount_to_ui(IDS_SRC_AMOUNT),
+              True, None, (), b"1")
+    # Updating the rate while the destination is frozen
+    # takes the threshold and the right authority
+    # account, then lands: accrual does not wait for a
+    # thaw, and the update folds the initial rate into
+    # the pre-update average over the elapsed span.
+    yield add("update-rate-one-member-while-frozen",
+              update_rate(multisig, [(a, True)],
+                          IDS_UPDATED_RATE),
+              False, threshold, ("member_a",))
+    yield add("update-rate-duplicate-member-while-frozen",
+              update_rate(multisig, [(a, True), (a, True)],
+                          IDS_UPDATED_RATE),
+              False, duplicate, ("member_a",))
+    yield add("update-rate-member-and-nonmember-while-frozen",
+              update_rate(multisig,
+                          [(a, True), (mallory, True)],
+                          IDS_UPDATED_RATE),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("update-rate-unsigned-beside-one-member"
+              "-while-frozen",
+              update_rate(multisig,
+                          [(multisig, False), (a, True)],
+                          IDS_UPDATED_RATE),
+              False, unsigned, ("member_a",))
+    yield add("update-rate-wrong-authority-while-frozen",
+              update_rate(holder, [(a, True), (b, True)],
+                          IDS_UPDATED_RATE),
+              False, "the authority account is not the "
+                     "mint's rate authority",
+              ("member_a", "member_b"))
+    yield add("update-rate-two-members-while-frozen",
+              update_rate(multisig, [(a, True), (b, True)],
+                          IDS_UPDATED_RATE),
+              True, None, ("member_a", "member_b"),
+              current_rate=IDS_UPDATED_RATE, rate_stage=1)
+    # Updating the default while frozen likewise takes
+    # the threshold and the right authority account;
+    # neither refusal moves the default or the rate.
+    yield add("update-default-one-member-while-frozen",
+              update_default(live, multisig, [(a, True)]),
+              False, threshold, ("member_a",))
+    yield add("update-default-wrong-authority-while-frozen",
+              update_default(live, holder,
+                             [(a, True), (b, True)]),
+              False, "the authority account is not the "
+                     "mint's freeze authority",
+              ("member_a", "member_b"))
+    # Thawing the destination takes the same threshold
+    # and authority; the display answers the same after
+    # the thaw as before it, a raw checked transfer
+    # then moves the units named, and a delegate is
+    # approved on the live destination.
+    yield add("thaw-dst-one-member",
+              thaw(dst, multisig, [(b, True)]),
+              False, threshold, ("member_b",))
+    yield add("thaw-dst-wrong-authority",
+              thaw(dst, holder, [(b, True), (c, True)]),
+              False, "the authority account is not the "
+                     "mint's freeze authority",
+              ("member_b", "member_c"))
+    yield add("thaw-dst-two-members",
+              thaw(dst, multisig, [(b, True), (c, True)]),
+              True, None, ("member_b", "member_c"),
+              dst_state=live)
+    yield add("amount-to-ui-amount-after-thaw",
+              amount_to_ui(IDS_SRC_AMOUNT),
+              True, None, (), b"1")
+    yield add("transfer-checked-after-thaw",
+              transfer(dst, IDS_TRANSFER_AMOUNT),
+              True, None, ("holder",),
+              src_amount=IDS_SRC_AMOUNT - IDS_TRANSFER_AMOUNT,
+              dst_amount=IDS_TRANSFER_AMOUNT)
+    yield add("approve-delegate-dst",
+              multisig_approve_instruction(
+                  dst, delegate, holder,
+                  IDS_APPROVED_AMOUNT, token_2022),
+              True, None, ("holder",),
+              dst_delegate="delegate",
+              dst_delegated_amount=IDS_APPROVED_AMOUNT)
+    # Re-freezing the funded destination refuses every
+    # balance or delegate change out of it -- plain
+    # transfer in, burn, approve, and revoke all refuse
+    # frozen, the delegate left exactly as approved --
+    # while the display keeps answering.
+    yield add("freeze-dst-again-two-members",
+              thaw(dst, multisig, [(a, True), (c, True)],
+                   freeze=True),
+              True, None, ("member_a", "member_c"),
+              dst_state=frozen)
+    yield add("transfer-plain-to-refrozen-dst",
+              plain(dst, refusal),
+              False, frozen_reason, ("holder",))
+    yield add("burn-from-frozen-dst",
+              multisig_burn_instruction(
+                  dst, mint, holder, [], refusal,
+                  token_2022, authority_signer=True),
+              False, "the account is frozen, so its "
+                     "balance cannot burn", ("holder",))
+    yield add("approve-delegate-on-frozen-dst",
+              multisig_approve_instruction(
+                  dst, delegate, holder,
+                  IDS_FROZEN_APPROVE_AMOUNT, token_2022),
+              False, "the account is frozen, so no "
+                     "delegate can be approved on it",
+              ("holder",))
+    yield add("revoke-delegate-dst-while-frozen",
+              multisig_revoke_instruction(
+                  dst, holder, token_2022),
+              False, "the account is frozen, so its "
+                     "delegate cannot be revoked either",
+              ("holder",))
+    yield add("amount-to-ui-amount-while-refrozen",
+              amount_to_ui(IDS_SRC_AMOUNT),
+              True, None, (), b"1")
+    # Rotating the freeze authority to the plain key
+    # strands the former multisig for thawing and
+    # updating the default alone: it still updates the
+    # rate, to 250, while the destination is frozen.
+    yield add("rotate-freeze-authority-two-members",
+              set_authority(multisig, [(a, True), (c, True)],
+                            1, new_key),
+              True, None, ("member_a", "member_c"),
+              freeze_authority="new_key")
+    yield add("thaw-dst-by-former-multisig",
+              thaw(dst, multisig, [(a, True), (c, True)]),
+              False, "the multisig is no longer the "
+                     "freeze authority",
+              ("member_a", "member_c"))
+    yield add("update-default-by-former-multisig",
+              update_default(live, multisig,
+                             [(a, True), (b, True)]),
+              False, "the multisig is no longer the "
+                     "freeze authority",
+              ("member_a", "member_b"))
+    yield add("update-rate-by-multisig-after-freeze-rotate",
+              update_rate(multisig, [(a, True), (b, True)],
+                          IDS_ROTATED_RATE),
+              True, None, ("member_a", "member_b"),
+              current_rate=IDS_ROTATED_RATE, rate_stage=2)
+    # Rotating the rate authority then strands the
+    # former multisig for updating alone; the plain key
+    # updates the rate to 750 and clears the rate
+    # authority while the destination is frozen, after
+    # which updating and rotating back refuse with the
+    # rate and timestamps frozen. The plain key then
+    # updates the default to initialized, so the late
+    # account starts live and takes a plain transfer,
+    # unlike the still-frozen destination.
+    yield add("rotate-rate-authority-two-members",
+              set_authority(multisig, [(a, True), (b, True)],
+                            7, new_key),
+              True, None, ("member_a", "member_b"),
+              rate_authority="new_key")
+    yield add("update-rate-by-former-multisig",
+              update_rate(multisig, [(a, True), (b, True)],
+                          IDS_FINAL_RATE),
+              False, "the former multisig is no longer "
+                     "the rate authority",
+              ("member_a", "member_b"))
+    yield add("update-rate-by-new-authority-while-frozen",
+              update_rate(new_key, [], IDS_FINAL_RATE,
+                          authority_signer=True),
+              True, None, ("new_key",),
+              current_rate=IDS_FINAL_RATE, rate_stage=3)
+    yield add("clear-rate-authority-while-frozen",
+              set_authority(new_key, [], 7, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              rate_authority=None)
+    yield add("update-rate-after-clear",
+              update_rate(new_key, [], IDS_INITIAL_RATE,
+                          authority_signer=True),
+              False, "the rate authority was cleared; "
+                     "no account can update it",
+              ("new_key",))
+    yield add("rotate-rate-authority-after-clear",
+              set_authority(new_key, [], 7, multisig,
+                            authority_signer=True),
+              False, "a cleared rate authority cannot "
+                     "be set again", ("new_key",))
+    yield add("amount-to-ui-amount-after-rate-clear"
+              "-while-frozen",
+              amount_to_ui(IDS_SRC_AMOUNT),
+              True, None, (), b"1")
+    yield add("update-default-to-initialized"
+              "-by-new-authority",
+              update_default(live, new_key, [],
+                             authority_signer=True),
+              True, None, ("new_key",),
+              default_state=live)
+    yield add("create-late-account",
+              ((system_key,
+                [(payer, True, True), (late, True, True)],
+                struct.pack("<IQQ", 0, addresses["late_rent"],
+                            IDS_ACCOUNT_LEN) + token_key),
+               initialize_account3_instruction(
+                   late, mint, holder, token_2022)),
+              True, None, ("late",),
+              late_exists=True)
+    yield add("transfer-plain-to-late",
+              plain(late, IDS_PLAIN_TO_LATE_AMOUNT),
+              True, None, ("holder",),
+              src_amount=(IDS_SRC_AMOUNT
+                          - IDS_TRANSFER_AMOUNT
+                          - IDS_PLAIN_TO_LATE_AMOUNT),
+              late_amount=IDS_PLAIN_TO_LATE_AMOUNT)
+    # Clearing the freeze authority strands the frozen
+    # destination with its delegate still approved:
+    # thawing and updating the default refuse, the
+    # conversion keeps answering, and the stranded
+    # destination still refuses a checked transfer.
+    yield add("clear-freeze-authority-by-new-authority",
+              set_authority(new_key, [], 1, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              freeze_authority=None)
+    yield add("thaw-stranded-dst-after-clear",
+              thaw(dst, new_key, [], authority_signer=True),
+              False, "the freeze authority was cleared, "
+                     "so the frozen destination is "
+                     "stranded", ("new_key",))
+    yield add("update-default-after-clear",
+              update_default(frozen, new_key, [],
+                             authority_signer=True),
+              False, "the freeze authority was cleared; "
+                     "no account can update the default",
+              ("new_key",))
+    yield add("amount-to-ui-amount-after-both-clears"
+              "-while-frozen",
+              amount_to_ui(IDS_SRC_AMOUNT),
+              True, None, (), b"1")
+    yield add("transfer-checked-to-stranded-frozen-dst",
+              transfer(dst, refusal),
+              False, frozen_reason, ("holder",))
+
+
+def _multisig_interest_default_state_leg(url, payer):
+    """InterestBearingConfig + DefaultAccountState combo
+    leg.
+
+    Setup creates the 355-byte multisig, a 227-byte
+    mint whose InterestBearingConfig (500 basis points)
+    and DefaultAccountState (initialized frozen)
+    extensions are initialized in that order before
+    InitializeMint, which names a plain mint authority
+    and the multisig freeze authority (the multisig is
+    also the rate authority), and plain 165-byte source
+    and destination accounts owned by a separate
+    holder, which start frozen and empty; the late
+    account is created in its case, after the default
+    updates. The multisig_interest_default_state_cases
+    generator then runs as signed transactions with the
+    validator payer as fee payer only; bytes and
+    lamports of the multisig, mint, source,
+    destination, late account, holder, delegate, and
+    mallory are read back after every case and compared
+    to the exact modeled state, refusals included, the
+    return data parsed from getTransaction is compared
+    byte for byte, and the interest timestamps are read
+    back from the mint: the initialization timestamp
+    never moves, the last update timestamp and
+    pre-update average move only on a landed rate
+    update (while frozen, after a freeze rotation, and
+    by the rotated rate authority), each recomputed
+    exactly by the time-weighted formula, and thawing,
+    re-freezing, and clearing either authority leave
+    them untouched. Other extensions are not
+    exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-interest-default-state-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst",
+                     "late")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": IDS_MINT_LEN,
+              "src": IDS_ACCOUNT_LEN,
+              "dst": IDS_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        if role == "late":
+            continue
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    late_rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                     [IDS_ACCOUNT_LEN])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    late = account_kps["late"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-interest-bearing", [payer], [
+        initialize_interest_bearing_instruction(
+            mint, multisig, IDS_INITIAL_RATE)])
+    send_step("initialize-default-account-state", [payer], [
+        initialize_default_account_state_instruction(
+            mint, ACCOUNT_STATE_FROZEN)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            multisig, behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "new_key": new_key.pubkey}
+    delegate_pubkeys = {"delegate": delegate.pubkey,
+                        None: None}
+
+    def account_bytes(amount, state, delegate_role=None,
+                      delegated_amount=0):
+        return behavior.encode_account({
+            "initialized": True, "mint": mint,
+            "owner": holder.pubkey, "amount": amount,
+            "delegate": delegate_pubkeys[delegate_role],
+            "state": state, "is_native": None,
+            "delegated_amount": delegated_amount,
+            "close_authority": None})
+
+    def modeled_state(model, interest):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": interest_default_state_mint_bytes(
+                model, pubkeys, interest),
+            "src": account_bytes(model["src_amount"],
+                                 model["src_state"]),
+            "dst": account_bytes(
+                model["dst_amount"], model["dst_state"],
+                model["dst_delegate"],
+                model["dst_delegated_amount"]),
+            "late": (account_bytes(model["late_amount"],
+                                   model["late_state"])
+                     if model["late_exists"] else None),
+            "holder": None,
+            "delegate": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "late": late_rent
+                if model["late_exists"] else 0,
+                "holder": 0, "delegate": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst, "late": late,
+               "holder": holder.pubkey,
+               "delegate": delegate.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "late_rent": late_rent,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key,
+                  "new_key": new_key,
+                  "late": account_kps["late"]}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_interest_default_state_cases(addresses)
+    first = next(cases)
+    # The first case is a conversion, so the pre-state
+    # is its model exactly, at the initial interest
+    # fields read back from the mint.
+    pre_model = first[5]
+    previous = snapshot()
+    interest = interest_default_state_mint_decode(
+        previous["mint"][1]) or {
+            "rate_authority": None,
+            "initialization_timestamp": 0,
+            "pre_update_average_rate": IDS_INITIAL_RATE,
+            "last_update_timestamp": 0,
+            "current_rate": IDS_INITIAL_RATE,
+            "default_state": ACCOUNT_STATE_FROZEN}
+    initial_interest = dict(interest)
+    pre_state_match = bool(
+        interest["rate_authority"] == multisig
+        and interest["initialization_timestamp"]
+        == interest["last_update_timestamp"]
+        and interest["pre_update_average_rate"]
+        == IDS_INITIAL_RATE
+        and interest["current_rate"] == IDS_INITIAL_RATE
+        and interest["default_state"]
+        == ACCOUNT_STATE_FROZEN
+        and all(previous[role]
+                == (modeled_lamports(pre_model)[role],
+                    modeled_state(pre_model,
+                                  interest)[role])
+                for role in watched))
+    update_labels = (
+        "update-rate-two-members-while-frozen",
+        "update-rate-by-multisig-after-freeze-rotate",
+        "update-rate-by-new-authority-while-frozen")
+    interest_after_update = {}
+    rows = []
+    final_model = pre_model
+
+    def case_rows():
+        yield first
+        yield from cases
+
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return, wait_until in \
+            case_rows():
+        clock_before = clock_unix_timestamp(url)
+        instructions = ([instruction]
+                        if isinstance(instruction[0],
+                                      (bytes, bytearray))
+                        else list(instruction))
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            instructions)
+        err = status.get("err")
+        after = snapshot()
+        decoded = interest_default_state_mint_decode(
+            after["mint"][1]) or {}
+        if label in update_labels and err is None:
+            expected_pre = time_weighted_average_rate(
+                interest["initialization_timestamp"],
+                interest["pre_update_average_rate"],
+                interest["last_update_timestamp"],
+                interest["current_rate"],
+                decoded.get("last_update_timestamp", -1))
+            interest_match = bool(
+                decoded.get("initialization_timestamp")
+                == interest["initialization_timestamp"]
+                and decoded.get("last_update_timestamp", -1)
+                >= interest["last_update_timestamp"]
+                and decoded.get("pre_update_average_rate")
+                == expected_pre
+                and decoded.get("current_rate")
+                == model["current_rate"]
+                and decoded.get("default_state")
+                == model["default_state"])
+            interest = {
+                **interest,
+                "pre_update_average_rate": expected_pre,
+                "last_update_timestamp":
+                    decoded.get("last_update_timestamp", -1),
+                "current_rate": model["current_rate"]}
+            interest_after_update[label] = dict(interest)
+        else:
+            interest_match = bool(
+                decoded.get("initialization_timestamp")
+                == interest["initialization_timestamp"]
+                and decoded.get("last_update_timestamp")
+                == interest["last_update_timestamp"]
+                and decoded.get("pre_update_average_rate")
+                == interest["pre_update_average_rate"]
+                and decoded.get("current_rate")
+                == interest["current_rate"]
+                and decoded.get("default_state")
+                == model["default_state"])
+        expected = modeled_state(model, interest)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "interest_match": interest_match,
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": wait_until,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = interest_default_state_mint_decode(
+        final["mint"][1]) or {}
+    first_update = interest_after_update.get(
+        "update-rate-two-members-while-frozen", {})
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is the "
+                "rate authority at 500 basis points "
+                "and the freeze authority of a "
+                "227-byte mint carrying "
+                "InterestBearingConfig (type 10) "
+                "then DefaultAccountState (type 6, "
+                "initialized frozen), initialized "
+                "in that order before InitializeMint, "
+                "with a plain mint authority, and the "
+                "holder owns plain 165-byte source "
+                "and destination accounts starting "
+                "frozen and empty. Minting into and "
+                "transferring into a default-frozen "
+                "account refuse Custom 17 in both "
+                "transfer forms, and burning from, "
+                "approving on, and revoking on the "
+                "funded frozen destination refuse "
+                "Custom 17 with its delegate left "
+                "approved, while the conversions "
+                "answer throughout and updating the "
+                "rate while the destination is "
+                "frozen lands at threshold, folding "
+                "the old rate into the pre-update "
+                "average over the read-back "
+                "timestamps; thawing and re-freezing "
+                "move neither the timestamps nor "
+                "the rate. Thawing, updating the "
+                "rate, and updating the default "
+                "refuse the threshold shapes and a "
+                "wrong authority (Custom 4). "
+                "Rotating each authority to a plain "
+                "key strands the former multisig for "
+                "that authority alone, the plain key "
+                "clears the rate authority while "
+                "frozen (update Custom 29, rotate "
+                "Custom 15) and updates the default "
+                "so the late account starts live, "
+                "and clearing the freeze authority "
+                "strands the frozen destination "
+                "(thaw Custom 16, update-default "
+                "Custom 29). The fee payer is a "
+                "separate key and signs no case as a "
+                "member. Other extensions are not "
+                "exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": IDS_MINT_LEN,
+        "account_len": IDS_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "late": chain.b58encode(late),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "late_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "freeze_authority_before": chain.b58encode(multisig),
+        "rate_authority_before": chain.b58encode(multisig),
+        "freeze_authority_after": None,
+        "rate_authority_after": None,
+        "rate_authority_decoded": b58_or_none(
+            decoded.get("rate_authority")),
+        "default_state_before": ACCOUNT_STATE_FROZEN,
+        "default_state_after": final_model["default_state"],
+        "default_state_decoded": decoded.get("default_state"),
+        "src_state_after": final_model["src_state"],
+        "dst_state_after": final_model["dst_state"],
+        "late_state_after": final_model["late_state"],
+        "initial_rate": IDS_INITIAL_RATE,
+        "updated_rate": IDS_UPDATED_RATE,
+        "rotated_rate": IDS_ROTATED_RATE,
+        "final_rate": IDS_FINAL_RATE,
+        "initialization_timestamp":
+            initial_interest.get(
+                "initialization_timestamp"),
+        "last_update_timestamp_after_first_update":
+            first_update.get("last_update_timestamp"),
+        "pre_update_average_rate_after_first_update":
+            first_update.get("pre_update_average_rate"),
+        "last_update_timestamp_after":
+            interest.get("last_update_timestamp"),
+        "pre_update_average_rate_after":
+            interest.get("pre_update_average_rate"),
+        "current_rate_after": final_model["current_rate"],
+        "current_rate_decoded": decoded.get("current_rate"),
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": [],
+        "frozen_error_code": IDS_FROZEN_CODE,
+        "mint_cannot_freeze_error_code":
+            IDS_MINT_CANNOT_FREEZE_CODE,
+        "no_authority_error_code": IDS_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            IDS_AUTHORITY_NOT_SUPPORTED_CODE,
+        "refusal_amount": IDS_REFUSAL_AMOUNT,
+        "transfer_amount": IDS_TRANSFER_AMOUNT,
+        "plain_to_late_amount": IDS_PLAIN_TO_LATE_AMOUNT,
+        "approved_amount": IDS_APPROVED_AMOUNT,
+        "src_amount_before": 0,
+        "dst_amount_before": 0,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "late_amount_after": final_model["late_amount"],
+        "dst_delegate_after": chain.b58encode(
+            delegate.pubkey),
+        "dst_delegated_amount_after":
+            final_model["dst_delegated_amount"],
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "late_tail_hex": (final["late"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model, interest)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "interest_decoded": {
+            **decoded,
+            "rate_authority": b58_or_none(
+                decoded.get("rate_authority"))},
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+        "late_decoded": behavior.decode_account(
+            final["late"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["interest_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and len(interest_after_update) == 3
+        and first_update.get("pre_update_average_rate")
+            == IDS_INITIAL_RATE
+        and final_model["freeze_authority"] is None
+        and final_model["rate_authority"] is None
+        and final_model["default_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["src_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["dst_state"] == ACCOUNT_STATE_FROZEN
+        and final_model["late_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["current_rate"] == IDS_FINAL_RATE
+        and final_model["dst_delegate"] == "delegate"
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["late_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -46323,6 +47413,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                 multisig_memo_scaled_ui_amount = \
                     _multisig_memo_scaled_leg(url, payer)
                 multisig_memo_scaled_ui_amount[
+                    "preload"] = preload
+            if "token_2022_multisig_interest" \
+                    "_default_state" in selected:
+                multisig_interest_default_state = \
+                    _multisig_interest_default_state_leg(
+                        url, payer)
+                multisig_interest_default_state[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -55342,6 +56439,255 @@ def _multisig_memo_scaled_leg_ok(leg):
             None, None, None, None, None])
 
 
+def _multisig_interest_default_state_leg_ok(leg):
+    """Main-gate shape for the interest-bearing +
+    default-state combo multisig leg. Pure. One 2-of-3
+    multisig is the 227-byte mint's rate authority at
+    500 basis points and freeze authority
+    (InterestBearingConfig type 10, DefaultAccountState
+    type 6 initialized frozen), the holder owns plain
+    165-byte accounts starting frozen and empty, and
+    minting into and transferring into a default-frozen
+    account refuse Custom 17 in both transfer forms,
+    as do burning from, approving on, and revoking on
+    the funded frozen destination with its delegate
+    left approved, while the conversions answer
+    throughout and updating the rate while the
+    destination is frozen lands at threshold, folding
+    the initial rate into the pre-update average over
+    the read-back timestamps; thawing and re-freezing
+    move neither the timestamps nor the rate. Thawing,
+    updating the rate, and updating the default refuse
+    the threshold shapes and a wrong authority (Custom
+    4). Rotating each authority to a plain key strands
+    the former multisig for that authority alone, the
+    plain key clears the rate authority while frozen
+    (update Custom 29, rotate Custom 15) and updates
+    the default so the late account starts live, and
+    clearing the freeze authority strands the frozen
+    destination (thaw Custom 16, update-default Custom
+    29)."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == IDS_MINT_LEN
+        and leg.get("account_len") == IDS_ACCOUNT_LEN
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("late_owner") == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("delegate_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("freeze_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("rate_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("freeze_authority_after") is None
+        and leg.get("rate_authority_after") is None
+        and leg.get("rate_authority_decoded") is None
+        and leg.get("default_state_before")
+            == ACCOUNT_STATE_FROZEN
+        and leg.get("default_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("default_state_decoded")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("src_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("dst_state_after") == ACCOUNT_STATE_FROZEN
+        and leg.get("late_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("initial_rate") == IDS_INITIAL_RATE
+        and leg.get("updated_rate") == IDS_UPDATED_RATE
+        and leg.get("rotated_rate") == IDS_ROTATED_RATE
+        and leg.get("final_rate") == IDS_FINAL_RATE
+        and leg.get("current_rate_after") == IDS_FINAL_RATE
+        and leg.get("current_rate_decoded")
+            == IDS_FINAL_RATE
+        and leg.get("initialization_timestamp") is not None
+        and leg.get("initialization_timestamp")
+            <= leg.get("last_update_timestamp_after_first_update")
+            <= leg.get("last_update_timestamp_after")
+            <= leg.get("clock_at_end")
+        and leg.get("pre_update_average_rate_after_first_update")
+            == IDS_INITIAL_RATE
+        and IDS_ROTATED_RATE
+            <= leg.get("pre_update_average_rate_after")
+            <= IDS_UPDATED_RATE
+        and leg.get("clock_at_start")
+            <= leg.get("clock_at_end")
+        and leg.get("waits") == []
+        and leg.get("frozen_error_code") == IDS_FROZEN_CODE
+        and leg.get("mint_cannot_freeze_error_code")
+            == IDS_MINT_CANNOT_FREEZE_CODE
+        and leg.get("no_authority_error_code")
+            == IDS_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == IDS_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("supply_after") == 1000000
+        and leg.get("src_amount_after") == 889994
+        and leg.get("dst_amount_after") == 100003
+        and leg.get("late_amount_after") == 10003
+        and leg.get("dst_delegate_after")
+            == leg.get("delegate_account")
+        and leg.get("dst_delegated_amount_after")
+            == IDS_APPROVED_AMOUNT
+        and leg.get("src_tail_hex") == ""
+        and leg.get("dst_tail_hex") == ""
+        and leg.get("late_tail_hex") == ""
+        and leg.get("mint_tail_hex")
+            == "01" + "0a003400" + "00" * 32
+            + struct.pack(
+                "<qhqh",
+                leg.get("initialization_timestamp") or 0,
+                leg.get("pre_update_average_rate_after") or 0,
+                leg.get("last_update_timestamp_after") or 0,
+                IDS_FINAL_RATE).hex()
+            + "06000100" + "01"
+        and final_model.get("freeze_authority") is None
+        and final_model.get("rate_authority") is None
+        and final_model.get("default_state")
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model.get("dst_state")
+            == ACCOUNT_STATE_FROZEN
+        and final_model.get("current_rate")
+            == IDS_FINAL_RATE
+        and final_model.get("rate_stage") == 3
+        and final_model.get("dst_delegate") == "delegate"
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("interest_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(c.get("clock_before_send") is not None
+                and c.get("wait_until") is None
+                for c in cases)
+        and [c.get("label") for c in cases] ==
+            ['amount-to-ui-amount-initial-frozen',
+            'ui-amount-to-amount-initial-frozen',
+            'get-account-data-size', 'mint-to-frozen-src',
+            'thaw-src-one-member',
+            'thaw-src-duplicate-member',
+            'thaw-src-member-and-nonmember',
+            'thaw-src-unsigned-beside-one-member',
+            'thaw-src-wrong-authority',
+            'thaw-src-two-members', 'mint-to-src',
+            'transfer-plain-to-frozen-dst',
+            'transfer-checked-to-frozen-dst',
+            'mint-to-frozen-dst',
+            'amount-to-ui-amount-while-dst-frozen',
+            'update-rate-one-member-while-frozen',
+            'update-rate-duplicate-member-while-frozen',
+            'update-rate-member-and-nonmember-while-frozen',
+            'update-rate-unsigned-beside-one-member-while-frozen',
+            'update-rate-wrong-authority-while-frozen',
+            'update-rate-two-members-while-frozen',
+            'update-default-one-member-while-frozen',
+            'update-default-wrong-authority-while-frozen',
+            'thaw-dst-one-member', 'thaw-dst-wrong-authority',
+            'thaw-dst-two-members',
+            'amount-to-ui-amount-after-thaw',
+            'transfer-checked-after-thaw',
+            'approve-delegate-dst',
+            'freeze-dst-again-two-members',
+            'transfer-plain-to-refrozen-dst',
+            'burn-from-frozen-dst',
+            'approve-delegate-on-frozen-dst',
+            'revoke-delegate-dst-while-frozen',
+            'amount-to-ui-amount-while-refrozen',
+            'rotate-freeze-authority-two-members',
+            'thaw-dst-by-former-multisig',
+            'update-default-by-former-multisig',
+            'update-rate-by-multisig-after-freeze-rotate',
+            'rotate-rate-authority-two-members',
+            'update-rate-by-former-multisig',
+            'update-rate-by-new-authority-while-frozen',
+            'clear-rate-authority-while-frozen',
+            'update-rate-after-clear',
+            'rotate-rate-authority-after-clear',
+            'amount-to-ui-amount-after-rate-clear-while-frozen',
+            'update-default-to-initialized-by-new-authority',
+            'create-late-account', 'transfer-plain-to-late',
+            'clear-freeze-authority-by-new-authority',
+            'thaw-stranded-dst-after-clear',
+            'update-default-after-clear',
+            'amount-to-ui-amount-after-both-clears-while-frozen',
+            'transfer-checked-to-stranded-frozen-dst']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, True, True, False, False, False, False,
+            False, False, True, True, False, False, False,
+            True, False, False, False, False, False, True,
+            False, False, False, False, True, True, True,
+            True, True, False, False, False, False, True,
+            True, False, False, True, True, False, True, True,
+            False, False, True, True, True, True, True, False,
+            False, True, False]
+        and [c.get("error_kind") for c in cases] ==
+            [None, None, None, 'Custom', missing, missing,
+            missing, missing, 'Custom', None, None,
+            'Custom', 'Custom', 'Custom', None, missing,
+            missing, missing, missing, 'Custom', None,
+            missing, 'Custom', missing, 'Custom', None,
+            None, None, None, None, 'Custom', 'Custom',
+            'Custom', 'Custom', None, None, 'Custom',
+            'Custom', None, None, 'Custom', None, None,
+            'Custom', 'Custom', None, None, None, None, None,
+            'Custom', 'Custom', None, 'Custom']
+        and [c.get("error_code") for c in cases] ==
+            [None, None, None, 17, None, None, None, None, 4,
+            None, None, 17, 17, 17, None, None, None, None,
+            None, 4, None, None, 4, None, 4, None, None, None,
+            None, None, 17, 17, 17, 17, None, None, 4, 4,
+            None, None, 4, None, None, 29, 15, None, None,
+            None, None, None, 16, 29, None, 17]
+        and [c.get("signers") for c in cases] ==
+            [[], [], [], ['mint_key'], ['member_a'],
+            ['member_a'], ['member_a', 'mallory'],
+            ['member_a'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['mint_key'],
+            ['holder'], ['holder'], ['mint_key'], [],
+            ['member_a'], ['member_a'], ['member_a',
+            'mallory'], ['member_a'], ['member_a',
+            'member_b'], ['member_a', 'member_b'],
+            ['member_a'], ['member_a', 'member_b'],
+            ['member_b'], ['member_b', 'member_c'],
+            ['member_b', 'member_c'], [], ['holder'],
+            ['holder'], ['member_a', 'member_c'], ['holder'],
+            ['holder'], ['holder'], ['holder'], [],
+            ['member_a', 'member_c'], ['member_a',
+            'member_c'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['member_a', 'member_b'],
+            ['new_key'], ['new_key'], ['new_key'],
+            ['new_key'], [], ['new_key'], ['late'],
+            ['holder'], ['new_key'], ['new_key'], ['new_key'],
+            [], ['holder']]
+        and [c.get("return_data_hex") for c in cases]
+            ==
+            ['31', '40420f0000000000', 'a500000000000000',
+            None, None, None, None, None, None, None, None,
+            None, None, None, '31', None, None, None, None,
+            None, None, None, None, None, None, None, '31',
+            None, None, None, None, None, None, None, '31',
+            None, None, None, None, None, None, None, None,
+            None, None, '31', None, None, None, None, None,
+            None, '31', None])
+
+
 def _multisig_pausable_leg_ok(leg):
     """Main-gate shape for the Pausable multisig leg.
     Pure. One 2-of-3 multisig is the 203-byte mint's
@@ -58124,6 +59470,13 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig"
                         "_memo_scaled_ui_amount")
+                    or {}),
+        "token_2022_multisig_interest_default_state":
+            lambda:
+                _multisig_interest_default_state_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_interest_default_state")
                     or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
