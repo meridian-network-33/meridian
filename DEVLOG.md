@@ -1710,3 +1710,24 @@ the live deployed slot, IDL/security absent, behavior
 unchecked, verified fresh, not an audit. Outreach 0 stars 3
 forks, starter issues open, forks clean.
 1179 tests.
+
+## 2026-12-29 iteration 61
+Validator: TransferFee + DefaultAccountState combo multisig leg
+54 cases exact bytes refusals unchanged. Frozen versus fee
+precedence is asymmetric, wrong stated fee into a frozen
+destination refuses Custom 32 while wrong stated fee out of a
+frozen source refuses Custom 17. Harvest and withdraw from
+frozen accounts land, withdraw to a frozen destination refuses
+Custom 17 until thaw. Authorities rotate and clear
+independently, clearing freeze strands the frozen destination.
+Bridge: extremal slices canonical and minimal span composed
+into BridgeDistance in Lean, whole text slice always satisfies
+the guard condition, census 3358/7024 47.8% over 158
+executions jumps165/629 opcode 0xaf and 65/67 abort sites
+unvisited equivalence not proved. Receipt Metaplex NFT Packs
+sixty-fourth, ID verified official metaplex-program-library
+declare_id, off-curve PDA authority, no verified build record,
+IDL/security absent, behavior unchecked, verified fresh, not
+an audit. Outreach check hit GitHub API rate limit, starter
+issue 15 open unclaimed, forks last known clean.
+1194 tests.
