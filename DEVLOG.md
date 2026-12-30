@@ -1914,3 +1914,31 @@ PDA authority, verified build record present matching
 deployment slot, IDL/security absent, behavior unchecked,
 verified fresh, not an audit. Outreach check pending CI.
 1315 tests.
+
+## 2026-12-30 iteration 70
+Validator: Pausable + TransferFee combo multisig leg expanded
+to 54 cases exact bytes refusals unchanged. Both init orders
+coexist no Custom 51. Pause precedes fee validation: checked
+and with-fee correct/wrong refuse Custom 67 while paused, plain
+still Custom 31, delegate/MintTo/burn 67, approve/revoke/
+freeze/thaw/close land, harvest and withdraw land while paused.
+SetTransferFee while paused stamps epoch+2, older fee still
+charges, no leg can advance epoch so scheduled effectiveness
+while paused is pinned as unclaimable in-leg. Authorities
+rotate/clear independently, clearing pause while paused strands
+mint paused with harvest still landing. Bridge: failing iff
+46 to 0 edge checker in Lean composed into BridgeDistance under
+exact boundary hypothesis, first-edge witness unique, decidable,
+counterexample shows unconditional pc-list iff false, 3 new
+kernel inputs at avoid/take flip, 24 succeeding 161 failing,
+census 3358/7024 47.8% over 185 executions jumps165/629
+opcode 0xaf and 65/67 abort sites unvisited equivalence not
+proved. Receipt MPL Agent Tools seventy-third, Bubblegum v2
+gate passed officially but already receipted so fallback taken,
+ID verified official mpl-agent declare_id, off-curve PDA
+authority, no verified build record, IDL/security absent,
+behavior unchecked, verified fresh, not an audit. Outreach
+0 stars 3 forks starter issues open. Vercel deploy blocked
+402 account disabled, no purchase, code committed, site counts
+updated in repo pending deploy.
+1326 tests.
