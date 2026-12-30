@@ -1549,6 +1549,43 @@ every watched account's bytes and lamports unchanged,
 exact modeled bytes after every case. Other extensions
 are not exercised.
 
+Then the Token-2022 non-transferable + scaled-ui-amount
+combo leg: the non-transferable leg's mint carried
+NonTransferable with InterestBearingConfig and the
+scaled-ui-amount legs' ScaledUiAmount alone, so this
+leg combines NonTransferable (type 9, initialized
+first) with ScaledUiAmount (type 25) on one 230-byte
+mint with one 2-of-3 multisig as multiplier authority
+at 2.5 and 174-byte accounts carrying the
+NonTransferableAccount and ImmutableOwner tails (the
+ATA pair in the Associated Token program's order), so
+GetAccountDataSize answers 174. Balances cannot move
+-- plain, checked, delegate, and to the ATA every
+form Custom 37, the plain form not refusing for want
+of the mint first -- nor the owner be reassigned
+(Custom 34), while the display answers throughout,
+minting and burning move the raw units named, and
+approving and revoking a delegate work. Scheduling
+refuses the threshold shapes and a wrong authority
+(Custom 4), an invalid multiplier refuses on the
+threshold first and Custom 66 at it, and the
+scheduled 3.3 takes effect with the stored field
+still 2.5. Rotating the multiplier authority to a
+plain key strands the former multisig for updating
+alone; the plain key schedules 6.25, folding the
+effective 3.3 into the stored field, and clears the
+authority while it is pending, which does not cancel
+the schedule (3.3 pending, 6.25 after). After the
+clear the multiplier is frozen (update Custom 29,
+rotate and clear again Custom 15), conversions answer
+at 6.25, both transfer forms still refuse, and
+minting, burning, approving, and revoking still land
+raw. Re-initializing either extension refuses Custom
+6. Every refusal leaves every watched account's
+bytes and lamports unchanged, exact modeled bytes
+after every case. Other extensions are not
+exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2490,6 +2527,7 @@ LEG_NAMES = (
     "_transfer_fee",
     "token_2022_multisig_interest_scaled_ui_amount",
     "token_2022_multisig_pausable_scaled_ui_amount",
+    "token_2022_multisig_nontransferable_scaled_ui_amount",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2622,6 +2660,8 @@ LEG_RESULT_VARS = {
         "multisig_interest_scaled_ui_amount",
     "token_2022_multisig_pausable_scaled_ui_amount":
         "multisig_pausable_scaled_ui_amount",
+    "token_2022_multisig_nontransferable_scaled_ui_amount":
+        "multisig_nontransferable_scaled_ui_amount",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -35376,6 +35416,996 @@ def _multisig_pausable_scaled_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 non-transferable + scaled-ui leg ---------
+# The non-transferable leg ran NonTransferable with
+# InterestBearingConfig (a display extension whose rate
+# authority the multisig held) and the scaled-ui-amount
+# legs a ScaledUiAmount-only mint whose plain accounts
+# transfer freely; the interest + scaled-ui leg pinned
+# that the two display extensions cannot combine, and
+# the pausable + scaled-ui leg that Pausable can. This
+# leg combines NonTransferable with ScaledUiAmount on
+# one mint: NonTransferable (type 9, empty value)
+# initialized first, then ScaledUiAmount (type 25,
+# 56-byte value), both before InitializeMint, so the
+# mint is 165 + 1 + 4 + 60 = 230 bytes and its accounts
+# carry the NonTransferableAccount and ImmutableOwner
+# tails (174 bytes, the ATA pair in the Associated
+# Token program's order, so GetAccountDataSize answers
+# 174). One 2-of-3 multisig is the multiplier authority
+# at 2.5; a plain key is mint authority, no freeze
+# authority. The interaction pinned is independence
+# across the movement ban: balances cannot move (plain,
+# checked, delegate, and to the ATA, every form Custom
+# 37 -- the plain form does not refuse for want of the
+# mint first), the owner cannot be reassigned instead
+# (Custom 34), yet the display answers
+# throughout, minting and burning move the raw units
+# named, and approving and revoking a delegate work.
+# Scheduling a multiplier refuses the threshold shapes
+# and a wrong authority account (Custom 4), an invalid
+# multiplier refuses on the threshold first below it
+# and Custom 66 at it, and the scheduled 3.3 lands at
+# threshold and takes effect with the stored field
+# still 2.5 and movement still refused. Rotating the
+# multiplier authority (SetAuthority type 15) to a
+# plain key strands the former multisig for updating
+# alone; the plain key schedules 6.25 -- folding the
+# now-effective 3.3 into the stored multiplier field --
+# and clears the authority while it is pending, which
+# does not cancel the schedule (3.3 pending, 6.25
+# after its timestamp).
+# After the clear the multiplier is frozen (update
+# Custom 29, rotate and clear again Custom 15), the
+# conversions keep answering at 6.25, both transfer
+# forms still refuse, and minting, burning, approving,
+# and revoking still land raw. Re-initializing either
+# extension on the live mint refuses Custom 6. Every
+# refusal
+# leaves every watched account's bytes and lamports
+# unchanged, exact modeled bytes after every case.
+# Other extensions are not exercised.
+NTS_MINT_LEN = 230
+NTS_ACCOUNT_LEN = 174
+NTS_ATA_LEN = 174
+NTS_SRC_AMOUNT = 1_000_000
+NTS_DST_AMOUNT_BEFORE = 7
+NTS_REFUSAL_AMOUNT = 111_111
+NTS_APPROVE_AMOUNT = 50_000
+NTS_DELEGATE_TRANSFER = 1_000
+NTS_MINT_TO_DST = 100_000
+NTS_BURN_SRC = 10_000
+NTS_BURN_DST = 7
+NTS_MINT_TO_ATA = 40_000
+NTS_MINT_AFTER_CLEAR = 3_000
+NTS_BURN_ATA_AFTER_CLEAR = 5_000
+NTS_INITIAL_MULTIPLIER = 2.5
+NTS_SCHEDULED_MULTIPLIER = 3.3
+NTS_CLEARED_MULTIPLIER = 6.25
+NTS_FIRST_DELAY = 20
+NTS_CLEARED_DELAY = 20
+NTS_NON_TRANSFERABLE_CODE = 37
+NTS_IMMUTABLE_OWNER_CODE = 34
+NTS_ALREADY_IN_USE_CODE = 6
+
+
+def nontransferable_scaled_mint_bytes(model, pubkeys):
+    """Exact modeled bytes of the 230-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, no
+    freeze authority) zero-padded to 165 bytes, account
+    type 1, the empty NonTransferable TLV, then the
+    ScaledUiAmount TLV (the modeled multiplier
+    authority role, multiplier, effective timestamp,
+    and new multiplier), in the order the leg
+    initializes them. Authority roles resolve through
+    pubkeys, None is the zero slot."""
+    authority = model["multiplier_authority"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": None})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 9, 0)
+            + struct.pack("<HH", 25, 56)
+            + (pubkeys[authority] if authority
+               else bytes(32))
+            + struct.pack(
+                "<dqd", model["multiplier"],
+                model["new_multiplier_effective_timestamp"],
+                model["new_multiplier"]))
+
+
+def nontransferable_scaled_mint_decode(data):
+    """Decoded extension fields of a modeled combo mint,
+    or None if the tail is not account type 1, the
+    empty type-9 TLV, then the 56-byte type-25 TLV.
+    Pure. The authority decodes as a raw pubkey, None
+    for the all-zero OptionalNonZeroPubkey."""
+    if not data or len(data) != NTS_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 1)
+    if (kind, size) != (9, 0):
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 5)
+    if (kind, size) != (25, 56):
+        return None
+    pos = behavior.ACCOUNT_LEN + 9
+    authority = data[pos:pos + 32]
+    multiplier, timestamp, new_multiplier = \
+        struct.unpack_from("<dqd", data, pos + 32)
+    return {
+        "multiplier_authority": (
+            None if authority == bytes(32) else authority),
+        "multiplier": multiplier,
+        "new_multiplier_effective_timestamp": timestamp,
+        "new_multiplier": new_multiplier,
+    }
+
+
+def multisig_nontransferable_scaled_cases(addresses, clock):
+    """Generator of (label, instruction, expect_ok,
+    reason, signers, model, expected_return, wait_until)
+    rows. addresses carries member_a..c, mallory, holder,
+    mint_key, new_key, payer, ata_owner, multisig, mint,
+    src, dst, and ata; clock is a callable returning the
+    current Clock unix_timestamp, called only when a
+    schedule case is built, which -- because this is a
+    generator the runner consumes as it executes -- is
+    just before that case is sent, so each effective
+    timestamp is a fixed delay ahead of the validator
+    clock at send time on either backend. wait_until is
+    the timestamp the runner must poll the clock past
+    before sending the row, or None. The multisig is
+    already initialized 2-of-3 and is the multiplier
+    authority at 2.5; holder owns the funded source and
+    destination, and the ATA does not exist yet. Model
+    is the exact state after the case: supply, source,
+    destination, and ATA raw amounts, whether the ATA
+    exists, the source delegate and delegated amount,
+    which role holds the multiplier authority (None
+    once cleared), and the multiplier, new multiplier,
+    and effective timestamp fields. expected_return is
+    the exact return-data bytes a conversion answers,
+    or None where nothing is answered. Each refusal
+    differs from a succeeding instruction in one
+    respect -- threshold, repetition, signer set,
+    authority account, instruction form, the mint being
+    non-transferable, the owner being immutable, the
+    extension already being initialized, or the
+    multiplier shape."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst, ata = (addresses["src"], addresses["dst"],
+                     addresses["ata"])
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    payer, ata_owner = addresses["payer"], addresses["ata_owner"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    token_key = chain.b58decode(token_2022)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+    model = {
+        "supply": NTS_SRC_AMOUNT + NTS_DST_AMOUNT_BEFORE,
+        "src_amount": NTS_SRC_AMOUNT,
+        "dst_amount": NTS_DST_AMOUNT_BEFORE,
+        "ata_exists": False, "ata_amount": 0,
+        "src_delegate": None, "delegated_amount": 0,
+        "multiplier_authority": "multisig",
+        "multiplier": NTS_INITIAL_MULTIPLIER,
+        "new_multiplier": NTS_INITIAL_MULTIPLIER,
+        "new_multiplier_effective_timestamp": 0}
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, wait_until=None,
+            **updates):
+        nonlocal model
+        model = {**model, **updates}
+        return (label, instruction, expect_ok, reason,
+                signers, model, expected_return, wait_until)
+
+    def update(authority, signer_accounts, multiplier,
+               timestamp, **kwargs):
+        return update_scaled_ui_amount_instruction(
+            mint, authority, signer_accounts, multiplier,
+            timestamp, **kwargs)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def transfer(dest, authority, signer_accounts, amount,
+                 **kwargs):
+        return extension_transfer_checked_instruction(
+            src, mint, dest, authority, signer_accounts,
+            amount, **kwargs)
+
+    def plain(amount):
+        return multisig_plain_transfer_instruction(
+            src, dst, holder, [(holder, True)], amount,
+            token_2022)
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def approve():
+        return (token_key,
+                [(src, False, True), (mint, False, False),
+                 (mallory, False, False),
+                 (holder, True, False)],
+                bytes([13])
+                + struct.pack("<Q", NTS_APPROVE_AMOUNT)
+                + bytes([behavior.DECIMALS]))
+
+    def revoke():
+        return (token_key,
+                [(src, False, True), (holder, True, False)],
+                bytes([5]))
+
+    def create_ata():
+        return (chain.b58decode(ATA_PROGRAM_ID),
+                [(payer, True, True), (ata, False, True),
+                 (ata_owner, False, False),
+                 (mint, False, False),
+                 (system_key, False, False),
+                 (token_key, False, False)],
+                b"\x00")
+
+    def amount_to_ui(amount):
+        return amount_to_ui_amount_instruction(
+            mint, amount, token_2022)
+
+    def ui_to_amount(text):
+        return ui_amount_to_amount_instruction(
+            mint, text, token_2022)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    non_transferable = ("the mint is non-transferable, so "
+                        "the balance cannot move; the "
+                        "display multiplier does not "
+                        "change that")
+    refusal = NTS_REFUSAL_AMOUNT
+    far = SCALED_UI_SCHEDULE_FAR_TIMESTAMP
+    # The display answers at 2.5 truncating back and the
+    # account size is the non-transferable pair's 174,
+    # while re-initializing either extension on the
+    # live mint refuses.
+    yield add("amount-to-ui-amount-initial",
+              amount_to_ui(NTS_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("ui-amount-to-amount-initial",
+              ui_to_amount("2.5"),
+              True, None, (), u64(NTS_SRC_AMOUNT - 1))
+    yield add("get-account-data-size",
+              get_account_data_size_instruction(
+                  mint, token_2022),
+              True, None, (), u64(NTS_ACCOUNT_LEN))
+    yield add("reinitialize-non-transferable",
+              initialize_non_transferable_instruction(mint),
+              False, "the non-transferable extension "
+                     "cannot be initialized after the "
+                     "mint", ())
+    yield add("reinitialize-scaled-ui-amount",
+              initialize_scaled_ui_amount_instruction(
+                  mint, multisig, NTS_INITIAL_MULTIPLIER),
+              False, "the scaled-ui-amount extension "
+                     "cannot be initialized after the "
+                     "mint", ())
+    # Movement refuses in both forms; approving a
+    # delegate lands but the delegate still cannot move
+    # the balance, revoking lands, and the owner cannot
+    # be reassigned instead of transferring.
+    yield add("transfer-plain-non-transferable",
+              plain(refusal),
+              False, non_transferable, ("holder",))
+    yield add("transfer-checked-non-transferable",
+              transfer(dst, holder, [], refusal,
+                       authority_signer=True),
+              False, non_transferable, ("holder",))
+    yield add("approve-checked-delegate", approve(),
+              True, None, ("holder",),
+              src_delegate="mallory",
+              delegated_amount=NTS_APPROVE_AMOUNT)
+    yield add("delegate-transfer-checked-non-transferable",
+              transfer(dst, mallory, [],
+                       NTS_DELEGATE_TRANSFER,
+                       authority_signer=True),
+              False, "an approved delegate still cannot "
+                     "move non-transferable tokens",
+              ("mallory",))
+    yield add("revoke-delegate", revoke(),
+              True, None, ("holder",),
+              src_delegate=None, delegated_amount=0)
+    yield add("set-authority-account-owner-immutable",
+              set_authority(src, holder, [], 2, mallory,
+                            authority_signer=True),
+              False, "the account owner is immutable, so "
+                     "the account cannot be reassigned "
+                     "instead of transferring",
+              ("holder",))
+    # Minting and burning move the raw units named, the
+    # ATA is created at the same 174 bytes and funded
+    # raw, and a transfer into it still refuses.
+    yield add("mint-to-dst", mint_to(dst, NTS_MINT_TO_DST),
+              True, None, ("mint_key",),
+              supply=model["supply"] + NTS_MINT_TO_DST,
+              dst_amount=(NTS_DST_AMOUNT_BEFORE
+                          + NTS_MINT_TO_DST))
+    yield add("burn-src",
+              multisig_burn_instruction(
+                  src, mint, holder, [], NTS_BURN_SRC,
+                  token_2022, authority_signer=True),
+              True, None, ("holder",),
+              supply=model["supply"] - NTS_BURN_SRC,
+              src_amount=NTS_SRC_AMOUNT - NTS_BURN_SRC)
+    yield add("burn-checked-dst",
+              multisig_burn_instruction(
+                  dst, mint, holder, [], NTS_BURN_DST,
+                  token_2022, authority_signer=True,
+                  checked=True),
+              True, None, ("holder",),
+              supply=model["supply"] - NTS_BURN_DST,
+              dst_amount=(NTS_DST_AMOUNT_BEFORE
+                          + NTS_MINT_TO_DST - NTS_BURN_DST))
+    yield add("create-ata-non-transferable", create_ata(),
+              True, None, (), u64(NTS_ATA_LEN),
+              ata_exists=True)
+    yield add("mint-to-ata", mint_to(ata, NTS_MINT_TO_ATA),
+              True, None, ("mint_key",),
+              supply=model["supply"] + NTS_MINT_TO_ATA,
+              ata_amount=NTS_MINT_TO_ATA)
+    yield add("transfer-checked-to-ata",
+              transfer(ata, holder, [], refusal,
+                       authority_signer=True),
+              False, non_transferable, ("holder",))
+    yield add("create-ata-non-transferable-again",
+              create_ata(),
+              False, "the ATA already exists", ())
+    yield add("amount-to-ui-amount-truncated",
+              amount_to_ui(899_997),
+              True, None, (), b"2.249992")
+    # Scheduling takes the threshold and the right
+    # authority account; the invalid shapes pin the
+    # ordering -- below threshold the threshold refusal
+    # wins, at threshold the scale refusal lands -- then
+    # the schedule lands.
+    yield add("schedule-one-member",
+              update(multisig, [(a, True)],
+                     NTS_SCHEDULED_MULTIPLIER, far),
+              False, threshold, ("member_a",))
+    yield add("schedule-duplicate-member",
+              update(multisig, [(a, True), (a, True)],
+                     NTS_SCHEDULED_MULTIPLIER, far),
+              False, duplicate, ("member_a",))
+    yield add("schedule-member-and-nonmember",
+              update(multisig, [(a, True), (mallory, True)],
+                     NTS_SCHEDULED_MULTIPLIER, far),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("schedule-unsigned-beside-one-member",
+              update(multisig, [(multisig, False), (a, True)],
+                     NTS_SCHEDULED_MULTIPLIER, far),
+              False, unsigned, ("member_a",))
+    yield add("schedule-wrong-authority",
+              update(holder, [(a, True), (b, True)],
+                     NTS_SCHEDULED_MULTIPLIER, far),
+              False, "the authority account is not the "
+                     "mint's multiplier authority",
+              ("member_a", "member_b"))
+    yield add("update-invalid-multiplier-one-member",
+              update(multisig, [(a, True)], 0.0, 0),
+              False, "the multiplier is invalid and the "
+                     "signer set is also below threshold; "
+                     "the threshold refusal wins",
+              ("member_a",))
+    yield add("update-invalid-multiplier-two-members",
+              update(multisig, [(a, True), (b, True)], 0.0, 0),
+              False, "the multiplier is not a positive "
+                     "normal f64",
+              ("member_a", "member_b"))
+    first_effective = clock() + NTS_FIRST_DELAY
+    yield add("schedule-two-members",
+              update(multisig, [(a, True), (b, True)],
+                     NTS_SCHEDULED_MULTIPLIER,
+                     first_effective),
+              True, None, ("member_a", "member_b"),
+              new_multiplier=NTS_SCHEDULED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              first_effective)
+    # While 3.3 is pending the conversion still answers
+    # at 2.5 and movement still refuses; after the
+    # boundary the conversion answers at 3.3 with the
+    # stored multiplier field still 2.5, and the
+    # schedule firing does not make balances move.
+    yield add("amount-to-ui-amount-pending",
+              amount_to_ui(NTS_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("transfer-checked-pending",
+              transfer(dst, holder, [], refusal,
+                       authority_signer=True),
+              False, non_transferable, ("holder",))
+    yield add("amount-to-ui-amount-after-effective",
+              amount_to_ui(NTS_SRC_AMOUNT),
+              True, None, (), b"3.3",
+              wait_until=first_effective)
+    yield add("transfer-checked-after-effective",
+              transfer(dst, holder, [], refusal,
+                       authority_signer=True),
+              False, non_transferable, ("holder",))
+    yield add("transfer-plain-after-effective",
+              plain(refusal),
+              False, non_transferable, ("holder",))
+    # Rotating the multiplier authority takes the same
+    # threshold shapes and authority, then strands the
+    # former multisig for updating alone.
+    yield add("rotate-multiplier-authority-one-member",
+              set_authority(mint, multisig, [(c, True)],
+                            15, new_key),
+              False, threshold, ("member_c",))
+    yield add("rotate-multiplier-authority-duplicate-member",
+              set_authority(mint, multisig,
+                            [(c, True), (c, True)],
+                            15, new_key),
+              False, duplicate, ("member_c",))
+    yield add(
+        "rotate-multiplier-authority-member-and-nonmember",
+        set_authority(mint, multisig,
+                      [(c, True), (mallory, True)],
+                      15, new_key),
+        False, nonmember, ("member_c", "mallory"))
+    yield add("rotate-multiplier-authority-wrong-authority",
+              set_authority(mint, holder,
+                            [(b, True), (c, True)],
+                            15, new_key),
+              False, "the authority account is not the "
+                     "mint's multiplier authority",
+              ("member_b", "member_c"))
+    yield add("rotate-multiplier-authority-two-members",
+              set_authority(mint, multisig,
+                            [(a, True), (b, True)],
+                            15, new_key),
+              True, None, ("member_a", "member_b"),
+              multiplier_authority="new_key")
+    yield add("update-by-former-multisig",
+              update(multisig, [(a, True), (b, True)],
+                     NTS_CLEARED_MULTIPLIER, far),
+              False, "the former multisig is no longer "
+                     "the multiplier authority",
+              ("member_a", "member_b"))
+    # The plain key schedules 6.25, folding the
+    # now-effective 3.3 into the stored multiplier
+    # field, and clears the multiplier authority while
+    # it is pending. The pending schedule does not
+    # cancel: conversions keep 3.3 and movement still
+    # refuses.
+    cleared_effective = clock() + NTS_CLEARED_DELAY
+    yield add("schedule-before-clear-by-new-authority",
+              update(new_key, [], NTS_CLEARED_MULTIPLIER,
+                     cleared_effective,
+                     authority_signer=True),
+              True, None, ("new_key",),
+              multiplier=NTS_SCHEDULED_MULTIPLIER,
+              new_multiplier=NTS_CLEARED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              cleared_effective)
+    yield add("clear-multiplier-authority",
+              set_authority(mint, new_key, [], 15, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              multiplier_authority=None)
+    yield add("amount-to-ui-amount-cleared-pending",
+              amount_to_ui(NTS_SRC_AMOUNT),
+              True, None, (), b"3.3")
+    yield add("transfer-checked-cleared-pending",
+              transfer(dst, holder, [], refusal,
+                       authority_signer=True),
+              False, non_transferable, ("holder",))
+    # The pending schedule fires past the clear:
+    # conversions answer at 6.25 with the multiplier
+    # frozen -- updating, rotating, and clearing again
+    # refuse -- both transfer forms still refuse, and
+    # minting, burning, approving, and revoking still
+    # land raw.
+    yield add("amount-to-ui-amount-cleared-after-effective",
+              amount_to_ui(NTS_SRC_AMOUNT),
+              True, None, (), b"6.25",
+              wait_until=cleared_effective)
+    yield add("update-after-clear",
+              update(new_key, [], 9.0, 0,
+                     authority_signer=True),
+              False, "the multiplier authority was "
+                     "cleared; no account can update it",
+              ("new_key",))
+    yield add("rotate-multiplier-authority-after-clear",
+              set_authority(mint, new_key, [], 15, multisig,
+                            authority_signer=True),
+              False, "a cleared multiplier authority "
+                     "cannot be set again",
+              ("new_key",))
+    yield add("clear-multiplier-authority-again",
+              set_authority(mint, new_key, [], 15, None,
+                            authority_signer=True),
+              False, "a cleared multiplier authority "
+                     "cannot be cleared again",
+              ("new_key",))
+    yield add("amount-to-ui-amount-after-clear",
+              amount_to_ui(NTS_SRC_AMOUNT),
+              True, None, (), b"6.25")
+    yield add("ui-amount-to-amount-after-clear",
+              ui_to_amount("6.25"),
+              True, None, (), u64(NTS_SRC_AMOUNT))
+    yield add("transfer-plain-after-clear",
+              plain(refusal),
+              False, non_transferable, ("holder",))
+    yield add("transfer-checked-after-clear",
+              transfer(dst, holder, [], refusal,
+                       authority_signer=True),
+              False, non_transferable, ("holder",))
+    yield add("mint-to-dst-after-clear",
+              mint_to(dst, NTS_MINT_AFTER_CLEAR),
+              True, None, ("mint_key",),
+              supply=model["supply"] + NTS_MINT_AFTER_CLEAR,
+              dst_amount=model["dst_amount"]
+              + NTS_MINT_AFTER_CLEAR)
+    yield add("burn-checked-ata-after-clear",
+              multisig_burn_instruction(
+                  ata, mint, ata_owner, [],
+                  NTS_BURN_ATA_AFTER_CLEAR, token_2022,
+                  authority_signer=True, checked=True),
+              True, None, ("ata_owner",),
+              supply=(model["supply"]
+                      - NTS_BURN_ATA_AFTER_CLEAR),
+              ata_amount=(NTS_MINT_TO_ATA
+                          - NTS_BURN_ATA_AFTER_CLEAR))
+    yield add("approve-checked-delegate-after-clear",
+              approve(),
+              True, None, ("holder",),
+              src_delegate="mallory",
+              delegated_amount=NTS_APPROVE_AMOUNT)
+    yield add("revoke-delegate-after-clear", revoke(),
+              True, None, ("holder",),
+              src_delegate=None, delegated_amount=0)
+
+
+def _multisig_nontransferable_scaled_leg(url, payer):
+    """Non-transferable + scaled-ui-amount combo leg.
+
+    Setup creates the 355-byte multisig, a 230-byte
+    mint whose NonTransferable and ScaledUiAmount
+    extensions name the multisig as multiplier
+    authority (initialized in that order before
+    InitializeMint, which names a plain mint authority
+    and no freeze authority), and 174-byte source and
+    destination accounts owned by a separate holder;
+    the mint key mints the modeled balances in setup
+    and the ATA is created inside the cases. The
+    multisig_nontransferable_scaled_cases generator
+    then runs as signed transactions with the validator
+    payer as fee payer only, each schedule set a fixed
+    delay ahead of the Clock sysvar read at send time
+    and the runner polling the sysvar past each
+    effective timestamp before the after-effective
+    conversions; bytes and lamports of the multisig,
+    mint, source, destination, and ATA are read back
+    after every case and compared to the exact modeled
+    state, refusals included, the return data parsed
+    from getTransaction is compared byte for byte, and
+    the clock before every case and every wait is
+    recorded. Other extensions are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-nontransferable-scaled-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    ata_owner = throwaway("ata-owner")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": NTS_MINT_LEN,
+              "src": NTS_ACCOUNT_LEN,
+              "dst": NTS_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-non-transferable", [payer], [
+        initialize_non_transferable_instruction(mint)])
+    send_step("initialize-scaled-ui-amount", [payer], [
+        initialize_scaled_ui_amount_instruction(
+            mint, multisig, NTS_INITIAL_MULTIPLIER)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey, None,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, NTS_SRC_AMOUNT),
+            ("mint-dst-amount", dst, NTS_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+    ata, _ata_bump = ata_address(
+        ata_owner.pubkey, mint, behavior.TOKEN_2022_PROGRAM_ID)
+    ata_rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [NTS_ATA_LEN])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "new_key": new_key.pubkey}
+    delegate_pubkeys = {"mallory": mallory.pubkey, None: None}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": nontransferable_scaled_mint_bytes(
+                model, pubkeys),
+            "src": nontransferable_account_bytes(
+                mint, holder.pubkey, model["src_amount"],
+                delegate_pubkeys[model["src_delegate"]],
+                model["delegated_amount"]),
+            "dst": nontransferable_account_bytes(
+                mint, holder.pubkey, model["dst_amount"]),
+            "ata": (nontransferable_account_bytes(
+                mint, ata_owner.pubkey, model["ata_amount"],
+                ata=True)
+                if model["ata_exists"] else None),
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "ata": ata_rent if model["ata_exists"] else 0,
+                "holder": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst, "ata": ata,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "ata_owner": ata_owner.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "new_key": new_key, "ata_owner": ata_owner}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_nontransferable_scaled_cases(
+        addresses, lambda: clock_unix_timestamp(url))
+    first = next(cases)
+    # The first case is a conversion, so the pre-state
+    # is its model exactly.
+    pre_model = first[5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    waits = []
+    final_model = pre_model
+
+    def case_rows():
+        yield first
+        yield from cases
+
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return, wait_until in \
+            case_rows():
+        if wait_until is not None:
+            wait = _wait_clock_at_least(url, wait_until)
+            wait["label"] = label
+            waits.append(wait)
+        clock_before = clock_unix_timestamp(url)
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": wait_until,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = nontransferable_scaled_mint_decode(
+        final["mint"][1]) or {}
+    by_label = {r["label"]: r for r in rows}
+    effective = {
+        "first": by_label["schedule-two-members"]
+            ["model"]["new_multiplier_effective_timestamp"],
+        "cleared": by_label[
+            "schedule-before-clear-by-new-authority"]
+            ["model"]["new_multiplier_effective_timestamp"],
+    }
+    pending = {
+        "amount-to-ui-amount-pending": effective["first"],
+        "transfer-checked-pending": effective["first"],
+        "clear-multiplier-authority": effective["cleared"],
+        "amount-to-ui-amount-cleared-pending":
+            effective["cleared"],
+        "transfer-checked-cleared-pending":
+            effective["cleared"],
+    }
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is the "
+                "multiplier authority of a 230-byte "
+                "mint carrying NonTransferable (type "
+                "9) then ScaledUiAmount (type 25), "
+                "initialized in that order before "
+                "InitializeMint, with a plain mint "
+                "authority and no freeze authority, "
+                "and the holder owns 174-byte source "
+                "and destination accounts carrying the "
+                "NonTransferableAccount and "
+                "ImmutableOwner tails, the ATA the "
+                "same pair in the Associated Token "
+                "program's order. Balances cannot "
+                "move (plain, checked, delegate, and "
+                "to the ATA, every form Custom 37) "
+                "and the owner cannot be reassigned "
+                "(Custom 34), yet the display answers "
+                "throughout, minting and burning move "
+                "the raw units named, and approving "
+                "and revoking a delegate work. "
+                "Scheduling refuses the threshold "
+                "shapes and a wrong authority (Custom "
+                "4), an invalid multiplier refuses on "
+                "the threshold first and Custom 66 at "
+                "it, and the scheduled 3.3 takes "
+                "effect with the stored field still "
+                "2.5. Rotating the multiplier "
+                "authority to a plain key strands the "
+                "former multisig for updating alone; "
+                "the plain key schedules 6.25, "
+                "folding the effective 3.3 into the "
+                "stored field, and clears the "
+                "authority while it is "
+                "pending, which does not cancel the "
+                "schedule. After the clear the "
+                "multiplier is frozen (update Custom "
+                "29, rotate and clear again Custom "
+                "15), conversions answer at 6.25, "
+                "both transfer forms still refuse, "
+                "and minting, burning, approving, and "
+                "revoking still land raw. The fee "
+                "payer is a separate key and signs no "
+                "case as a member. Other extensions "
+                "are not exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": NTS_MINT_LEN,
+        "account_len": NTS_ACCOUNT_LEN,
+        "ata_len": NTS_ATA_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "ata": chain.b58encode(ata),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "ata_owner": chain.b58encode(ata_owner.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "multiplier_authority_before":
+            chain.b58encode(multisig),
+        "multiplier_authority_after": None,
+        "multiplier_authority_decoded": b58_or_none(
+            decoded.get("multiplier_authority")),
+        "initial_multiplier": NTS_INITIAL_MULTIPLIER,
+        "scheduled_multiplier": NTS_SCHEDULED_MULTIPLIER,
+        "cleared_multiplier": NTS_CLEARED_MULTIPLIER,
+        "first_delay_seconds": NTS_FIRST_DELAY,
+        "cleared_delay_seconds": NTS_CLEARED_DELAY,
+        "first_effective_timestamp": effective["first"],
+        "cleared_effective_timestamp": effective["cleared"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": waits,
+        "multiplier_after": final_model["multiplier"],
+        "multiplier_decoded": decoded.get("multiplier"),
+        "new_multiplier_after":
+            final_model["new_multiplier"],
+        "new_multiplier_decoded":
+            decoded.get("new_multiplier"),
+        "effective_timestamp_after": final_model[
+            "new_multiplier_effective_timestamp"],
+        "effective_timestamp_decoded": decoded.get(
+            "new_multiplier_effective_timestamp"),
+        "non_transferable_error_code":
+            NTS_NON_TRANSFERABLE_CODE,
+        "immutable_owner_error_code":
+            NTS_IMMUTABLE_OWNER_CODE,
+        "already_in_use_error_code":
+            NTS_ALREADY_IN_USE_CODE,
+        "invalid_scale_error_code":
+            SCALED_UI_INVALID_SCALE_CODE,
+        "no_authority_error_code":
+            SCALED_UI_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE,
+        "refusal_amount": NTS_REFUSAL_AMOUNT,
+        "src_amount_before": NTS_SRC_AMOUNT,
+        "dst_amount_before": NTS_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "ata_amount_after": final_model["ata_amount"],
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "ata_tail_hex": (final["ata"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+        "ata_decoded": behavior.decode_account(
+            final["ata"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and len(waits) == 2
+        and all(w["clock_before_wait"]
+                < w["target_timestamp"]
+                <= w["clock_after_wait"] for w in waits)
+        and all(by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(r["clock_before_send"] >= r["wait_until"]
+                for r in rows
+                if r["wait_until"] is not None)
+        and final_model["multiplier_authority"] is None
+        and final_model["multiplier"]
+            == NTS_SCHEDULED_MULTIPLIER
+        and final_model["new_multiplier"]
+            == NTS_CLEARED_MULTIPLIER
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["ata_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -42084,6 +43114,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                 multisig_pausable_scaled_ui_amount = \
                     _multisig_pausable_scaled_leg(url, payer)
                 multisig_pausable_scaled_ui_amount[
+                    "preload"] = preload
+            if "token_2022_multisig_nontransferable" \
+                    "_scaled_ui_amount" in selected:
+                multisig_nontransferable_scaled_ui_amount = \
+                    _multisig_nontransferable_scaled_leg(
+                        url, payer)
+                multisig_nontransferable_scaled_ui_amount[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -50074,6 +51111,245 @@ def _multisig_pausable_scaled_leg_ok(leg):
             '362e3235', None, None])
 
 
+def _multisig_nontransferable_scaled_leg_ok(leg):
+    """Main-gate shape for the non-transferable +
+    scaled-ui-amount combo multisig leg. Pure. One
+    2-of-3 multisig is the 230-byte mint's multiplier
+    authority (ScaledUiAmount type 25 beside the empty
+    NonTransferable type 9), the holder owns 174-byte
+    accounts carrying the NonTransferableAccount and
+    ImmutableOwner tails (the ATA the same pair in the
+    Associated Token program's order), and balances
+    cannot move -- plain, checked, delegate, and to
+    the ATA every form Custom 37, the plain form not
+    refusing for want of the mint first -- nor the
+    owner be reassigned (Custom 34), while the display
+    answers throughout, minting and burning move the
+    raw units named, and approving and revoking work.
+    Scheduling refuses the threshold shapes and a wrong
+    authority (Custom 4), an invalid multiplier Custom
+    66 at threshold while the same update below
+    threshold refuses on the threshold first, and the
+    scheduled 3.3 takes effect with the stored field
+    still 2.5. Rotating the multiplier authority to a
+    plain key strands the former multisig for updating
+    alone; the plain key schedules 6.25, folding the
+    effective 3.3 into the stored field, and clears
+    the authority while it is pending, which does not
+    cancel the schedule. After the clear the
+    multiplier is frozen at 6.25 (update Custom 29,
+    rotate and clear again Custom 15), both transfer
+    forms still refuse Custom 37, and minting,
+    burning, approving, and revoking still land raw.
+    Re-initializing either extension refuses Custom
+    6."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    waits = leg.get("waits") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    by_label = {c.get("label"): c for c in cases}
+    effective = {
+        "first": leg.get("first_effective_timestamp"),
+        "cleared": leg.get("cleared_effective_timestamp"),
+    }
+    pending = {
+        "amount-to-ui-amount-pending": effective["first"],
+        "transfer-checked-pending": effective["first"],
+        "clear-multiplier-authority": effective["cleared"],
+        "amount-to-ui-amount-cleared-pending":
+            effective["cleared"],
+        "transfer-checked-cleared-pending":
+            effective["cleared"],
+    }
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == NTS_MINT_LEN
+        and leg.get("account_len") == NTS_ACCOUNT_LEN
+        and leg.get("ata_len") == NTS_ATA_LEN
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("ata_owner") not in members
+        and leg.get("ata_owner")
+            != leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("multiplier_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("multiplier_authority_after") is None
+        and leg.get("multiplier_authority_decoded") is None
+        and leg.get("initial_multiplier")
+            == NTS_INITIAL_MULTIPLIER
+        and leg.get("scheduled_multiplier")
+            == NTS_SCHEDULED_MULTIPLIER
+        and leg.get("cleared_multiplier")
+            == NTS_CLEARED_MULTIPLIER
+        and leg.get("first_delay_seconds") == NTS_FIRST_DELAY
+        and leg.get("cleared_delay_seconds")
+            == NTS_CLEARED_DELAY
+        and leg.get("clock_at_start")
+            < effective["first"]
+            < effective["cleared"]
+            <= leg.get("clock_at_end")
+        and [w.get("label") for w in waits] == [
+            "amount-to-ui-amount-after-effective",
+            "amount-to-ui-amount-cleared-after-effective"]
+        and [w.get("target_timestamp") for w in waits]
+            == [effective["first"], effective["cleared"]]
+        and all(w.get("clock_before_wait")
+                < w.get("target_timestamp")
+                <= w.get("clock_after_wait")
+                for w in waits)
+        and all((by_label.get(label) or {}).get(
+                "clock_before_send") is not None
+                and by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(c.get("clock_before_send") is not None
+                and c["clock_before_send"]
+                >= c["wait_until"]
+                for c in cases
+                if c.get("wait_until") is not None)
+        and leg.get("multiplier_after")
+            == NTS_SCHEDULED_MULTIPLIER
+        and leg.get("multiplier_decoded")
+            == NTS_SCHEDULED_MULTIPLIER
+        and leg.get("new_multiplier_after")
+            == NTS_CLEARED_MULTIPLIER
+        and leg.get("new_multiplier_decoded")
+            == NTS_CLEARED_MULTIPLIER
+        and leg.get("effective_timestamp_after")
+            == effective["cleared"]
+        and leg.get("effective_timestamp_decoded")
+            == effective["cleared"]
+        and leg.get("non_transferable_error_code")
+            == NTS_NON_TRANSFERABLE_CODE
+        and leg.get("immutable_owner_error_code")
+            == NTS_IMMUTABLE_OWNER_CODE
+        and leg.get("already_in_use_error_code")
+            == NTS_ALREADY_IN_USE_CODE
+        and leg.get("invalid_scale_error_code")
+            == SCALED_UI_INVALID_SCALE_CODE
+        and leg.get("no_authority_error_code")
+            == SCALED_UI_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("supply_after") == 1128000
+        and leg.get("src_amount_after") == 990000
+        and leg.get("dst_amount_after") == 103000
+        and leg.get("ata_amount_after") == 35000
+        and leg.get("src_tail_hex")
+            == "020d00000007000000"
+        and leg.get("dst_tail_hex")
+            == "020d00000007000000"
+        and leg.get("ata_tail_hex")
+            == "02070000000d000000"
+        and leg.get("mint_tail_hex")
+            == "01" + "09000000" + "19003800" + "00" * 32
+            + struct.pack(
+                "<dqd", NTS_SCHEDULED_MULTIPLIER,
+                effective["cleared"],
+                NTS_CLEARED_MULTIPLIER).hex()
+        and final_model.get("multiplier_authority") is None
+        and final_model.get("multiplier")
+            == NTS_SCHEDULED_MULTIPLIER
+        and final_model.get("new_multiplier")
+            == NTS_CLEARED_MULTIPLIER
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] ==
+            ['amount-to-ui-amount-initial', 'ui-amount-to-amount-initial',
+            'get-account-data-size', 'reinitialize-non-transferable',
+            'reinitialize-scaled-ui-amount', 'transfer-plain-non-transferable',
+            'transfer-checked-non-transferable', 'approve-checked-delegate',
+            'delegate-transfer-checked-non-transferable', 'revoke-delegate',
+            'set-authority-account-owner-immutable', 'mint-to-dst', 'burn-src',
+            'burn-checked-dst', 'create-ata-non-transferable', 'mint-to-ata',
+            'transfer-checked-to-ata', 'create-ata-non-transferable-again',
+            'amount-to-ui-amount-truncated', 'schedule-one-member',
+            'schedule-duplicate-member', 'schedule-member-and-nonmember',
+            'schedule-unsigned-beside-one-member', 'schedule-wrong-authority',
+            'update-invalid-multiplier-one-member',
+            'update-invalid-multiplier-two-members', 'schedule-two-members',
+            'amount-to-ui-amount-pending', 'transfer-checked-pending',
+            'amount-to-ui-amount-after-effective',
+            'transfer-checked-after-effective',
+            'transfer-plain-after-effective',
+            'rotate-multiplier-authority-one-member',
+            'rotate-multiplier-authority-duplicate-member',
+            'rotate-multiplier-authority-member-and-nonmember',
+            'rotate-multiplier-authority-wrong-authority',
+            'rotate-multiplier-authority-two-members',
+            'update-by-former-multisig',
+            'schedule-before-clear-by-new-authority',
+            'clear-multiplier-authority', 'amount-to-ui-amount-cleared-pending',
+            'transfer-checked-cleared-pending',
+            'amount-to-ui-amount-cleared-after-effective', 'update-after-clear',
+            'rotate-multiplier-authority-after-clear',
+            'clear-multiplier-authority-again',
+            'amount-to-ui-amount-after-clear',
+            'ui-amount-to-amount-after-clear', 'transfer-plain-after-clear',
+            'transfer-checked-after-clear', 'mint-to-dst-after-clear',
+            'burn-checked-ata-after-clear',
+            'approve-checked-delegate-after-clear',
+            'revoke-delegate-after-clear']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, True, True, False, False, False, False, True, False, True,
+            False, True, True, True, True, True, False, False, True, False,
+            False, False, False, False, False, False, True, True, False, True,
+            False, False, False, False, False, False, True, False, True, True,
+            True, False, True, False, False, False, True, True, False, False,
+            True, True, True, True]
+        and [c.get("error_kind") for c in cases] ==
+            [None, None, None, 'Custom', 'Custom', 'Custom', 'Custom', None,
+            'Custom', None, 'Custom', None, None, None, None, None, 'Custom',
+            'IllegalOwner', None, missing, missing, missing, missing, 'Custom',
+            missing, 'Custom', None, None, 'Custom', None, 'Custom', 'Custom',
+            missing, missing, missing, 'Custom', None, 'Custom', None, None,
+            None, 'Custom', None, 'Custom', 'Custom', 'Custom', None, None,
+            'Custom', 'Custom', None, None, None, None]
+        and [c.get("error_code") for c in cases] ==
+            [None, None, None, 6, 6, 37, 37, None, 37, None, 34, None, None,
+            None, None, None, 37, None, None, None, None, None, None, 4, None,
+            66, None, None, 37, None, 37, 37, None, None, None, 4, None, 4,
+            None, None, None, 37, None, 29, 15, 15, None, None, 37, 37, None,
+            None, None, None]
+        and [c.get("signers") for c in cases] ==
+            [[], [], [], [], [], ['holder'], ['holder'], ['holder'],
+            ['mallory'], ['holder'], ['holder'], ['mint_key'], ['holder'],
+            ['holder'], [], ['mint_key'], ['holder'], [], [], ['member_a'],
+            ['member_a'], ['member_a', 'mallory'], ['member_a'],
+            ['member_a', 'member_b'], ['member_a'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], [], ['holder'], [], ['holder'],
+            ['holder'], ['member_c'], ['member_c'], ['member_c', 'mallory'],
+            ['member_b', 'member_c'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['new_key'], ['new_key'], [], ['holder'],
+            [], ['new_key'], ['new_key'], ['new_key'], [], [], ['holder'],
+            ['holder'], ['mint_key'], ['ata_owner'], ['holder'], ['holder']]
+        and [c.get("return_data_hex") for c in cases] ==
+            ['322e35', '3f420f0000000000', 'ae00000000000000', None, None, None,
+            None, None, None, None, None, None, None, None, 'ae00000000000000',
+            None, None, None, '322e323439393932', None, None, None, None, None,
+            None, None, None, '322e35', None, '332e33', None, None, None, None,
+            None, None, None, None, None, None, '332e33', None, '362e3235',
+            None, None, None, '362e3235', '40420f0000000000', None, None, None,
+            None, None, None])
+
+
 def _multisig_pausable_leg_ok(leg):
     """Main-gate shape for the Pausable multisig leg.
     Pure. One 2-of-3 multisig is the 203-byte mint's
@@ -52829,6 +54105,13 @@ def _run_ok(out):
                 out.get(
                     "token_2022_multisig"
                     "_pausable_scaled_ui_amount") or {}),
+        "token_2022_multisig_nontransferable"
+        "_scaled_ui_amount":
+            lambda: _multisig_nontransferable_scaled_leg_ok(
+                out.get(
+                    "token_2022_multisig"
+                    "_nontransferable_scaled_ui_amount")
+                or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
