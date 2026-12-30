@@ -1112,38 +1112,50 @@ modeled bytes after every case. Other extensions
 are not exercised.
 
 Then the Token-2022 pausable + transfer-fee combo
-leg: the pausable leg's mint carried Pausable alone
-and the memo/transfer-fee leg's TransferFeeConfig
-alone, so this leg combines them on one 315-byte mint
-(TransferFeeConfig type 1 initialized first, then
-Pausable type 26, both before InitializeMint) with
-one 2-of-3 multisig as pause authority and both fee
-authorities and 182-byte accounts carrying the
-TransferFeeAmount tail then the PausableAccount
-tail. A plain transfer is Custom 31 and a wrong
-stated fee Custom 32 before the pause, and a checked
-transfer withholds the capped fee. Pausing and
-resuming refuse the threshold shapes and a wrong
-authority account, then land at threshold and
-idempotently again. While paused, checked and
-with-fee transfers, MintTo, and a checked burn are
-Custom 67 (MintPaused), including the with-fee
-transfer stating the wrong fee, so the paused check
-precedes fee validation, and the plain transfer is
-still Custom 31; but harvesting the destination's
-withheld fee, withdrawing it from the mint and
-directly from the destination at threshold, and
-SetTransferFee at threshold all land: the pause
-gates movement, minting, and burning, not fee
-administration. The fee set while paused is stamped
-two epochs out, so after resume the older fee still
-charges and stating the newer fee is Custom 32;
-minting and burning land again and the mint ends
-unpaused. Every refusal leaves every watched
-account's bytes and lamports unchanged, exact
-modeled bytes after every case. Rotating or clearing
-any authority, a delegate transfer, and other
-extensions are not exercised.
+leg: the pausable legs ran Pausable beside interest,
+default-state, and scaled-ui extensions with no fee
+to charge, and the transfer-fee legs a
+TransferFeeConfig mint with no pause gate, so this
+leg combines Pausable (type 26) with
+TransferFeeConfig (type 1) on one 315-byte mint, fee
+first, with a second 315-byte mint initialized in
+the reverse order also initializing, so the pair
+coexists in both orders with no InitializeMint
+Custom 51. One 2-of-3 multisig is the pause
+authority and both fee authorities of both mints,
+plain keys are mint and freeze authorities, and the
+182-byte accounts carry the TransferFeeAmount and
+PausableAccount tails, so GetAccountDataSize
+answers 182. A plain transfer is Custom 31 and a
+wrong stated fee Custom 32 before the pause, and a
+checked transfer withholds the capped fee. While
+paused, checked, delegate, MintTo, and checked burn
+are Custom 67, the with-fee transfer stating the
+correct fee and the one stating the wrong fee both
+Custom 67 -- the paused refusal precedes fee
+validation -- and the plain transfer is still
+Custom 31. Approve, revoke, freeze, thaw, and
+closing the empty spare land while paused, and so
+does fee administration: harvesting, withdrawing
+at threshold, and SetTransferFee at threshold, the
+below-threshold and wrong-authority (Custom 4)
+refusals surfacing, never Custom 67. The fee set
+while paused is stamped two epochs out and no leg
+can cross an epoch, so it does not take effect
+while paused: stating it while paused is Custom 67
+and after resume Custom 32, the older fee still
+charging. Rotating each authority to a plain key
+strands the former multisig for that authority
+alone (Custom 4). Clearing the fee config and
+withdraw authorities while paused locks each alone
+(Custom 29) and the mint still resumes and charges
+the older fee; clearing the pause authority while
+paused then strands the mint paused (resume Custom
+15, checked transfer Custom 67) with harvesting
+still landing into the mint. Every refusal leaves
+every watched account's bytes and lamports
+unchanged, exact modeled bytes after every case.
+Other extensions are not exercised.
 
 Then the Token-2022 memo + default-state combo leg:
 the memo/transfer-fee leg's gated destination sat on
@@ -23920,31 +23932,57 @@ def _multisig_pausable_leg(url, payer):
 
 
 # --- pinned Token-2022 pausable + transfer-fee leg ---------------
-# The pausable leg above runs a Pausable-only mint and the
-# memo/transfer-fee leg a TransferFeeConfig-only mint; no
-# leg combines Pausable with another mint extension. This
-# leg puts both on one mint: TransferFeeConfig (type 1,
-# 108-byte value) initialized first, then Pausable (type
-# 26, 33-byte value), both before InitializeMint, so the
-# mint is 165 + 1 + 112 + 37 = 315 bytes and its accounts
-# carry TransferFeeAmount (type 2) then the zero-length
-# PausableAccount tail (type 27), 182 bytes. One 2-of-3
+# The pausable legs ran Pausable beside interest,
+# default-state, and scaled-ui extensions with no fee to
+# charge, and the transfer-fee legs a TransferFeeConfig
+# mint with no pause gate, so this leg combines Pausable
+# (type 26, 33-byte value) with TransferFeeConfig (type
+# 1, 108-byte value) on one 315-byte mint, fee first,
+# with a second 315-byte mint initialized in the reverse
+# order, pausable first, also initializing, so the pair
+# coexists in both orders with no InitializeMint Custom
+# 51 and the tail in initialization order. One 2-of-3
 # multisig is the pause authority and both fee
-# authorities; a plain key is mint authority, no freeze
-# authority. The interaction pinned is ordering: which
-# refusal wins when the mint is paused and the stated fee
-# is also wrong, and whether fee administration --
-# harvesting withheld fees to the mint, withdrawing them
-# at threshold, and SetTransferFee -- lands while paused
-# even though transfers, minting, and burning refuse.
-# The fee set while paused is stamped two epochs out, so
-# the transfer after resume still charges the older fee
-# and stating the newer fee is refused. Every refusal
-# leaves every watched account's bytes and lamports
-# unchanged, exact modeled bytes after every case.
-# Rotating or clearing any of the three authorities, a
-# delegate transfer, and other extensions are not
-# exercised.
+# authorities of both mints; plain keys are mint and
+# freeze authorities. The 182-byte accounts carry the
+# TransferFeeAmount tail then the zero-length
+# PausableAccount tail (type 27), so
+# GetAccountDataSize answers 182. The interaction
+# pinned is precedence and independence across the
+# paused flag: a plain transfer is Custom 31 and a
+# wrong stated fee Custom 32 before the pause, and a
+# checked transfer withholds the capped fee. While
+# paused, checked, delegate, MintTo, and checked burn
+# are Custom 67, the with-fee transfer stating the
+# correct fee and the one stating the wrong fee both
+# Custom 67 -- the paused refusal precedes fee
+# validation, so Custom 32 never surfaces under the
+# pause -- and the plain transfer is still Custom 31
+# for want of the mint account. Approve, revoke,
+# freeze, thaw, and closing the empty spare land while
+# paused, and so does fee administration: harvesting,
+# withdrawing at threshold, and SetTransferFee at
+# threshold, the below-threshold and wrong-authority
+# (Custom 4) refusals surfacing, never Custom 67. The
+# fee set while paused is stamped two epochs out; no
+# leg can advance an epoch, so it cannot take effect
+# while paused within the leg -- stating it while
+# paused is Custom 67 like any with-fee transfer, and
+# after resume stating it is Custom 32 while the older
+# fee still charges. Rotating each of the three
+# authorities to a plain key strands the former
+# multisig for that authority alone (Custom 4) while
+# the others keep working. Clearing the fee config and
+# withdraw authorities while paused locks each alone
+# (Custom 29, never Custom 67) and the mint still
+# resumes and charges the older fee; clearing the
+# pause authority while paused then strands the mint
+# paused (resume Custom 15, checked transfer Custom
+# 67) with harvesting still landing into the mint,
+# where the withheld fee strands. Every refusal leaves
+# every watched account's bytes and lamports unchanged,
+# exact modeled bytes after every case. Other
+# extensions are not exercised.
 PTF_MINT_LEN = 315
 PTF_ACCOUNT_LEN = 182
 PTF_SRC_AMOUNT = 1_000_000
@@ -23961,49 +23999,67 @@ PTF_AFTER_RESUME_FEE = 1_000
 PTF_NEW_FEE_BASIS_POINTS = 500
 PTF_NEW_FEE_MAXIMUM = 9_000
 PTF_NEW_FEE_STATED = 2_000
-PTF_MINT_AMOUNT = 500
-PTF_BURN_AMOUNT = 10_500
+PTF_ROTATED_FEE_BASIS_POINTS = 400
+PTF_ROTATED_FEE_MAXIMUM = 7_000
+PTF_NEW_AUTHORITY_FEE_BASIS_POINTS = 300
+PTF_NEW_AUTHORITY_FEE_MAXIMUM = 6_000
+PTF_APPROVED_AMOUNT = 50_000
 PTF_FINAL_TRANSFER = 10_003
 PTF_FINAL_FEE = 251
 PTF_FEE_MISMATCH_CODE = 32
+PTF_OWNER_MISMATCH_CODE = 4
+PTF_NO_AUTHORITY_CODE = 29
+PTF_AUTHORITY_NOT_SUPPORTED_CODE = 15
 
 
 def pausable_transfer_fee_mint_bytes(
-        mint_authority, multisig, epoch, model):
+        model, pubkeys, epoch, reversed_order=False):
     """Exact modeled bytes of the 315-byte mint. Pure.
-    The 82-byte base mint zero-padded to 165 bytes,
-    account type 1, the TransferFeeConfig TLV (both
-    authorities the multisig, the withheld total
-    harvested to the mint, the older fee stamped with
-    the initialization epoch and the newer fee from
-    the model), then the Pausable TLV naming the
-    multisig with the model's paused flag, in the
-    order the leg initializes them."""
+    The 82-byte base mint (plain mint and freeze
+    authorities) zero-padded to 165 bytes, account
+    type 1, then the TransferFeeConfig TLV (the
+    modeled config and withdraw authority roles, the
+    withheld total harvested to the mint, the older
+    fee stamped with the initialization epoch and the
+    newer fee from the model) and the Pausable TLV
+    (the modeled pause authority role and paused
+    flag), in the order the leg initializes them;
+    reversed_order is the second mint's pausable-first
+    tail. Authority roles resolve through pubkeys,
+    None is the zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
     def fee(triple):
         fee_epoch, maximum, basis_points = triple
         return struct.pack("<QQH", fee_epoch, maximum,
                            basis_points)
 
     older = (epoch, EXT_FEE_MAXIMUM, EXT_FEE_BASIS_POINTS)
+    fee_tlv = (struct.pack("<HH", 1, 108)
+               + slot(model["config_authority"])
+               + slot(model["withdraw_authority"])
+               + struct.pack("<Q", model["mint_withheld"])
+               + fee(older) + fee(model["newer"]))
+    pausable_tlv = (struct.pack("<HH", 26, 33)
+                    + slot(model["pause_authority"])
+                    + bytes([1 if model["paused"] else 0]))
+    tail = (pausable_tlv + fee_tlv if reversed_order
+            else fee_tlv + pausable_tlv)
     return (behavior.encode_mint({
                 "initialized": True,
                 "decimals": behavior.DECIMALS,
                 "supply": model["supply"],
-                "mint_authority": mint_authority,
-                "freeze_authority": None})
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": pubkeys["freeze_key"]})
             + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
-            + bytes([1])
-            + struct.pack("<HH", 1, 108)
-            + multisig + multisig
-            + struct.pack("<Q", model["mint_withheld"])
-            + fee(older) + fee(model["newer"])
-            + struct.pack("<HH", 26, 33)
-            + multisig
-            + bytes([1 if model["paused"] else 0]))
+            + bytes([1]) + tail)
 
 
 def pausable_transfer_fee_account_bytes(
-        mint, owner, amount, withheld):
+        mint, owner, amount, withheld,
+        state=ACCOUNT_STATE_INITIALIZED, delegate=None,
+        delegated_amount=0):
     """Exact modeled bytes of a 182-byte account. Pure.
     The 165-byte base account, account type 2, the
     TransferFeeAmount TLV, then the zero-length
@@ -24011,8 +24067,9 @@ def pausable_transfer_fee_account_bytes(
     return (behavior.encode_account({
                 "initialized": True, "mint": mint,
                 "owner": owner, "amount": amount,
-                "delegate": None, "state": 1,
-                "is_native": None, "delegated_amount": 0,
+                "delegate": delegate, "state": state,
+                "is_native": None,
+                "delegated_amount": delegated_amount,
                 "close_authority": None})
             + bytes([2])
             + struct.pack("<HH", 2, 8)
@@ -24020,32 +24077,33 @@ def pausable_transfer_fee_account_bytes(
             + struct.pack("<HH", 27, 0))
 
 
-def pausable_transfer_fee_mint_decode(data):
+def pausable_transfer_fee_mint_decode(
+        data, reversed_order=False):
     """Decoded extension fields of a modeled combo mint,
-    or None if the tail is not account type 1, the
-    108-byte type-1 TLV, then the 33-byte type-26 TLV.
-    Pure. Authorities decode as raw pubkeys, None for
-    the all-zero OptionalNonZeroPubkey; each fee is an
-    (epoch, maximum fee, basis points) triple."""
+    or None if the tail is not account type 1 with the
+    108-byte type-1 TLV and the 33-byte type-26 TLV in
+    the named order. Pure. Authorities decode as raw
+    pubkeys, None for the all-zero
+    OptionalNonZeroPubkey; each fee is an (epoch,
+    maximum fee, basis points) triple."""
     if not data or len(data) != PTF_MINT_LEN:
         return None
     if data[behavior.ACCOUNT_LEN] != 1:
         return None
-    kind, size = struct.unpack_from(
-        "<HH", data, behavior.ACCOUNT_LEN + 1)
-    if (kind, size) != (1, 108):
+    pos = behavior.ACCOUNT_LEN + 1
+    fee_at = pos + 37 if reversed_order else pos
+    pausable_at = pos if reversed_order else pos + 112
+    if struct.unpack_from("<HH", data, fee_at) != (1, 108):
         return None
-    pos = behavior.ACCOUNT_LEN + 5
-    config_authority = data[pos:pos + 32]
-    withdraw_authority = data[pos + 32:pos + 64]
-    withheld = struct.unpack_from("<Q", data, pos + 64)[0]
-    older = struct.unpack_from("<QQH", data, pos + 72)
-    newer = struct.unpack_from("<QQH", data, pos + 90)
-    tail = pos + 108
-    kind, size = struct.unpack_from("<HH", data, tail)
-    if (kind, size) != (26, 33):
+    if struct.unpack_from("<HH", data, pausable_at) \
+            != (26, 33):
         return None
-    pause_authority = data[tail + 4:tail + 36]
+    config_authority = data[fee_at + 4:fee_at + 36]
+    withdraw_authority = data[fee_at + 36:fee_at + 68]
+    withheld = struct.unpack_from("<Q", data, fee_at + 68)[0]
+    older = struct.unpack_from("<QQH", data, fee_at + 76)
+    newer = struct.unpack_from("<QQH", data, fee_at + 94)
+    pause_authority = data[pausable_at + 4:pausable_at + 36]
     return {
         "config_authority": (None if config_authority
                              == bytes(32)
@@ -24059,34 +24117,48 @@ def pausable_transfer_fee_mint_decode(data):
         "pause_authority": (None if pause_authority
                             == bytes(32)
                             else pause_authority),
-        "paused": bool(data[tail + 36]),
+        "paused": bool(data[pausable_at + 36]),
     }
 
 
 def multisig_pausable_transfer_fee_cases(addresses, epoch):
     """(label, instruction, expect_ok, reason, signers,
-    model) rows. Pure. addresses carries member_a..c,
-    mallory, holder, mint_key, multisig, mint, src, dst,
-    and fee_dst; epoch is the epoch the mint initialized
-    in, which the leg does not cross. The multisig is
-    already initialized 2-of-3 and is the pause
-    authority and both fee authorities; holder owns the
-    funded source, the destination, and the fee
-    destination. Model is the exact state after the
-    case: supply, each amount and withheld fee, the
-    mint's harvested withheld total, the paused flag,
-    and the newer fee triple. Each refusal differs from
-    a succeeding instruction in one respect --
-    threshold, repetition, signer set, authority
-    account, instruction form, the stated fee, or the
-    paused flag."""
+    model, expected_return) rows. Pure. addresses
+    carries member_a..c, mallory, holder, delegate,
+    mint_key, freeze_key, new_key, multisig, mint,
+    alt_mint, src, dst, fee_dst, and spare; epoch is
+    the epoch the mints initialized in, which the leg
+    does not cross. The multisig is already initialized
+    2-of-3 and is the pause authority and both fee
+    authorities of both mints; mint_key and freeze_key
+    are the plain mint and freeze authorities; the
+    holder owns the funded source, the destination, the
+    fee destination, and the empty spare, none with a
+    delegate. Model is the exact state after the case:
+    supply, each amount and withheld fee, the mint's
+    harvested withheld total, the destination base
+    state, the source delegate role and delegated
+    amount, whether the spare is closed, the paused
+    flag, which role holds each of the three
+    authorities (None once cleared), and the newer fee
+    triple. expected_return is the exact return-data
+    bytes GetAccountDataSize answers, or None where
+    nothing is answered. Each refusal differs from a
+    succeeding instruction in one respect -- threshold,
+    repetition, signer set, authority account,
+    instruction form, the stated fee, the paused flag,
+    or an authority being cleared."""
     a, b, c = (addresses[role] for role in
                ("member_a", "member_b", "member_c"))
     multisig, mint = addresses["multisig"], addresses["mint"]
     src, dst = addresses["src"], addresses["dst"]
     fee_dst = addresses["fee_dst"]
+    spare = addresses["spare"]
     holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
     mint_key = addresses["mint_key"]
+    freeze_key = addresses["freeze_key"]
+    new_key = addresses["new_key"]
     token_2022 = behavior.TOKEN_2022_PROGRAM_ID
     initial_fee = (epoch, EXT_FEE_MAXIMUM,
                    EXT_FEE_BASIS_POINTS)
@@ -24098,15 +24170,21 @@ def multisig_pausable_transfer_fee_cases(addresses, epoch):
         "dst_withheld": 0,
         "fee_dst_amount": PTF_FEE_DST_AMOUNT_BEFORE,
         "fee_dst_withheld": 0, "mint_withheld": 0,
-        "paused": False, "newer": initial_fee}
+        "dst_state": ACCOUNT_STATE_INITIALIZED,
+        "delegate": None, "delegated_amount": 0,
+        "spare_closed": False,
+        "paused": False, "newer": initial_fee,
+        "pause_authority": "multisig",
+        "config_authority": "multisig",
+        "withdraw_authority": "multisig"}
     rows = []
 
     def add(label, instruction, expect_ok, reason, signers,
-            **updates):
+            expected_return=None, **updates):
         nonlocal model
         model = {**model, **updates}
         rows.append((label, instruction, expect_ok, reason,
-                     signers, model))
+                     signers, model, expected_return))
 
     def pause(authority, signer_accounts, **kwargs):
         return pausable_toggle_instruction(
@@ -24116,6 +24194,18 @@ def multisig_pausable_transfer_fee_cases(addresses, epoch):
         return pausable_toggle_instruction(
             mint, authority, signer_accounts, pause=False,
             **kwargs)
+
+    def set_fee(authority, signer_accounts, basis_points,
+                maximum, **kwargs):
+        return set_transfer_fee_instruction(
+            mint, authority, signer_accounts, basis_points,
+            maximum, **kwargs)
+
+    def set_authority(authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts, authority_type,
+            new_authority, token_2022, **kwargs)
 
     def checked(amount):
         return extension_transfer_checked_instruction(
@@ -24133,6 +24223,13 @@ def multisig_pausable_transfer_fee_cases(addresses, epoch):
                  (holder, True, False)],
                 bytes([3]) + struct.pack("<Q", amount))
 
+    def delegate_transfer(amount):
+        return (chain.b58decode(token_2022),
+                [(src, False, True), (mint, False, False),
+                 (dst, False, True), (delegate, True, False)],
+                bytes([12]) + struct.pack("<Q", amount)
+                + bytes([behavior.DECIMALS]))
+
     threshold = "one member is below the 2-of-3 threshold"
     duplicate = ("one member listed twice is still one "
                  "distinct member")
@@ -24144,15 +24241,20 @@ def multisig_pausable_transfer_fee_cases(addresses, epoch):
     paused_reason = ("the mint is paused; transferring, "
                      "minting, and burning are refused")
     wrong_fee = "the stated fee is not the fee the mint charges"
+    plain_reason = ("the plain form carries no mint "
+                    "account to read the paused flag or "
+                    "charge the fee from")
     refusal = PTF_REFUSAL_AMOUNT
-    # Before the pause: the plain form names no mint,
-    # a wrong stated fee refuses, and a checked
-    # transfer withholds the capped fee.
+    # The account size is the two tails' 182. Before
+    # the pause, the plain form names no mint, a wrong
+    # stated fee refuses, and a checked transfer
+    # withholds the capped fee.
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (),
+        struct.pack("<Q", PTF_ACCOUNT_LEN))
     add("transfer-plain-before-pause", plain(refusal),
-        False, "the plain form carries no mint account "
-               "to read the paused flag or charge the "
-               "fee from",
-        ("holder",))
+        False, plain_reason, ("holder",))
     add("transfer-with-fee-wrong-fee-before-pause",
         with_fee(PTF_WITH_FEE_TRANSFER,
                  PTF_WITH_FEE_WRONG_FEE),
@@ -24165,7 +24267,7 @@ def multisig_pausable_transfer_fee_cases(addresses, epoch):
                     + PTF_CAPPED_TRANSFER - PTF_CAPPED_FEE),
         dst_withheld=PTF_CAPPED_FEE)
     # Pausing takes the threshold and the right
-    # authority account, then lands and is idempotent.
+    # authority account, then lands at threshold.
     add("pause-one-member", pause(multisig, [(a, True)]),
         False, threshold, ("member_a",))
     add("pause-duplicate-member",
@@ -24185,13 +24287,11 @@ def multisig_pausable_transfer_fee_cases(addresses, epoch):
     add("pause-two-members",
         pause(multisig, [(a, True), (b, True)]),
         True, None, ("member_a", "member_b"), paused=True)
-    add("pause-again-three-members",
-        pause(multisig, [(a, True), (b, True), (c, True)]),
-        True, None, ("member_a", "member_b", "member_c"))
     # While paused, movement, minting, and burning
-    # refuse; the ordering cases state the right and
-    # the wrong fee under the pause, and the plain
-    # form still refuses for want of the mint account.
+    # refuse: the ordering cases state the right and
+    # the wrong fee under the pause, both refused as
+    # paused, and the plain form still refuses for
+    # want of the mint account.
     add("transfer-checked-while-paused", checked(refusal),
         False, paused_reason, ("holder",))
     add("transfer-with-fee-correct-fee-while-paused",
@@ -24218,8 +24318,45 @@ def multisig_pausable_transfer_fee_cases(addresses, epoch):
             src, mint, holder, [], refusal, token_2022,
             authority_signer=True, checked=True),
         False, paused_reason, ("holder",))
+    # Account administration is not gated: approve and
+    # revoke land, a delegate transfer within the
+    # approved amount does not, and freeze, thaw, and
+    # closing the empty spare land, all while paused.
+    add("approve-delegate-while-paused",
+        multisig_approve_instruction(
+            src, delegate, holder, PTF_APPROVED_AMOUNT,
+            token_2022),
+        True, None, ("holder",),
+        delegate="delegate",
+        delegated_amount=PTF_APPROVED_AMOUNT)
+    add("delegate-transfer-while-paused",
+        delegate_transfer(PTF_AFTER_RESUME_TRANSFER),
+        False, paused_reason, ("delegate",))
+    add("revoke-delegate-while-paused",
+        multisig_revoke_instruction(src, holder, token_2022),
+        True, None, ("holder",),
+        delegate=None, delegated_amount=0)
+    add("freeze-dst-while-paused",
+        multisig_freeze_instruction(
+            dst, mint, freeze_key, [], token_2022,
+            authority_signer=True),
+        True, None, ("freeze_key",),
+        dst_state=ACCOUNT_STATE_FROZEN)
+    add("thaw-dst-while-paused",
+        multisig_freeze_instruction(
+            dst, mint, freeze_key, [], token_2022,
+            thaw=True, authority_signer=True),
+        True, None, ("freeze_key",),
+        dst_state=ACCOUNT_STATE_INITIALIZED)
+    add("close-spare-while-paused",
+        multisig_close_instruction(
+            spare, holder, holder, [], token_2022,
+            authority_signer=True),
+        True, None, ("holder",), spare_closed=True)
     # Fee administration under the pause: harvesting,
-    # withdrawing at threshold, and SetTransferFee.
+    # withdrawing at threshold, and SetTransferFee at
+    # threshold all land; the threshold and authority
+    # refusals surface, never the paused refusal.
     add("harvest-dst-withheld-while-paused",
         harvest_withheld_instruction(mint, [dst]),
         True, None, (),
@@ -24236,30 +24373,47 @@ def multisig_pausable_transfer_fee_cases(addresses, epoch):
         fee_dst_amount=(PTF_FEE_DST_AMOUNT_BEFORE
                         + PTF_CAPPED_FEE))
     add("set-transfer-fee-one-member-while-paused",
-        set_transfer_fee_instruction(
-            mint, multisig, [(c, True)],
-            PTF_NEW_FEE_BASIS_POINTS, PTF_NEW_FEE_MAXIMUM),
+        set_fee(multisig, [(c, True)],
+                PTF_NEW_FEE_BASIS_POINTS, PTF_NEW_FEE_MAXIMUM),
         False, threshold, ("member_c",))
+    add("set-transfer-fee-wrong-authority-while-paused",
+        set_fee(holder, [(b, True), (c, True)],
+                PTF_NEW_FEE_BASIS_POINTS, PTF_NEW_FEE_MAXIMUM),
+        False, "the authority account is not the "
+               "mint's transfer-fee config authority",
+        ("member_b", "member_c"))
     add("set-transfer-fee-while-paused",
-        set_transfer_fee_instruction(
-            mint, multisig, [(b, True), (c, True)],
-            PTF_NEW_FEE_BASIS_POINTS, PTF_NEW_FEE_MAXIMUM),
+        set_fee(multisig, [(b, True), (c, True)],
+                PTF_NEW_FEE_BASIS_POINTS, PTF_NEW_FEE_MAXIMUM),
         True, None, ("member_b", "member_c"),
         newer=(epoch + 2, PTF_NEW_FEE_MAXIMUM,
                PTF_NEW_FEE_BASIS_POINTS))
-    # Resuming takes the same threshold and authority;
-    # the older fee still charges, stating the newer
-    # fee refuses, and minting and burning land again.
+    # The fee just scheduled while paused is stamped
+    # two epochs out and the leg cannot cross an epoch,
+    # so it does not take effect while paused: stating
+    # it is refused as paused like any with-fee
+    # transfer. Resuming takes the threshold; after
+    # resume stating the scheduled fee refuses as a
+    # fee mismatch and the older fee still charges.
+    add("transfer-with-fee-newer-fee-stated-while-paused",
+        with_fee(PTF_AFTER_RESUME_TRANSFER,
+                 PTF_NEW_FEE_STATED),
+        False, "the fee set while paused is stamped two "
+               "epochs out, so it is not in effect; the "
+               "paused refusal comes first either way",
+        ("holder",))
     add("resume-one-member", resume(multisig, [(b, True)]),
         False, threshold, ("member_b",))
-    add("resume-wrong-authority",
-        resume(holder, [(b, True), (c, True)]),
-        False, "the authority account is not the mint's "
-               "pause authority",
-        ("member_b", "member_c"))
     add("resume-two-members",
         resume(multisig, [(b, True), (c, True)]),
         True, None, ("member_b", "member_c"), paused=False)
+    add("transfer-with-fee-newer-fee-stated-after-resume",
+        with_fee(PTF_AFTER_RESUME_TRANSFER,
+                 PTF_NEW_FEE_STATED),
+        False, "the fee set while paused is stamped two "
+               "epochs out, so the older fee still "
+               "charges and the newer stated fee is wrong",
+        ("holder",))
     add("transfer-with-fee-after-resume-older-fee",
         with_fee(PTF_AFTER_RESUME_TRANSFER,
                  PTF_AFTER_RESUME_FEE),
@@ -24271,63 +24425,128 @@ def multisig_pausable_transfer_fee_cases(addresses, epoch):
                     + PTF_AFTER_RESUME_TRANSFER
                     - PTF_AFTER_RESUME_FEE),
         dst_withheld=PTF_AFTER_RESUME_FEE)
-    add("transfer-with-fee-newer-fee-stated-after-resume",
-        with_fee(PTF_AFTER_RESUME_TRANSFER,
-                 PTF_NEW_FEE_STATED),
-        False, "the fee set while paused is stamped two "
-               "epochs out, so the older fee still "
-               "charges and the newer stated fee is wrong",
-        ("holder",))
-    add("mint-to-after-resume",
-        multisig_mint_instruction(
-            mint, src, mint_key, [], PTF_MINT_AMOUNT,
-            token_2022, authority_signer=True),
-        True, None, ("mint_key",),
-        supply=(PTF_SRC_AMOUNT + PTF_DST_AMOUNT_BEFORE
-                + PTF_FEE_DST_AMOUNT_BEFORE
-                + PTF_MINT_AMOUNT),
-        src_amount=(PTF_SRC_AMOUNT - PTF_CAPPED_TRANSFER
-                    - PTF_AFTER_RESUME_TRANSFER
-                    + PTF_MINT_AMOUNT))
-    add("burn-after-resume",
-        multisig_burn_instruction(
-            src, mint, holder, [], PTF_BURN_AMOUNT,
-            token_2022, authority_signer=True),
-        True, None, ("holder",),
-        supply=(PTF_SRC_AMOUNT + PTF_DST_AMOUNT_BEFORE
-                + PTF_FEE_DST_AMOUNT_BEFORE
-                + PTF_MINT_AMOUNT - PTF_BURN_AMOUNT),
-        src_amount=(PTF_SRC_AMOUNT - PTF_CAPPED_TRANSFER
-                    - PTF_AFTER_RESUME_TRANSFER
-                    + PTF_MINT_AMOUNT - PTF_BURN_AMOUNT))
-    # Pausing again: withdrawing the destination's
-    # withheld fee directly still takes the threshold.
-    add("pause-again-two-members",
+    # Rotating the pause authority to the plain key
+    # strands the former multisig for pausing alone:
+    # it still sets the fee, overwriting the pending
+    # newer fee two epochs out as before.
+    add("rotate-pause-authority-two-members",
+        set_authority(multisig, [(a, True), (c, True)],
+                      16, new_key),
+        True, None, ("member_a", "member_c"),
+        pause_authority="new_key")
+    add("pause-by-former-multisig",
         pause(multisig, [(a, True), (c, True)]),
-        True, None, ("member_a", "member_c"), paused=True)
-    add("withdraw-dst-withheld-one-member-while-paused",
-        withdraw_withheld_instruction(
-            mint, fee_dst, multisig, [dst], [(a, True)]),
-        False, threshold, ("member_a",))
-    add("withdraw-dst-withheld-while-paused",
+        False, "the multisig is no longer the pause "
+               "authority",
+        ("member_a", "member_c"))
+    add("set-transfer-fee-by-multisig-after-pause-rotate",
+        set_fee(multisig, [(a, True), (b, True)],
+                PTF_ROTATED_FEE_BASIS_POINTS,
+                PTF_ROTATED_FEE_MAXIMUM),
+        True, None, ("member_a", "member_b"),
+        newer=(epoch + 2, PTF_ROTATED_FEE_MAXIMUM,
+               PTF_ROTATED_FEE_BASIS_POINTS))
+    # Rotating the fee config authority then strands
+    # the former multisig for setting the fee alone;
+    # the plain key pauses alone and sets the newer
+    # fee again while paused, then clears the config
+    # authority while paused, locking the fee alone --
+    # setting it refuses as no-authority, never as
+    # paused.
+    add("rotate-fee-config-two-members",
+        set_authority(multisig, [(a, True), (c, True)],
+                      4, new_key),
+        True, None, ("member_a", "member_c"),
+        config_authority="new_key")
+    add("set-transfer-fee-by-former-multisig",
+        set_fee(multisig, [(a, True), (b, True)],
+                PTF_NEW_AUTHORITY_FEE_BASIS_POINTS,
+                PTF_NEW_AUTHORITY_FEE_MAXIMUM),
+        False, "the multisig is no longer the "
+               "transfer-fee config authority",
+        ("member_a", "member_b"))
+    add("pause-by-new-authority",
+        pause(new_key, [], authority_signer=True),
+        True, None, ("new_key",), paused=True)
+    add("set-transfer-fee-by-new-authority-while-paused",
+        set_fee(new_key, [],
+                PTF_NEW_AUTHORITY_FEE_BASIS_POINTS,
+                PTF_NEW_AUTHORITY_FEE_MAXIMUM,
+                authority_signer=True),
+        True, None, ("new_key",),
+        newer=(epoch + 2, PTF_NEW_AUTHORITY_FEE_MAXIMUM,
+               PTF_NEW_AUTHORITY_FEE_BASIS_POINTS))
+    add("clear-fee-config-authority-while-paused",
+        set_authority(new_key, [], 4, None,
+                      authority_signer=True),
+        True, None, ("new_key",), config_authority=None)
+    add("set-transfer-fee-after-clear-while-paused",
+        set_fee(new_key, [],
+                PTF_NEW_AUTHORITY_FEE_BASIS_POINTS,
+                PTF_NEW_AUTHORITY_FEE_MAXIMUM,
+                authority_signer=True),
+        False, "the transfer-fee config authority "
+               "is cleared, so the fee is locked; the "
+               "pause does not change that refusal",
+        ("new_key",))
+    # Rotating the withdraw authority while paused
+    # strands the former multisig for withdrawing
+    # alone; the plain key withdraws the destination's
+    # withheld fee directly while paused, then clears
+    # the withdraw authority while paused, locking
+    # withdrawing alone.
+    add("rotate-withdraw-two-members-while-paused",
+        set_authority(multisig, [(b, True), (c, True)],
+                      5, new_key),
+        True, None, ("member_b", "member_c"),
+        withdraw_authority="new_key")
+    add("withdraw-dst-withheld-by-former-multisig"
+        "-while-paused",
         withdraw_withheld_instruction(
             mint, fee_dst, multisig, [dst],
-            [(b, True), (c, True)]),
-        True, None, ("member_b", "member_c"),
+            [(a, True), (b, True)]),
+        False, "the multisig is no longer the "
+               "withdraw-withheld authority",
+        ("member_a", "member_b"))
+    add("withdraw-dst-withheld-by-new-authority"
+        "-while-paused",
+        withdraw_withheld_instruction(
+            mint, fee_dst, new_key, [dst], [],
+            authority_signer=True),
+        True, None, ("new_key",),
         dst_withheld=0,
         fee_dst_amount=(PTF_FEE_DST_AMOUNT_BEFORE
                         + PTF_CAPPED_FEE
                         + PTF_AFTER_RESUME_FEE))
-    add("resume-three-members",
-        resume(multisig, [(a, True), (b, True), (c, True)]),
-        True, None, ("member_a", "member_b", "member_c"),
-        paused=False)
-    add("transfer-checked-after-final-resume",
+    add("clear-withdraw-authority-while-paused",
+        set_authority(new_key, [], 5, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        withdraw_authority=None)
+    add("withdraw-dst-withheld-after-clear-while-paused",
+        withdraw_withheld_instruction(
+            mint, fee_dst, new_key, [dst], [],
+            authority_signer=True),
+        False, "the withdraw-withheld authority "
+               "is cleared, so no account can "
+               "withdraw; the pause does not change "
+               "that refusal",
+        ("new_key",))
+    # Clearing both fee authorities while paused does
+    # not strand the pause: the plain key resumes and
+    # the older fee still charges. Pausing again and
+    # clearing the pause authority while paused strands
+    # the mint paused -- resume and movement refuse --
+    # with harvesting still landing into the mint,
+    # where the withheld fee strands.
+    add("resume-by-new-authority",
+        resume(new_key, [], authority_signer=True),
+        True, None, ("new_key",), paused=False)
+    add("transfer-checked-after-fee-clears",
         checked(PTF_FINAL_TRANSFER),
         True, None, ("holder",),
         src_amount=(PTF_SRC_AMOUNT - PTF_CAPPED_TRANSFER
                     - PTF_AFTER_RESUME_TRANSFER
-                    + PTF_MINT_AMOUNT - PTF_BURN_AMOUNT
                     - PTF_FINAL_TRANSFER),
         dst_amount=(PTF_DST_AMOUNT_BEFORE
                     + PTF_CAPPED_TRANSFER - PTF_CAPPED_FEE
@@ -24335,6 +24554,25 @@ def multisig_pausable_transfer_fee_cases(addresses, epoch):
                     - PTF_AFTER_RESUME_FEE
                     + PTF_FINAL_TRANSFER - PTF_FINAL_FEE),
         dst_withheld=PTF_FINAL_FEE)
+    add("pause-by-new-authority-again",
+        pause(new_key, [], authority_signer=True),
+        True, None, ("new_key",), paused=True)
+    add("clear-pause-authority-while-paused",
+        set_authority(new_key, [], 16, None,
+                      authority_signer=True),
+        True, None, ("new_key",), pause_authority=None)
+    add("resume-after-clear",
+        resume(new_key, [], authority_signer=True),
+        False, "the pause authority was cleared; no "
+               "account can resume the mint",
+        ("new_key",))
+    add("transfer-checked-after-pause-clear-while-paused",
+        checked(refusal),
+        False, paused_reason, ("holder",))
+    add("harvest-withheld-after-pause-clear-while-paused",
+        harvest_withheld_instruction(mint, [dst]),
+        True, None, (),
+        dst_withheld=0, mint_withheld=PTF_FINAL_FEE)
     return rows
 
 
@@ -24344,21 +24582,26 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
     Setup creates the 355-byte multisig, a 315-byte
     mint whose TransferFeeConfig and Pausable
     extensions both name the multisig (initialized in
-    that order before InitializeMint, which names a
-    plain mint authority and no freeze authority), and
-    182-byte source, destination, and fee destination
-    accounts owned by a separate holder; the mint key
-    mints the modeled balances in setup. The
+    that order before InitializeMint, which names
+    plain mint and freeze authorities), a second
+    315-byte mint initialized in the reverse order,
+    and 182-byte source, destination, fee destination,
+    and spare accounts owned by a separate holder; the
+    mint key mints the modeled balances in setup. The
     multisig_pausable_transfer_fee_cases sequence then
     runs as signed transactions with the validator
     payer as fee payer only; bytes and lamports of the
-    multisig, mint, source, destination, and fee
-    destination are read back after every case and
-    compared to the exact modeled state, refusals
-    included. The fee fields are stamped with the
-    epoch read before the mint initializes and the
-    epoch is read again after the last case. Other
-    extensions are not exercised."""
+    multisig, both mints, source, destination, fee
+    destination, spare, holder, delegate, and mallory
+    are read back after every case and compared to the
+    exact modeled state, refusals included, the
+    spare's rent landing in the holder account when it
+    closes while paused, and the return data parsed
+    from getTransaction is compared byte for byte. The
+    fee fields are stamped with the epoch read before
+    the mints initialize and the epoch is read again
+    after the last case. Other extensions are not
+    exercised."""
     token_key = chain.b58decode(
         behavior.TOKEN_2022_PROGRAM_ID)
     system_key = chain.b58decode(SYSTEM_PROGRAM)
@@ -24373,11 +24616,14 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
                                "member_c")}
     mallory = throwaway("mallory")
     holder = throwaway("holder")
+    delegate = throwaway("delegate")
     mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    new_key = throwaway("new-key")
     account_kps = {
         role: throwaway(role.replace("_", "-"))
-        for role in ("multisig", "mint", "src", "dst",
-                     "fee_dst")}
+        for role in ("multisig", "mint", "alt_mint", "src",
+                     "dst", "fee_dst", "spare")}
     setup = []
 
     def send_step(step, signers, instructions):
@@ -24388,9 +24634,11 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
 
     spaces = {"multisig": MULTISIG_LEN,
               "mint": PTF_MINT_LEN,
+              "alt_mint": PTF_MINT_LEN,
               "src": PTF_ACCOUNT_LEN,
               "dst": PTF_ACCOUNT_LEN,
-              "fee_dst": PTF_ACCOUNT_LEN}
+              "fee_dst": PTF_ACCOUNT_LEN,
+              "spare": PTF_ACCOUNT_LEN}
     rents = {}
     for role, kp in account_kps.items():
         rent = _rpc(url, "getMinimumBalanceForRentExemption",
@@ -24404,9 +24652,11 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
             + token_key)])
     multisig = account_kps["multisig"].pubkey
     mint = account_kps["mint"].pubkey
+    alt_mint = account_kps["alt_mint"].pubkey
     src = account_kps["src"].pubkey
     dst = account_kps["dst"].pubkey
     fee_dst = account_kps["fee_dst"].pubkey
+    spare = account_kps["spare"].pubkey
     members = [member_kps[role].pubkey for role in
                ("member_a", "member_b", "member_c")]
     send_step("initialize-multisig", [payer], [
@@ -24421,11 +24671,24 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
         initialize_pausable_instruction(mint, multisig)])
     send_step("initialize-mint", [payer], [
         initialize_mint2_instruction(
-            mint, behavior.DECIMALS, mint_key.pubkey, None,
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-alt-pausable", [payer], [
+        initialize_pausable_instruction(alt_mint, multisig)])
+    send_step("initialize-alt-transfer-fee-config",
+              [payer], [
+                  initialize_transfer_fee_config_instruction(
+                      alt_mint, multisig, multisig)])
+    send_step("initialize-alt-mint", [payer], [
+        initialize_mint2_instruction(
+            alt_mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
             behavior.TOKEN_2022_PROGRAM_ID)])
     for step, account in (("initialize-src", src),
                           ("initialize-dst", dst),
-                          ("initialize-fee-dst", fee_dst)):
+                          ("initialize-fee-dst", fee_dst),
+                          ("initialize-spare", spare)):
         send_step(step, [payer], [
             initialize_account3_instruction(
                 account, mint, holder.pubkey,
@@ -24441,30 +24704,61 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
                 behavior.TOKEN_2022_PROGRAM_ID,
                 authority_signer=True)])
 
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey,
+               "new_key": new_key.pubkey}
+    alt_model = {
+        "supply": 0, "mint_withheld": 0,
+        "newer": (epoch, EXT_FEE_MAXIMUM,
+                  EXT_FEE_BASIS_POINTS),
+        "paused": False,
+        "pause_authority": "multisig",
+        "config_authority": "multisig",
+        "withdraw_authority": "multisig"}
+
     def modeled_state(model):
         return {
             "multisig": multisig_bytes(MULTISIG_M, members),
             "mint": pausable_transfer_fee_mint_bytes(
-                mint_key.pubkey, multisig, epoch, model),
+                model, pubkeys, epoch),
+            "alt_mint": pausable_transfer_fee_mint_bytes(
+                alt_model, pubkeys, epoch,
+                reversed_order=True),
             "src": pausable_transfer_fee_account_bytes(
                 mint, holder.pubkey, model["src_amount"],
-                model["src_withheld"]),
+                model["src_withheld"],
+                delegate=(delegate.pubkey
+                          if model["delegate"] else None),
+                delegated_amount=model["delegated_amount"]),
             "dst": pausable_transfer_fee_account_bytes(
                 mint, holder.pubkey, model["dst_amount"],
-                model["dst_withheld"]),
+                model["dst_withheld"],
+                state=model["dst_state"]),
             "fee_dst": pausable_transfer_fee_account_bytes(
                 mint, holder.pubkey, model["fee_dst_amount"],
                 model["fee_dst_withheld"]),
-            "holder": None,
+            "spare": (None if model["spare_closed"] else
+                      pausable_transfer_fee_account_bytes(
+                          mint, holder.pubkey, 0, 0)),
+            "holder": b"" if model["spare_closed"] else None,
+            "delegate": None,
             "mallory": None,
         }
 
     def modeled_lamports(model):
-        return {**rents, "holder": 0, "mallory": 0}
+        return {**rents,
+                "spare": 0 if model["spare_closed"]
+                         else rents["spare"],
+                "holder": rents["spare"]
+                          if model["spare_closed"] else 0,
+                "delegate": 0, "mallory": 0}
 
     watched = {"multisig": multisig, "mint": mint,
-               "src": src, "dst": dst, "fee_dst": fee_dst,
+               "alt_mint": alt_mint, "src": src, "dst": dst,
+               "fee_dst": fee_dst, "spare": spare,
                "holder": holder.pubkey,
+               "delegate": delegate.pubkey,
                "mallory": mallory.pubkey}
 
     def snapshot():
@@ -24473,10 +24767,15 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
 
     addresses = {
         **watched, "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "new_key": new_key.pubkey,
         **{role: kp.pubkey for role, kp in
            member_kps.items()}}
     signer_kps = {**member_kps, "mallory": mallory,
-                  "holder": holder, "mint_key": mint_key}
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key,
+                  "freeze_key": freeze_key,
+                  "new_key": new_key}
     cases = multisig_pausable_transfer_fee_cases(
         addresses, epoch)
     pre_model = cases[0][5]
@@ -24489,7 +24788,7 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
     rows = []
     final_model = pre_model
     for label, instruction, expect_ok, reason, signers, \
-            model in cases:
+            model, expected_return in cases:
         sig, status = _send(
             url, payer,
             [payer] + [signer_kps[role] for role in signers],
@@ -24498,6 +24797,8 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
         after = snapshot()
         expected = modeled_state(model)
         expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
         rows.append({
             "label": label,
             "expect_ok": expect_ok,
@@ -24515,8 +24816,15 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
             "lamports_match": all(
                 after[role][0] == expected_lamports[role]
                 for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
             "model": model,
-            "evidence": _tx_evidence(url, sig),
+            "evidence": evidence,
         })
         previous = after
         final_model = model
@@ -24524,6 +24832,10 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
     epoch_after = _rpc(url, "getEpochInfo", [])["epoch"]
     decoded = pausable_transfer_fee_mint_decode(
         final["mint"][1]) or {}
+    alt_decoded = pausable_transfer_fee_mint_decode(
+        final["alt_mint"][1], reversed_order=True) or {}
+    alt_mint_decoded = behavior.decode_mint(
+        final["alt_mint"][1]) or {}
 
     def b58_or_none(pubkey):
         return (None if pubkey is None
@@ -24536,53 +24848,67 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
                 "pause authority and both fee "
                 "authorities of a 315-byte mint "
                 "carrying TransferFeeConfig (type 1) "
-                "then Pausable (type 26), initialized "
-                "in that order before InitializeMint, "
-                "with a plain mint authority and no "
-                "freeze authority, and the holder "
-                "owns 182-byte source, destination, "
-                "and fee destination accounts "
+                "then Pausable (type 26), and of a "
+                "second 315-byte mint carrying the "
+                "pair in the reverse order, both "
+                "initialized before InitializeMint "
+                "with plain mint and freeze "
+                "authorities, so the pair coexists "
+                "in both orders. The holder owns "
+                "182-byte source, destination, fee "
+                "destination, and spare accounts "
                 "carrying the TransferFeeAmount tail "
                 "then the zero-length PausableAccount "
-                "tail (type 27). A plain transfer and "
-                "a wrong stated fee refuse before the "
-                "pause and a checked transfer "
+                "tail (type 27), so "
+                "GetAccountDataSize answers 182. A "
+                "plain transfer is Custom 31 and a "
+                "wrong stated fee Custom 32 before "
+                "the pause, and a checked transfer "
                 "withholds the capped fee. Pausing "
-                "and resuming refuse one member, a "
-                "duplicate, a member plus a "
-                "nonmember, and the unsigned "
-                "multisig beside one member, and a "
-                "wrong authority account, then land "
-                "at threshold and idempotently again. "
-                "While paused, checked and with-fee "
-                "transfers, MintTo, and a checked "
-                "burn are refused and the plain "
-                "transfer still refuses for want of "
-                "the mint account, and a with-fee "
-                "transfer stating the wrong fee "
-                "while paused is refused as paused, "
-                "not as a fee mismatch: the paused "
-                "check precedes fee validation. "
-                "Harvesting the "
-                "destination's withheld fee, "
-                "withdrawing it from the mint and "
-                "directly from the destination at "
-                "threshold, and SetTransferFee at "
-                "threshold all land under the "
-                "pause: the pause gates movement, "
-                "minting, and burning, not fee "
-                "administration. The fee set while "
-                "paused is "
-                "stamped two epochs out, so after "
-                "resume the older fee still charges "
-                "and stating the newer fee refuses; "
-                "minting and burning land again and "
-                "the mint ends unpaused. The fee "
-                "payer is a separate key and signs "
-                "no case as a member. Rotating or "
-                "clearing any authority, a delegate "
-                "transfer, and other extensions are "
-                "not exercised; not an audit",
+                "refuses one member, a duplicate, a "
+                "member plus a nonmember, and the "
+                "unsigned multisig beside one "
+                "member, and a wrong authority "
+                "account (Custom 4), then lands at "
+                "threshold. While paused, checked, "
+                "delegate, MintTo, and checked burn "
+                "are Custom 67, the with-fee "
+                "transfer stating the correct fee "
+                "and the one stating the wrong fee "
+                "both Custom 67 -- the paused check "
+                "precedes fee validation -- and the "
+                "plain transfer is still Custom 31. "
+                "Approve, revoke, freeze, thaw, and "
+                "closing the empty spare land while "
+                "paused, and so does fee "
+                "administration: harvesting, "
+                "withdrawing at threshold, and "
+                "SetTransferFee at threshold, the "
+                "below-threshold and wrong-authority "
+                "refusals surfacing, never Custom "
+                "67. The fee set while paused is "
+                "stamped two epochs out and no leg "
+                "can cross an epoch, so it does not "
+                "take effect while paused: stating "
+                "it while paused is Custom 67 and "
+                "after resume Custom 32, the older "
+                "fee still charging. Rotating each "
+                "authority to a plain key strands "
+                "the former multisig for that "
+                "authority alone (Custom 4). "
+                "Clearing the fee config and "
+                "withdraw authorities while paused "
+                "locks each alone (Custom 29) and "
+                "the mint still resumes and charges "
+                "the older fee; clearing the pause "
+                "authority while paused strands the "
+                "mint paused (resume Custom 15, "
+                "checked transfer Custom 67) with "
+                "harvesting still landing into the "
+                "mint. The fee payer is a separate "
+                "key and signs no case as a member. "
+                "Other extensions are not "
+                "exercised; not an audit",
         "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
         "multisig_len": MULTISIG_LEN,
         "multisig_m": MULTISIG_M,
@@ -24590,23 +24916,67 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
         "members": [chain.b58encode(m) for m in members],
         "multisig_account": chain.b58encode(multisig),
         "mint": chain.b58encode(mint),
+        "alt_mint": chain.b58encode(alt_mint),
         "mint_len": PTF_MINT_LEN,
+        "alt_mint_len": PTF_MINT_LEN,
         "account_len": PTF_ACCOUNT_LEN,
         "src": chain.b58encode(src),
         "dst": chain.b58encode(dst),
         "fee_dst": chain.b58encode(fee_dst),
+        "spare": chain.b58encode(spare),
         "src_owner": chain.b58encode(holder.pubkey),
         "dst_owner": chain.b58encode(holder.pubkey),
         "fee_dst_owner": chain.b58encode(holder.pubkey),
+        "spare_owner": chain.b58encode(holder.pubkey),
         "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
         "mint_authority_account":
             chain.b58encode(mint_key.pubkey),
-        "pause_authority_account": chain.b58encode(multisig),
+        "freeze_authority_account":
+            chain.b58encode(freeze_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "pause_authority_before": chain.b58encode(multisig),
+        "config_authority_before": chain.b58encode(multisig),
+        "withdraw_authority_before":
+            chain.b58encode(multisig),
+        "pause_authority_after": b58_or_none(
+            pubkeys[final_model["pause_authority"]]
+            if final_model["pause_authority"] else None),
+        "config_authority_after": b58_or_none(
+            pubkeys[final_model["config_authority"]]
+            if final_model["config_authority"] else None),
+        "withdraw_authority_after": b58_or_none(
+            pubkeys[final_model["withdraw_authority"]]
+            if final_model["withdraw_authority"] else None),
+        "pause_authority_decoded": b58_or_none(
+            decoded.get("pause_authority")),
+        "config_authority_decoded": b58_or_none(
+            decoded.get("config_authority")),
+        "withdraw_authority_decoded": b58_or_none(
+            decoded.get("withdraw_authority")),
+        "alt_pause_authority_decoded": b58_or_none(
+            alt_decoded.get("pause_authority")),
+        "alt_config_authority_decoded": b58_or_none(
+            alt_decoded.get("config_authority")),
+        "alt_withdraw_authority_decoded": b58_or_none(
+            alt_decoded.get("withdraw_authority")),
+        "alt_paused_decoded": alt_decoded.get("paused"),
+        "alt_supply_after": alt_mint_decoded.get("supply"),
         "paused_after": final_model["paused"],
+        "paused_decoded": decoded.get("paused"),
+        "spare_closed_after": final_model["spare_closed"],
+        "dst_state_after": final_model["dst_state"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
         "mint_paused_error_code": PAUSABLE_MINT_PAUSED_CODE,
         "mint_required_error_code":
             PAUSABLE_MINT_REQUIRED_CODE,
         "fee_mismatch_error_code": PTF_FEE_MISMATCH_CODE,
+        "owner_mismatch_error_code":
+            PTF_OWNER_MISMATCH_CODE,
+        "no_authority_error_code": PTF_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            PTF_AUTHORITY_NOT_SUPPORTED_CODE,
         "fee_basis_points": EXT_FEE_BASIS_POINTS,
         "fee_maximum": EXT_FEE_MAXIMUM,
         "fee_epoch": epoch,
@@ -24614,6 +24984,13 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
         "new_fee_basis_points": PTF_NEW_FEE_BASIS_POINTS,
         "new_fee_maximum": PTF_NEW_FEE_MAXIMUM,
         "new_fee_epoch": epoch + 2,
+        "rotated_fee_basis_points":
+            PTF_ROTATED_FEE_BASIS_POINTS,
+        "rotated_fee_maximum": PTF_ROTATED_FEE_MAXIMUM,
+        "new_authority_fee_basis_points":
+            PTF_NEW_AUTHORITY_FEE_BASIS_POINTS,
+        "new_authority_fee_maximum":
+            PTF_NEW_AUTHORITY_FEE_MAXIMUM,
         "refusal_amount": PTF_REFUSAL_AMOUNT,
         "capped_transfer_amount": PTF_CAPPED_TRANSFER,
         "capped_fee": PTF_CAPPED_FEE,
@@ -24624,8 +25001,7 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
             PTF_AFTER_RESUME_TRANSFER,
         "after_resume_fee": PTF_AFTER_RESUME_FEE,
         "new_fee_stated": PTF_NEW_FEE_STATED,
-        "mint_amount": PTF_MINT_AMOUNT,
-        "burn_amount": PTF_BURN_AMOUNT,
+        "approved_amount": PTF_APPROVED_AMOUNT,
         "final_transfer_amount": PTF_FINAL_TRANSFER,
         "final_fee": PTF_FINAL_FEE,
         "src_amount_before": PTF_SRC_AMOUNT,
@@ -24649,13 +25025,8 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
             behavior.ACCOUNT_LEN:].hex(),
         "mint_tail_hex": (final["mint"][1] or b"")[
             behavior.ACCOUNT_LEN:].hex(),
-        "config_authority_after": b58_or_none(
-            decoded.get("config_authority")),
-        "withdraw_authority_after": b58_or_none(
-            decoded.get("withdraw_authority")),
-        "pause_authority_decoded": b58_or_none(
-            decoded.get("pause_authority")),
-        "paused_decoded": decoded.get("paused"),
+        "alt_mint_tail_hex": (final["alt_mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
         "mint_withheld_decoded": decoded.get("withheld"),
         "older_fee_decoded": (list(decoded["older"])
                               if "older" in decoded
@@ -24663,6 +25034,12 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
         "newer_fee_decoded": (list(decoded["newer"])
                               if "newer" in decoded
                               else None),
+        "alt_older_fee_decoded": (
+            list(alt_decoded["older"])
+            if "older" in alt_decoded else None),
+        "alt_newer_fee_decoded": (
+            list(alt_decoded["newer"])
+            if "newer" in alt_decoded else None),
         "setup": setup,
         "pre_state_match": pre_state_match,
         "cases": rows,
@@ -24674,6 +25051,7 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
             multisig_decode(final["multisig"][1]),
         "mint_decoded": behavior.decode_mint(
             final["mint"][1]),
+        "alt_mint_decoded": alt_mint_decoded,
         "src_decoded": behavior.decode_account(
             final["src"][1]),
         "dst_decoded": behavior.decode_account(
@@ -24687,11 +25065,15 @@ def _multisig_pausable_transfer_fee_leg(url, payer):
         and epoch_after == epoch
         and all(r["actual_ok"] == r["expect_ok"]
                 and r["state_match"]
-                and r["lamports_match"] for r in rows)
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
         and all(r["unchanged"] for r in rows
                 if not r["actual_ok"])
         and all(leg["bytes_match"].values())
-        and not final_model["paused"]
+        and final_model["paused"]
+        and final_model["pause_authority"] is None
+        and final_model["config_authority"] is None
+        and final_model["withdraw_authority"] is None
         and final_model["supply"]
             == final_model["src_amount"]
             + final_model["dst_amount"]
@@ -64534,32 +64916,44 @@ def _multisig_pausable_transfer_fee_leg_ok(leg):
     combo leg. Pure. One 2-of-3 multisig is the pause
     authority and both fee authorities of the 315-byte
     mint (TransferFeeConfig type 1 then Pausable type
-    26) with a plain mint authority and no freeze
-    authority; the holder owns 182-byte accounts
-    carrying the TransferFeeAmount tail then the
-    PausableAccount tail (type 27). A plain transfer
-    is Custom 31 and a wrong stated fee Custom 32
-    before the pause, and a checked transfer withholds
-    the capped fee. Pausing and resuming refuse one
-    member, a duplicate, a member plus a nonmember,
-    and the unsigned multisig beside one member
-    (MissingRequiredSignature) and a wrong authority
-    account (Custom 4), then land at threshold and
-    idempotently again. While paused, checked and
-    with-fee transfers, MintTo, and a checked burn
-    are Custom 67 (MintPaused) -- including the
-    with-fee transfer stating the wrong fee, so the
-    paused check precedes fee validation -- and the
-    plain transfer is still Custom 31, but harvesting
-    the destination's withheld fee, withdrawing it
-    from the mint and directly from the destination
-    at threshold, and SetTransferFee at threshold all
-    land: the pause does not gate fee administration.
-    The fee set while paused is stamped two epochs
-    out, so after resume the older fee still charges
-    and stating the newer fee is Custom 32; minting
-    and burning land again and the mint ends
-    unpaused."""
+    26) and of a second 315-byte mint carrying the
+    pair in the reverse order, both initialized before
+    InitializeMint with plain mint and freeze
+    authorities, so the pair coexists in both orders;
+    the holder owns 182-byte accounts carrying the
+    TransferFeeAmount tail then the PausableAccount
+    tail (type 27), so GetAccountDataSize answers
+    182. A plain transfer is Custom 31 and a wrong
+    stated fee Custom 32 before the pause, and a
+    checked transfer withholds the capped fee. Pausing
+    refuses one member, a duplicate, a member plus a
+    nonmember, and the unsigned multisig beside one
+    member (MissingRequiredSignature) and a wrong
+    authority account (Custom 4), then lands at
+    threshold. While paused, checked, delegate,
+    MintTo, and checked burn are Custom 67
+    (MintPaused), the with-fee transfer stating the
+    correct fee and the one stating the wrong fee
+    both Custom 67 -- the paused check precedes fee
+    validation -- and the plain transfer is still
+    Custom 31, but approve, revoke, freeze, thaw, and
+    closing the empty spare land, and so does fee
+    administration: harvesting, withdrawing at
+    threshold, and SetTransferFee at threshold, the
+    below-threshold and wrong-authority refusals
+    surfacing, never Custom 67. The fee set while
+    paused is stamped two epochs out and does not
+    take effect while paused: stating it while paused
+    is Custom 67 and after resume Custom 32, the
+    older fee still charging. Rotating each authority
+    to a plain key strands the former multisig for
+    that authority alone (Custom 4). Clearing the fee
+    config and withdraw authorities while paused
+    locks each alone (Custom 29) and the mint still
+    resumes and charges the older fee; clearing the
+    pause authority while paused strands the mint
+    paused (resume Custom 15, checked transfer Custom
+    67) with harvesting still landing into the mint."""
     cases = leg.get("cases") or []
     members = leg.get("members") or []
     missing = "MissingRequiredSignature"
@@ -64576,29 +64970,58 @@ def _multisig_pausable_transfer_fee_leg_ok(leg):
         and len(members) == 3
         and len(set(members)) == 3
         and leg.get("mint_len") == PTF_MINT_LEN
+        and leg.get("alt_mint_len") == PTF_MINT_LEN
         and leg.get("account_len") == PTF_ACCOUNT_LEN
         and leg.get("src_owner") == leg.get("holder_account")
         and leg.get("dst_owner") == leg.get("holder_account")
         and leg.get("fee_dst_owner")
             == leg.get("holder_account")
+        and leg.get("spare_owner")
+            == leg.get("holder_account")
         and leg.get("holder_account") not in members
+        and leg.get("delegate_account") not in members
         and leg.get("mint_authority_account") not in members
-        and leg.get("pause_authority_account")
+        and leg.get("freeze_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("pause_authority_before")
             == leg.get("multisig_account")
-        and leg.get("config_authority_after")
+        and leg.get("config_authority_before")
             == leg.get("multisig_account")
-        and leg.get("withdraw_authority_after")
+        and leg.get("withdraw_authority_before")
             == leg.get("multisig_account")
-        and leg.get("pause_authority_decoded")
+        and leg.get("pause_authority_after") is None
+        and leg.get("config_authority_after") is None
+        and leg.get("withdraw_authority_after") is None
+        and leg.get("pause_authority_decoded") is None
+        and leg.get("config_authority_decoded") is None
+        and leg.get("withdraw_authority_decoded") is None
+        and leg.get("alt_pause_authority_decoded")
             == leg.get("multisig_account")
-        and leg.get("paused_after") is False
-        and leg.get("paused_decoded") is False
+        and leg.get("alt_config_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_withdraw_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_paused_decoded") is False
+        and leg.get("alt_supply_after") == 0
+        and leg.get("paused_after") is True
+        and leg.get("paused_decoded") is True
+        and leg.get("spare_closed_after") is True
+        and leg.get("dst_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("delegated_amount_after") == 0
         and leg.get("mint_paused_error_code")
             == PAUSABLE_MINT_PAUSED_CODE
         and leg.get("mint_required_error_code")
             == PAUSABLE_MINT_REQUIRED_CODE
         and leg.get("fee_mismatch_error_code")
             == PTF_FEE_MISMATCH_CODE
+        and leg.get("owner_mismatch_error_code")
+            == PTF_OWNER_MISMATCH_CODE
+        and leg.get("no_authority_error_code")
+            == PTF_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == PTF_AUTHORITY_NOT_SUPPORTED_CODE
         and leg.get("fee_basis_points")
             == EXT_FEE_BASIS_POINTS
         and leg.get("fee_maximum") == EXT_FEE_MAXIMUM
@@ -64609,14 +65032,28 @@ def _multisig_pausable_transfer_fee_leg_ok(leg):
         and leg.get("new_fee_maximum") == PTF_NEW_FEE_MAXIMUM
         and leg.get("new_fee_epoch")
             == leg.get("fee_epoch") + 2
+        and leg.get("rotated_fee_basis_points")
+            == PTF_ROTATED_FEE_BASIS_POINTS
+        and leg.get("rotated_fee_maximum")
+            == PTF_ROTATED_FEE_MAXIMUM
+        and leg.get("new_authority_fee_basis_points")
+            == PTF_NEW_AUTHORITY_FEE_BASIS_POINTS
+        and leg.get("new_authority_fee_maximum")
+            == PTF_NEW_AUTHORITY_FEE_MAXIMUM
         and leg.get("older_fee_decoded")
             == [leg.get("fee_epoch"), EXT_FEE_MAXIMUM,
                 EXT_FEE_BASIS_POINTS]
         and leg.get("newer_fee_decoded")
             == [leg.get("fee_epoch") + 2,
-                PTF_NEW_FEE_MAXIMUM,
-                PTF_NEW_FEE_BASIS_POINTS]
-        and leg.get("mint_withheld_decoded") == 0
+                PTF_NEW_AUTHORITY_FEE_MAXIMUM,
+                PTF_NEW_AUTHORITY_FEE_BASIS_POINTS]
+        and leg.get("alt_older_fee_decoded")
+            == [leg.get("fee_epoch"), EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS]
+        and leg.get("alt_newer_fee_decoded")
+            == [leg.get("fee_epoch"), EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS]
+        and leg.get("mint_withheld_decoded") == PTF_FINAL_FEE
         and leg.get("refusal_amount") == PTF_REFUSAL_AMOUNT
         and leg.get("capped_transfer_amount")
             == PTF_CAPPED_TRANSFER
@@ -64631,8 +65068,7 @@ def _multisig_pausable_transfer_fee_leg_ok(leg):
         and leg.get("after_resume_fee")
             == PTF_AFTER_RESUME_FEE
         and leg.get("new_fee_stated") == PTF_NEW_FEE_STATED
-        and leg.get("mint_amount") == PTF_MINT_AMOUNT
-        and leg.get("burn_amount") == PTF_BURN_AMOUNT
+        and leg.get("approved_amount") == PTF_APPROVED_AMOUNT
         and leg.get("final_transfer_amount")
             == PTF_FINAL_TRANSFER
         and leg.get("final_fee") == PTF_FINAL_FEE
@@ -64641,99 +65077,406 @@ def _multisig_pausable_transfer_fee_leg_ok(leg):
             == PTF_DST_AMOUNT_BEFORE
         and leg.get("fee_dst_amount_before")
             == PTF_FEE_DST_AMOUNT_BEFORE
-        and leg.get("supply_after") == 990020
-        and leg.get("src_amount_after") == 739997
+        and leg.get("supply_after") == 1000020
+        and leg.get("src_amount_after") == 749997
         and leg.get("src_withheld_after") == 0
         and leg.get("dst_amount_after") == 244759
-        and leg.get("dst_withheld_after") == 251
+        and leg.get("dst_withheld_after") == 0
         and leg.get("fee_dst_amount_after") == 5013
         and leg.get("fee_dst_withheld_after") == 0
-        and leg.get("mint_withheld_after") == 0
+        and leg.get("mint_withheld_after") == 251
         and leg.get("dst_tail_hex")
-            == "0202000800fb000000000000001b000000"
+            == "020200080000000000000000001b000000"
         and leg.get("fee_dst_tail_hex")
             == "020200080000000000000000001b000000"
         and leg.get("src_tail_hex")
             == "020200080000000000000000001b000000"
-        and final_model.get("paused") is False
-        and final_model.get("dst_withheld") == 251
+        and leg.get("mint_tail_hex")
+            == "01" + "01006c00" + "00" * 64
+            + struct.pack(
+                "<Q", PTF_FINAL_FEE).hex()
+            + struct.pack(
+                "<QQH", leg.get("fee_epoch") or 0,
+                EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS).hex()
+            + struct.pack(
+                "<QQH", leg.get("new_fee_epoch") or 0,
+                PTF_NEW_AUTHORITY_FEE_MAXIMUM,
+                PTF_NEW_AUTHORITY_FEE_BASIS_POINTS).hex()
+            + "1a002100" + "00" * 32 + "01"
+        and len(leg.get("alt_mint_tail_hex") or "") == 300
+        and (leg.get("alt_mint_tail_hex") or "")
+            .startswith("011a002100")
+        and (leg.get("alt_mint_tail_hex") or "")[76:84]
+            == "01006c00"
+        and (leg.get("alt_mint_tail_hex") or "")
+            .endswith("fa00")
+        and [s.get("step") for s in leg.get("setup") or []]
+            ==
+            ['create-multisig',
+              'create-mint',
+              'create-alt_mint',
+              'create-src',
+              'create-dst',
+              'create-fee_dst',
+              'create-spare',
+              'initialize-multisig',
+              'initialize-transfer-fee-config',
+              'initialize-pausable',
+              'initialize-mint',
+              'initialize-alt-pausable',
+              'initialize-alt-transfer-fee-config',
+              'initialize-alt-mint',
+              'initialize-src',
+              'initialize-dst',
+              'initialize-fee-dst',
+              'initialize-spare',
+              'mint-src-amount',
+              'mint-dst-amount',
+              'mint-fee-dst-amount']
+        and all(s.get("err") is None
+                for s in leg.get("setup") or [])
+        and final_model.get("paused") is True
+        and final_model.get("pause_authority") is None
+        and final_model.get("config_authority") is None
+        and final_model.get("withdraw_authority") is None
+        and final_model.get("mint_withheld") == PTF_FINAL_FEE
+        and final_model.get("spare_closed") is True
         and all(c.get("state_match")
-                and c.get("lamports_match") for c in cases)
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
         and all(c.get("unchanged") for c in cases
                 if not c.get("actual_ok"))
-        and [c.get("label") for c in cases] == [
-            "transfer-plain-before-pause",
-            "transfer-with-fee-wrong-fee-before-pause",
-            "transfer-checked-capped-fee-before-pause",
-            "pause-one-member",
-            "pause-duplicate-member",
-            "pause-member-and-nonmember",
-            "pause-unsigned-multisig-beside-one-member",
-            "pause-wrong-authority",
-            "pause-two-members",
-            "pause-again-three-members",
-            "transfer-checked-while-paused",
-            "transfer-with-fee-correct-fee-while-paused",
-            "transfer-with-fee-wrong-fee-while-paused",
-            "transfer-plain-while-paused",
-            "mint-to-while-paused",
-            "burn-checked-while-paused",
-            "harvest-dst-withheld-while-paused",
-            "withdraw-from-mint-one-member-while-paused",
-            "withdraw-from-mint-while-paused",
-            "set-transfer-fee-one-member-while-paused",
-            "set-transfer-fee-while-paused",
-            "resume-one-member",
-            "resume-wrong-authority",
-            "resume-two-members",
-            "transfer-with-fee-after-resume-older-fee",
-            "transfer-with-fee-newer-fee-stated-after-resume",
-            "mint-to-after-resume",
-            "burn-after-resume",
-            "pause-again-two-members",
-            "withdraw-dst-withheld-one-member-while-paused",
-            "withdraw-dst-withheld-while-paused",
-            "resume-three-members",
-            "transfer-checked-after-final-resume"]
-        and [c.get("actual_ok") for c in cases] == [
-            False, False, True, False, False, False,
-            False, False, True, True, False, False,
-            False, False, False, False, True, False,
-            True, False, True, False, False, True,
-            True, False, True, True, True, False,
-            True, True, True]
-        and [c.get("error_kind") for c in cases] == [
-            "Custom", "Custom", None, missing, missing,
-            missing, missing, "Custom", None, None,
-            "Custom", "Custom", "Custom", "Custom",
-            "Custom", "Custom", None, missing, None,
-            missing, None, missing, "Custom", None,
-            None, "Custom", None, None, None, missing,
-            None, None, None]
-        and [c.get("error_code") for c in cases] == [
-            31, 32, None, None, None, None, None, 4,
-            None, None, 67, 67, 67, 31, 67, 67, None,
-            None, None, None, None, None, 4, None,
-            None, 32, None, None, None, None, None,
-            None, None]
-        and [c.get("signers") for c in cases] == [
-            ["holder"], ["holder"], ["holder"],
-            ["member_a"], ["member_a"],
-            ["member_a", "mallory"], ["member_a"],
-            ["member_a", "member_b"],
-            ["member_a", "member_b"],
-            ["member_a", "member_b", "member_c"],
-            ["holder"], ["holder"], ["holder"],
-            ["holder"], ["mint_key"], ["holder"], [],
-            ["member_a"], ["member_a", "member_b"],
-            ["member_c"], ["member_b", "member_c"],
-            ["member_b"], ["member_b", "member_c"],
-            ["member_b", "member_c"], ["holder"],
-            ["holder"], ["mint_key"], ["holder"],
-            ["member_a", "member_c"], ["member_a"],
-            ["member_b", "member_c"],
-            ["member_a", "member_b", "member_c"],
-            ["holder"]])
+        and [c.get("label") for c in cases] ==
+            ['get-account-data-size',
+              'transfer-plain-before-pause',
+              'transfer-with-fee-wrong-fee-before-pause',
+              'transfer-checked-capped-fee-before-pause',
+              'pause-one-member',
+              'pause-duplicate-member',
+              'pause-member-and-nonmember',
+              'pause-unsigned-multisig-beside-one-member',
+              'pause-wrong-authority',
+              'pause-two-members',
+              'transfer-checked-while-paused',
+              'transfer-with-fee-correct-fee-while-paused',
+              'transfer-with-fee-wrong-fee-while-paused',
+              'transfer-plain-while-paused',
+              'mint-to-while-paused',
+              'burn-checked-while-paused',
+              'approve-delegate-while-paused',
+              'delegate-transfer-while-paused',
+              'revoke-delegate-while-paused',
+              'freeze-dst-while-paused',
+              'thaw-dst-while-paused',
+              'close-spare-while-paused',
+              'harvest-dst-withheld-while-paused',
+              'withdraw-from-mint-one-member-while-paused',
+              'withdraw-from-mint-while-paused',
+              'set-transfer-fee-one-member-while-paused',
+              'set-transfer-fee-wrong-authority-while-paused',
+              'set-transfer-fee-while-paused',
+              'transfer-with-fee-newer-fee-stated-while-paused',
+              'resume-one-member',
+              'resume-two-members',
+              'transfer-with-fee-newer-fee-stated-after-resume',
+              'transfer-with-fee-after-resume-older-fee',
+              'rotate-pause-authority-two-members',
+              'pause-by-former-multisig',
+              'set-transfer-fee-by-multisig-after-pause-rotate',
+              'rotate-fee-config-two-members',
+              'set-transfer-fee-by-former-multisig',
+              'pause-by-new-authority',
+              'set-transfer-fee-by-new-authority-while-paused',
+              'clear-fee-config-authority-while-paused',
+              'set-transfer-fee-after-clear-while-paused',
+              'rotate-withdraw-two-members-while-paused',
+              'withdraw-dst-withheld-by-former-multisig-while-paused',
+              'withdraw-dst-withheld-by-new-authority-while-paused',
+              'clear-withdraw-authority-while-paused',
+              'withdraw-dst-withheld-after-clear-while-paused',
+              'resume-by-new-authority',
+              'transfer-checked-after-fee-clears',
+              'pause-by-new-authority-again',
+              'clear-pause-authority-while-paused',
+              'resume-after-clear',
+              'transfer-checked-after-pause-clear-while-paused',
+              'harvest-withheld-after-pause-clear-while-paused']
+        and [c.get("actual_ok") for c in cases] ==
+            [True,
+              False,
+              False,
+              True,
+              False,
+              False,
+              False,
+              False,
+              False,
+              True,
+              False,
+              False,
+              False,
+              False,
+              False,
+              False,
+              True,
+              False,
+              True,
+              True,
+              True,
+              True,
+              True,
+              False,
+              True,
+              False,
+              False,
+              True,
+              False,
+              False,
+              True,
+              False,
+              True,
+              True,
+              False,
+              True,
+              True,
+              False,
+              True,
+              True,
+              True,
+              False,
+              True,
+              False,
+              True,
+              True,
+              False,
+              True,
+              True,
+              True,
+              True,
+              False,
+              False,
+              True]
+        and [c.get("error_kind") for c in cases] ==
+            [None,
+              'Custom',
+              'Custom',
+              None,
+              missing,
+              missing,
+              missing,
+              missing,
+              'Custom',
+              None,
+              'Custom',
+              'Custom',
+              'Custom',
+              'Custom',
+              'Custom',
+              'Custom',
+              None,
+              'Custom',
+              None,
+              None,
+              None,
+              None,
+              None,
+              missing,
+              None,
+              missing,
+              'Custom',
+              None,
+              'Custom',
+              missing,
+              None,
+              'Custom',
+              None,
+              None,
+              'Custom',
+              None,
+              None,
+              'Custom',
+              None,
+              None,
+              None,
+              'Custom',
+              None,
+              'Custom',
+              None,
+              None,
+              'Custom',
+              None,
+              None,
+              None,
+              None,
+              'Custom',
+              'Custom',
+              None]
+        and [c.get("error_code") for c in cases] ==
+            [None,
+              31,
+              32,
+              None,
+              None,
+              None,
+              None,
+              None,
+              4,
+              None,
+              67,
+              67,
+              67,
+              31,
+              67,
+              67,
+              None,
+              67,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              4,
+              None,
+              67,
+              None,
+              None,
+              32,
+              None,
+              None,
+              4,
+              None,
+              None,
+              4,
+              None,
+              None,
+              None,
+              29,
+              None,
+              4,
+              None,
+              None,
+              29,
+              None,
+              None,
+              None,
+              None,
+              15,
+              67,
+              None]
+        and [c.get("signers") for c in cases] ==
+            [[],
+              ['holder'],
+              ['holder'],
+              ['holder'],
+              ['member_a'],
+              ['member_a'],
+              ['member_a', 'mallory'],
+              ['member_a'],
+              ['member_a', 'member_b'],
+              ['member_a', 'member_b'],
+              ['holder'],
+              ['holder'],
+              ['holder'],
+              ['holder'],
+              ['mint_key'],
+              ['holder'],
+              ['holder'],
+              ['delegate'],
+              ['holder'],
+              ['freeze_key'],
+              ['freeze_key'],
+              ['holder'],
+              [],
+              ['member_a'],
+              ['member_a', 'member_b'],
+              ['member_c'],
+              ['member_b', 'member_c'],
+              ['member_b', 'member_c'],
+              ['holder'],
+              ['member_b'],
+              ['member_b', 'member_c'],
+              ['holder'],
+              ['holder'],
+              ['member_a', 'member_c'],
+              ['member_a', 'member_c'],
+              ['member_a', 'member_b'],
+              ['member_a', 'member_c'],
+              ['member_a', 'member_b'],
+              ['new_key'],
+              ['new_key'],
+              ['new_key'],
+              ['new_key'],
+              ['member_b', 'member_c'],
+              ['member_a', 'member_b'],
+              ['new_key'],
+              ['new_key'],
+              ['new_key'],
+              ['new_key'],
+              ['holder'],
+              ['new_key'],
+              ['new_key'],
+              ['new_key'],
+              ['holder'],
+              []]
+        and [c.get("return_data_hex") for c in cases] ==
+            ['b600000000000000',
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None,
+              None])
 
 
 def _multisig_memo_default_state_leg_ok(leg):

@@ -7439,24 +7439,67 @@ def check_token_2022_multisig_pausable_transfer_fee(out):
         len(set(pt["members"])) == 3
     ), pt
     assert (
-        pt["mint_len"] == 315 and pt["account_len"] == 182
+        pt["mint_len"] == 315 and
+        pt["alt_mint_len"] == 315 and
+        pt["account_len"] == 182
     ), pt
     assert (
-        pt["pause_authority_account"] ==
+        pt["pause_authority_before"] ==
         pt["multisig_account"] and
-        pt["config_authority_after"] ==
+        pt["config_authority_before"] ==
         pt["multisig_account"] and
-        pt["withdraw_authority_after"] ==
+        pt["withdraw_authority_before"] ==
         pt["multisig_account"] and
-        pt["pause_authority_decoded"] ==
+        pt["pause_authority_after"] is None and
+        pt["config_authority_after"] is None and
+        pt["withdraw_authority_after"] is None and
+        pt["pause_authority_decoded"] is None and
+        pt["config_authority_decoded"] is None and
+        pt["withdraw_authority_decoded"] is None and
+        pt["alt_pause_authority_decoded"] ==
         pt["multisig_account"] and
-        pt["paused_after"] is False and
-        pt["paused_decoded"] is False
+        pt["alt_config_authority_decoded"] ==
+        pt["multisig_account"] and
+        pt["alt_withdraw_authority_decoded"] ==
+        pt["multisig_account"] and
+        pt["alt_paused_decoded"] is False and
+        pt["alt_supply_after"] == 0 and
+        pt["paused_after"] is True and
+        pt["paused_decoded"] is True and
+        pt["spare_closed_after"] is True
+    ), pt
+    assert (
+        [s["step"] for s in pt["setup"]] ==
+        ['create-multisig',
+         'create-mint',
+         'create-alt_mint',
+         'create-src',
+         'create-dst',
+         'create-fee_dst',
+         'create-spare',
+         'initialize-multisig',
+         'initialize-transfer-fee-config',
+         'initialize-pausable',
+         'initialize-mint',
+         'initialize-alt-pausable',
+         'initialize-alt-transfer-fee-config',
+         'initialize-alt-mint',
+         'initialize-src',
+         'initialize-dst',
+         'initialize-fee-dst',
+         'initialize-spare',
+         'mint-src-amount',
+         'mint-dst-amount',
+         'mint-fee-dst-amount']
+        and all(s["err"] is None for s in pt["setup"])
     ), pt
     assert (
         pt["mint_paused_error_code"] == 67 and
         pt["mint_required_error_code"] == 31 and
-        pt["fee_mismatch_error_code"] == 32
+        pt["fee_mismatch_error_code"] == 32 and
+        pt["owner_mismatch_error_code"] == 4 and
+        pt["no_authority_error_code"] == 29 and
+        pt["authority_not_supported_error_code"] == 15
     ), pt
     assert (
         pt["fee_basis_points"] == 250 and
@@ -7465,33 +7508,54 @@ def check_token_2022_multisig_pausable_transfer_fee(out):
         pt["new_fee_basis_points"] == 500 and
         pt["new_fee_maximum"] == 9000 and
         pt["new_fee_epoch"] == pt["fee_epoch"] + 2 and
+        pt["rotated_fee_basis_points"] == 400 and
+        pt["rotated_fee_maximum"] == 7000 and
+        pt["new_authority_fee_basis_points"] == 300 and
+        pt["new_authority_fee_maximum"] == 6000 and
         pt["older_fee_decoded"] ==
         [pt["fee_epoch"], 4000, 250] and
         pt["newer_fee_decoded"] ==
-        [pt["fee_epoch"] + 2, 9000, 500] and
-        pt["mint_withheld_decoded"] == 0
+        [pt["new_fee_epoch"], 6000, 300] and
+        pt["alt_older_fee_decoded"] ==
+        [pt["fee_epoch"], 4000, 250] and
+        pt["alt_newer_fee_decoded"] ==
+        [pt["fee_epoch"], 4000, 250] and
+        pt["mint_withheld_decoded"] == 251
     ), pt
     assert (
-        pt["supply_after"] == 990020 and
-        pt["src_amount_after"] == 739997 and
+        pt["supply_after"] == 1000020 and
+        pt["src_amount_after"] == 749997 and
         pt["src_withheld_after"] == 0 and
         pt["dst_amount_after"] == 244759 and
-        pt["dst_withheld_after"] == 251 and
+        pt["dst_withheld_after"] == 0 and
         pt["fee_dst_amount_after"] == 5013 and
         pt["fee_dst_withheld_after"] == 0 and
-        pt["mint_withheld_after"] == 0
+        pt["mint_withheld_after"] == 251
     ), pt
     assert (
         pt["dst_tail_hex"] ==
-        "0202000800fb000000000000001b000000" and
+        "020200080000000000000000001b000000" and
         pt["fee_dst_tail_hex"] ==
         "020200080000000000000000001b000000" and
         pt["src_tail_hex"] ==
-        "020200080000000000000000001b000000"
+        "020200080000000000000000001b000000" and
+        pt["mint_tail_hex"] ==
+        "01" + "01006c00" + "00" * 64
+        + struct.pack("<Q", 251).hex()
+        + struct.pack(
+            "<QQH", pt["fee_epoch"], 4000, 250).hex()
+        + struct.pack(
+            "<QQH", pt["new_fee_epoch"], 6000, 300).hex()
+        + "1a002100" + "00" * 32 + "01"
+        and len(pt["alt_mint_tail_hex"]) == 300
+        and pt["alt_mint_tail_hex"].startswith(
+            "011a002100")
+        and pt["alt_mint_tail_hex"][76:84] == "01006c00"
+        and pt["alt_mint_tail_hex"].endswith("fa00")
     ), pt
     assert (
         [c["label"] for c in pt["cases"]] ==
-        [
+        ['get-account-data-size',
          'transfer-plain-before-pause',
          'transfer-with-fee-wrong-fee-before-pause',
          'transfer-checked-capped-fee-before-pause',
@@ -7501,34 +7565,54 @@ def check_token_2022_multisig_pausable_transfer_fee(out):
          'pause-unsigned-multisig-beside-one-member',
          'pause-wrong-authority',
          'pause-two-members',
-         'pause-again-three-members',
          'transfer-checked-while-paused',
          'transfer-with-fee-correct-fee-while-paused',
          'transfer-with-fee-wrong-fee-while-paused',
          'transfer-plain-while-paused',
          'mint-to-while-paused',
          'burn-checked-while-paused',
+         'approve-delegate-while-paused',
+         'delegate-transfer-while-paused',
+         'revoke-delegate-while-paused',
+         'freeze-dst-while-paused',
+         'thaw-dst-while-paused',
+         'close-spare-while-paused',
          'harvest-dst-withheld-while-paused',
          'withdraw-from-mint-one-member-while-paused',
          'withdraw-from-mint-while-paused',
          'set-transfer-fee-one-member-while-paused',
+         'set-transfer-fee-wrong-authority-while-paused',
          'set-transfer-fee-while-paused',
+         'transfer-with-fee-newer-fee-stated-while-paused',
          'resume-one-member',
-         'resume-wrong-authority',
          'resume-two-members',
-         'transfer-with-fee-after-resume-older-fee',
          'transfer-with-fee-newer-fee-stated-after-resume',
-         'mint-to-after-resume',
-         'burn-after-resume',
-         'pause-again-two-members',
-         'withdraw-dst-withheld-one-member-while-paused',
-         'withdraw-dst-withheld-while-paused',
-         'resume-three-members',
-         'transfer-checked-after-final-resume']
+         'transfer-with-fee-after-resume-older-fee',
+         'rotate-pause-authority-two-members',
+         'pause-by-former-multisig',
+         'set-transfer-fee-by-multisig-after-pause-rotate',
+         'rotate-fee-config-two-members',
+         'set-transfer-fee-by-former-multisig',
+         'pause-by-new-authority',
+         'set-transfer-fee-by-new-authority-while-paused',
+         'clear-fee-config-authority-while-paused',
+         'set-transfer-fee-after-clear-while-paused',
+         'rotate-withdraw-two-members-while-paused',
+         'withdraw-dst-withheld-by-former-multisig-while-paused',
+         'withdraw-dst-withheld-by-new-authority-while-paused',
+         'clear-withdraw-authority-while-paused',
+         'withdraw-dst-withheld-after-clear-while-paused',
+         'resume-by-new-authority',
+         'transfer-checked-after-fee-clears',
+         'pause-by-new-authority-again',
+         'clear-pause-authority-while-paused',
+         'resume-after-clear',
+         'transfer-checked-after-pause-clear-while-paused',
+         'harvest-withheld-after-pause-clear-while-paused']
     ), pt
     assert (
         [c["actual_ok"] for c in pt["cases"]] ==
-        [
+        [True,
          False,
          False,
          True,
@@ -7538,7 +7622,6 @@ def check_token_2022_multisig_pausable_transfer_fee(out):
          False,
          False,
          True,
-         True,
          False,
          False,
          False,
@@ -7548,24 +7631,45 @@ def check_token_2022_multisig_pausable_transfer_fee(out):
          True,
          False,
          True,
-         False,
          True,
-         False,
-         False,
-         True,
-         True,
-         False,
          True,
          True,
          True,
          False,
          True,
+         False,
+         False,
          True,
+         False,
+         False,
+         True,
+         False,
+         True,
+         True,
+         False,
+         True,
+         True,
+         False,
+         True,
+         True,
+         True,
+         False,
+         True,
+         False,
+         True,
+         True,
+         False,
+         True,
+         True,
+         True,
+         True,
+         False,
+         False,
          True]
     ), pt
     assert (
         [c["error_kind"] for c in pt["cases"]] ==
-        [
+        [None,
          'Custom',
          'Custom',
          None,
@@ -7575,7 +7679,6 @@ def check_token_2022_multisig_pausable_transfer_fee(out):
          'MissingRequiredSignature',
          'Custom',
          None,
-         None,
          'Custom',
          'Custom',
          'Custom',
@@ -7583,26 +7686,47 @@ def check_token_2022_multisig_pausable_transfer_fee(out):
          'Custom',
          'Custom',
          None,
-         'MissingRequiredSignature',
-         None,
-         'MissingRequiredSignature',
-         None,
-         'MissingRequiredSignature',
          'Custom',
          None,
          None,
-         'Custom',
          None,
          None,
          None,
          'MissingRequiredSignature',
          None,
+         'MissingRequiredSignature',
+         'Custom',
          None,
+         'Custom',
+         'MissingRequiredSignature',
+         None,
+         'Custom',
+         None,
+         None,
+         'Custom',
+         None,
+         None,
+         'Custom',
+         None,
+         None,
+         None,
+         'Custom',
+         None,
+         'Custom',
+         None,
+         None,
+         'Custom',
+         None,
+         None,
+         None,
+         None,
+         'Custom',
+         'Custom',
          None]
     ), pt
     assert (
         [c["error_code"] for c in pt["cases"]] ==
-        [
+        [None,
          31,
          32,
          None,
@@ -7612,13 +7736,16 @@ def check_token_2022_multisig_pausable_transfer_fee(out):
          None,
          4,
          None,
-         None,
          67,
          67,
          67,
          31,
          67,
          67,
+         None,
+         67,
+         None,
+         None,
          None,
          None,
          None,
@@ -7627,19 +7754,36 @@ def check_token_2022_multisig_pausable_transfer_fee(out):
          None,
          4,
          None,
+         67,
+         None,
          None,
          32,
          None,
          None,
+         4,
+         None,
+         None,
+         4,
+         None,
+         None,
+         None,
+         29,
+         None,
+         4,
+         None,
+         None,
+         29,
          None,
          None,
          None,
          None,
+         15,
+         67,
          None]
     ), pt
     assert (
         [c["signers"] for c in pt["cases"]] ==
-        [
+        [[],
          ['holder'],
          ['holder'],
          ['holder'],
@@ -7649,34 +7793,111 @@ def check_token_2022_multisig_pausable_transfer_fee(out):
          ['member_a'],
          ['member_a', 'member_b'],
          ['member_a', 'member_b'],
-         ['member_a', 'member_b', 'member_c'],
          ['holder'],
          ['holder'],
          ['holder'],
          ['holder'],
          ['mint_key'],
+         ['holder'],
+         ['holder'],
+         ['delegate'],
+         ['holder'],
+         ['freeze_key'],
+         ['freeze_key'],
          ['holder'],
          [],
          ['member_a'],
          ['member_a', 'member_b'],
          ['member_c'],
          ['member_b', 'member_c'],
+         ['member_b', 'member_c'],
+         ['holder'],
          ['member_b'],
          ['member_b', 'member_c'],
-         ['member_b', 'member_c'],
          ['holder'],
-         ['holder'],
-         ['mint_key'],
          ['holder'],
          ['member_a', 'member_c'],
-         ['member_a'],
+         ['member_a', 'member_c'],
+         ['member_a', 'member_b'],
+         ['member_a', 'member_c'],
+         ['member_a', 'member_b'],
+         ['new_key'],
+         ['new_key'],
+         ['new_key'],
+         ['new_key'],
          ['member_b', 'member_c'],
-         ['member_a', 'member_b', 'member_c'],
-         ['holder']]
+         ['member_a', 'member_b'],
+         ['new_key'],
+         ['new_key'],
+         ['new_key'],
+         ['new_key'],
+         ['holder'],
+         ['new_key'],
+         ['new_key'],
+         ['new_key'],
+         ['holder'],
+         []]
+    ), pt
+    assert (
+        [c["return_data_hex"] for c in pt["cases"]] ==
+        ['b600000000000000',
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None]
     ), pt
     assert all(
-        c["state_match"] and c["lamports_match"]
-        for c in pt["cases"]
+        c["state_match"] and c["lamports_match"] and
+        c["return_match"] for c in pt["cases"]
     ), pt
     assert all(
         c["unchanged"] for c in pt["cases"]
