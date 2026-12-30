@@ -664,7 +664,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
         receipts_dir,
         exclude={OWN_RECEIPT,
                  "memo-slice-guard-span-"
-                 "condition-2026-12-29.json"})
+                 "condition-2026-12-29.json",
+                 "memo-slice-guard-fuel-"
+                 "2026-12-29.json"})
 
 
 def census_data(elf, cases):

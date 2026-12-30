@@ -24076,6 +24076,277 @@ theorem serEntry_bridge_distance_guard_span_condition
         hbound hWF hcount hix hprog hspanCond,
     not_serEntrySliceGuardCondition_iff_span_outside⟩
 
+/- The remaining condition shrunk in fuel.
+   Iteration 58 characterized the named guard
+   condition exactly by the trace span, with no
+   span supplied, but left which span an unrun
+   input has. This section shrinks what has to
+   be known about that span across fuel: the
+   trace only grows with fuel
+   (`mem_traceFuel_of_le_fuel`, from trace
+   prefix monotonicity), so the named condition
+   is antitone in fuel -- holding at a larger
+   fuel gives it at every smaller fuel, and
+   failing at any fuel gives failure at every
+   larger fuel, so a failure is witnessed at a
+   finite fuel and never heals
+   (`serEntrySliceGuardCondition_antitone_fuel`,
+   `not_serEntrySliceGuardCondition_of_le_fuel`).
+   The span itself only widens with fuel: a
+   later span starts at or before an earlier
+   span's minimum and ends at or after its
+   maximum (`serEntryTraceSpan_widen_of_le_fuel`).
+   Once the execution has halted or faulted
+   within `m` fuel, extra fuel changes neither
+   the named condition nor the span condition
+   (`serEntrySliceGuardCondition_terminal_stable`,
+   `serEntrySliceGuardSpanCondition_terminal_stable`),
+   so for a terminating input checking the
+   terminal fuel decides every larger fuel, and
+   discharging the condition at any larger fuel
+   gives the composed correspondence at every
+   smaller fuel
+   (`serEntry_composed_of_sliceGuardCondition_at_larger_fuel`).
+   Composed with the standing hypotheses,
+   `BridgeDistance` for the slice comes with
+   that fuel behaviour as the exactly stated
+   remainder (`serEntry_bridge_distance_guard_fuel`).
+   What remains for an input not run is only
+   its span at the fuel in question (or at its
+   terminal fuel, when it terminates), neither
+   of which is claimed here: no theorem here
+   states which pcs a trace reaches on inputs
+   not run, or that an unrun input terminates.
+   The callx register check is still discharged
+   only over the decided executions, opcode
+   0xaf at 2985 / 2992 and 65 of 67 abort sites
+   stay unvisited, unvisited does not mean
+   unreachable, and whole-program equivalence
+   is not proved. This is the model against
+   itself; it does not prove the model matches
+   the ELF, the interpreter or Agave on any
+   input. proof/sbpf_slice_guard_fuel.py
+   kernel-decides the census over one hundred
+   fifty-two executions and the concrete
+   remainder counts. -/
+
+/-- A pc traced within `m` fuel is traced
+    within every larger fuel: the fuel-`m`
+    trace is a prefix of the larger trace. -/
+theorem mem_traceFuel_of_le_fuel {prog : Prog}
+    {m n pc : Nat} {s : State} (hmn : m ≤ n)
+    (hmem : pc ∈ traceFuel prog m s) :
+    pc ∈ traceFuel prog n s := by
+  obtain ⟨suffix, hsuffix⟩ :=
+    traceFuel_prefix_of_le hmn s
+  rw [hsuffix]
+  exact List.mem_append_left suffix hmem
+
+/-- The named guard condition is antitone in
+    fuel: holding at fuel `n`, it holds at
+    every smaller fuel, since every pc traced
+    there is traced at `n` too. Discharging
+    the condition once at a larger fuel
+    discharges it at all smaller fuels. -/
+theorem serEntrySliceGuardCondition_antitone_fuel
+    {fp : FProg}
+    {imageLen entryPc base N m n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hmn : m ≤ n)
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix prog) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc base N m entries ix prog :=
+  ⟨fun pc hpc htext =>
+      hcond.1 pc (mem_traceFuel_of_le_fuel hmn hpc)
+        htext,
+    fun hmem htext =>
+      hcond.2 (mem_traceFuel_of_le_fuel hmn hmem)
+        htext⟩
+
+/-- Failure of the named condition persists:
+    failing at fuel `m`, it fails at every
+    larger fuel. A failure is therefore
+    witnessed at a finite fuel and no amount
+    of extra fuel heals it; equivalently the
+    condition at the largest fuel in question
+    is the only one that has to be checked. -/
+theorem not_serEntrySliceGuardCondition_of_le_fuel
+    {fp : FProg}
+    {imageLen entryPc base N m n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hmn : m ≤ n)
+    (hfail : ¬ SerEntrySliceGuardCondition fp
+      imageLen entryPc base N m entries ix prog) :
+    ¬ SerEntrySliceGuardCondition fp imageLen
+      entryPc base N n entries ix prog :=
+  fun hcond =>
+    hfail
+      (serEntrySliceGuardCondition_antitone_fuel
+        hmn hcond)
+
+/-- The trace span only widens with fuel: a
+    span at a larger fuel starts at or before
+    an earlier span's minimum and ends at or
+    after its maximum, since the earlier
+    endpoints are still traced later. -/
+theorem serEntryTraceSpan_widen_of_le_fuel
+    {fp : FProg}
+    {imageLen entryPc m n lo hi lo' hi' : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hmn : m ≤ n)
+    (h : SerEntryTraceSpan fp imageLen entryPc m
+      entries ix prog lo hi)
+    (h' : SerEntryTraceSpan fp imageLen entryPc n
+      entries ix prog lo' hi') :
+    lo' ≤ lo ∧ hi ≤ hi' :=
+  ⟨h'.2.2.1 lo (mem_traceFuel_of_le_fuel hmn h.1)
+      h.2.1,
+    h'.2.2.2.2.2 hi
+      (mem_traceFuel_of_le_fuel hmn h.2.2.2.1)
+      h.2.2.2.2.1⟩
+
+/-- Terminal stability of the named condition:
+    once the execution has halted or faulted
+    within `m` fuel, the condition at `m + k`
+    is exactly the condition at `m`, for every
+    extra fuel `k`. Checking the terminal fuel
+    decides every larger fuel. -/
+theorem serEntrySliceGuardCondition_terminal_stable
+    {fp : FProg}
+    {imageLen entryPc base N m k : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hterm : outcomeClass
+        (runFuel (absProg fp) m
+          (serAbsEntry imageLen entryPc entries ix
+            prog)) ≠ .running) :
+    SerEntrySliceGuardCondition fp imageLen
+        entryPc base N (m + k) entries ix prog
+      ↔ SerEntrySliceGuardCondition fp imageLen
+          entryPc base N m entries ix prog := by
+  unfold SerEntrySliceGuardCondition
+    SerEntryInTextBound
+  rw [traceFuel_append_terminal m k _ hterm]
+
+/-- Terminal stability of the span condition
+    of iteration 58, the same way: after a
+    halt or fault within `m` fuel, extra fuel
+    changes neither the trace nor its span
+    condition. -/
+theorem serEntrySliceGuardSpanCondition_terminal_stable
+    {fp : FProg}
+    {imageLen entryPc base N m k : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hterm : outcomeClass
+        (runFuel (absProg fp) m
+          (serAbsEntry imageLen entryPc entries ix
+            prog)) ≠ .running) :
+    SerEntrySliceGuardSpanCondition fp imageLen
+        entryPc base N (m + k) entries ix prog
+      ↔ SerEntrySliceGuardSpanCondition fp
+          imageLen entryPc base N m entries ix
+          prog := by
+  unfold SerEntrySliceGuardSpanCondition
+    SerEntryTraceSpan
+  rw [traceFuel_append_terminal m k _ hterm]
+
+/-- Discharging the named condition at a
+    larger fuel gives the composed
+    correspondence at every smaller fuel,
+    under only the standing destination bound
+    and serialized-entry well-formedness. -/
+theorem serEntry_composed_of_sliceGuardCondition_at_larger_fuel
+    {fp : FProg}
+    {imageLen entryPc base N m n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32)
+    (hmn : m ≤ n)
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix prog) :
+    SerEntryComposed fp imageLen entryPc base N m
+      entries ix prog :=
+  serEntry_composed_of_sliceGuardCondition
+    hbound hWF hcount hix hprog
+    (serEntrySliceGuardCondition_antitone_fuel
+      hmn hcond)
+
+/-- `BridgeDistance` with the remainder stated
+    exactly in fuel: under only the standing
+    destination bound and well-formedness, for
+    every slice and fuel, the bridge distance
+    statement holds, the named condition at
+    that fuel gives the condition and the
+    composed correspondence at every smaller
+    fuel, failure at any smaller fuel gives
+    failure at that fuel, spans only widen
+    with fuel, and after a halt or fault the
+    condition is stable under extra fuel.
+    Which span an unrun input has, and whether
+    it terminates, is not claimed. -/
+theorem serEntry_bridge_distance_guard_fuel
+    {fp : FProg}
+    {imageLen entryPc base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen entryPc base N n
+        entries ix prog
+      ∧ (SerEntrySliceGuardCondition fp imageLen
+            entryPc base N n entries ix prog
+          → ∀ _m, _m ≤ n →
+            SerEntrySliceGuardCondition fp
+                imageLen entryPc base N _m entries
+                ix prog
+              ∧ SerEntryComposed fp imageLen
+                  entryPc base N _m entries ix prog)
+      ∧ (∀ _m, _m ≤ n →
+          ¬ SerEntrySliceGuardCondition fp
+              imageLen entryPc base N _m entries ix
+              prog
+            → ¬ SerEntrySliceGuardCondition fp
+                imageLen entryPc base N n entries
+                ix prog)
+      ∧ (∀ _m _lo _hi _lo' _hi', _m ≤ n →
+          SerEntryTraceSpan fp imageLen entryPc _m
+              entries ix prog _lo _hi
+            → SerEntryTraceSpan fp imageLen
+                entryPc n entries ix prog _lo' _hi'
+            → _lo' ≤ _lo ∧ _hi ≤ _hi')
+      ∧ (∀ _m _k,
+          outcomeClass
+              (runFuel (absProg fp) _m
+                (serAbsEntry imageLen entryPc
+                  entries ix prog)) ≠ .running
+            → (SerEntrySliceGuardCondition fp
+                  imageLen entryPc base N (_m + _k)
+                  entries ix prog
+                ↔ SerEntrySliceGuardCondition fp
+                    imageLen entryPc base N _m
+                    entries ix prog)) :=
+  ⟨serEntry_bridge_distance hbound hWF hcount
+      hix hprog,
+    fun hcond m hmn =>
+      ⟨serEntrySliceGuardCondition_antitone_fuel
+          hmn hcond,
+        serEntry_composed_of_sliceGuardCondition_at_larger_fuel
+          hbound hWF hcount hix hprog hmn hcond⟩,
+    fun m hmn hfail =>
+      not_serEntrySliceGuardCondition_of_le_fuel
+        hmn hfail,
+    fun m lo hi lo' hi' hmn h h' =>
+      serEntryTraceSpan_widen_of_le_fuel hmn h h',
+    fun m k hterm =>
+      serEntrySliceGuardCondition_terminal_stable
+        hterm⟩
+
+
 
 
 -- Kernel-checked step examples over the executed subset. Each
