@@ -24722,6 +24722,301 @@ theorem serEntry_bridge_distance_guard_widen
         hcond hcond2⟩
 
 
+/- The extremal slices of the named guard
+   condition, composed into `BridgeDistance`.
+   Iteration 60 showed the satisfying slices
+   are upward closed under widening and closed
+   under hull and nonempty intersection. This
+   section pins the two ends of that order. At
+   the top, the canonical whole-text slice
+   (base 0, end `fp.slotCount`) always
+   satisfies the condition, with no hypothesis
+   on the trace at all: every traced in-text pc
+   lies in it, and its guard pc is the slot
+   count itself, never in the text, so the
+   guard clause is vacuous
+   (`serEntrySliceGuardCondition_canonical`).
+   The composed correspondence therefore holds
+   at the canonical slice under only the
+   standing destination bound and
+   well-formedness. At the bottom, for a trace
+   with span (lo, hi) the slice starting
+   exactly at lo and ending one past hi always
+   satisfies the condition, and ending exactly
+   at hi satisfies it exactly when the guard
+   decode check at hi passes; no slice
+   starting after lo, ending before hi, or
+   ending exactly at hi with a failing guard
+   check satisfies it, whatever its other
+   endpoint. So the minimal satisfying slices
+   are exactly pinned by the span, and the
+   canonical slice is the unconditional top.
+   What remains for an input not run is still
+   its span: these theorems say which slices
+   are extremal once the span is known, and
+   that one slice always works, not which span
+   an unrun input has. The callx register
+   check is still discharged only over the
+   decided executions, opcode 0xaf at 2985 /
+   2992 and 65 of 67 abort sites stay
+   unvisited, unvisited does not mean
+   unreachable, and whole-program equivalence
+   is not proved. This is the model against
+   itself; it does not prove the model
+   matches the ELF, the interpreter or Agave
+   on any input.
+   proof/sbpf_slice_guard_extremal.py
+   kernel-decides the census over
+   one hundred fifty-eight executions and the
+   concrete remainder counts. -/
+
+/-- The canonical whole-text slice always
+    satisfies the named guard condition, for
+    every program, entry and fuel: traced
+    in-text pcs lie in [0, slotCount], and the
+    guard pc slotCount is never in the text,
+    so the guard clause is vacuous. -/
+theorem serEntrySliceGuardCondition_canonical
+    {fp : FProg}
+    {imageLen entryPc n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat} :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc 0 fp.slotCount n entries ix prog :=
+  ⟨fun pc _hpc htext => ⟨Nat.zero_le pc, by omega⟩,
+    fun _hmem htext => by
+      simp at htext⟩
+
+/-- The composed correspondence at the
+    canonical slice, under only the standing
+    destination bound and serialized-entry
+    well-formedness: no span, no trace
+    hypothesis, no guard check. -/
+theorem serEntry_composed_canonical
+    {fp : FProg}
+    {imageLen entryPc n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    SerEntryComposed fp imageLen entryPc 0
+      fp.slotCount n entries ix prog :=
+  serEntry_composed_of_sliceGuardCondition
+    hbound hWF hcount hix hprog
+    serEntrySliceGuardCondition_canonical
+
+/-- The minimal slice past the span maximum
+    always satisfies the condition: starting
+    exactly at the span minimum lo and ending
+    one past the span maximum hi needs no
+    guard check. -/
+theorem serEntrySliceGuardCondition_of_span_minimal_succ
+    {fp : FProg}
+    {imageLen entryPc n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc lo (hi - lo + 1) n entries ix
+        prog :=
+  (serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+    hspan.1 hspan.2.1 hspan.2.2.1 hspan.2.2.2.1
+    hspan.2.2.2.2.1 hspan.2.2.2.2.2).mpr
+    ⟨Nat.le_refl lo, by
+      have hle : lo ≤ hi :=
+        hspan.2.2.1 hi hspan.2.2.2.1
+          hspan.2.2.2.2.1
+      omega, fun hend => by
+      have hle : lo ≤ hi :=
+        hspan.2.2.1 hi hspan.2.2.2.1
+          hspan.2.2.2.2.1
+      omega⟩
+
+/-- Ending exactly at the span maximum
+    satisfies the condition when the guard
+    decode check there passes: the tight
+    minimal slice. -/
+theorem serEntrySliceGuardCondition_of_span_minimal_of_guardOk
+    {fp : FProg}
+    {imageLen entryPc n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hok : guardDecodeOk fp hi = true) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc lo (hi - lo) n entries ix prog :=
+  (serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+    hspan.1 hspan.2.1 hspan.2.2.1 hspan.2.2.2.1
+    hspan.2.2.2.2.1 hspan.2.2.2.2.2).mpr
+    ⟨Nat.le_refl lo, by
+      have hle : lo ≤ hi :=
+        hspan.2.2.1 hi hspan.2.2.2.1
+          hspan.2.2.2.2.1
+      omega, fun _hend => hok⟩
+
+/-- No slice starting after the span minimum
+    satisfies the condition, whatever its
+    end: lo itself is traced in the text and
+    falls below the slice. -/
+theorem not_serEntrySliceGuardCondition_base_gt_span_lo
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hbase : lo < base) :
+    ¬ SerEntrySliceGuardCondition fp imageLen
+      entryPc base N n entries ix prog :=
+  fun hcond =>
+    absurd
+      ((serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+        hspan.1 hspan.2.1 hspan.2.2.1
+        hspan.2.2.2.1 hspan.2.2.2.2.1
+        hspan.2.2.2.2.2).mp hcond).1
+      (by omega)
+
+/-- No slice ending before the span maximum
+    satisfies the condition, whatever its
+    base: hi itself is traced in the text and
+    falls past the slice end. -/
+theorem not_serEntrySliceGuardCondition_end_lt_span_hi
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hend : base + N < hi) :
+    ¬ SerEntrySliceGuardCondition fp imageLen
+      entryPc base N n entries ix prog :=
+  fun hcond =>
+    absurd
+      ((serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+        hspan.1 hspan.2.1 hspan.2.2.1
+        hspan.2.2.2.1 hspan.2.2.2.2.1
+        hspan.2.2.2.2.2).mp hcond).2.1
+      (by omega)
+
+/-- No slice ending exactly at the span
+    maximum satisfies the condition when the
+    guard decode check there fails, whatever
+    its base. -/
+theorem not_serEntrySliceGuardCondition_end_eq_span_hi_of_guard_fail
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hend : base + N = hi)
+    (hfail : guardDecodeOk fp hi = false) :
+    ¬ SerEntrySliceGuardCondition fp imageLen
+      entryPc base N n entries ix prog :=
+  fun hcond => by
+    have hok :=
+      ((serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+        hspan.1 hspan.2.1 hspan.2.2.1
+        hspan.2.2.2.1 hspan.2.2.2.2.1
+        hspan.2.2.2.2.2).mp hcond).2.2 hend
+    rw [hfail] at hok
+    exact Bool.false_ne_true hok
+
+/-- The composed correspondence at the
+    minimal slice past the span maximum,
+    under only the standing destination bound
+    and well-formedness. -/
+theorem serEntry_composed_of_span_minimal_succ
+    {fp : FProg}
+    {imageLen entryPc n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32)
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi) :
+    SerEntryComposed fp imageLen entryPc lo
+      (hi - lo + 1) n entries ix prog :=
+  serEntry_composed_of_sliceGuardCondition
+    hbound hWF hcount hix hprog
+    (serEntrySliceGuardCondition_of_span_minimal_succ
+      hspan)
+
+/-- `BridgeDistance` with the extremal slices
+    stated exactly: under only the standing
+    destination bound and well-formedness,
+    for every slice, the bridge distance
+    statement holds, the canonical whole-text
+    slice always satisfies the named
+    condition and gives the composed
+    correspondence there, and for every trace
+    span the minimal slice past the maximum
+    satisfies the condition and gives the
+    composed correspondence, while no slice
+    starting after the span minimum, ending
+    before the span maximum, or ending
+    exactly at a failing-guard maximum
+    satisfies it. Which span an unrun input
+    has is not claimed. -/
+theorem serEntry_bridge_distance_guard_extremal
+    {fp : FProg}
+    {imageLen entryPc base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen entryPc base N n
+        entries ix prog
+      ∧ SerEntrySliceGuardCondition fp imageLen
+          entryPc 0 fp.slotCount n entries ix
+            prog
+      ∧ SerEntryComposed fp imageLen entryPc 0
+          fp.slotCount n entries ix prog
+      ∧ (∀ lo hi,
+          SerEntryTraceSpan fp imageLen entryPc n
+              entries ix prog lo hi
+            → SerEntrySliceGuardCondition fp
+                imageLen entryPc lo (hi - lo + 1)
+                n entries ix prog
+              ∧ SerEntryComposed fp imageLen
+                  entryPc lo (hi - lo + 1) n
+                  entries ix prog
+              ∧ (∀ _base _N, lo < _base
+                  → ¬ SerEntrySliceGuardCondition
+                      fp imageLen entryPc _base _N
+                      n entries ix prog)
+              ∧ (∀ _base _N, _base + _N < hi
+                  → ¬ SerEntrySliceGuardCondition
+                      fp imageLen entryPc _base _N
+                      n entries ix prog)
+              ∧ (guardDecodeOk fp hi = false
+                  → ∀ _base _N, _base + _N = hi
+                    → ¬ SerEntrySliceGuardCondition
+                        fp imageLen entryPc _base
+                        _N n entries ix prog)) :=
+  ⟨serEntry_bridge_distance hbound hWF hcount
+      hix hprog,
+    serEntrySliceGuardCondition_canonical,
+    serEntry_composed_canonical hbound hWF
+      hcount hix hprog,
+    fun lo hi hspan =>
+      ⟨serEntrySliceGuardCondition_of_span_minimal_succ
+          hspan,
+        serEntry_composed_of_span_minimal_succ
+          hbound hWF hcount hix hprog hspan,
+        fun base' N' hbase =>
+          not_serEntrySliceGuardCondition_base_gt_span_lo
+            hspan hbase,
+        fun base' N' hend =>
+          not_serEntrySliceGuardCondition_end_lt_span_hi
+            hspan hend,
+        fun hfail base' N' hend =>
+          not_serEntrySliceGuardCondition_end_eq_span_hi_of_guard_fail
+            hspan hend hfail⟩⟩
+
+
 
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
