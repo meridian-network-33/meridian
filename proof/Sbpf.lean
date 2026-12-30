@@ -30107,6 +30107,923 @@ theorem serEntry_bridge_distance_guard_edge
   · exact Or.inr ⟨hat, hnot_below⟩
 
 
+/- Failing exactly when the pc 46 to pc 0 edge
+   is taken before the halt or fault, composed
+   into `BridgeDistance`, with the exact
+   boundary of that statement. Iteration 69
+   characterized the edge and recounted the
+   decided traces: 159 failing, each first
+   entering pc 0 from pc 46, and 23 succeeding,
+   none visiting pc 46. This leg extracts the
+   first occurrence of the edge itself.
+   `firstEdge46To0` computes the first index
+   `k` whose entry is pc 46 and whose next
+   entry is pc 0 (`firstEdge46To0_eq_some_iff`),
+   that index is unique among first occurrences
+   (`firstEdge46To0_unique`), and it is `none`
+   exactly when no adjacent 46, 0 pair occurs
+   (`firstEdge46To0_eq_none_iff`).
+   `failingEdge46To0Witness` pairs the
+   first-zero computation with the first-edge
+   computation and returns `some k` exactly
+   when the first hitting index of pc 0 is
+   `k + 1` and the first edge occurrence is at
+   `k`; `failingEdge46To0Ok` is the boolean
+   checker on that witness, so the criterion
+   is decided by evaluating it on the trace.
+   The checker is true exactly with the exact
+   witness unpacked
+   (`failingEdge46To0Ok_eq_true_iff`), the
+   witness index is unique
+   (`failingEdge46To0Witness_unique`), and the
+   checker is true exactly when the first
+   entry into pc 0 is from pc 46
+   (`firstZeroFrom46Ok_iff_failingEdge46To0Ok`):
+   an earlier edge occurrence would put pc 0
+   earlier than the first hitting index, so
+   the first edge and the first entry are the
+   same occurrence. On a trace the checker
+   therefore gives a running step from pc 46
+   to pc 0 at the witness index, strictly
+   before the terminal step when the execution
+   halts or faults within the fuel, because
+   `traceFuel` stops at the halt or fault pc
+   (`traceFuel_succ_entry_running`,
+   `failingEdge46To0Ok_traceFuel_before_terminal`).
+   Under a span containing 282 the
+   failing-from-46 class is exactly the
+   checker value, hence decidable by
+   evaluating the checker
+   (`serEntry_spanStartFailingFrom46_iff_checker_of_span`,
+   `serEntry_spanStartFailingFrom46_decidable_of_span`),
+   a succeeding trace has checker false and
+   first-edge `none`, and under the exact
+   boundary hypothesis that the trace is
+   succeeding or first enters pc 0 from pc 46,
+   failing holds exactly when the checker is
+   true, that is, exactly when the edge is
+   taken before the halt or fault
+   (`serEntry_bridge_distance_failing_edge`).
+   The boundary hypothesis cannot be dropped
+   at the pc-list level: `[282, 7, 0]` is
+   failing with no 46 to 0 edge at all
+   (`failing_without_edge_counterexample`), so
+   that an unrun failing Memo trace first
+   enters pc 0 from pc 46 is still not
+   claimed, and which class an input not run
+   falls in is not claimed. Over the decided
+   set (recounted in Python, re-derived in
+   tests, not one Lean theorem over the
+   traces) the boundary hypothesis holds for
+   every trace. The callx register check is
+   still discharged only over the decided
+   executions, opcode 0xaf at 2985 / 2992 and
+   65 of 67 abort sites stay unvisited,
+   unvisited does not mean unreachable, and
+   whole-program equivalence is not proved.
+   This is the model against itself; it does
+   not prove the model matches the ELF, the
+   interpreter or Agave on any input.
+   proof/sbpf_slice_guard_failing_edge.py
+   kernel-decides the census over the decided
+   executions, the checker values and the
+   remainder counts. -/
+
+/-- The first occurrence of the pc 46 to pc 0
+    edge in a pc list: the first index `k`
+    whose entry is pc 46 and whose next entry
+    is pc 0, computed by recursion, `none`
+    when no adjacent 46, 0 pair occurs. -/
+def firstEdge46To0 : List Nat → Option Nat
+  | [] => none
+  | [_] => none
+  | a :: b :: rest =>
+      if a = 46 ∧ b = 0 then some 0
+      else (firstEdge46To0 (b :: rest)).map
+        (· + 1)
+
+/-- The first-edge computation is `some k`
+    exactly when `k` is the exact first edge
+    occurrence: entry pc 46 at `k`, entry
+    pc 0 at `k + 1`, and no adjacent 46, 0
+    pair at any earlier index. Nothing weaker
+    or stronger is hidden in the computed
+    witness. -/
+theorem firstEdge46To0_eq_some_iff
+    {pcs : List Nat} {k : Nat} :
+    firstEdge46To0 pcs = some k
+      ↔ pcs[k]? = some 46
+        ∧ pcs[k + 1]? = some 0
+        ∧ ∀ j < k, ¬ (pcs[j]? = some 46
+            ∧ pcs[j + 1]? = some 0) := by
+  induction pcs generalizing k with
+  | nil => simp [firstEdge46To0]
+  | cons a rest ih =>
+    cases rest with
+    | nil =>
+      constructor
+      · intro h
+        simp [firstEdge46To0] at h
+      · rintro ⟨h1, h2, -⟩
+        cases k with
+        | zero => simp at h2
+        | succ k => simp at h1
+    | cons b rest =>
+      by_cases hedge : a = 46 ∧ b = 0
+      · obtain ⟨rfl, rfl⟩ := hedge
+        have hfirst : firstEdge46To0
+            (46 :: 0 :: rest) = some 0 := by
+          simp [firstEdge46To0]
+        constructor
+        · intro h
+          rw [hfirst] at h
+          simp at h
+          subst h
+          exact ⟨rfl, rfl, fun j hj => by omega⟩
+        · rintro ⟨-, -, hmin⟩
+          cases k with
+          | zero => exact hfirst
+          | succ k =>
+            exfalso
+            exact hmin 0 (by omega) ⟨rfl, rfl⟩
+      · have hfirst : firstEdge46To0
+            (a :: b :: rest)
+            = (firstEdge46To0 (b :: rest)).map
+                (· + 1) := by
+          simp [firstEdge46To0, hedge]
+        constructor
+        · intro h
+          rw [hfirst] at h
+          cases hrest : firstEdge46To0
+              (b :: rest) with
+          | none => simp [hrest] at h
+          | some j =>
+            simp [hrest] at h
+            subst h
+            obtain ⟨h1, h2, hmin⟩ :=
+              ih.mp hrest
+            refine ⟨by simpa using h1,
+              by simpa using h2, ?_⟩
+            intro j' hj' hedge'
+            cases j' with
+            | zero =>
+              exact hedge ⟨by simpa using
+                hedge'.1, by simpa using
+                hedge'.2⟩
+            | succ j' =>
+              exact hmin j' (by omega)
+                ⟨by simpa using hedge'.1,
+                  by simpa using hedge'.2⟩
+        · rintro ⟨h1, h2, hmin⟩
+          cases k with
+          | zero =>
+            exfalso
+            exact hedge ⟨by simpa using h1,
+              by simpa using h2⟩
+          | succ k =>
+            have hrest : firstEdge46To0
+                (b :: rest) = some k :=
+              ih.mpr ⟨by simpa using h1,
+                by simpa using h2,
+                fun j hj hedge' =>
+                  hmin (j + 1) (by omega)
+                    ⟨by simpa using hedge'.1,
+                      by simpa using hedge'.2⟩⟩
+            rw [hfirst, hrest]
+            rfl
+
+/-- The first edge occurrence index is
+    unique: any index carrying the edge with
+    no earlier edge occurrence is the computed
+    one. -/
+theorem firstEdge46To0_unique
+    {pcs : List Nat} {k j : Nat}
+    (hk : firstEdge46To0 pcs = some k)
+    (hj1 : pcs[j]? = some 46)
+    (hj2 : pcs[j + 1]? = some 0)
+    (hjmin : ∀ i < j, ¬ (pcs[i]? = some 46
+        ∧ pcs[i + 1]? = some 0)) :
+    k = j := by
+  obtain ⟨hk1, hk2, hkmin⟩ :=
+    firstEdge46To0_eq_some_iff.mp hk
+  rcases Nat.lt_trichotomy k j with h | h | h
+  · exact absurd ⟨hk1, hk2⟩ (hjmin k h)
+  · exact h
+  · exact absurd ⟨hj1, hj2⟩ (hkmin j h)
+
+/-- An adjacent 46, 0 pair anywhere in the
+    list makes the first-edge computation
+    return some index. -/
+theorem firstEdge46To0_isSome_of_edge
+    {pcs : List Nat} {k : Nat}
+    (h1 : pcs[k]? = some 46)
+    (h2 : pcs[k + 1]? = some 0) :
+    ∃ j, firstEdge46To0 pcs = some j := by
+  induction pcs generalizing k with
+  | nil => simp at h1
+  | cons a rest ih =>
+    cases rest with
+    | nil =>
+      cases k with
+      | zero => simp at h2
+      | succ k => simp at h1
+    | cons b rest =>
+      by_cases hedge : a = 46 ∧ b = 0
+      · obtain ⟨rfl, rfl⟩ := hedge
+        exact ⟨0, by simp [firstEdge46To0]⟩
+      · cases k with
+        | zero =>
+          exfalso
+          exact hedge ⟨by simpa using h1,
+            by simpa using h2⟩
+        | succ k =>
+          obtain ⟨j, hj⟩ := ih
+            (by simpa using h1)
+            (by simpa using h2)
+          refine ⟨j + 1, ?_⟩
+          simp [firstEdge46To0, hedge, hj]
+
+/-- The first-edge computation is `none`
+    exactly when no adjacent 46, 0 pair occurs,
+    equivalently exactly when the edge boolean
+    of iteration 69 is false. -/
+theorem firstEdge46To0_eq_none_iff
+    {pcs : List Nat} :
+    firstEdge46To0 pcs = none
+      ↔ edge46To0Ok pcs = false := by
+  constructor
+  · intro h
+    cases hedge : edge46To0Ok pcs with
+    | false => rfl
+    | true =>
+      obtain ⟨pre, post, hsplit⟩ :=
+        edge46To0Ok_eq_true_iff.mp hedge
+      have h1 : pcs[pre.length]? = some 46 := by
+        rw [hsplit]
+        simp
+      have h2 : pcs[pre.length + 1]?
+          = some 0 := by
+        rw [hsplit]
+        simp
+      obtain ⟨j, hj⟩ :=
+        firstEdge46To0_isSome_of_edge h1 h2
+      rw [h] at hj
+      simp at hj
+  · intro h
+    cases hfirst : firstEdge46To0 pcs with
+    | none => rfl
+    | some k =>
+      obtain ⟨h1, h2, -⟩ :=
+        firstEdge46To0_eq_some_iff.mp hfirst
+      have hedge : edge46To0Ok pcs = true := by
+        simp [edge46To0Ok,
+          mem_traceEdges_of_getElem?_succ
+            h1 h2]
+      rw [h] at hedge
+      exact Bool.noConfusion hedge
+
+/-- The failing-edge witness on a pc list:
+    `some k` exactly when the first hitting
+    index of pc 0 is `k + 1` and the first
+    pc 46 to pc 0 edge occurrence is at `k`,
+    so the first entry into pc 0 and the
+    first edge are the same occurrence. -/
+def failingEdge46To0Witness (pcs : List Nat) :
+    Option Nat :=
+  match spanStartFirstZero pcs,
+      firstEdge46To0 pcs with
+  | some (k + 1), some j =>
+      if j = k then some k else none
+  | _, _ => none
+
+/-- The failing-edge checker on a pc list:
+    true exactly when the failing-edge witness
+    exists. A boolean, so the criterion is
+    decided by evaluating it on the trace. -/
+def failingEdge46To0Ok (pcs : List Nat) :
+    Bool :=
+  (failingEdge46To0Witness pcs).isSome
+
+/-- The checker is true exactly with the
+    exact first-occurrence witness unpacked:
+    a unique index `k` with first hitting
+    index of pc 0 equal to `k + 1`, first edge
+    occurrence at `k`, entry pc 46 at `k`,
+    entry pc 0 at `k + 1`, every earlier entry
+    nonzero, no earlier edge occurrence, and
+    the edge in the trace edges. -/
+theorem failingEdge46To0Ok_eq_true_iff
+    {pcs : List Nat} :
+    failingEdge46To0Ok pcs = true
+      ↔ ∃ k, failingEdge46To0Witness pcs
+            = some k
+          ∧ spanStartFirstZero pcs
+              = some (k + 1)
+          ∧ firstEdge46To0 pcs = some k
+          ∧ pcs[k]? = some 46
+          ∧ pcs[k + 1]? = some 0
+          ∧ (∀ j < k + 1, pcs[j]? ≠ some 0)
+          ∧ (∀ j < k, ¬ (pcs[j]? = some 46
+              ∧ pcs[j + 1]? = some 0))
+          ∧ (46, 0) ∈ traceEdges pcs := by
+  constructor
+  · intro h
+    have hwit : ∃ k, failingEdge46To0Witness
+        pcs = some k := by
+      unfold failingEdge46To0Ok at h
+      cases hw : failingEdge46To0Witness pcs
+          with
+      | none => simp [hw] at h
+      | some k => exact ⟨k, rfl⟩
+    obtain ⟨k, hw⟩ := hwit
+    have hzero : spanStartFirstZero pcs
+        = some (k + 1)
+        ∧ firstEdge46To0 pcs = some k := by
+      unfold failingEdge46To0Witness at hw
+      cases h1 : spanStartFirstZero pcs with
+      | none => simp [h1] at hw
+      | some i =>
+        cases i with
+        | zero => simp [h1] at hw
+        | succ i =>
+          cases h2 : firstEdge46To0 pcs with
+          | none => simp [h1, h2] at hw
+          | some j =>
+            simp only [h1, h2] at hw
+            by_cases hjk : j = i
+            · subst hjk
+              simp at hw
+              subst hw
+              exact ⟨rfl, rfl⟩
+            · simp [hjk] at hw
+    obtain ⟨h1, h2⟩ := hzero
+    obtain ⟨-, -, hfirst⟩ :=
+      spanStartFirstZero_eq_some_iff.mp h1
+    obtain ⟨h46, h0, hmin⟩ :=
+      firstEdge46To0_eq_some_iff.mp h2
+    exact ⟨k, hw, h1, h2, h46, h0, hfirst,
+      hmin,
+      mem_traceEdges_of_getElem?_succ h46 h0⟩
+  · rintro ⟨k, hw, -, -, -, -, -, -, -⟩
+    simp [failingEdge46To0Ok, hw]
+
+/-- The failing-edge witness index is unique:
+    any index whose first hitting index of
+    pc 0 is its successor and whose first edge
+    occurrence sits at it is the computed
+    witness index. -/
+theorem failingEdge46To0Witness_unique
+    {pcs : List Nat} {k j : Nat}
+    (hk : failingEdge46To0Witness pcs = some k)
+    (hjzero : spanStartFirstZero pcs
+      = some (j + 1))
+    (hjedge : firstEdge46To0 pcs = some j) :
+    k = j := by
+  have hcheck : failingEdge46To0Ok pcs
+      = true := by
+    simp [failingEdge46To0Ok, hk]
+  obtain ⟨i, hi, hizero, -, -, -, -, -, -⟩ :=
+    failingEdge46To0Ok_eq_true_iff.mp hcheck
+  rw [hk] at hi
+  simp at hi
+  subst hi
+  rw [hizero] at hjzero
+  simp at hjzero
+  omega
+
+/-- The checker is true exactly when the
+    first entry into pc 0 is from pc 46: an
+    earlier edge occurrence would put pc 0
+    before the first hitting index, so the
+    first edge occurrence and the first entry
+    coincide, with no index left over. -/
+theorem firstZeroFrom46Ok_iff_failingEdge46To0Ok
+    {pcs : List Nat} :
+    firstZeroFrom46Ok pcs = true
+      ↔ failingEdge46To0Ok pcs = true := by
+  constructor
+  · intro h
+    obtain ⟨k, hzero, h46, h0, hfirst, -⟩ :=
+      firstZeroFrom46Ok_eq_true_iff.mp h
+    have hedge : firstEdge46To0 pcs
+        = some k :=
+      firstEdge46To0_eq_some_iff.mpr
+        ⟨h46, h0, fun j hj hedge' =>
+          hfirst (j + 1) (by omega) hedge'.2⟩
+    have hwit : failingEdge46To0Witness pcs
+        = some k := by
+      unfold failingEdge46To0Witness
+      rw [hzero, hedge]
+      simp
+    simp [failingEdge46To0Ok, hwit]
+  · intro h
+    obtain ⟨k, -, hzero, -, h46, h0, hfirst,
+      -, hedge⟩ :=
+      failingEdge46To0Ok_eq_true_iff.mp h
+    exact firstZeroFrom46Ok_eq_true_iff.mpr
+      ⟨k, hzero, h46, h0, hfirst, hedge⟩
+
+/-- The checker true implies the failing
+    class value, the edge value and the
+    first-entry value, and not the succeeding
+    class value. -/
+theorem failingEdge46To0Ok_true_imp
+    {pcs : List Nat}
+    (h : failingEdge46To0Ok pcs = true) :
+    spanStartFailingOk pcs = true
+      ∧ edge46To0Ok pcs = true
+      ∧ firstZeroFrom46Ok pcs = true
+      ∧ spanStartSucceedingOk pcs = false := by
+  have hfirst : firstZeroFrom46Ok pcs
+      = true :=
+    firstZeroFrom46Ok_iff_failingEdge46To0Ok.mpr
+      h
+  obtain ⟨hfail, hedge, hsucc⟩ :=
+    firstZeroFrom46Ok_true_imp hfirst
+  exact ⟨hfail, hedge, hfirst, hsucc⟩
+
+/-- A succeeding pc list has checker false
+    and first-edge `none`: pc 0 is absent, so
+    no edge into it occurs. -/
+theorem spanStartSucceedingOk_true_imp_failingEdge_false
+    {pcs : List Nat}
+    (h : spanStartSucceedingOk pcs = true) :
+    failingEdge46To0Ok pcs = false
+      ∧ firstEdge46To0 pcs = none := by
+  obtain ⟨hedge, hfirst⟩ :=
+    spanStartSucceedingOk_true_imp_edge_false h
+  constructor
+  · cases hcheck : failingEdge46To0Ok pcs
+        with
+    | false => rfl
+    | true =>
+      have := (failingEdge46To0Ok_true_imp
+        hcheck).2.2.1
+      rw [hfirst] at this
+      exact Bool.noConfusion this
+  · exact firstEdge46To0_eq_none_iff.mpr hedge
+
+/-- The boundary is exact at the pc-list
+    level: a failing list need not carry the
+    pc 46 to pc 0 edge, so failing alone does
+    not imply the edge without the
+    first-entry-from-46 hypothesis. Which
+    predecessor an unrun Memo trace enters
+    pc 0 from is not settled by this. -/
+theorem failing_without_edge_counterexample :
+    spanStartFailingOk [282, 7, 0] = true
+      ∧ edge46To0Ok [282, 7, 0] = false
+      ∧ firstZeroFrom46Ok [282, 7, 0] = false
+      ∧ failingEdge46To0Ok [282, 7, 0]
+          = false := by
+  decide
+
+/-- Adjacent trace entries are a running step:
+    if a trace has entry `a` at index `k` and
+    entry `b` at index `k + 1`, the execution
+    reaches a state at pc `a` after `k` steps
+    and steps running to a state at pc `b`.
+    In particular that step is neither the
+    halting nor the faulting step, since
+    `traceFuel` stops at a halt or fault. -/
+theorem traceFuel_succ_entry_running
+    {prog : Prog} : ∀ {n : Nat} {s : State}
+      {k a b : Nat},
+      (traceFuel prog n s)[k]? = some a
+      → (traceFuel prog n s)[k + 1]? = some b
+      → ∃ t t', runFuel prog k s = .running t
+          ∧ t.pc = a
+          ∧ step prog t = .running t'
+          ∧ t'.pc = b := by
+  intro n s k
+  induction k generalizing n s with
+  | zero =>
+    intro a b ha hb
+    cases n with
+    | zero => simp [traceFuel] at ha
+    | succ n =>
+      cases n with
+      | zero =>
+        rw [traceFuel_succ] at hb
+        cases hstep : step prog s with
+        | running t' =>
+          simp [hstep, traceFuel] at hb
+        | halted r t' => simp [hstep] at hb
+        | fault f t' => simp [hstep] at hb
+      | succ n =>
+        rw [traceFuel_succ] at ha hb
+        cases hstep : step prog s with
+        | running t' =>
+          simp only [hstep, List.getElem?_cons_zero]
+            at ha
+          have hhead := traceFuel_head?
+            (prog := prog) (n := n + 1)
+            (by omega) t'
+          rw [List.head?_eq_getElem?] at hhead
+          have hb' : (traceFuel prog (n + 1)
+              t')[0]? = some b := by
+            simpa [hstep] using hb
+          rw [hhead] at hb'
+          simp at hb'
+          exact ⟨s, t', rfl, by simpa using ha,
+            hstep, hb'⟩
+        | halted r t' => simp [hstep] at hb
+        | fault f t' => simp [hstep] at hb
+  | succ k ih =>
+    intro a b ha hb
+    cases n with
+    | zero => simp [traceFuel] at ha
+    | succ n =>
+      rw [traceFuel_succ] at ha hb
+      cases hstep : step prog s with
+      | running t' =>
+        have ha' : (traceFuel prog n t')[k]?
+            = some a := by
+          simpa [hstep] using ha
+        have hb' : (traceFuel prog n t')[k + 1]?
+            = some b := by
+          simpa [hstep] using hb
+        obtain ⟨t, t'', hrun, hpc, hstep',
+          hpc'⟩ := ih ha' hb'
+        refine ⟨t, t'', ?_, hpc, hstep', hpc'⟩
+        show (match step prog s with
+            | .running u => runFuel prog k u
+            | o => o) = .running t
+        rw [hstep]
+        exact hrun
+      | halted r t' => simp [hstep] at ha
+      | fault f t' => simp [hstep] at ha
+
+/-- The checker on a trace, unpacked before
+    the terminal step: there is a unique
+    witness index `k` at which the execution
+    steps running from pc 46 to pc 0, the
+    first hitting index of pc 0 is `k + 1`,
+    no earlier entry is pc 0 and no earlier
+    edge occurrence exists, `k + 1` is inside
+    the trace, and when the execution halts
+    or faults within the fuel the witness
+    index is strictly before the terminal
+    trace index, whose pc is the outcome pc.
+    The edge is taken before the halt or
+    fault, never at or after it. -/
+theorem failingEdge46To0Ok_traceFuel_before_terminal
+    {prog : Prog} {n : Nat} {s : State}
+    (h : failingEdge46To0Ok
+        (traceFuel prog n s) = true) :
+    ∃ k t t',
+      failingEdge46To0Witness
+          (traceFuel prog n s) = some k
+        ∧ spanStartFirstZero
+            (traceFuel prog n s) = some (k + 1)
+        ∧ firstEdge46To0 (traceFuel prog n s)
+            = some k
+        ∧ (traceFuel prog n s)[k]? = some 46
+        ∧ (traceFuel prog n s)[k + 1]? = some 0
+        ∧ (∀ j < k + 1,
+            (traceFuel prog n s)[j]? ≠ some 0)
+        ∧ (∀ j < k,
+            ¬ ((traceFuel prog n s)[j]?
+                = some 46
+              ∧ (traceFuel prog n s)[j + 1]?
+                = some 0))
+        ∧ runFuel prog k s = .running t
+        ∧ t.pc = 46
+        ∧ step prog t = .running t'
+        ∧ t'.pc = 0
+        ∧ k + 1 < (traceFuel prog n s).length
+        ∧ (outcomeClass (runFuel prog n s)
+              = .running
+            ∨ (k < (traceFuel prog n s).length - 1
+              ∧ (traceFuel prog n s).getLast?
+                  = some (outcomeStatePc
+                      (runFuel prog n s)))) := by
+  obtain ⟨k, hwit, hzero, hedge, h46, h0,
+    hfirst, hmin, -⟩ :=
+    failingEdge46To0Ok_eq_true_iff.mp h
+  obtain ⟨t, t', hrun, hpc, hstep, hpc'⟩ :=
+    traceFuel_succ_entry_running h46 h0
+  have hlen : k + 1
+      < (traceFuel prog n s).length := by
+    rcases Nat.lt_or_ge (k + 1)
+        (traceFuel prog n s).length with h | h
+    · exact h
+    · rw [List.getElem?_eq_none_iff.mpr h]
+        at h0
+      simp at h0
+  refine ⟨k, t, t', hwit, hzero, hedge, h46,
+    h0, hfirst, hmin, hrun, hpc, hstep, hpc',
+    hlen, ?_⟩
+  cases hclass : outcomeClass
+      (runFuel prog n s) with
+  | running => exact Or.inl rfl
+  | halted =>
+    refine Or.inr ⟨by omega, ?_⟩
+    exact traceFuel_getLast?_of_ne_running n s
+      (by rw [hclass]; simp)
+  | fault =>
+    refine Or.inr ⟨by omega, ?_⟩
+    exact traceFuel_getLast?_of_ne_running n s
+      (by rw [hclass]; simp)
+
+/-- The failing-from-46 class is exactly the
+    failing class with the checker true, with
+    no span hypothesis needed for this form. -/
+theorem serEntry_spanStartFailingFrom46_iff_failingEdge
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat} :
+    SpanStartFailingFrom46 fp imageLen n lo hi
+        entries ix prog
+      ↔ SpanStartFailing fp imageLen n lo hi
+            entries ix prog
+          ∧ failingEdge46To0Ok
+              (traceFuel (absProg fp) n
+                (serAbsEntry imageLen 282 entries
+                  ix prog))
+              = true := by
+  constructor
+  · intro h
+    exact ⟨h.1,
+      firstZeroFrom46Ok_iff_failingEdge46To0Ok.mp
+        h.2⟩
+  · intro h
+    exact ⟨h.1,
+      firstZeroFrom46Ok_iff_failingEdge46To0Ok.mpr
+        h.2⟩
+
+/-- Under a span containing 282 the
+    failing-from-46 class is exactly the
+    checker value on the trace: the checker
+    true gives pc 0 traced, hence the failing
+    class, and first entry from pc 46. -/
+theorem serEntry_spanStartFailingFrom46_iff_checker_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    SpanStartFailingFrom46 fp imageLen n lo hi
+        entries ix prog
+      ↔ failingEdge46To0Ok
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282 entries
+                ix prog))
+            = true := by
+  constructor
+  · intro h
+    exact (serEntry_spanStartFailingFrom46_iff_failingEdge.mp
+      h).2
+  · intro hcheck
+    obtain ⟨-, -, hfirst, -⟩ :=
+      failingEdge46To0Ok_true_imp hcheck
+    have hzero : 0 ∈ traceFuel (absProg fp) n
+        (serAbsEntry imageLen 282 entries ix
+          prog) := by
+      obtain ⟨k, -, -, -, -, h0, -, -, -⟩ :=
+        failingEdge46To0Ok_eq_true_iff.mp
+          hcheck
+      exact List.mem_of_getElem? h0
+    have hproper : spanStartProperOk
+        (traceFuel (absProg fp) n
+          (serAbsEntry imageLen 282 entries ix
+            prog))
+        = false :=
+      spanStartProperOk_eq_false_iff.mpr hzero
+    exact ⟨(serEntry_spanStartFailing_iff_checker_false_of_span
+        hspan hlo hhi hslot).mpr hproper,
+      hfirst⟩
+
+/-- The failing-from-46 class is decidable
+    under the span hypotheses, by transport
+    along its checker characterization:
+    evaluating the checker on the trace is
+    the decision, not a search over slices. -/
+def serEntry_spanStartFailingFrom46_decidable_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    Decidable (SpanStartFailingFrom46 fp
+      imageLen n lo hi entries ix prog) :=
+  decidable_of_decidable_of_iff
+    (serEntry_spanStartFailingFrom46_iff_checker_of_span
+      hspan hlo hhi hslot).symm
+
+/-- `BridgeDistance` at the concrete Memo
+    entry pc 282 with failing composed
+    against the pc 46 to pc 0 edge taken
+    before the halt or fault: under only the
+    standing destination bound and
+    well-formedness, for every slice the
+    bridge distance statement holds at entry
+    282, and for every trace span containing
+    282 the failing-from-46 class is exactly
+    the failing class with the checker true
+    and exactly the checker value alone, hence
+    decidable by evaluating the checker, a
+    succeeding trace has checker false and
+    first-edge `none`, under the exact
+    boundary hypothesis that the trace is
+    succeeding or first enters pc 0 from
+    pc 46 failing holds exactly when the
+    checker is true, the checker true unpacks
+    to the unique first-occurrence witness
+    with a running step from pc 46 to pc 0
+    strictly before the terminal step when
+    the execution halts or faults within the
+    fuel, and the witness index is unique,
+    all as the exactly stated remainder. The
+    boundary hypothesis cannot be dropped at
+    the pc-list level
+    (`failing_without_edge_counterexample`);
+    which class an unrun input falls in, and
+    whether an unrun failing trace enters
+    pc 0 from pc 46, are not claimed. -/
+theorem serEntry_bridge_distance_failing_edge
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N n
+        entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen 282 n
+              entries ix prog lo hi
+            → lo ≤ 282 → 282 ≤ hi
+            → 0 < fp.slotCount
+            → (SpanStartFailingFrom46 fp
+                  imageLen n lo hi entries ix
+                  prog
+                ↔ SpanStartFailing fp imageLen
+                    n lo hi entries ix prog
+                  ∧ failingEdge46To0Ok
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog))
+                      = true)
+              ∧ (SpanStartFailingFrom46 fp
+                    imageLen n lo hi entries ix
+                    prog
+                  ↔ failingEdge46To0Ok
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog))
+                      = true)
+              ∧ (SpanStartSucceeding fp imageLen
+                    n lo hi entries ix prog
+                  → failingEdge46To0Ok
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog))
+                      = false
+                    ∧ firstEdge46To0
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen 282
+                            entries ix prog))
+                        = none)
+              ∧ ((SpanStartSucceeding fp
+                      imageLen n lo hi entries
+                      ix prog
+                    ∨ firstZeroFrom46Ok
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen 282
+                            entries ix prog))
+                        = true)
+                  → (SpanStartFailing fp
+                        imageLen n lo hi entries
+                        ix prog
+                      ↔ failingEdge46To0Ok
+                          (traceFuel (absProg fp)
+                            n (serAbsEntry
+                              imageLen 282 entries
+                              ix prog))
+                          = true))
+              ∧ (failingEdge46To0Ok
+                    (traceFuel (absProg fp) n
+                      (serAbsEntry imageLen 282
+                        entries ix prog))
+                    = true
+                  → ∃ k t t',
+                      failingEdge46To0Witness
+                          (traceFuel (absProg fp)
+                            n (serAbsEntry
+                              imageLen 282 entries
+                              ix prog))
+                          = some k
+                        ∧ spanStartFirstZero
+                            (traceFuel
+                              (absProg fp) n
+                              (serAbsEntry
+                                imageLen 282
+                                entries ix prog))
+                            = some (k + 1)
+                        ∧ firstEdge46To0
+                            (traceFuel
+                              (absProg fp) n
+                              (serAbsEntry
+                                imageLen 282
+                                entries ix prog))
+                            = some k
+                        ∧ runFuel (absProg fp) k
+                            (serAbsEntry imageLen
+                              282 entries ix prog)
+                            = .running t
+                        ∧ t.pc = 46
+                        ∧ step (absProg fp) t
+                            = .running t'
+                        ∧ t'.pc = 0
+                        ∧ k + 1
+                            < (traceFuel
+                                (absProg fp) n
+                                (serAbsEntry
+                                  imageLen 282
+                                  entries ix
+                                  prog)).length
+                        ∧ (outcomeClass
+                              (runFuel
+                                (absProg fp) n
+                                (serAbsEntry
+                                  imageLen 282
+                                  entries ix
+                                  prog))
+                              = .running
+                            ∨ k
+                              < (traceFuel
+                                  (absProg fp) n
+                                  (serAbsEntry
+                                    imageLen 282
+                                    entries ix
+                                    prog)).length
+                                - 1))
+              ∧ ∀ k j,
+                  failingEdge46To0Witness
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog))
+                      = some k
+                    → spanStartFirstZero
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog))
+                        = some (j + 1)
+                    → firstEdge46To0
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog))
+                        = some j
+                    → k = j := by
+  refine ⟨serEntry_bridge_distance hbound hWF
+      hcount hix hprog,
+    fun lo hi hspan hlo hhi hslot => ?_⟩
+  refine ⟨serEntry_spanStartFailingFrom46_iff_failingEdge,
+    serEntry_spanStartFailingFrom46_iff_checker_of_span
+      hspan hlo hhi hslot, ?_, ?_, ?_,
+    fun k j hk hjzero hjedge =>
+      failingEdge46To0Witness_unique hk hjzero
+        hjedge⟩
+  · intro hsucceeding
+    exact spanStartSucceedingOk_true_imp_failingEdge_false
+      hsucceeding.1
+  · intro hboundary
+    constructor
+    · intro hfailing
+      rcases hboundary with hsucceeding
+        | hfirst
+      · rcases serEntry_spanStart_classify_of_span
+            hspan hlo hhi hslot with
+          ⟨-, hnot⟩ | ⟨-, hnot⟩
+        · exact absurd hfailing hnot
+        · exact absurd hsucceeding hnot
+      · exact firstZeroFrom46Ok_iff_failingEdge46To0Ok.mp
+          hfirst
+    · intro hcheck
+      exact ((serEntry_spanStartFailingFrom46_iff_checker_of_span
+          hspan hlo hhi hslot).mpr hcheck).1
+  · intro hcheck
+    obtain ⟨k, t, t', hwit, hzero, hedge, -,
+      -, -, -, hrun, hpc, hstep, hpc', hlen,
+      hterm⟩ :=
+      failingEdge46To0Ok_traceFuel_before_terminal
+        hcheck
+    refine ⟨k, t, t', hwit, hzero, hedge,
+      hrun, hpc, hstep, hpc', hlen, ?_⟩
+    rcases hterm with hrunning
+      | ⟨hbefore, -⟩
+    · exact Or.inl hrunning
+    · exact Or.inr hbefore
+
+
+
 
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
