@@ -1586,6 +1586,45 @@ bytes and lamports unchanged, exact modeled bytes
 after every case. Other extensions are not
 exercised.
 
+Then the Token-2022 default-state + scaled-ui-amount
+combo leg: the default-state legs' mint carried
+DefaultAccountState beside other extensions with no
+display multiplier and the scaled-ui-amount legs'
+ScaledUiAmount alone with accounts starting
+initialized, so this leg combines DefaultAccountState
+(type 6, initialized frozen) with ScaledUiAmount
+(type 25) on one 231-byte mint with one 2-of-3
+multisig as freeze and multiplier authority at 2.5
+and plain 165-byte accounts starting frozen and
+empty, so GetAccountDataSize answers 165. Minting
+into and transferring into a default-frozen account
+refuse Custom 17 in both transfer forms, while the
+conversions answer throughout: scheduling while the
+destination is frozen refuses the threshold shapes
+and a wrong authority (Custom 4), an invalid
+multiplier refuses on the threshold first and Custom
+66 at it, and the scheduled 3.3 takes effect while
+the destination is still frozen with the stored field
+still 2.5. Thawing at threshold lets a raw checked
+transfer land, re-freezing refuses the plain form
+again, rotating the freeze authority strands the
+former multisig for thawing and updating the default
+alone -- it still updates the multiplier to 4.0 --
+and rotating the multiplier authority strands it for
+updating alone; the plain key schedules 6.25 and
+clears the multiplier authority while the destination
+is frozen, which does not cancel the schedule (4.0
+pending, 6.25 after), and updates the default so the
+late account starts live and takes a plain transfer.
+Clearing the freeze authority strands the frozen
+destination (thaw Custom 16, update-default Custom
+29) with the multiplier frozen (update Custom 29,
+rotate Custom 15), conversions answering and plain
+transfers between live accounts still landing raw.
+Every refusal leaves every watched account's bytes
+and lamports unchanged, exact modeled bytes after
+every case. Other extensions are not exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2529,6 +2568,7 @@ LEG_NAMES = (
     "token_2022_multisig_pausable_scaled_ui_amount",
     "token_2022_multisig_nontransferable_scaled_ui_amount",
     "token_2022_multisig_transfer_fee_default_state",
+    "token_2022_multisig_default_state_scaled_ui_amount",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2665,6 +2705,8 @@ LEG_RESULT_VARS = {
         "multisig_nontransferable_scaled_ui_amount",
     "token_2022_multisig_transfer_fee_default_state":
         "multisig_transfer_fee_default_state",
+    "token_2022_multisig_default_state_scaled_ui_amount":
+        "multisig_default_state_scaled_ui_amount",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -37420,6 +37462,1019 @@ def _multisig_transfer_fee_default_state_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 default-state + scaled-ui leg -------------
+# The default-state legs ran DefaultAccountState beside
+# fee/permanent-delegate/pausable extensions with no
+# display multiplier, and the scaled-ui-amount legs a
+# ScaledUiAmount-only mint whose plain accounts start
+# initialized; the interest + scaled-ui leg pinned that
+# the two display extensions cannot combine. This leg
+# combines DefaultAccountState (type 6, one-byte state,
+# initialized frozen) with ScaledUiAmount (type 25,
+# 56-byte value) alone on one mint, in that order before
+# InitializeMint, so the mint is 165 + 1 + 5 + 60 = 231
+# bytes and its accounts are plain 165-byte accounts
+# (neither extension adds an account tail, so
+# GetAccountDataSize answers 165) starting frozen and
+# empty. One 2-of-3 multisig is the freeze authority
+# (the authority UpdateDefaultAccountState validates
+# against) and the multiplier authority at 2.5; a plain
+# key is mint authority. The interaction pinned is
+# frozen against display: minting into and transferring
+# into a default-frozen account refuse Custom 17 in
+# both transfer forms (the plain form does not refuse
+# for want of the mint, there being no account tail to
+# read it for), while the conversions answer throughout
+# -- before funding, while the destination is frozen,
+# while a schedule is pending, after it fires, and
+# after both authorities clear. Scheduling a multiplier
+# while the destination is frozen refuses the threshold
+# shapes and a wrong authority account (Custom 4), an
+# invalid multiplier refuses on the threshold first
+# below it and Custom 66 at it, and the scheduled 3.3
+# lands at threshold and takes effect while the
+# destination is still frozen, the stored field still
+# 2.5 and movement into it still refused. Thawing takes
+# the threshold and the right authority account, a raw
+# checked transfer then moves the units named, and
+# re-freezing refuses the plain form again. Rotating
+# the freeze authority (SetAuthority type 1) to a plain
+# key strands the former multisig for thawing and
+# updating the default alone -- it still updates the
+# multiplier to 4.0 while the destination is frozen --
+# and rotating the multiplier authority (type 15) then
+# strands it for updating alone; the plain key schedules
+# 6.25 and clears the multiplier authority while the
+# destination is frozen, which does not cancel the
+# schedule, and updates the default to initialized so
+# the late account starts live and takes a plain
+# transfer while the destination stays frozen. Clearing
+# the freeze authority strands the frozen destination
+# (thaw Custom 16, update-default Custom 29) with the
+# multiplier frozen at 6.25 (update Custom 29, rotate
+# Custom 15), while conversions keep answering and
+# plain transfers between live accounts still land raw.
+# Every refusal leaves every watched account's bytes and
+# lamports unchanged, exact modeled bytes after every
+# case. Other extensions are not exercised.
+DSS_MINT_LEN = 231
+DSS_ACCOUNT_LEN = 165
+DSS_SRC_AMOUNT = 1_000_000
+DSS_REFUSAL_AMOUNT = 111_111
+DSS_TRANSFER_AMOUNT = 100_003
+DSS_PLAIN_TO_LATE_AMOUNT = 10_003
+DSS_PLAIN_AFTER_CLEARS_AMOUNT = 2_003
+DSS_INITIAL_MULTIPLIER = 2.5
+DSS_SCHEDULED_MULTIPLIER = 3.3
+DSS_UPDATED_MULTIPLIER = 4.0
+DSS_CLEARED_MULTIPLIER = 6.25
+DSS_FIRST_DELAY = 20
+DSS_CLEARED_DELAY = 20
+DSS_FROZEN_CODE = 17
+DSS_MINT_CANNOT_FREEZE_CODE = 16
+
+
+def default_state_scaled_mint_bytes(model, pubkeys):
+    """Exact modeled bytes of the 231-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, the
+    modeled freeze authority role, zeroed once cleared)
+    zero-padded to 165 bytes, account type 1, the
+    DefaultAccountState TLV (the default state byte),
+    then the ScaledUiAmount TLV (the modeled multiplier
+    authority role, multiplier, effective timestamp, and
+    new multiplier), in the order the leg initializes
+    them. Authority roles resolve through pubkeys, None
+    is the zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    freeze = model["freeze_authority"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": (
+                    pubkeys[freeze] if freeze else None)})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 6, 1)
+            + bytes([model["default_state"]])
+            + struct.pack("<HH", 25, 56)
+            + slot(model["multiplier_authority"])
+            + struct.pack(
+                "<dqd", model["multiplier"],
+                model["new_multiplier_effective_timestamp"],
+                model["new_multiplier"]))
+
+
+def default_state_scaled_mint_decode(data):
+    """Decoded extension fields of a modeled combo mint,
+    or None if the tail is not account type 1, the
+    one-byte type-6 TLV, then the 56-byte type-25 TLV.
+    Pure. The multiplier authority decodes as a raw
+    pubkey, None for the all-zero
+    OptionalNonZeroPubkey."""
+    if not data or len(data) != DSS_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 1)
+    if (kind, size) != (6, 1):
+        return None
+    tail = behavior.ACCOUNT_LEN + 5
+    kind, size = struct.unpack_from(
+        "<HH", data, tail + 1)
+    if (kind, size) != (25, 56):
+        return None
+    pos = tail + 5
+    multiplier_authority = data[pos:pos + 32]
+    multiplier, timestamp, new_multiplier = \
+        struct.unpack_from("<dqd", data, pos + 32)
+    return {
+        "default_state": data[tail],
+        "multiplier_authority": (
+            None if multiplier_authority == bytes(32)
+            else multiplier_authority),
+        "multiplier": multiplier,
+        "new_multiplier_effective_timestamp": timestamp,
+        "new_multiplier": new_multiplier,
+    }
+
+
+def multisig_default_state_scaled_cases(addresses, clock):
+    """Generator of (label, instruction, expect_ok,
+    reason, signers, model, expected_return, wait_until)
+    rows. instruction is one instruction tuple, or a
+    tuple of them sent as one signed transaction for
+    the late account's creation. addresses carries
+    member_a..c, mallory, holder, mint_key, new_key,
+    payer, late_rent, multisig, mint, src, dst, and
+    late; clock is a callable returning the current
+    Clock unix_timestamp, called only when a schedule
+    case is built, which -- because this is a generator
+    the runner consumes as it executes -- is just before
+    that case is sent, so each effective timestamp is a
+    fixed delay ahead of the validator clock at send
+    time on either backend. wait_until is the timestamp
+    the runner must poll the clock past before sending
+    the row, or None. The multisig is already
+    initialized 2-of-3 and is the freeze and multiplier
+    authority at 2.5; mint_key is the plain mint
+    authority; the holder owns src and dst, both
+    starting frozen and empty under the frozen default,
+    and the late account does not exist. Model is the
+    exact state after the case: supply, each amount and
+    base state, whether the late account exists, which
+    role holds each authority (None once cleared), the
+    mint's default state, and the multiplier, new
+    multiplier, and effective timestamp fields.
+    expected_return is the exact return-data bytes a
+    conversion answers, or None where nothing is
+    answered. Each refusal differs from a succeeding
+    instruction in one respect -- threshold, repetition,
+    signer set, authority account, instruction form, an
+    account being frozen, or the multiplier shape."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    late = addresses["late"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    payer = addresses["payer"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    token_key = chain.b58decode(token_2022)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+    frozen = ACCOUNT_STATE_FROZEN
+    live = ACCOUNT_STATE_INITIALIZED
+    model = {
+        "supply": 0,
+        "src_amount": 0, "src_state": frozen,
+        "dst_amount": 0, "dst_state": frozen,
+        "late_exists": False, "late_amount": 0,
+        "late_state": live,
+        "freeze_authority": "multisig",
+        "multiplier_authority": "multisig",
+        "default_state": frozen,
+        "multiplier": DSS_INITIAL_MULTIPLIER,
+        "new_multiplier": DSS_INITIAL_MULTIPLIER,
+        "new_multiplier_effective_timestamp": 0}
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, wait_until=None,
+            **updates):
+        nonlocal model
+        model = {**model, **updates}
+        return (label, instruction, expect_ok, reason,
+                signers, model, expected_return, wait_until)
+
+    def thaw(account, authority, signer_accounts,
+             freeze=False, **kwargs):
+        return multisig_freeze_instruction(
+            account, mint, authority, signer_accounts,
+            token_2022, thaw=not freeze, **kwargs)
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def transfer(dest, amount):
+        return multisig_transfer_instruction(
+            src, mint, dest, holder, [(holder, True)],
+            amount, token_2022)
+
+    def plain(dest, amount):
+        return multisig_plain_transfer_instruction(
+            src, dest, holder, [(holder, True)], amount,
+            token_2022)
+
+    def update(authority, signer_accounts, multiplier,
+               timestamp, **kwargs):
+        return update_scaled_ui_amount_instruction(
+            mint, authority, signer_accounts, multiplier,
+            timestamp, **kwargs)
+
+    def update_default(state, authority, signer_accounts,
+                       **kwargs):
+        return update_default_account_state_instruction(
+            mint, authority, signer_accounts, state,
+            **kwargs)
+
+    def set_authority(authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts, authority_type,
+            new_authority, token_2022, **kwargs)
+
+    def amount_to_ui(amount):
+        return amount_to_ui_amount_instruction(
+            mint, amount, token_2022)
+
+    def ui_to_amount(text):
+        return ui_amount_to_amount_instruction(
+            mint, text, token_2022)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    frozen_reason = ("the account is frozen under the "
+                     "mint's default state")
+    refusal = DSS_REFUSAL_AMOUNT
+    far = SCALED_UI_SCHEDULE_FAR_TIMESTAMP
+    # The display answers before any account is funded
+    # or thawed, and the account size is the plain 165:
+    # neither extension adds an account tail.
+    yield add("amount-to-ui-amount-initial-frozen",
+              amount_to_ui(DSS_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("ui-amount-to-amount-initial-frozen",
+              ui_to_amount("2.5"),
+              True, None, (), u64(DSS_SRC_AMOUNT - 1))
+    yield add("get-account-data-size",
+              get_account_data_size_instruction(
+                  mint, token_2022),
+              True, None, (), u64(DSS_ACCOUNT_LEN))
+    # Minting into the default-frozen source refuses;
+    # thawing it takes the threshold and the right
+    # authority account, then the same mint lands raw.
+    yield add("mint-to-frozen-src",
+              mint_to(src, DSS_SRC_AMOUNT),
+              False, frozen_reason, ("mint_key",))
+    yield add("thaw-src-one-member",
+              thaw(src, multisig, [(a, True)]),
+              False, threshold, ("member_a",))
+    yield add("thaw-src-duplicate-member",
+              thaw(src, multisig, [(a, True), (a, True)]),
+              False, duplicate, ("member_a",))
+    yield add("thaw-src-member-and-nonmember",
+              thaw(src, multisig, [(a, True), (mallory, True)]),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("thaw-src-unsigned-beside-one-member",
+              thaw(src, multisig, [(multisig, False), (a, True)]),
+              False, unsigned, ("member_a",))
+    yield add("thaw-src-wrong-authority",
+              thaw(src, holder, [(a, True), (b, True)]),
+              False, "the authority account is not the "
+                     "mint's freeze authority",
+              ("member_a", "member_b"))
+    yield add("thaw-src-two-members",
+              thaw(src, multisig, [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              src_state=live)
+    yield add("mint-to-src", mint_to(src, DSS_SRC_AMOUNT),
+              True, None, ("mint_key",),
+              supply=DSS_SRC_AMOUNT, src_amount=DSS_SRC_AMOUNT)
+    # Into the still-frozen destination both transfer
+    # forms refuse frozen -- the plain form included,
+    # there being no account tail for it to want the
+    # mint for -- while the conversions keep answering.
+    yield add("transfer-plain-to-frozen-dst",
+              plain(dst, refusal),
+              False, frozen_reason, ("holder",))
+    yield add("transfer-checked-to-frozen-dst",
+              transfer(dst, refusal),
+              False, frozen_reason, ("holder",))
+    yield add("amount-to-ui-amount-while-dst-frozen",
+              amount_to_ui(DSS_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    # Scheduling while the destination is frozen takes
+    # the threshold and the right authority account; the
+    # invalid shapes pin the ordering -- below threshold
+    # the threshold refusal wins, at threshold the scale
+    # refusal lands -- then the schedule lands.
+    yield add("schedule-one-member-while-frozen",
+              update(multisig, [(a, True)],
+                     DSS_SCHEDULED_MULTIPLIER, far),
+              False, threshold, ("member_a",))
+    yield add("schedule-duplicate-member-while-frozen",
+              update(multisig, [(a, True), (a, True)],
+                     DSS_SCHEDULED_MULTIPLIER, far),
+              False, duplicate, ("member_a",))
+    yield add("schedule-member-and-nonmember-while-frozen",
+              update(multisig, [(a, True), (mallory, True)],
+                     DSS_SCHEDULED_MULTIPLIER, far),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("schedule-unsigned-beside-one-member-while-frozen",
+              update(multisig, [(multisig, False), (a, True)],
+                     DSS_SCHEDULED_MULTIPLIER, far),
+              False, unsigned, ("member_a",))
+    yield add("schedule-wrong-authority-while-frozen",
+              update(holder, [(a, True), (b, True)],
+                     DSS_SCHEDULED_MULTIPLIER, far),
+              False, "the authority account is not the "
+                     "mint's multiplier authority",
+              ("member_a", "member_b"))
+    yield add("update-invalid-multiplier-one-member",
+              update(multisig, [(a, True)], 0.0, 0),
+              False, "the multiplier is invalid and the "
+                     "signer set is also below threshold; "
+                     "the threshold refusal wins",
+              ("member_a",))
+    yield add("update-invalid-multiplier-two-members",
+              update(multisig, [(a, True), (b, True)], 0.0, 0),
+              False, "the multiplier is not a positive "
+                     "normal f64",
+              ("member_a", "member_b"))
+    first_effective = clock() + DSS_FIRST_DELAY
+    yield add("schedule-two-members-while-frozen",
+              update(multisig, [(a, True), (b, True)],
+                     DSS_SCHEDULED_MULTIPLIER,
+                     first_effective),
+              True, None, ("member_a", "member_b"),
+              new_multiplier=DSS_SCHEDULED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              first_effective)
+    # While 3.3 is pending the conversion still answers
+    # at 2.5 and movement into the frozen destination
+    # still refuses; after the boundary the conversion
+    # answers at 3.3 with the stored multiplier field
+    # still 2.5, and the schedule firing does not thaw.
+    yield add("amount-to-ui-amount-pending-while-frozen",
+              amount_to_ui(DSS_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("transfer-checked-pending-to-frozen-dst",
+              transfer(dst, refusal),
+              False, frozen_reason, ("holder",))
+    yield add("amount-to-ui-amount-after-effective-while-frozen",
+              amount_to_ui(DSS_SRC_AMOUNT),
+              True, None, (), b"3.3",
+              wait_until=first_effective)
+    yield add("transfer-checked-after-effective-to-frozen-dst",
+              transfer(dst, refusal),
+              False, frozen_reason, ("holder",))
+    # Thawing the destination takes the same threshold
+    # and authority; a raw checked transfer then lands
+    # the units named, unscaled, and re-freezing refuses
+    # the plain form again while the display answers.
+    yield add("thaw-dst-one-member",
+              thaw(dst, multisig, [(b, True)]),
+              False, threshold, ("member_b",))
+    yield add("thaw-dst-wrong-authority",
+              thaw(dst, holder, [(b, True), (c, True)]),
+              False, "the authority account is not the "
+                     "mint's freeze authority",
+              ("member_b", "member_c"))
+    yield add("thaw-dst-two-members",
+              thaw(dst, multisig, [(b, True), (c, True)]),
+              True, None, ("member_b", "member_c"),
+              dst_state=live)
+    yield add("transfer-checked-after-thaw",
+              transfer(dst, DSS_TRANSFER_AMOUNT),
+              True, None, ("holder",),
+              src_amount=DSS_SRC_AMOUNT - DSS_TRANSFER_AMOUNT,
+              dst_amount=DSS_TRANSFER_AMOUNT)
+    yield add("freeze-dst-again-two-members",
+              thaw(dst, multisig, [(a, True), (c, True)],
+                   freeze=True),
+              True, None, ("member_a", "member_c"),
+              dst_state=frozen)
+    yield add("transfer-plain-to-refrozen-dst",
+              plain(dst, refusal),
+              False, frozen_reason, ("holder",))
+    yield add("amount-to-ui-amount-while-refrozen",
+              amount_to_ui(DSS_SRC_AMOUNT),
+              True, None, (), b"3.3")
+    # Rotating the freeze authority to the plain key
+    # strands the former multisig for thawing and
+    # updating the default alone: it still updates the
+    # multiplier, at once to 4.0, while the destination
+    # is frozen.
+    yield add("rotate-freeze-authority-two-members",
+              set_authority(multisig, [(a, True), (c, True)],
+                            1, new_key),
+              True, None, ("member_a", "member_c"),
+              freeze_authority="new_key")
+    yield add("thaw-dst-by-former-multisig",
+              thaw(dst, multisig, [(a, True), (c, True)]),
+              False, "the multisig is no longer the "
+                     "freeze authority",
+              ("member_a", "member_c"))
+    yield add("update-default-by-former-multisig",
+              update_default(live, multisig,
+                             [(a, True), (b, True)]),
+              False, "the multisig is no longer the "
+                     "freeze authority",
+              ("member_a", "member_b"))
+    yield add("update-multiplier-by-multisig-after-freeze-rotate",
+              update(multisig, [(a, True), (b, True)],
+                     DSS_UPDATED_MULTIPLIER, 0),
+              True, None, ("member_a", "member_b"),
+              multiplier=DSS_UPDATED_MULTIPLIER,
+              new_multiplier=DSS_UPDATED_MULTIPLIER,
+              new_multiplier_effective_timestamp=0)
+    # Rotating the multiplier authority then strands the
+    # former multisig for updating alone; the plain key
+    # schedules 6.25 and clears the multiplier authority
+    # while the destination is frozen. The pending
+    # schedule does not cancel: the conversion keeps 4.0
+    # while frozen. The plain key then updates the
+    # default to initialized, so the late account starts
+    # live and takes a plain transfer, unlike the
+    # still-frozen destination.
+    yield add("rotate-multiplier-authority-two-members",
+              set_authority(multisig, [(a, True), (b, True)],
+                            15, new_key),
+              True, None, ("member_a", "member_b"),
+              multiplier_authority="new_key")
+    yield add("update-by-former-multisig",
+              update(multisig, [(a, True), (b, True)],
+                     DSS_CLEARED_MULTIPLIER, far),
+              False, "the former multisig is no longer "
+                     "the multiplier authority",
+              ("member_a", "member_b"))
+    cleared_effective = clock() + DSS_CLEARED_DELAY
+    yield add("schedule-before-clear-by-new-authority",
+              update(new_key, [], DSS_CLEARED_MULTIPLIER,
+                     cleared_effective,
+                     authority_signer=True),
+              True, None, ("new_key",),
+              new_multiplier=DSS_CLEARED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              cleared_effective)
+    yield add("clear-multiplier-authority-while-frozen",
+              set_authority(new_key, [], 15, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              multiplier_authority=None)
+    yield add("amount-to-ui-amount-cleared-pending-while-frozen",
+              amount_to_ui(DSS_SRC_AMOUNT),
+              True, None, (), b"4")
+    yield add("update-default-to-initialized-by-new-authority",
+              update_default(live, new_key, [],
+                             authority_signer=True),
+              True, None, ("new_key",),
+              default_state=live)
+    yield add("create-late-account",
+              ((system_key,
+                [(payer, True, True), (late, True, True)],
+                struct.pack("<IQQ", 0, addresses["late_rent"],
+                            DSS_ACCOUNT_LEN) + token_key),
+               initialize_account3_instruction(
+                   late, mint, holder, token_2022)),
+              True, None, ("late",),
+              late_exists=True)
+    yield add("transfer-plain-to-late",
+              plain(late, DSS_PLAIN_TO_LATE_AMOUNT),
+              True, None, ("holder",),
+              src_amount=(DSS_SRC_AMOUNT
+                          - DSS_TRANSFER_AMOUNT
+                          - DSS_PLAIN_TO_LATE_AMOUNT),
+              late_amount=DSS_PLAIN_TO_LATE_AMOUNT)
+    # The pending schedule fires past the clear while
+    # the destination is still frozen: the conversion
+    # answers at 6.25. Clearing the freeze authority
+    # then strands the frozen destination with the
+    # multiplier frozen: thawing, updating the default,
+    # updating, and rotating refuse, the conversion
+    # keeps answering, plain transfers between live
+    # accounts still land raw, and the stranded
+    # destination still refuses.
+    yield add(
+        "amount-to-ui-amount-cleared-after-effective-while-frozen",
+        amount_to_ui(DSS_SRC_AMOUNT),
+        True, None, (), b"6.25",
+        wait_until=cleared_effective)
+    yield add("clear-freeze-authority-by-new-authority",
+              set_authority(new_key, [], 1, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              freeze_authority=None)
+    yield add("thaw-stranded-dst-after-clear",
+              thaw(dst, new_key, [], authority_signer=True),
+              False, "the freeze authority was cleared, "
+                     "so the frozen destination is "
+                     "stranded",
+              ("new_key",))
+    yield add("update-default-after-clear",
+              update_default(frozen, new_key, [],
+                             authority_signer=True),
+              False, "the freeze authority was cleared; "
+                     "no account can update the default",
+              ("new_key",))
+    yield add("update-multiplier-after-clear",
+              update(new_key, [], 9.0, 0,
+                     authority_signer=True),
+              False, "the multiplier authority was "
+                     "cleared; no account can update it",
+              ("new_key",))
+    yield add("rotate-multiplier-authority-after-clear",
+              set_authority(new_key, [], 15, multisig,
+                            authority_signer=True),
+              False, "a cleared multiplier authority "
+                     "cannot be set again",
+              ("new_key",))
+    yield add("amount-to-ui-amount-after-both-clears-while-frozen",
+              amount_to_ui(DSS_SRC_AMOUNT),
+              True, None, (), b"6.25")
+    yield add("transfer-plain-after-clears",
+              plain(late, DSS_PLAIN_AFTER_CLEARS_AMOUNT),
+              True, None, ("holder",),
+              src_amount=(DSS_SRC_AMOUNT
+                          - DSS_TRANSFER_AMOUNT
+                          - DSS_PLAIN_TO_LATE_AMOUNT
+                          - DSS_PLAIN_AFTER_CLEARS_AMOUNT),
+              late_amount=(DSS_PLAIN_TO_LATE_AMOUNT
+                           + DSS_PLAIN_AFTER_CLEARS_AMOUNT))
+    yield add("transfer-checked-to-stranded-frozen-dst",
+              transfer(dst, refusal),
+              False, frozen_reason, ("holder",))
+
+
+def _multisig_default_state_scaled_leg(url, payer):
+    """DefaultAccountState + scaled-ui-amount combo leg.
+
+    Setup creates the 355-byte multisig, a 231-byte
+    mint whose DefaultAccountState (initialized frozen)
+    and ScaledUiAmount extensions are initialized in
+    that order before InitializeMint, which names a
+    plain mint authority and the multisig freeze
+    authority (the multisig is also the multiplier
+    authority), and plain 165-byte source and
+    destination accounts owned by a separate holder,
+    which start frozen and empty; the late account is
+    created in its case, after the default updates. The
+    multisig_default_state_scaled_cases generator then
+    runs as signed transactions with the validator
+    payer as fee payer only, each schedule set a fixed
+    delay ahead of the Clock sysvar read at send time
+    and the runner polling the sysvar past each
+    effective timestamp before the after-effective
+    conversions; bytes and lamports of the multisig,
+    mint, source, destination, and late account are
+    read back after every case and compared to the
+    exact modeled state, refusals included, the return
+    data parsed from getTransaction is compared byte
+    for byte, and the clock before every case and every
+    wait is recorded. Other extensions are not
+    exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-default-state-scaled-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst",
+                     "late")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": DSS_MINT_LEN,
+              "src": DSS_ACCOUNT_LEN,
+              "dst": DSS_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        if role == "late":
+            continue
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    late_rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                     [DSS_ACCOUNT_LEN])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    late = account_kps["late"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-default-account-state", [payer], [
+        initialize_default_account_state_instruction(
+            mint, ACCOUNT_STATE_FROZEN)])
+    send_step("initialize-scaled-ui-amount", [payer], [
+        initialize_scaled_ui_amount_instruction(
+            mint, multisig, DSS_INITIAL_MULTIPLIER)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            multisig, behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "new_key": new_key.pubkey}
+
+    def account_bytes(amount, state):
+        return behavior.encode_account({
+            "initialized": True, "mint": mint,
+            "owner": holder.pubkey, "amount": amount,
+            "delegate": None, "state": state,
+            "is_native": None, "delegated_amount": 0,
+            "close_authority": None})
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": default_state_scaled_mint_bytes(
+                model, pubkeys),
+            "src": account_bytes(model["src_amount"],
+                                 model["src_state"]),
+            "dst": account_bytes(model["dst_amount"],
+                                 model["dst_state"]),
+            "late": (account_bytes(model["late_amount"],
+                                   model["late_state"])
+                     if model["late_exists"] else None),
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "late": late_rent
+                if model["late_exists"] else 0,
+                "holder": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst, "late": late,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "late_rent": late_rent,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "new_key": new_key,
+                  "late": account_kps["late"]}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_default_state_scaled_cases(
+        addresses, lambda: clock_unix_timestamp(url))
+    first = next(cases)
+    # The first case is a conversion, so the pre-state
+    # is its model exactly.
+    pre_model = first[5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    waits = []
+    final_model = pre_model
+
+    def case_rows():
+        yield first
+        yield from cases
+
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return, wait_until in \
+            case_rows():
+        if wait_until is not None:
+            wait = _wait_clock_at_least(url, wait_until)
+            wait["label"] = label
+            waits.append(wait)
+        clock_before = clock_unix_timestamp(url)
+        instructions = ([instruction]
+                        if isinstance(instruction[0],
+                                      (bytes, bytearray))
+                        else list(instruction))
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            instructions)
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": wait_until,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = default_state_scaled_mint_decode(
+        final["mint"][1]) or {}
+    by_label = {r["label"]: r for r in rows}
+    effective = {
+        "first": by_label["schedule-two-members-while-frozen"]
+            ["model"]["new_multiplier_effective_timestamp"],
+        "cleared": by_label[
+            "schedule-before-clear-by-new-authority"]
+            ["model"]["new_multiplier_effective_timestamp"],
+    }
+    pending = {
+        "amount-to-ui-amount-pending-while-frozen":
+            effective["first"],
+        "transfer-checked-pending-to-frozen-dst":
+            effective["first"],
+        "clear-multiplier-authority-while-frozen":
+            effective["cleared"],
+        "amount-to-ui-amount-cleared-pending-while-frozen":
+            effective["cleared"],
+        "update-default-to-initialized-by-new-authority":
+            effective["cleared"],
+        "create-late-account": effective["cleared"],
+        "transfer-plain-to-late": effective["cleared"],
+    }
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is the "
+                "freeze authority and the multiplier "
+                "authority of a 231-byte mint carrying "
+                "DefaultAccountState (type 6, "
+                "initialized frozen) then "
+                "ScaledUiAmount (type 25), initialized "
+                "in that order before InitializeMint, "
+                "with a plain mint authority, and the "
+                "holder owns plain 165-byte source "
+                "and destination accounts starting "
+                "frozen and empty. Minting into and "
+                "transferring into a default-frozen "
+                "account refuse Custom 17 in both "
+                "transfer forms, while the conversions "
+                "answer throughout: scheduling while "
+                "the destination is frozen lands at "
+                "threshold and takes effect while it "
+                "is still frozen, thawing and "
+                "re-freezing gate raw movement, and "
+                "clearing the multiplier authority "
+                "while frozen with 6.25 pending does "
+                "not cancel the schedule. Thawing and "
+                "scheduling refuse the threshold "
+                "shapes and a wrong authority "
+                "(Custom 4), an invalid multiplier "
+                "refuses on the threshold first and "
+                "Custom 66 at it. Rotating each "
+                "authority to a plain key strands the "
+                "former multisig for that authority "
+                "alone, the plain key updates the "
+                "default so the late account starts "
+                "live, and clearing the freeze "
+                "authority strands the frozen "
+                "destination (thaw Custom 16, "
+                "update-default Custom 29) with the "
+                "multiplier frozen at 6.25 (update "
+                "Custom 29, rotate Custom 15). The "
+                "fee payer is a separate key and "
+                "signs no case as a member. Other "
+                "extensions are not exercised; not "
+                "an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": DSS_MINT_LEN,
+        "account_len": DSS_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "late": chain.b58encode(late),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "late_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "freeze_authority_before": chain.b58encode(multisig),
+        "multiplier_authority_before":
+            chain.b58encode(multisig),
+        "freeze_authority_after": None,
+        "multiplier_authority_after": None,
+        "multiplier_authority_decoded": b58_or_none(
+            decoded.get("multiplier_authority")),
+        "default_state_before": ACCOUNT_STATE_FROZEN,
+        "default_state_after": final_model["default_state"],
+        "default_state_decoded": decoded.get("default_state"),
+        "src_state_after": final_model["src_state"],
+        "dst_state_after": final_model["dst_state"],
+        "late_state_after": final_model["late_state"],
+        "initial_multiplier": DSS_INITIAL_MULTIPLIER,
+        "scheduled_multiplier": DSS_SCHEDULED_MULTIPLIER,
+        "updated_multiplier": DSS_UPDATED_MULTIPLIER,
+        "cleared_multiplier": DSS_CLEARED_MULTIPLIER,
+        "first_delay_seconds": DSS_FIRST_DELAY,
+        "cleared_delay_seconds": DSS_CLEARED_DELAY,
+        "first_effective_timestamp": effective["first"],
+        "cleared_effective_timestamp": effective["cleared"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": waits,
+        "multiplier_after": final_model["multiplier"],
+        "multiplier_decoded": decoded.get("multiplier"),
+        "new_multiplier_after":
+            final_model["new_multiplier"],
+        "new_multiplier_decoded":
+            decoded.get("new_multiplier"),
+        "effective_timestamp_after": final_model[
+            "new_multiplier_effective_timestamp"],
+        "effective_timestamp_decoded": decoded.get(
+            "new_multiplier_effective_timestamp"),
+        "frozen_error_code": DSS_FROZEN_CODE,
+        "mint_cannot_freeze_error_code":
+            DSS_MINT_CANNOT_FREEZE_CODE,
+        "invalid_scale_error_code":
+            SCALED_UI_INVALID_SCALE_CODE,
+        "no_authority_error_code":
+            SCALED_UI_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE,
+        "refusal_amount": DSS_REFUSAL_AMOUNT,
+        "transfer_amount": DSS_TRANSFER_AMOUNT,
+        "plain_to_late_amount": DSS_PLAIN_TO_LATE_AMOUNT,
+        "plain_after_clears_amount":
+            DSS_PLAIN_AFTER_CLEARS_AMOUNT,
+        "src_amount_before": 0,
+        "dst_amount_before": 0,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "late_amount_after": final_model["late_amount"],
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "late_tail_hex": (final["late"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+        "late_decoded": behavior.decode_account(
+            final["late"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and len(waits) == 2
+        and all(w["clock_before_wait"]
+                < w["target_timestamp"]
+                <= w["clock_after_wait"] for w in waits)
+        and all(by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(r["clock_before_send"] >= r["wait_until"]
+                for r in rows
+                if r["wait_until"] is not None)
+        and final_model["freeze_authority"] is None
+        and final_model["multiplier_authority"] is None
+        and final_model["default_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["src_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["dst_state"] == ACCOUNT_STATE_FROZEN
+        and final_model["late_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["multiplier"]
+            == DSS_UPDATED_MULTIPLIER
+        and final_model["new_multiplier"]
+            == DSS_CLEARED_MULTIPLIER
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["late_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -44142,6 +45197,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_transfer_fee_default_state_leg(
                         url, payer)
                 multisig_transfer_fee_default_state[
+                    "preload"] = preload
+            if "token_2022_multisig_default_state" \
+                    "_scaled_ui_amount" in selected:
+                multisig_default_state_scaled_ui_amount = \
+                    _multisig_default_state_scaled_leg(
+                        url, payer)
+                multisig_default_state_scaled_ui_amount[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -52636,6 +53698,266 @@ def _multisig_transfer_fee_default_state_leg_ok(leg):
             ['new_key'], ['holder'], ['holder'], ['holder']])
 
 
+def _multisig_default_state_scaled_leg_ok(leg):
+    """Main-gate shape for the default-state +
+    scaled-ui-amount combo multisig leg. Pure. One
+    2-of-3 multisig is the 231-byte mint's freeze
+    authority and multiplier authority (DefaultAccountState
+    type 6 initialized frozen, ScaledUiAmount type 25),
+    the holder owns plain 165-byte accounts starting
+    frozen and empty, and minting into and transferring
+    into a default-frozen account refuse Custom 17 in
+    both transfer forms while the conversions answer
+    throughout: scheduling while the destination is
+    frozen lands at threshold and the scheduled 3.3
+    takes effect while it is still frozen, thawing and
+    re-freezing gate raw movement, and clearing the
+    multiplier authority while frozen with 6.25 pending
+    does not cancel it. Thawing and scheduling refuse
+    the threshold shapes and a wrong authority (Custom
+    4), an invalid multiplier Custom 66 at threshold
+    while the same update below threshold refuses on
+    the threshold first. Rotating each authority to a
+    plain key strands the former multisig for that
+    authority alone, the plain key updates the default
+    so the late account starts live, and clearing the
+    freeze authority strands the frozen destination
+    (thaw Custom 16, update-default Custom 29) with the
+    multiplier frozen at 6.25 (update Custom 29, rotate
+    Custom 15)."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    waits = leg.get("waits") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    by_label = {c.get("label"): c for c in cases}
+    effective = {
+        "first": leg.get("first_effective_timestamp"),
+        "cleared": leg.get("cleared_effective_timestamp"),
+    }
+    pending = {
+        "amount-to-ui-amount-pending-while-frozen":
+            effective["first"],
+        "transfer-checked-pending-to-frozen-dst":
+            effective["first"],
+        "clear-multiplier-authority-while-frozen":
+            effective["cleared"],
+        "amount-to-ui-amount-cleared-pending-while-frozen":
+            effective["cleared"],
+        "update-default-to-initialized-by-new-authority":
+            effective["cleared"],
+        "create-late-account": effective["cleared"],
+        "transfer-plain-to-late": effective["cleared"],
+    }
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == DSS_MINT_LEN
+        and leg.get("account_len") == DSS_ACCOUNT_LEN
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("late_owner") == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("freeze_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("multiplier_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("freeze_authority_after") is None
+        and leg.get("multiplier_authority_after") is None
+        and leg.get("multiplier_authority_decoded") is None
+        and leg.get("default_state_before")
+            == ACCOUNT_STATE_FROZEN
+        and leg.get("default_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("default_state_decoded")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("src_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("dst_state_after") == ACCOUNT_STATE_FROZEN
+        and leg.get("late_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("initial_multiplier")
+            == DSS_INITIAL_MULTIPLIER
+        and leg.get("scheduled_multiplier")
+            == DSS_SCHEDULED_MULTIPLIER
+        and leg.get("updated_multiplier")
+            == DSS_UPDATED_MULTIPLIER
+        and leg.get("cleared_multiplier")
+            == DSS_CLEARED_MULTIPLIER
+        and leg.get("first_delay_seconds") == DSS_FIRST_DELAY
+        and leg.get("cleared_delay_seconds")
+            == DSS_CLEARED_DELAY
+        and leg.get("clock_at_start")
+            < effective["first"]
+            < effective["cleared"]
+            <= leg.get("clock_at_end")
+        and [w.get("label") for w in waits] == [
+            "amount-to-ui-amount-after-effective-while-frozen",
+            "amount-to-ui-amount-cleared-after-effective"
+            "-while-frozen"]
+        and [w.get("target_timestamp") for w in waits]
+            == [effective["first"], effective["cleared"]]
+        and all(w.get("clock_before_wait")
+                < w.get("target_timestamp")
+                <= w.get("clock_after_wait") for w in waits)
+        and all((by_label.get(label) or {}).get(
+                "clock_before_send") is not None
+                and by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(c.get("clock_before_send") is not None
+                and c["clock_before_send"]
+                >= c["wait_until"]
+                for c in cases
+                if c.get("wait_until") is not None)
+        and leg.get("multiplier_after")
+            == DSS_UPDATED_MULTIPLIER
+        and leg.get("multiplier_decoded")
+            == DSS_UPDATED_MULTIPLIER
+        and leg.get("new_multiplier_after")
+            == DSS_CLEARED_MULTIPLIER
+        and leg.get("new_multiplier_decoded")
+            == DSS_CLEARED_MULTIPLIER
+        and leg.get("effective_timestamp_after")
+            == effective["cleared"]
+        and leg.get("effective_timestamp_decoded")
+            == effective["cleared"]
+        and leg.get("frozen_error_code") == DSS_FROZEN_CODE
+        and leg.get("mint_cannot_freeze_error_code")
+            == DSS_MINT_CANNOT_FREEZE_CODE
+        and leg.get("invalid_scale_error_code")
+            == SCALED_UI_INVALID_SCALE_CODE
+        and leg.get("no_authority_error_code")
+            == SCALED_UI_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("supply_after") == 1000000
+        and leg.get("src_amount_after") == 887991
+        and leg.get("dst_amount_after") == 100003
+        and leg.get("late_amount_after") == 12006
+        and leg.get("src_tail_hex") == ""
+        and leg.get("dst_tail_hex") == ""
+        and leg.get("late_tail_hex") == ""
+        and leg.get("mint_tail_hex")
+            == "01" + "06000100" + "01" + "19003800"
+            + "00" * 32 + struct.pack(
+                "<dqd", DSS_UPDATED_MULTIPLIER,
+                effective["cleared"] or 0,
+                DSS_CLEARED_MULTIPLIER).hex()
+        and final_model.get("freeze_authority") is None
+        and final_model.get("multiplier_authority") is None
+        and final_model.get("default_state")
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model.get("dst_state")
+            == ACCOUNT_STATE_FROZEN
+        and final_model.get("multiplier")
+            == DSS_UPDATED_MULTIPLIER
+        and final_model.get("new_multiplier")
+            == DSS_CLEARED_MULTIPLIER
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] ==
+            ['amount-to-ui-amount-initial-frozen',
+            'ui-amount-to-amount-initial-frozen', 'get-account-data-size',
+            'mint-to-frozen-src', 'thaw-src-one-member',
+            'thaw-src-duplicate-member', 'thaw-src-member-and-nonmember',
+            'thaw-src-unsigned-beside-one-member', 'thaw-src-wrong-authority',
+            'thaw-src-two-members', 'mint-to-src',
+            'transfer-plain-to-frozen-dst', 'transfer-checked-to-frozen-dst',
+            'amount-to-ui-amount-while-dst-frozen',
+            'schedule-one-member-while-frozen',
+            'schedule-duplicate-member-while-frozen',
+            'schedule-member-and-nonmember-while-frozen',
+            'schedule-unsigned-beside-one-member-while-frozen',
+            'schedule-wrong-authority-while-frozen',
+            'update-invalid-multiplier-one-member',
+            'update-invalid-multiplier-two-members',
+            'schedule-two-members-while-frozen',
+            'amount-to-ui-amount-pending-while-frozen',
+            'transfer-checked-pending-to-frozen-dst',
+            'amount-to-ui-amount-after-effective-while-frozen',
+            'transfer-checked-after-effective-to-frozen-dst',
+            'thaw-dst-one-member', 'thaw-dst-wrong-authority',
+            'thaw-dst-two-members', 'transfer-checked-after-thaw',
+            'freeze-dst-again-two-members', 'transfer-plain-to-refrozen-dst',
+            'amount-to-ui-amount-while-refrozen',
+            'rotate-freeze-authority-two-members',
+            'thaw-dst-by-former-multisig', 'update-default-by-former-multisig',
+            'update-multiplier-by-multisig-after-freeze-rotate',
+            'rotate-multiplier-authority-two-members',
+            'update-by-former-multisig',
+            'schedule-before-clear-by-new-authority',
+            'clear-multiplier-authority-while-frozen',
+            'amount-to-ui-amount-cleared-pending-while-frozen',
+            'update-default-to-initialized-by-new-authority',
+            'create-late-account', 'transfer-plain-to-late',
+            'amount-to-ui-amount-cleared-after-effective-while-frozen',
+            'clear-freeze-authority-by-new-authority',
+            'thaw-stranded-dst-after-clear', 'update-default-after-clear',
+            'update-multiplier-after-clear',
+            'rotate-multiplier-authority-after-clear',
+            'amount-to-ui-amount-after-both-clears-while-frozen',
+            'transfer-plain-after-clears',
+            'transfer-checked-to-stranded-frozen-dst']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, True, True, False, False, False, False, False, False, True,
+            True, False, False, True, False, False, False, False, False, False,
+            False, True, True, False, True, False, False, False, True, True,
+            True, False, True, True, False, False, True, True, False, True,
+            True, True, True, True, True, True, True, False, False, False,
+            False, True, True, False]
+        and [c.get("error_kind") for c in cases] ==
+            [None, None, None, 'Custom', missing, missing, missing, missing,
+            'Custom', None, None, 'Custom', 'Custom', None, missing, missing,
+            missing, missing, 'Custom', missing, 'Custom', None, None,
+            'Custom', None, 'Custom', missing, 'Custom', None, None, None,
+            'Custom', None, None, 'Custom', 'Custom', None, None, 'Custom',
+            None, None, None, None, None, None, None, None, 'Custom', 'Custom',
+            'Custom', 'Custom', None, None, 'Custom']
+        and [c.get("error_code") for c in cases] ==
+            [None, None, None, 17, None, None, None, None, 4, None, None, 17,
+            17, None, None, None, None, None, 4, None, 66, None, None, 17,
+            None, 17, None, 4, None, None, None, 17, None, None, 4, 4, None,
+            None, 4, None, None, None, None, None, None, None, None, 16, 29,
+            29, 15, None, None, 17]
+        and [c.get("signers") for c in cases] ==
+            [[], [], [], ['mint_key'], ['member_a'], ['member_a'], ['member_a',
+            'mallory'], ['member_a'], ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['mint_key'], ['holder'], ['holder'], [],
+            ['member_a'], ['member_a'], ['member_a', 'mallory'], ['member_a'],
+            ['member_a', 'member_b'], ['member_a'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], [], ['holder'], [], ['holder'],
+            ['member_b'], ['member_b', 'member_c'], ['member_b', 'member_c'],
+            ['holder'], ['member_a', 'member_c'], ['holder'], [], ['member_a',
+            'member_c'], ['member_a', 'member_c'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['new_key'], ['new_key'], [], ['new_key'], ['late'],
+            ['holder'], [], ['new_key'], ['new_key'], ['new_key'], ['new_key'],
+            ['new_key'], [], ['holder'], ['holder']]
+        and [c.get("return_data_hex") for c in cases]
+            ==
+            ['322e35', '3f420f0000000000', 'a500000000000000', None, None,
+            None, None, None, None, None, None, None, None, '322e35', None,
+            None, None, None, None, None, None, None, '322e35', None, '332e33',
+            None, None, None, None, None, None, None, '332e33', None, None,
+            None, None, None, None, None, None, '34', None, None, None,
+            '362e3235', None, None, None, None, None, '362e3235', None, None])
+
+
 def _multisig_pausable_leg_ok(leg):
     """Main-gate shape for the Pausable multisig leg.
     Pure. One 2-of-3 multisig is the 203-byte mint's
@@ -55404,6 +56726,13 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig"
                         "_transfer_fee_default_state")
+                    or {}),
+        "token_2022_multisig_default_state_scaled_ui_amount":
+            lambda:
+                _multisig_default_state_scaled_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_default_state_scaled_ui_amount")
                     or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),

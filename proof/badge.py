@@ -181,6 +181,9 @@ RECEIPTS = {
     "metaplex-nft-packs":
         "proof/receipts/"
         "metaplex-nft-packs-2026-12-30.json",
+    "mpl-noop":
+        "proof/receipts/"
+        "mpl-noop-2026-12-30.json",
 }
 
 COLORS = {

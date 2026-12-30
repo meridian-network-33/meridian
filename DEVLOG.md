@@ -1731,3 +1731,21 @@ IDL/security absent, behavior unchecked, verified fresh, not
 an audit. Outreach check hit GitHub API rate limit, starter
 issue 15 open unclaimed, forks last known clean.
 1194 tests.
+
+## 2026-12-29 iteration 62
+Validator: DefaultAccountState + ScaledUiAmount combo multisig
+leg 54 cases exact bytes refusals unchanged. Conversions answer
+while frozen throughout, scheduled multiplier lands and takes
+effect while destination still frozen, thaw then raw transfer
+lands unscaled, authorities rotate and clear independently,
+clearing freeze strands the frozen destination. Bridge: minimal
+satisfying slice as decidable check composed into BridgeDistance
+in Lean, least slice unique, census 3358/7024 47.8% over 161
+executions jumps165/629 opcode 0xaf and 65/67 abort sites
+unvisited equivalence not proved. Receipt MPL Noop sixty-fifth,
+SPL Token Lending skipped, no official solana-program repo or
+declare_id to verify, ID verified official mpl-account-compression
+declare_id, off-curve PDA authority, no verified build record,
+IDL/security absent, behavior unchecked, verified fresh, not an
+audit. Outreach 0 stars 3 forks, starter issues open, forks clean.
+1209 tests.

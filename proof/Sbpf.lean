@@ -25018,6 +25018,467 @@ theorem serEntry_bridge_distance_guard_extremal
 
 
 
+/- The minimal satisfying slice of the named
+   guard condition, as a decidable check,
+   composed into `BridgeDistance`. Iteration
+   61 pinned the extremal slices separately:
+   from the span minimum `lo` ending one past
+   the span maximum `hi` always works, ending
+   exactly at `hi` works exactly when the
+   guard decode check at `hi` passes, and
+   nothing starting after `lo`, ending before
+   `hi`, or ending at a failing-guard `hi`
+   works. This section joins those into one
+   named least slice. Its end is
+   `sliceGuardMinimalEnd fp hi`: `hi` itself
+   when the guard check there passes, one
+   past `hi` when it fails, so the span hull
+   `[lo, sliceGuardMinimalEnd fp hi]` is the
+   unique least satisfying slice in the
+   widening order of iteration 60: it
+   satisfies the condition
+   (`serEntrySliceGuardCondition_minimal_of_
+   span`), every satisfying slice widens it,
+   starting at or below `lo` and ending at or
+   past its end
+   (`serEntrySliceGuardCondition_minimal_le_
+   of_span`), and no other slice is least
+   (`serEntrySliceGuardCondition_minimal_
+   unique_of_span`). Minimality is the
+   decidable boolean `sliceGuardIsMinimalOk`,
+   exact both as shape-plus-endpoints
+   (`sliceGuardIsMinimalOk_iff`) and as
+   satisfying-plus-least
+   (`sliceGuardIsMinimalOk_iff_condition_
+   least_of_span`), and given a span the
+   guard condition itself is decidable
+   through the span boolean
+   (`serEntrySliceGuardCondition_decidable_
+   of_span`). The composed correspondence
+   holds at the minimal slice under only the
+   standing destination bound and
+   well-formedness, and `BridgeDistance` for
+   the slice comes with the least slice, its
+   uniqueness and the decidable check as the
+   exactly stated remainder
+   (`serEntry_bridge_distance_guard_
+   minimal`). What remains for an input not
+   run is still its span: these theorems say
+   which slice is least once the span is
+   known, not which span an unrun input has,
+   and the empty-trace case of iteration 57
+   has no span and no least slice stated
+   here. The callx register check is still
+   discharged only over the decided
+   executions, opcode 0xaf at 2985 / 2992 and
+   65 of 67 abort sites stay unvisited,
+   unvisited does not mean unreachable, and
+   whole-program equivalence is not proved.
+   This is the model against itself; it does
+   not prove the model matches the ELF, the
+   interpreter or Agave on any input.
+   proof/sbpf_slice_guard_minimal.py
+   kernel-decides the census over one hundred
+   sixty-one executions and the concrete
+   remainder counts. -/
+
+/-- The end of the minimal satisfying slice
+    for a trace span with maximum `hi`: `hi`
+    itself when the guard decode check there
+    passes, one past `hi` when it fails. -/
+def sliceGuardMinimalEnd (fp : FProg)
+    (hi : Nat) : Nat :=
+  if guardDecodeOk fp hi = true then hi
+  else hi + 1
+
+/-- The width of the minimal satisfying slice
+    for a trace span `(lo, hi)`, so the slice
+    is base `lo`, width this, end
+    `sliceGuardMinimalEnd fp hi` whenever
+    `lo ≤ hi`. -/
+def sliceGuardMinimalWidth (fp : FProg)
+    (lo hi : Nat) : Nat :=
+  sliceGuardMinimalEnd fp hi - lo
+
+/-- Minimality as a decidable boolean: the
+    span shape holds, the slice starts
+    exactly at the span minimum, and it ends
+    exactly at the minimal end. -/
+def sliceGuardIsMinimalOk (fp : FProg)
+    (lo hi base N : Nat) : Bool :=
+  sliceGuardSpanShapeOk fp lo hi base N
+    && decide (base = lo)
+    && decide (base + N
+        = sliceGuardMinimalEnd fp hi)
+
+/-- When the guard decode check at `hi`
+    passes, the minimal end is `hi` itself:
+    the tight slice of iteration 61. -/
+theorem sliceGuardMinimalEnd_eq_hi_of_guardOk
+    {fp : FProg} {hi : Nat}
+    (hok : guardDecodeOk fp hi = true) :
+    sliceGuardMinimalEnd fp hi = hi := by
+  simp [sliceGuardMinimalEnd, hok]
+
+/-- When the guard decode check at `hi`
+    fails, the minimal end is one past `hi`:
+    ending exactly at `hi` is refuted, ending
+    one past it needs no guard check. -/
+theorem sliceGuardMinimalEnd_eq_succ_of_guardFail
+    {fp : FProg} {hi : Nat}
+    (hfail : guardDecodeOk fp hi = false) :
+    sliceGuardMinimalEnd fp hi = hi + 1 := by
+  simp [sliceGuardMinimalEnd, hfail]
+
+/-- The minimal end is always `hi` or one
+    past `hi`, decided by the guard check
+    there and by nothing else. -/
+theorem sliceGuardMinimalEnd_cases
+    {fp : FProg} {hi : Nat} :
+    sliceGuardMinimalEnd fp hi = hi
+      ∨ sliceGuardMinimalEnd fp hi = hi + 1 := by
+  by_cases hok : guardDecodeOk fp hi = true
+  · exact Or.inl
+      (sliceGuardMinimalEnd_eq_hi_of_guardOk hok)
+  · refine Or.inr ?_
+    simp [sliceGuardMinimalEnd, hok]
+
+/-- The minimal end is never before the span
+    maximum. -/
+theorem hi_le_sliceGuardMinimalEnd
+    {fp : FProg} {hi : Nat} :
+    hi ≤ sliceGuardMinimalEnd fp hi := by
+  rcases sliceGuardMinimalEnd_cases with h | h
+  · rw [h]
+    exact Nat.le_refl hi
+  · rw [h]
+    exact Nat.le_succ hi
+
+/-- The minimal slice satisfies the span
+    shape: base exactly `lo`, end exactly the
+    minimal end, the guard clause discharged
+    by the definition of that end. -/
+theorem sliceGuardSpanShape_minimal
+    {fp : FProg} {lo hi : Nat}
+    (hle : lo ≤ hi) :
+    SliceGuardSpanShape fp lo hi lo
+      (sliceGuardMinimalWidth fp lo hi) := by
+  have hend : lo + sliceGuardMinimalWidth fp lo hi
+      = sliceGuardMinimalEnd fp hi := by
+    have h := hi_le_sliceGuardMinimalEnd
+      (fp := fp) (hi := hi)
+    show lo + (sliceGuardMinimalEnd fp hi - lo)
+        = sliceGuardMinimalEnd fp hi
+    omega
+  refine ⟨Nat.le_refl lo, by
+    rw [hend]
+    exact hi_le_sliceGuardMinimalEnd, fun h => ?_⟩
+  rw [hend] at h
+  by_cases hok : guardDecodeOk fp hi = true
+  · exact hok
+  · rw [show sliceGuardMinimalEnd fp hi
+        = hi + 1 by
+      simp [sliceGuardMinimalEnd, hok]] at h
+    omega
+
+/-- Every slice satisfying the span shape
+    widens the minimal slice: it starts at or
+    below `lo` and ends at or past the
+    minimal end. Ending exactly at a
+    failing-guard `hi` is the only way to end
+    before the minimal end, and the shape
+    refutes it. -/
+theorem sliceGuardSpanShape_minimal_le
+    {fp : FProg} {lo hi base N : Nat}
+    (hshape : SliceGuardSpanShape fp lo hi
+      base N) :
+    base ≤ lo
+      ∧ sliceGuardMinimalEnd fp hi ≤ base + N := by
+  refine ⟨hshape.1, ?_⟩
+  by_cases hok : guardDecodeOk fp hi = true
+  · rw [sliceGuardMinimalEnd_eq_hi_of_guardOk hok]
+    exact hshape.2.1
+  · have hne : base + N ≠ hi :=
+      fun he => hok (hshape.2.2 he)
+    have htop := hshape.2.1
+    rw [show sliceGuardMinimalEnd fp hi
+        = hi + 1 by
+      simp [sliceGuardMinimalEnd, hok]]
+    omega
+
+/-- The minimality boolean is exact: it
+    passes iff the span shape holds and the
+    slice is exactly the span hull, base `lo`
+    and end the minimal end. -/
+theorem sliceGuardIsMinimalOk_iff
+    {fp : FProg} {lo hi base N : Nat} :
+    sliceGuardIsMinimalOk fp lo hi base N = true
+      ↔ SliceGuardSpanShape fp lo hi base N
+        ∧ base = lo
+        ∧ base + N
+            = sliceGuardMinimalEnd fp hi := by
+  simp [sliceGuardIsMinimalOk,
+    sliceGuardSpanShapeOk_iff, and_assoc]
+
+/-- The minimal slice satisfies the named
+    guard condition for a trace with span
+    `(lo, hi)`: the span hull always works,
+    with no guard hypothesis supplied. -/
+theorem serEntrySliceGuardCondition_minimal_of_span
+    {fp : FProg}
+    {imageLen entryPc n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi) :
+    SerEntrySliceGuardCondition fp imageLen
+      entryPc lo (sliceGuardMinimalWidth fp lo hi)
+      n entries ix prog := by
+  have hle : lo ≤ hi :=
+    hspan.2.2.1 hi hspan.2.2.2.1 hspan.2.2.2.2.1
+  exact
+    (serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+      hspan.1 hspan.2.1 hspan.2.2.1
+      hspan.2.2.2.1 hspan.2.2.2.2.1
+      hspan.2.2.2.2.2).mpr
+      (sliceGuardSpanShape_minimal hle)
+
+/-- Every satisfying slice widens the minimal
+    slice: for a trace with span `(lo, hi)`,
+    any slice satisfying the named condition
+    starts at or below `lo` and ends at or
+    past the minimal end. The minimal slice
+    is the least satisfying slice in the
+    widening order. -/
+theorem serEntrySliceGuardCondition_minimal_le_of_span
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix
+        prog) :
+    base ≤ lo
+      ∧ sliceGuardMinimalEnd fp hi ≤ base + N :=
+  sliceGuardSpanShape_minimal_le
+    ((serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+      hspan.1 hspan.2.1 hspan.2.2.1
+      hspan.2.2.2.1 hspan.2.2.2.2.1
+      hspan.2.2.2.2.2).mp hcond)
+
+/-- The least satisfying slice is unique: a
+    satisfying slice starting at or after
+    `lo` and ending at or before the minimal
+    end is exactly the span hull. -/
+theorem serEntrySliceGuardCondition_minimal_unique_of_span
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi)
+    (hcond : SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix
+        prog)
+    (hbase : lo ≤ base)
+    (hend : base + N
+      ≤ sliceGuardMinimalEnd fp hi) :
+    base = lo
+      ∧ base + N = sliceGuardMinimalEnd fp hi := by
+  obtain ⟨h1, h2⟩ :=
+    serEntrySliceGuardCondition_minimal_le_of_span
+      hspan hcond
+  exact ⟨Nat.le_antisymm h1 hbase,
+    Nat.le_antisymm hend h2⟩
+
+/-- The decidable minimality check is exact
+    as satisfying-plus-least: for a trace with
+    span `(lo, hi)`, the boolean passes for a
+    slice iff that slice satisfies the named
+    condition and every satisfying slice
+    widens it. -/
+theorem sliceGuardIsMinimalOk_iff_condition_least_of_span
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi) :
+    sliceGuardIsMinimalOk fp lo hi base N = true
+      ↔ SerEntrySliceGuardCondition fp imageLen
+            entryPc base N n entries ix prog
+          ∧ ∀ base' N',
+              SerEntrySliceGuardCondition fp
+                  imageLen entryPc base' N' n
+                  entries ix prog
+                → base' ≤ base
+                  ∧ base + N ≤ base' + N' := by
+  have hiff :=
+    serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+      (fp := fp) (imageLen := imageLen)
+      (entryPc := entryPc) (base := base)
+      (N := N) (n := n) (lo := lo) (hi := hi)
+      (entries := entries) (ix := ix)
+      (prog := prog)
+      hspan.1 hspan.2.1 hspan.2.2.1
+      hspan.2.2.2.1 hspan.2.2.2.2.1
+      hspan.2.2.2.2.2
+  constructor
+  · intro hok
+    obtain ⟨hshape, hbase, hend⟩ :=
+      sliceGuardIsMinimalOk_iff.mp hok
+    refine ⟨hiff.mpr hshape, fun base' N' hcond => ?_⟩
+    obtain ⟨h1, h2⟩ :=
+      serEntrySliceGuardCondition_minimal_le_of_span
+        hspan hcond
+    exact ⟨by omega, by omega⟩
+  · rintro ⟨hcond, hleast⟩
+    obtain ⟨hbase, hend⟩ :=
+      serEntrySliceGuardCondition_minimal_unique_of_span
+        hspan hcond
+        (hleast lo (sliceGuardMinimalWidth fp lo hi)
+          (serEntrySliceGuardCondition_minimal_of_span
+            hspan)).1
+        (by
+          have h := (hleast lo
+            (sliceGuardMinimalWidth fp lo hi)
+            (serEntrySliceGuardCondition_minimal_of_span
+              hspan)).2
+          have hle : lo ≤ hi :=
+            hspan.2.2.1 hi hspan.2.2.2.1
+              hspan.2.2.2.2.1
+          have hmin := hi_le_sliceGuardMinimalEnd
+            (fp := fp) (hi := hi)
+          unfold sliceGuardMinimalWidth at h
+          omega)
+    exact sliceGuardIsMinimalOk_iff.mpr
+      ⟨hiff.mp hcond, hbase, hend⟩
+
+/-- Given a span, the named guard condition
+    is decidable: the span boolean of
+    iteration 57 decides it exactly, so
+    checking a slice against a known span is
+    a kernel computation, not a search over
+    the trace. -/
+def serEntrySliceGuardCondition_decidable_of_span
+    {fp : FProg}
+    {imageLen entryPc base N n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi) :
+    Decidable (SerEntrySliceGuardCondition fp
+      imageLen entryPc base N n entries ix
+        prog) :=
+  decidable_of_iff
+    (sliceGuardSpanShapeOk fp lo hi base N
+      = true)
+    (sliceGuardSpanShapeOk_iff.trans
+      (serEntrySliceGuardCondition_iff_spanShape_of_traced_min_max
+        hspan.1 hspan.2.1 hspan.2.2.1
+        hspan.2.2.2.1 hspan.2.2.2.2.1
+        hspan.2.2.2.2.2).symm)
+
+/-- The composed correspondence at the minimal
+    slice, under only the standing destination
+    bound and well-formedness. -/
+theorem serEntry_composed_of_span_minimal
+    {fp : FProg}
+    {imageLen entryPc n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32)
+    (hspan : SerEntryTraceSpan fp imageLen
+      entryPc n entries ix prog lo hi) :
+    SerEntryComposed fp imageLen entryPc lo
+      (sliceGuardMinimalWidth fp lo hi) n
+      entries ix prog :=
+  serEntry_composed_of_sliceGuardCondition
+    hbound hWF hcount hix hprog
+    (serEntrySliceGuardCondition_minimal_of_span
+      hspan)
+
+/-- `BridgeDistance` with the minimal slice
+    stated exactly: under only the standing
+    destination bound and well-formedness,
+    for every slice the bridge distance
+    statement holds, and for every trace span
+    the span hull satisfies the named
+    condition and gives the composed
+    correspondence there, every satisfying
+    slice widens it, the decidable
+    minimality boolean is exact as
+    satisfying-plus-least for every slice,
+    and the condition is decidable for every
+    slice given the span. Which span an unrun
+    input has is not claimed. -/
+theorem serEntry_bridge_distance_guard_minimal
+    {fp : FProg}
+    {imageLen entryPc base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen entryPc base N n
+        entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen entryPc n
+              entries ix prog lo hi
+            → SerEntrySliceGuardCondition fp
+                  imageLen entryPc lo
+                  (sliceGuardMinimalWidth fp lo hi)
+                  n entries ix prog
+                ∧ SerEntryComposed fp imageLen
+                    entryPc lo
+                    (sliceGuardMinimalWidth fp lo hi)
+                    n entries ix prog
+                ∧ (∀ base' N',
+                    SerEntrySliceGuardCondition fp
+                        imageLen entryPc base' N' n
+                        entries ix prog
+                      → base' ≤ lo
+                        ∧ sliceGuardMinimalEnd fp hi
+                            ≤ base' + N')
+                ∧ (∀ base' N',
+                    sliceGuardIsMinimalOk fp lo hi
+                        base' N' = true
+                      ↔ SerEntrySliceGuardCondition
+                            fp imageLen entryPc base'
+                            N' n entries ix prog
+                          ∧ ∀ base'' N'',
+                              SerEntrySliceGuardCondition
+                                  fp imageLen entryPc
+                                  base'' N'' n entries
+                                  ix prog
+                                → base'' ≤ base'
+                                  ∧ base' + N'
+                                      ≤ base'' + N'')
+                ∧ ∀ base' N',
+                    Nonempty (Decidable
+                      (SerEntrySliceGuardCondition fp
+                        imageLen entryPc base' N' n
+                        entries ix prog)) :=
+  ⟨serEntry_bridge_distance hbound hWF hcount
+      hix hprog,
+    fun lo hi hspan =>
+      ⟨serEntrySliceGuardCondition_minimal_of_span
+          hspan,
+        serEntry_composed_of_span_minimal hbound
+          hWF hcount hix hprog hspan,
+        fun base' N' hcond =>
+          serEntrySliceGuardCondition_minimal_le_of_span
+            hspan hcond,
+        fun base' N' =>
+          sliceGuardIsMinimalOk_iff_condition_least_of_span
+            hspan,
+        fun base' N' =>
+          ⟨serEntrySliceGuardCondition_decidable_of_span
+            hspan⟩⟩⟩
+
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
