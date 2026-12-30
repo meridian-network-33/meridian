@@ -215,6 +215,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import itertools  # noqa: E402
+
 import chain  # noqa: E402
 import memo_bridge as mb  # noqa: E402
 import proofseat  # noqa: E402
@@ -225,7 +227,6 @@ import sbpf_signer_matrix as sm  # noqa: E402
 import sbpf_site_census as sc  # noqa: E402
 import sbpf_slice  # noqa: E402
 import sbpf_slice_guard_classify as gcls  # noqa: E402
-import sbpf_slice_guard_witness as gwit  # noqa: E402
 import sbpf_whole_text as wt  # noqa: E402
 import validator  # noqa: E402
 
@@ -1615,7 +1616,7 @@ def span_facts(cases):
             "zero_count": trace.count(0),
             "pc46_count": trace.count(46),
             "edge46_to_0_count": sum(
-                1 for a, b in zip(trace, trace[1:])
+                1 for a, b in itertools.pairwise(trace)
                 if (a, b) == (46, 0)),
             "first_zero_from_46": (
                 first_zero is not None
@@ -1924,7 +1925,7 @@ def edge46_to_0_ok(pcs):
     remainder_kernel_check; re-derived in
     tests."""
     return any((a, b) == (46, 0)
-               for a, b in zip(pcs, pcs[1:]))
+               for a, b in itertools.pairwise(pcs))
 
 
 def first_zero_from_46_ok(pcs):
