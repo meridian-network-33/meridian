@@ -193,6 +193,9 @@ RECEIPTS = {
     "mpl-agent-identity":
         "proof/receipts/"
         "mpl-agent-identity-2026-12-30.json",
+    "jito-restaking":
+        "proof/receipts/"
+        "jito-restaking-2026-12-30.json",
 }
 
 COLORS = {
