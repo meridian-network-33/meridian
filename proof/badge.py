@@ -205,6 +205,9 @@ RECEIPTS = {
     "solana-attestation-service":
         "proof/receipts/"
         "solana-attestation-service-2026-12-30.json",
+    "mpl-agent-tools":
+        "proof/receipts/"
+        "mpl-agent-tools-2026-12-30.json",
 }
 
 COLORS = {
