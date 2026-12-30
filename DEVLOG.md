@@ -1688,3 +1688,25 @@ verified build record, IDL/security absent, behavior unchecked,
 verified fresh, not an audit. Outreach 0 stars 3 forks, issue 14
 claimed by Sinan2114, starter issues open, forks clean.
 1164 tests.
+
+## 2026-12-29 iteration 60
+Validator: NonTransferable + ScaledUiAmount combo multisig leg
+54 cases exact bytes refusals unchanged. Movement ban is
+form independent, plain checked delegate and to ATA transfers
+all Custom 37, owner reassignment Custom 34, while display
+conversions answer throughout and mint burn approve revoke
+move raw units. Scheduled multiplier takes effect with stored
+field unchanged, rotation folds effective value into stored
+field, clearing while pending does not cancel it, post clear
+update Custom 29. Bridge: guard condition monotone under
+slice widening in Lean, failure persists under shrinking,
+satisfying slices closed under hull and nonempty intersection,
+composed into BridgeDistance, census 3358/7024 47.8% over 155
+executions jumps165/629 opcode 0xaf and 65/67 abort sites
+unvisited equivalence not proved. Receipt SPL Record
+sixty-third, ID verified official solana-program/record
+README, on-curve authority, verified build record present at
+the live deployed slot, IDL/security absent, behavior
+unchecked, verified fresh, not an audit. Outreach 0 stars 3
+forks, starter issues open, forks clean.
+1179 tests.
