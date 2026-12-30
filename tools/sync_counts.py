@@ -136,7 +136,7 @@ def stamp(text, tests, receipts, full=True):
            "seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|"
            "sixty|seventy|eighty|ninety|hundred|thousand")
     text = re.sub(
-        rf"((?:(?:{num})[ -]){{2,7}}(?:{num})) tests",
+        rf"\b((?i:(?:(?:{num})[ -]){{2,7}}(?:{num}))) tests\b",
         _spelled, text)
     return text
 
