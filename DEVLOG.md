@@ -1749,3 +1749,28 @@ declare_id, off-curve PDA authority, no verified build record,
 IDL/security absent, behavior unchecked, verified fresh, not an
 audit. Outreach 0 stars 3 forks, starter issues open, forks clean.
 1209 tests.
+
+## 2026-12-30 iteration 63
+Validator: MemoTransfer + ScaledUiAmount combo multisig leg 54
+cases exact bytes refusals unchanged. Gated transfers without an
+immediately preceding memo refuse Custom 36, with memo they land
+raw unscaled, conversions answer throughout and the scheduled
+multiplier fires while still gated. Clearing multiplier authority
+neither cancels the pending schedule nor lifts the gate. Clearing
+the destination owner refuses Custom 12, so the gate cannot be
+stranded that way. A refused memo-not-immediate transfer still
+carries the conversion return data, pinned. Bridge: hull of
+satisfying slices satisfies and minimal slice uniqueness
+strengthened in Lean, minimal equals hull forms composed into
+BridgeDistance, census 3358/7024 47.8% over 164 executions
+jumps165/629 opcode 0xaf and 65/67 abort sites unvisited
+equivalence not proved. Receipt ZK ElGamal Proof sixty-sixth,
+ID verified official solana-program/zk-elgamal-proof program-id,
+native builtin with no ELF, hash pins the 24-byte nameplate only
+not the validator implementation, no upgrade authority, verified
+build not derivable, IDL/security absent, behavior unchecked,
+verified fresh, not an audit. Binary Option fallback skipped,
+official ID account is empty system-owned on mainnet. Outreach
+check hit GitHub API rate limit, starter issue 15 open
+unclaimed, forks last known clean.
+1225 tests.
