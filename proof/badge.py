@@ -172,6 +172,9 @@ RECEIPTS = {
     "spl-feature-proposal":
         "proof/receipts/"
         "spl-feature-proposal-2026-12-29.json",
+    "metaplex-fusion":
+        "proof/receipts/"
+        "metaplex-fusion-2026-12-29.json",
 }
 
 COLORS = {
