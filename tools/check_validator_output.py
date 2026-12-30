@@ -10557,6 +10557,208 @@ def check_token_2022_multisig_pausable_scaled_ui_amount(out):
     ), ps
 
 
+def check_token_2022_multisig_nontransferable_scaled_ui_amount(out):
+    ns = out[
+        "token_2022_multisig_nontransferable_scaled_ui_amount"]
+    assert (
+        ns["preload"] == "agave genesis --bpf-program"
+    ), ns
+    assert ns["all_agree"] and ns["pre_state_match"], ns
+    assert (
+        ns["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), ns
+    assert (
+        ns["multisig_len"] == 355 and
+        len(set(ns["members"])) == 3
+    ), ns
+    assert (
+        ns["mint_len"] == 230 and ns["account_len"] == 174
+        and ns["ata_len"] == 174
+    ), ns
+    assert (
+        ns["multiplier_authority_before"] ==
+        ns["multisig_account"] and
+        ns["multiplier_authority_after"] is None and
+        ns["multiplier_authority_decoded"] is None
+    ), ns
+    assert (
+        ns["initial_multiplier"] == 2.5 and
+        ns["scheduled_multiplier"] == 3.3 and
+        ns["cleared_multiplier"] == 6.25 and
+        ns["first_delay_seconds"] == 20 and
+        ns["cleared_delay_seconds"] == 20 and
+        ns["multiplier_after"] == 3.3 and
+        ns["multiplier_decoded"] == 3.3 and
+        ns["new_multiplier_after"] == 6.25 and
+        ns["new_multiplier_decoded"] == 6.25 and
+        ns["effective_timestamp_after"] ==
+        ns["cleared_effective_timestamp"] and
+        ns["effective_timestamp_decoded"] ==
+        ns["cleared_effective_timestamp"]
+    ), ns
+    assert (
+        ns["clock_at_start"] <
+        ns["first_effective_timestamp"] <
+        ns["cleared_effective_timestamp"] <=
+        ns["clock_at_end"]
+    ), ns
+    assert (
+        [w["label"] for w in ns["waits"]] == [
+            "amount-to-ui-amount-after-effective",
+            "amount-to-ui-amount-cleared-after-effective"]
+        and [w["target_timestamp"] for w in ns["waits"]] == [
+            ns["first_effective_timestamp"],
+            ns["cleared_effective_timestamp"]]
+        and all(
+            w["clock_before_wait"] < w["target_timestamp"]
+            <= w["clock_after_wait"] for w in ns["waits"])
+    ), ns
+    by_label = {c["label"]: c for c in ns["cases"]}
+    assert all(
+        by_label[label]["clock_before_send"] < target
+        for label, target in {
+            "amount-to-ui-amount-pending":
+                ns["first_effective_timestamp"],
+            "transfer-checked-pending":
+                ns["first_effective_timestamp"],
+            "clear-multiplier-authority":
+                ns["cleared_effective_timestamp"],
+            "amount-to-ui-amount-cleared-pending":
+                ns["cleared_effective_timestamp"],
+            "transfer-checked-cleared-pending":
+                ns["cleared_effective_timestamp"],
+        }.items()
+    ), ns
+    assert all(
+        c["clock_before_send"] >= c["wait_until"]
+        for c in ns["cases"] if c["wait_until"] is not None
+    ), ns
+    assert (
+        ns["non_transferable_error_code"] == 37 and
+        ns["immutable_owner_error_code"] == 34 and
+        ns["already_in_use_error_code"] == 6 and
+        ns["invalid_scale_error_code"] == 66 and
+        ns["no_authority_error_code"] == 29 and
+        ns["authority_not_supported_error_code"] == 15
+    ), ns
+    assert (
+        ns["supply_after"] == 1128000 and
+        ns["src_amount_after"] == 990000 and
+        ns["dst_amount_after"] == 103000 and
+        ns["ata_amount_after"] == 35000 and
+        ns["src_tail_hex"] == "020d00000007000000" and
+        ns["dst_tail_hex"] == "020d00000007000000" and
+        ns["ata_tail_hex"] == "02070000000d000000" and
+        ns["mint_tail_hex"] ==
+        "01" + "09000000" + "19003800" + "00" * 32
+        + struct.pack(
+            "<dqd", 3.3,
+            ns["cleared_effective_timestamp"], 6.25).hex()
+    ), ns
+    assert (
+        [c["label"] for c in ns["cases"]] ==
+        ['amount-to-ui-amount-initial', 'ui-amount-to-amount-initial',
+        'get-account-data-size', 'reinitialize-non-transferable',
+        'reinitialize-scaled-ui-amount', 'transfer-plain-non-transferable',
+        'transfer-checked-non-transferable', 'approve-checked-delegate',
+        'delegate-transfer-checked-non-transferable', 'revoke-delegate',
+        'set-authority-account-owner-immutable', 'mint-to-dst', 'burn-src',
+        'burn-checked-dst', 'create-ata-non-transferable', 'mint-to-ata',
+        'transfer-checked-to-ata', 'create-ata-non-transferable-again',
+        'amount-to-ui-amount-truncated', 'schedule-one-member',
+        'schedule-duplicate-member', 'schedule-member-and-nonmember',
+        'schedule-unsigned-beside-one-member', 'schedule-wrong-authority',
+        'update-invalid-multiplier-one-member',
+        'update-invalid-multiplier-two-members', 'schedule-two-members',
+        'amount-to-ui-amount-pending', 'transfer-checked-pending',
+        'amount-to-ui-amount-after-effective',
+        'transfer-checked-after-effective',
+        'transfer-plain-after-effective',
+        'rotate-multiplier-authority-one-member',
+        'rotate-multiplier-authority-duplicate-member',
+        'rotate-multiplier-authority-member-and-nonmember',
+        'rotate-multiplier-authority-wrong-authority',
+        'rotate-multiplier-authority-two-members',
+        'update-by-former-multisig',
+        'schedule-before-clear-by-new-authority',
+        'clear-multiplier-authority', 'amount-to-ui-amount-cleared-pending',
+        'transfer-checked-cleared-pending',
+        'amount-to-ui-amount-cleared-after-effective', 'update-after-clear',
+        'rotate-multiplier-authority-after-clear',
+        'clear-multiplier-authority-again',
+        'amount-to-ui-amount-after-clear',
+        'ui-amount-to-amount-after-clear', 'transfer-plain-after-clear',
+        'transfer-checked-after-clear', 'mint-to-dst-after-clear',
+        'burn-checked-ata-after-clear',
+        'approve-checked-delegate-after-clear',
+        'revoke-delegate-after-clear']
+    ), ns
+    assert (
+        [c["actual_ok"] for c in ns["cases"]] ==
+        [True, True, True, False, False, False, False, True, False, True,
+        False, True, True, True, True, True, False, False, True, False,
+        False, False, False, False, False, False, True, True, False, True,
+        False, False, False, False, False, False, True, False, True, True,
+        True, False, True, False, False, False, True, True, False, False,
+        True, True, True, True]
+    ), ns
+    assert (
+        [c["error_kind"] for c in ns["cases"]] ==
+        [None, None, None, 'Custom', 'Custom', 'Custom', 'Custom', None,
+        'Custom', None, 'Custom', None, None, None, None, None, 'Custom',
+        'IllegalOwner', None, 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', 'MissingRequiredSignature',
+        'Custom', None, None, 'Custom', None, 'Custom', 'Custom',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, 'Custom', None, None,
+        None, 'Custom', None, 'Custom', 'Custom', 'Custom', None, None,
+        'Custom', 'Custom', None, None, None, None]
+    ), ns
+    assert (
+        [c["error_code"] for c in ns["cases"]] ==
+        [None, None, None, 6, 6, 37, 37, None, 37, None, 34, None, None,
+        None, None, None, 37, None, None, None, None, None, None, 4, None,
+        66, None, None, 37, None, 37, 37, None, None, None, 4, None, 4,
+        None, None, None, 37, None, 29, 15, 15, None, None, 37, 37, None,
+        None, None, None]
+    ), ns
+    assert (
+        [c["signers"] for c in ns["cases"]] ==
+        [[], [], [], [], [], ['holder'], ['holder'], ['holder'],
+        ['mallory'], ['holder'], ['holder'], ['mint_key'], ['holder'],
+        ['holder'], [], ['mint_key'], ['holder'], [], [], ['member_a'],
+        ['member_a'], ['member_a', 'mallory'], ['member_a'],
+        ['member_a', 'member_b'], ['member_a'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], [], ['holder'], [], ['holder'],
+        ['holder'], ['member_c'], ['member_c'], ['member_c', 'mallory'],
+        ['member_b', 'member_c'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['new_key'], ['new_key'], [], ['holder'],
+        [], ['new_key'], ['new_key'], ['new_key'], [], [], ['holder'],
+        ['holder'], ['mint_key'], ['ata_owner'], ['holder'], ['holder']]
+    ), ns
+    assert (
+        [c["return_data_hex"] for c in ns["cases"]]
+        == ['322e35', '3f420f0000000000', 'ae00000000000000', None, None, None,
+        None, None, None, None, None, None, None, None, 'ae00000000000000',
+        None, None, None, '322e323439393932', None, None, None, None, None,
+        None, None, None, '322e35', None, '332e33', None, None, None, None,
+        None, None, None, None, None, None, '332e33', None, '362e3235',
+        None, None, None, '362e3235', '40420f0000000000', None, None, None,
+        None, None, None]
+    ), ns
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["return_match"]
+        for c in ns["cases"]
+    ), ns
+    assert all(
+        c["unchanged"] for c in ns["cases"]
+        if not c["actual_ok"]
+    ), ns
+
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -10655,6 +10857,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_interest_scaled_ui_amount,
     "token_2022_multisig_pausable_scaled_ui_amount":
         check_token_2022_multisig_pausable_scaled_ui_amount,
+    "token_2022_multisig_nontransferable_scaled_ui_amount":
+        check_token_2022_multisig_nontransferable_scaled_ui_amount,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,
