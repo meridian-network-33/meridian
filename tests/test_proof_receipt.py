@@ -3491,5 +3491,104 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_solana_attestation_service_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "solana-attestation-service-2026-12-30.json")
+        r = json.loads(path.read_text())
+        # Receipt #72. ID verified at issuance from the
+        # official solana-foundation/
+        # solana-attestation-service repo only: its README
+        # Program ID section at master
+        # 8b900148b5ddf53ae197e6373648b28304b2c6fd lists
+        # this ID and says it can be printed from source
+        # with `just program-id`. A differing third-party
+        # ID was not used. No ID was taken from memory or
+        # an aggregator. The deployed mainnet account
+        # lines up: executable, non-empty, upgradeable
+        # loader, so the fallback was not needed.
+        # Distinct from every earlier receipt: no
+        # earlier checked-in receipt pins this ID.
+        # This pins deployed bytes and authority
+        # only; behavior is unchecked and this is
+        # not an audit.
+        self.assertEqual(
+            r["label"], "Solana Attestation Service")
+        self.assertEqual(
+            r["program_id"],
+            "22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8"
+            "DdW4yw4BdG")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         135680)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "afacc7215d6ab6759bcf5edb958a1ad1d9"
+            "de7559d53ac807c6aa4775a1a5a357")
+        self.assertEqual(r["elf"]["text_len"], 122688)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         345635788)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        # Live upgrade authority is an off-curve PDA: no
+        # private key can sign for it directly; which
+        # program derives it, and any threshold, members
+        # or timelock behind it, are not read.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "8b9gfG1UTVxaANPdrC19jnmd5XFeHFYei96eEjjFfiDP")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        # Verified-build record present under the current
+        # upgrade authority, naming the official repo and
+        # this deployment slot exactly. The strings are
+        # pinned, not fetched or run, and no rebuild
+        # checks them against the deployed bytes, so
+        # source correspondence is still unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["address"],
+            "2sicsxC9VWvWxe2nyu2dmdERP4ZFEBy9iphTBQ7P4foq")
+        self.assertEqual(
+            vb["data_sha256"],
+            "517f5e572620ccb2a556c846e5a5bd7e213721eff99"
+            "f7d405024c8f937857ce0")
+        self.assertEqual(vb["deployed_slot"], 345635788)
+        self.assertEqual(vb["deploy_slot_relation"],
+                         "equal")
+        self.assertTrue(vb["address_matches_program"])
+        self.assertTrue(vb["signer_matches_authority"])
+        self.assertEqual(
+            vb["record"]["git_url"],
+            "https://github.com/solana-foundation/"
+            "solana-attestation-service")
+        self.assertEqual(
+            vb["record"]["commit"],
+            "01d4bd976877072b14a7da86827b295e7347bcc4")
+        self.assertEqual(
+            vb["record"]["recorded_deploy_slot"],
+            345635788)
+        # Canonical IDL and security metadata both
+        # absent; absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["C5EY8LofUWTvZ5SsEo8tXwkx7b5PonribZtAf2XjSbAS",
+             "F1J1musSZCtzcFc2pvRL2fiZXF3TEKfavZ5SjLrhVBCi"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()

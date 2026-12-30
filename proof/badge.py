@@ -202,6 +202,9 @@ RECEIPTS = {
     "metaplex-candy-machine-v2":
         "proof/receipts/"
         "metaplex-candy-machine-v2-2026-12-30.json",
+    "solana-attestation-service":
+        "proof/receipts/"
+        "solana-attestation-service-2026-12-30.json",
 }
 
 COLORS = {
