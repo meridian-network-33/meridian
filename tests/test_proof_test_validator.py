@@ -17462,6 +17462,705 @@ class TransactionShapeTest(unittest.TestCase):
                 for i, case in enumerate(leg["cases"])]}
         ))
 
+    def _multisig_interest_transfer_fee_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "mint_key",
+                 "new_key", "multisig", "mint", "alt_mint",
+                 "src", "dst", "fee_dst")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles,
+                                         start=241)}
+
+    def _multisig_interest_transfer_fee_cases(self):
+        addresses = \
+            self._multisig_interest_transfer_fee_addresses()
+        return test_validator \
+            .multisig_interest_transfer_fee_cases(
+                addresses, 7)
+
+    def test_multisig_interest_transfer_fee_shapes(self):
+        addresses = \
+            self._multisig_interest_transfer_fee_addresses()
+        cases = self._multisig_interest_transfer_fee_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 27)
+        # Every instruction targets Token-2022.
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        self.assertTrue(all(
+            case[1][0] == token_2022 for case in cases))
+        # Refusals leave the model untouched and answer
+        # no return data.
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+                self.assertIsNone(case[6])
+        # The rate moves 500 to 1000 at threshold with
+        # fees withheld at 16 and to 250 by the rotated
+        # authority at 34; the rate authority rotates at
+        # 32 and clears at 42, the fee config rotates at
+        # 35 and clears at 47, and the withdraw
+        # authority rotates at 38 and clears at 50.
+        self.assertEqual(
+            [cases[i][5]["current_rate"]
+             for i in (0, 16, 34, 53)],
+            [500, 1000, 250, 250])
+        self.assertEqual(
+            [cases[i][5]["rate_stage"]
+             for i in (0, 16, 34)],
+            [0, 1, 2])
+        self.assertEqual(
+            [cases[i][5]["rate_authority"]
+             for i in (31, 32, 41, 42)],
+            ["multisig", "new_key", "new_key", None])
+        self.assertEqual(
+            [cases[i][5]["config_authority"]
+             for i in (34, 35, 46, 47)],
+            ["multisig", "new_key", "new_key", None])
+        self.assertEqual(
+            [cases[i][5]["withdraw_authority"]
+             for i in (37, 38, 49, 50)],
+            ["multisig", "new_key", "new_key", None])
+        # The newer fee is stamped two epochs out at
+        # each SetTransferFee, whoever holds the config
+        # authority, and the older fee never moves.
+        self.assertEqual(
+            [cases[i][5]["newer"]
+             for i in (0, 22, 37, 46, 53)],
+            [(7, 4000, 250), (9, 9000, 500),
+             (9, 7000, 400), (9, 6000, 300),
+             (9, 6000, 300)])
+        # Withheld fees: 2500 in the destination after
+        # the first transfer, still 2500 after the round
+        # trip (its 2438 sits in the source), 2750 after
+        # the older-fee transfer, harvested to 5188 on
+        # the mint at 25 and withdrawn at 31, then 251
+        # withheld, withdrawn, withheld again after the
+        # config clear, and harvested to strand on the
+        # mint at 52.
+        self.assertEqual(
+            [cases[i][5]["dst_withheld"]
+             for i in (7, 9, 24, 25, 39, 41, 49, 52)],
+            [2500, 2500, 2750, 0, 251, 0, 251, 0])
+        self.assertEqual(cases[9][5]["src_withheld"], 2438)
+        self.assertEqual(
+            [cases[i][5]["mint_withheld"]
+             for i in (24, 25, 31, 52)],
+            [0, 5188, 0, 251])
+        # The round trip leaves the source short by
+        # exactly the two withheld fees.
+        self.assertEqual(
+            1000000 - cases[9][5]["src_amount"], 4938)
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 1000020)
+        self.assertEqual(final["src_amount"], 965056)
+        self.assertEqual(final["dst_amount"], 29261)
+        self.assertEqual(final["fee_dst_amount"], 5452)
+        self.assertEqual(
+            final["supply"],
+            final["src_amount"] + final["dst_amount"]
+            + final["fee_dst_amount"]
+            + final["mint_withheld"])
+        # Re-initializing is [33, 0] plus the rate
+        # authority and the i16 rate, and [26, 0] plus
+        # both fee authority COptions, the basis points,
+        # and the maximum fee, each on the mint alone.
+        self.assertEqual(
+            cases[3][1][2],
+            bytes([33, 0]) + addresses["multisig"]
+            + struct.pack("<h", 500))
+        self.assertEqual(
+            cases[3][1][1],
+            [(addresses["mint"], False, True)])
+        self.assertEqual(
+            cases[4][1][2],
+            bytes([26, 0]) + b"\x01"
+            + addresses["multisig"] + b"\x01"
+            + addresses["multisig"]
+            + struct.pack("<HQ", 250, 4000))
+        self.assertEqual(
+            cases[4][1][1],
+            [(addresses["mint"], False, True)])
+        # The plain transfer carries no mint account;
+        # the with-fee form names source, mint,
+        # destination, and holder with the amount,
+        # decimals, and stated fee -- the wrong 3000
+        # refused at 6, the correct 2500 at 7, and the
+        # round trip back at 9 stating 2438.
+        self.assertEqual(
+            cases[5][1][2],
+            bytes([3]) + struct.pack("<Q", 111111))
+        self.assertEqual(
+            [account for account, _s, _w
+             in cases[5][1][1]],
+            [addresses["src"], addresses["dst"],
+             addresses["holder"]])
+        for index, amount, fee in (
+                (6, 100000, 3000), (7, 100000, 2500),
+                (23, 10000, 500), (24, 10000, 250),
+                (39, 10003, 251), (49, 10003, 251)):
+            self.assertEqual(
+                cases[index][1][2],
+                bytes([26, 1])
+                + struct.pack("<Q", amount)
+                + bytes([behavior.DECIMALS])
+                + struct.pack("<Q", fee))
+        self.assertEqual(
+            [account for account, _s, _w
+             in cases[9][1][1]],
+            [addresses["dst"], addresses["mint"],
+             addresses["src"], addresses["holder"]])
+        self.assertEqual(
+            cases[9][1][2],
+            bytes([26, 1]) + struct.pack("<Q", 97500)
+            + bytes([behavior.DECIMALS])
+            + struct.pack("<Q", 2438))
+        # Updating the rate is [33, 1] plus the i16 rate
+        # on the mint writable, the rate authority, then
+        # the members; the unsigned form lists the
+        # multisig itself unsigned beside one member.
+        self.assertEqual(
+            cases[16][1][2],
+            bytes([33, 1]) + struct.pack("<h", 1000))
+        self.assertEqual(
+            cases[16][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[14][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False)])
+        # SetTransferFee is [26, 5] plus basis points
+        # and maximum fee, harvesting is [26, 4] on the
+        # mint then each source with no authority, and
+        # withdrawing from the mint is [26, 2].
+        self.assertEqual(
+            cases[22][1][2],
+            bytes([26, 5]) + struct.pack("<HQ", 500, 9000))
+        self.assertEqual(cases[25][1][2], bytes([26, 4]))
+        self.assertEqual(
+            [account for account, _s, _w
+             in cases[25][1][1]],
+            [addresses["mint"], addresses["dst"],
+             addresses["src"]])
+        self.assertEqual(cases[31][1][2], bytes([26, 2]))
+        self.assertEqual(
+            cases[41][1][2], bytes([26, 3, 1]))
+        # Rotating the rate, fee config, and withdraw
+        # authorities is SetAuthority types 7, 4, and 5,
+        # clearing each to none.
+        self.assertEqual(
+            cases[32][1][2][:3], bytes([6, 7, 1]))
+        self.assertEqual(
+            cases[35][1][2][:3], bytes([6, 4, 1]))
+        self.assertEqual(
+            cases[38][1][2][:3], bytes([6, 5, 1]))
+        self.assertEqual(
+            cases[42][1][2], bytes([6, 7, 0]))
+        self.assertEqual(
+            cases[47][1][2], bytes([6, 4, 0]))
+        self.assertEqual(
+            cases[50][1][2], bytes([6, 5, 0]))
+        # Conversions answer "1" for the raw 1000000 at
+        # every rate stage, the destination's raw
+        # 97507 and the source's raw 995062 after the
+        # round trip convert at the accrued display,
+        # converting "1" back rounds to the full raw
+        # amount, and the account size is the fee
+        # tail's 178.
+        for index in (0, 45):
+            self.assertEqual(cases[index][6], b"1")
+        self.assertEqual(cases[8][6], b"0.097507")
+        self.assertEqual(cases[10][6], b"0.995062")
+        for index in (1, 53):
+            self.assertEqual(
+                cases[index][6],
+                struct.pack("<Q", 1000000))
+        self.assertEqual(
+            cases[2][6], struct.pack("<Q", 178))
+
+    def test_multisig_interest_transfer_fee_layout(self):
+        addresses = \
+            self._multisig_interest_transfer_fee_addresses()
+        cases = self._multisig_interest_transfer_fee_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "mint_key": addresses["mint_key"],
+                   "new_key": addresses["new_key"]}
+        initial_interest = {
+            "initialization_timestamp": 1000,
+            "pre_update_average_rate": 500,
+            "last_update_timestamp": 1000,
+            "current_rate": 500}
+        final_interest = {
+            "initialization_timestamp": 1000,
+            "pre_update_average_rate": 600,
+            "last_update_timestamp": 1010,
+            "current_rate": 250}
+        alt_model = {
+            "supply": 0, "mint_withheld": 0,
+            "newer": (7, 4000, 250),
+            "rate_authority": "multisig",
+            "config_authority": "multisig",
+            "withdraw_authority": "multisig",
+            "current_rate": 500, "rate_stage": 0}
+
+        # Mint before the first case and final: 334
+        # bytes, zero padding to the account-type byte
+        # at 165, then the InterestBearingConfig TLV
+        # (type 10, length 52) and the TransferFeeConfig
+        # TLV (type 1, length 108) in initialization
+        # order; the reverse-order mint carries the
+        # same pair fee first at the same length.
+        def mint_bytes(index, interest):
+            return test_validator \
+                .interest_transfer_fee_mint_bytes(
+                    cases[index][5], pubkeys, interest, 7)
+
+        for index, interest in ((0, initial_interest),
+                                (53, final_interest)):
+            data = mint_bytes(index, interest)
+            self.assertEqual(len(data), 334)
+            self.assertEqual(data[82:165], bytes(83))
+            self.assertEqual(data[165], 1)
+            self.assertEqual(
+                data[166:170], struct.pack("<HH", 10, 52))
+            self.assertEqual(
+                data[222:226], struct.pack("<HH", 1, 108))
+        self.assertEqual(
+            mint_bytes(0, initial_interest)[170:202],
+            addresses["multisig"])
+        self.assertEqual(
+            mint_bytes(53, final_interest)[170:202],
+            bytes(32))
+        self.assertEqual(
+            mint_bytes(0, initial_interest)[202:222],
+            struct.pack("<qhqh", 1000, 500, 1000, 500))
+        self.assertEqual(
+            mint_bytes(53, final_interest)[202:222],
+            struct.pack("<qhqh", 1000, 600, 1010, 250))
+        self.assertEqual(
+            mint_bytes(0, initial_interest)[226:290],
+            addresses["multisig"] * 2)
+        self.assertEqual(
+            mint_bytes(53, final_interest)[226:290],
+            bytes(64))
+        self.assertEqual(
+            struct.unpack_from(
+                "<Q", mint_bytes(53, final_interest),
+                290)[0], 251)
+        self.assertEqual(
+            struct.unpack_from(
+                "<QQH", mint_bytes(0, initial_interest),
+                298), (7, 4000, 250))
+        self.assertEqual(
+            struct.unpack_from(
+                "<QQH", mint_bytes(0, initial_interest),
+                316), (7, 4000, 250))
+        self.assertEqual(
+            struct.unpack_from(
+                "<QQH", mint_bytes(53, final_interest),
+                316), (9, 6000, 300))
+        alt_data = test_validator \
+            .interest_transfer_fee_mint_bytes(
+                alt_model, pubkeys, initial_interest, 7,
+                reversed_order=True)
+        self.assertEqual(len(alt_data), 334)
+        self.assertEqual(
+            alt_data[166:170], struct.pack("<HH", 1, 108))
+        self.assertEqual(
+            alt_data[278:282], struct.pack("<HH", 10, 52))
+        self.assertEqual(
+            test_validator
+            .interest_transfer_fee_mint_decode(
+                mint_bytes(0, initial_interest)),
+            {"rate_authority": addresses["multisig"],
+             "initialization_timestamp": 1000,
+             "pre_update_average_rate": 500,
+             "last_update_timestamp": 1000,
+             "current_rate": 500,
+             "config_authority": addresses["multisig"],
+             "withdraw_authority": addresses["multisig"],
+             "withheld": 0,
+             "older": (7, 4000, 250),
+             "newer": (7, 4000, 250)})
+        self.assertEqual(
+            test_validator
+            .interest_transfer_fee_mint_decode(
+                mint_bytes(53, final_interest)),
+            {"rate_authority": None,
+             "initialization_timestamp": 1000,
+             "pre_update_average_rate": 600,
+             "last_update_timestamp": 1010,
+             "current_rate": 250,
+             "config_authority": None,
+             "withdraw_authority": None,
+             "withheld": 251,
+             "older": (7, 4000, 250),
+             "newer": (9, 6000, 300)})
+        self.assertEqual(
+            test_validator
+            .interest_transfer_fee_mint_decode(
+                alt_data, reversed_order=True),
+            {"rate_authority": addresses["multisig"],
+             "initialization_timestamp": 1000,
+             "pre_update_average_rate": 500,
+             "last_update_timestamp": 1000,
+             "current_rate": 500,
+             "config_authority": addresses["multisig"],
+             "withdraw_authority": addresses["multisig"],
+             "withheld": 0,
+             "older": (7, 4000, 250),
+             "newer": (7, 4000, 250)})
+        # The wrong order, a swapped TLV type, or a
+        # truncated mint does not decode.
+        self.assertIsNone(test_validator
+                          .interest_transfer_fee_mint_decode(
+                              alt_data))
+        self.assertIsNone(test_validator
+                          .interest_transfer_fee_mint_decode(
+                              mint_bytes(0,
+                                         initial_interest),
+                              reversed_order=True))
+        data = bytearray(mint_bytes(53, final_interest))
+        data[166:168] = struct.pack("<H", 1)
+        self.assertIsNone(test_validator
+                          .interest_transfer_fee_mint_decode(
+                              bytes(data)))
+        self.assertIsNone(test_validator
+                          .interest_transfer_fee_mint_decode(
+                              mint_bytes(53,
+                                         final_interest)
+                              [:333]))
+        decoded_before = behavior.decode_mint(
+            mint_bytes(0, initial_interest))
+        self.assertEqual(
+            decoded_before["mint_authority"],
+            chain.b58encode(addresses["mint_key"]))
+        self.assertIsNone(decoded_before["freeze_authority"])
+        decoded_final = behavior.decode_mint(
+            mint_bytes(53, final_interest))
+        self.assertEqual(decoded_final["supply"], 1000020)
+        # Accounts are 178 bytes with the
+        # TransferFeeAmount tail carrying the withheld
+        # fee.
+        account = test_validator.extension_account_bytes(
+            addresses["mint"], addresses["holder"],
+            29261, 251)
+        self.assertEqual(len(account), 178)
+        self.assertEqual(
+            account[165:],
+            bytes([2]) + struct.pack("<HH", 2, 8)
+            + struct.pack("<Q", 251))
+        decoded_account = behavior.decode_account(account)
+        self.assertEqual(decoded_account["amount"], 29261)
+        self.assertEqual(decoded_account["state"], 1)
+
+    def _multisig_interest_transfer_fee_leg(self):
+        cases = self._multisig_interest_transfer_fee_cases()
+        missing = "MissingRequiredSignature"
+        kinds = [None] * 54
+        codes = [None] * 54
+        for i in (11, 12, 13, 14, 17, 18, 19, 20,
+                  26, 27, 28, 29):
+            kinds[i] = missing
+        for i, code in ((3, 6), (4, 6), (5, 31),
+                        (6, 32), (15, 4), (21, 4),
+                        (23, 32), (30, 4), (33, 4),
+                        (36, 4), (40, 4), (43, 29),
+                        (44, 15), (48, 29), (51, 29)):
+            kinds[i] = "Custom"
+            codes[i] = code
+        members = ["member-a", "member-b", "member-c"]
+        steps = ['create-multisig', 'create-mint',
+                 'create-alt_mint', 'create-src',
+                 'create-dst', 'create-fee_dst',
+                 'initialize-multisig',
+                 'initialize-interest-bearing',
+                 'initialize-transfer-fee-config',
+                 'initialize-mint',
+                 'initialize-alt-transfer-fee-config',
+                 'initialize-alt-interest-bearing',
+                 'initialize-alt-mint', 'initialize-src',
+                 'initialize-dst', 'initialize-fee-dst',
+                 'mint-src-amount', 'mint-dst-amount',
+                 'mint-fee-dst-amount']
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "alt_mint": "alt-mint",
+            "src": "src", "dst": "dst",
+            "fee_dst": "fee-dst",
+            "mint_len": 334, "alt_mint_len": 334,
+            "account_len": 178,
+            "src_owner": "holder", "dst_owner": "holder",
+            "fee_dst_owner": "holder",
+            "holder_account": "holder",
+            "mint_authority_account": "mint-key",
+            "new_key_account": "new-key",
+            "rate_authority_before": "multisig",
+            "config_authority_before": "multisig",
+            "withdraw_authority_before": "multisig",
+            "rate_authority_after": None,
+            "config_authority_after": None,
+            "withdraw_authority_after": None,
+            "rate_authority_decoded": None,
+            "config_authority_decoded": None,
+            "withdraw_authority_decoded": None,
+            "alt_rate_authority_decoded": "multisig",
+            "alt_config_authority_decoded": "multisig",
+            "alt_withdraw_authority_decoded": "multisig",
+            "alt_current_rate_decoded": 500,
+            "alt_supply_after": 0,
+            "initial_rate": 500,
+            "updated_rate": 1000,
+            "final_rate": 250,
+            "current_rate_after": 250,
+            "current_rate_decoded": 250,
+            "initialization_timestamp": 1000,
+            "last_update_timestamp_after_first_update":
+                1005,
+            "pre_update_average_rate_after_first_update":
+                500,
+            "last_update_timestamp_after": 1010,
+            "pre_update_average_rate_after": 600,
+            "clock_at_start": 990,
+            "clock_at_end": 1020,
+            "waits": [],
+            "mint_required_error_code": 31,
+            "fee_mismatch_error_code": 32,
+            "already_in_use_error_code": 6,
+            "owner_mismatch_error_code": 4,
+            "no_authority_error_code": 29,
+            "authority_not_supported_error_code": 15,
+            "fee_basis_points": 250,
+            "fee_maximum": 4000,
+            "fee_epoch": 7,
+            "epoch_after": 7,
+            "new_fee_basis_points": 500,
+            "new_fee_maximum": 9000,
+            "rotated_fee_basis_points": 400,
+            "rotated_fee_maximum": 7000,
+            "cleared_fee_basis_points": 300,
+            "cleared_fee_maximum": 6000,
+            "new_fee_epoch": 9,
+            "round_trip_loss": 4938,
+            "supply_after": 1000020,
+            "src_amount_after": 965056,
+            "src_withheld_after": 0,
+            "dst_amount_after": 29261,
+            "dst_withheld_after": 0,
+            "fee_dst_amount_after": 5452,
+            "fee_dst_withheld_after": 0,
+            "mint_withheld_after": 251,
+            "mint_withheld_decoded": 251,
+            "older_fee_decoded": [7, 4000, 250],
+            "newer_fee_decoded": [9, 6000, 300],
+            "src_tail_hex":
+                "02020008000000000000000000",
+            "dst_tail_hex":
+                "02020008000000000000000000",
+            "fee_dst_tail_hex":
+                "02020008000000000000000000",
+            "mint_tail_hex":
+                "01" + "0a003400" + "00" * 32
+                + struct.pack(
+                    "<qhqh", 1000, 600, 1010, 250).hex()
+                + "01006c00" + "00" * 64
+                + struct.pack("<Q", 251).hex()
+                + struct.pack(
+                    "<QQH", 7, 4000, 250).hex()
+                + struct.pack(
+                    "<QQH", 9, 6000, 300).hex(),
+            "alt_mint_tail_hex":
+                "01" + "01006c00" + "11" * 64
+                + struct.pack("<Q", 0).hex()
+                + struct.pack(
+                    "<QQH", 7, 4000, 250).hex() * 2
+                + "0a003400" + "11" * 32
+                + struct.pack(
+                    "<qhqh", 1000, 500, 1000, 500).hex(),
+            "setup": [{"step": step, "err": None}
+                      for step in steps],
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "return_data_hex": (
+                     ret.hex() if ret is not None
+                     else None),
+                 "return_match": True,
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "interest_match": True,
+                 "clock_before_send": 0,
+                 "wait_until": None,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model,
+                     ret), kind, code in zip(
+                    cases, kinds, codes, strict=True)]}
+
+    def test_multisig_interest_transfer_fee_gate(self):
+        gate = test_validator \
+            ._multisig_interest_transfer_fee_leg_ok
+        leg = self._multisig_interest_transfer_fee_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "current_rate_after": 1000}))
+        self.assertFalse(gate(
+            {**leg, "final_rate": 500}))
+        self.assertFalse(gate(
+            {**leg, "alt_current_rate_decoded": 250}))
+        self.assertFalse(gate(
+            {**leg, "alt_supply_after": 7}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1000021}))
+        self.assertFalse(gate(
+            {**leg, "round_trip_loss": 2500}))
+        self.assertFalse(gate(
+            {**leg, "mint_withheld_after": 0}))
+        self.assertFalse(gate(
+            {**leg, "fee_dst_amount_after": 5201}))
+        self.assertFalse(gate(
+            {**leg, "mint_required_error_code": 32}))
+        self.assertFalse(gate(
+            {**leg, "fee_mismatch_error_code": 31}))
+        self.assertFalse(gate(
+            {**leg, "already_in_use_error_code": 4}))
+        self.assertFalse(gate(
+            {**leg, "owner_mismatch_error_code": 6}))
+        self.assertFalse(gate(
+            {**leg, "no_authority_error_code": 15}))
+        self.assertFalse(gate(
+            {**leg,
+             "authority_not_supported_error_code": 29}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 335}))
+        self.assertFalse(gate(
+            {**leg, "alt_mint_len": 333}))
+        self.assertFalse(gate(
+            {**leg, "account_len": 165}))
+        self.assertFalse(gate(
+            {**leg, "epoch_after": 8}))
+        self.assertFalse(gate(
+            {**leg, "new_fee_epoch": 8}))
+        self.assertFalse(gate(
+            {**leg, "newer_fee_decoded": [9, 7000, 400]}))
+        self.assertFalse(gate(
+            {**leg,
+             "pre_update_average_rate_after_first_update":
+             1000}))
+        self.assertFalse(gate(
+            {**leg, "pre_update_average_rate_after": 100}))
+        self.assertFalse(gate(
+            {**leg, "last_update_timestamp_after": 999}))
+        self.assertFalse(gate(
+            {**leg, "rate_authority_decoded": "new-key"}))
+        self.assertFalse(gate(
+            {**leg, "config_authority_decoded": "new-key"}))
+        self.assertFalse(gate(
+            {**leg,
+             "withdraw_authority_decoded": "new-key"}))
+        self.assertFalse(gate(
+            {**leg,
+             "alt_rate_authority_decoded": "new-key"}))
+
+    def test_multisig_interest_transfer_fee_mutations(self):
+        gate = test_validator \
+            ._multisig_interest_transfer_fee_leg_ok
+        leg = self._multisig_interest_transfer_fee_leg()
+        # Re-initializing, a plain or wrong-fee
+        # transfer, updating the rate, setting the fee,
+        # or withdrawing below threshold or by the wrong
+        # or former authority, stating the newer fee, or
+        # an act after a clear succeeding each fails.
+        for index in (3, 4, 5, 6, 11, 13, 15, 17, 19,
+                      21, 23, 26, 28, 30, 33, 36, 40,
+                      43, 44, 48, 51):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # A conversion, a correct-fee transfer, the
+        # round trip, a threshold rate update, fee set,
+        # harvest, or withdraw, a rotation, a clear, or
+        # the final harvest failing each fails.
+        for index in (0, 1, 2, 7, 8, 9, 10, 16, 22, 24,
+                      25, 31, 32, 34, 35, 37, 38, 39,
+                      41, 42, 45, 46, 47, 49, 50, 52,
+                      53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 32}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The precedence reading the other way -- the
+        # plain form as fee mismatch (32) instead of
+        # mint-required (31), a wrong stated fee as
+        # mint-required, the newer fee stated as
+        # charging, a wrong rate authority as no
+        # authority, updating after the clear as
+        # AuthorityNotSupported (15) or rotating back
+        # as NoAuthorityExists (29), setting or
+        # withdrawing after a clear as
+        # AuthorityNotSupported -- a conversion
+        # answering past the accrued display, an
+        # interest mismatch, or a refusal that moved
+        # state each fail.
+        for index, code in ((5, 32), (6, 31), (23, 31),
+                            (15, 29), (43, 15), (44, 29),
+                            (48, 15), (51, 15)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "error_kind": "Custom",
+                 "error_code": 4}
+                if i == 11 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "return_data_hex": "312e30"}
+                if i == 8 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "interest_match": False}
+                if i == 16 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 6 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
     def _multisig_cpi_guard_helper_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "delegate",

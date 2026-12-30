@@ -1783,6 +1783,51 @@ account's bytes and lamports unchanged, exact
 modeled bytes after every case. Other extensions
 are not exercised.
 
+Then the Token-2022 interest-bearing + transfer-fee
+combo leg: the interest legs ran InterestBearingConfig
+beside non-transferable, scaled-ui, default-state, and
+pausable extensions with no fee to charge, and the
+transfer-fee legs a TransferFeeConfig mint with no
+interest accrual, so this leg combines
+InterestBearingConfig (type 10) with TransferFeeConfig
+(type 1) on one 334-byte mint, interest first, with a
+second 334-byte mint initialized in the reverse order
+also initializing, so the pair coexists in both orders
+-- unlike interest beside scaled-ui, which refuses
+InitializeMint Custom 51. One 2-of-3 multisig is the
+rate authority at 500 basis points and both fee
+authorities of both mints, and the 178-byte accounts
+carry only the TransferFeeAmount tail, so
+GetAccountDataSize answers 178; re-initializing either
+extension refuses Custom 6. The fee charges on the raw
+units named while the display conversion accrues on
+its own clock: a plain transfer is Custom 31, a wrong
+stated fee Custom 32, the correct fee withholds exactly
+in the destination, the destination's raw balance
+converts at the accrued display, and a round trip out
+and back loses exactly the two withheld fees. Updating
+the rate, SetTransferFee, and withdrawing refuse the
+threshold shapes and a wrong authority (Custom 4),
+then land at threshold: the rate update with fees
+withheld folds the initial rate into the pre-update
+average over the read-back timestamps,
+SetTransferFee stamps the newer fee two epochs out
+while interest accrues so the older fee still charges
+and stating the newer fee refuses Custom 32, and
+harvesting and withdrawing move the withheld total
+without disturbing the accrual fields. Rotating each
+authority to a plain key strands the former multisig
+for that authority alone. Clearing the rate authority
+strands the display rate (update Custom 29, rotate
+Custom 15) while the fee admin still works, and
+clearing the fee config and withdraw authorities
+locks each alone (Custom 29) while the fee keeps
+charging, harvesting still lands, and the conversion
+still answers. Every refusal leaves every watched
+account's bytes and lamports unchanged, exact modeled
+bytes after every case. Other extensions are not
+exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2731,6 +2776,7 @@ LEG_NAMES = (
     "token_2022_multisig_interest_default_state",
     "token_2022_multisig_nontransferable_transfer_fee",
     "token_2022_multisig_pausable_interest",
+    "token_2022_multisig_interest_transfer_fee",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2877,6 +2923,8 @@ LEG_RESULT_VARS = {
         "multisig_nontransferable_transfer_fee",
     "token_2022_multisig_pausable_interest":
         "multisig_pausable_interest",
+    "token_2022_multisig_interest_transfer_fee":
+        "multisig_interest_transfer_fee",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -42981,6 +43029,1295 @@ def _multisig_pausable_interest_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 interest + transfer-fee leg ----------------
+# The interest legs ran InterestBearingConfig beside
+# NonTransferable, scaled-ui, default-state, and pausable
+# extensions with no fee to charge, and the transfer-fee
+# legs a TransferFeeConfig mint with no interest accrual,
+# so this leg combines InterestBearingConfig (type 10,
+# 52-byte value) with TransferFeeConfig (type 1, 108-byte
+# value) alone on one mint, interest first before
+# InitializeMint, so the mint is 165 + 1 + 56 + 112 = 334
+# bytes; a second 334-byte mint initialized in the reverse
+# order, fee first, also initializes, so the pair coexists
+# in both orders with the tail in initialization order --
+# unlike interest beside scaled-ui, which refuses
+# InitializeMint Custom 51. One 2-of-3 multisig is the
+# rate authority at 500 basis points and both fee
+# authorities (250 basis points, maximum fee 4000) of both
+# mints; a plain key is mint authority, no freeze
+# authority. Accounts carry only the TransferFeeAmount
+# tail (178 bytes -- the interest extension is mint-only
+# and adds no account tail, so GetAccountDataSize answers
+# 178), and re-initializing either extension refuses
+# Custom 6. The interaction pinned is independence: the
+# fee charges on the raw units named, withheld in the
+# destination, while the display conversion accrues on
+# its own clock -- a plain transfer is Custom 31 for want
+# of the mint account, a wrong stated fee Custom 32, the
+# correct fee withholds exactly, and the destination's
+# raw balance converts at the accrued display before and
+# after. A round trip out and back loses exactly the two
+# withheld fees. Updating the rate, SetTransferFee, and
+# withdrawing each refuse the threshold shapes and a
+# wrong authority account (Custom 4) -- the threshold
+# refusal first -- then land at threshold: the rate
+# update with fees withheld folds the initial rate into
+# the pre-update average by the time-weighted formula
+# over the read-back timestamps and moves no withheld
+# field, SetTransferFee stamps the newer fee two epochs
+# out while interest accrues so the older fee still
+# charges and stating the newer fee refuses Custom 32,
+# and harvesting and withdrawing at threshold move the
+# withheld total without disturbing the accrual fields.
+# Rotating each of the three authorities to a plain key
+# strands the former multisig for that authority alone.
+# Clearing the rate authority strands the display rate
+# (update Custom 29, rotate Custom 15) while the fee
+# admin still sets the fee, and clearing the fee config
+# and withdraw authorities in turn locks each alone
+# (Custom 29) while the fee keeps charging at the older
+# rate, harvesting still lands, and the conversion still
+# answers. Interest timestamps are read back and checked
+# monotonic with the pre-update average recomputed
+# exactly at every update, as in the pausable interest
+# leg; every other byte and every lamport is exact
+# modeled state after every case, refusals unchanged. A
+# negative rate and other extensions are not exercised.
+ITF_MINT_LEN = 334
+ITF_ACCOUNT_LEN = 178
+ITF_SRC_AMOUNT = 1_000_000
+ITF_DST_AMOUNT_BEFORE = 7
+ITF_FEE_DST_AMOUNT_BEFORE = 13
+ITF_REFUSAL_AMOUNT = 111_111
+ITF_FIRST_TRANSFER = 100_000
+ITF_FIRST_FEE = 2_500
+ITF_FIRST_WRONG_FEE = 3_000
+ITF_ROUND_TRIP_TRANSFER = 97_500
+ITF_ROUND_TRIP_FEE = 2_438
+ITF_ROUND_TRIP_LOSS = ITF_FIRST_FEE + ITF_ROUND_TRIP_FEE
+ITF_OLDER_TRANSFER = 10_000
+ITF_OLDER_FEE = 250
+ITF_NEWER_FEE_STATED = 500
+ITF_FINAL_TRANSFER = 10_003
+ITF_FINAL_FEE = 251
+ITF_INITIAL_RATE = 500
+ITF_UPDATED_RATE = 1_000
+ITF_FINAL_RATE = 250
+ITF_NEW_FEE_BASIS_POINTS = 500
+ITF_NEW_FEE_MAXIMUM = 9_000
+ITF_ROTATED_FEE_BASIS_POINTS = 400
+ITF_ROTATED_FEE_MAXIMUM = 7_000
+ITF_CLEARED_FEE_BASIS_POINTS = 300
+ITF_CLEARED_FEE_MAXIMUM = 6_000
+ITF_MINT_REQUIRED_CODE = 31
+ITF_FEE_MISMATCH_CODE = 32
+ITF_ALREADY_IN_USE_CODE = 6
+ITF_OWNER_MISMATCH_CODE = 4
+ITF_NO_AUTHORITY_CODE = 29
+ITF_AUTHORITY_NOT_SUPPORTED_CODE = 15
+
+
+def interest_transfer_fee_mint_bytes(
+        model, pubkeys, interest, epoch,
+        reversed_order=False):
+    """Exact modeled bytes of the 334-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, no
+    freeze authority) zero-padded to 165 bytes, account
+    type 1, then the InterestBearingConfig TLV (the
+    modeled rate authority role and the interest
+    timestamps, average, and current rate read back from
+    the mint) and the TransferFeeConfig TLV (the modeled
+    config and withdraw authority roles, the withheld
+    total harvested to the mint, the older fee stamped
+    with the initialization epoch and the newer fee from
+    the model), in the order the leg initializes them;
+    reversed_order is the second mint's fee-first tail.
+    Authority roles resolve through pubkeys, None is the
+    zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    def fee(triple):
+        fee_epoch, maximum, basis_points = triple
+        return struct.pack("<QQH", fee_epoch, maximum,
+                           basis_points)
+
+    older = (epoch, EXT_FEE_MAXIMUM, EXT_FEE_BASIS_POINTS)
+    interest_tlv = _interest_tlv(
+        slot(model["rate_authority"]), interest)
+    fee_tlv = (struct.pack("<HH", 1, 108)
+               + slot(model["config_authority"])
+               + slot(model["withdraw_authority"])
+               + struct.pack("<Q", model["mint_withheld"])
+               + fee(older) + fee(model["newer"]))
+    tail = (fee_tlv + interest_tlv if reversed_order
+            else interest_tlv + fee_tlv)
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": None})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1]) + tail)
+
+
+def interest_transfer_fee_mint_decode(
+        data, reversed_order=False):
+    """Decoded extension fields of a modeled combo mint,
+    or None if the tail is not account type 1 with the
+    52-byte type-10 TLV and the 108-byte type-1 TLV in
+    the named order. Pure. Authorities decode as raw
+    pubkeys, None for the all-zero
+    OptionalNonZeroPubkey; each fee is an (epoch,
+    maximum fee, basis points) triple."""
+    if not data or len(data) != ITF_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    pos = behavior.ACCOUNT_LEN + 1
+
+    def fee_at(offset):
+        if struct.unpack_from("<HH", data, offset) \
+                != (1, 108):
+            return None
+        config = data[offset + 4:offset + 36]
+        withdraw = data[offset + 36:offset + 68]
+        withheld = struct.unpack_from(
+            "<Q", data, offset + 68)[0]
+        older = struct.unpack_from(
+            "<QQH", data, offset + 76)
+        newer = struct.unpack_from(
+            "<QQH", data, offset + 94)
+        return {
+            "config_authority": (
+                None if config == bytes(32) else config),
+            "withdraw_authority": (
+                None if withdraw == bytes(32)
+                else withdraw),
+            "withheld": withheld,
+            "older": older,
+            "newer": newer,
+        }
+
+    if reversed_order:
+        fee = fee_at(pos)
+        interest = _decode_interest_tlv(data, pos + 112)
+    else:
+        interest = _decode_interest_tlv(data, pos)
+        fee = fee_at(pos + 56)
+    if interest is None or fee is None:
+        return None
+    return {**interest, **fee}
+
+
+def multisig_interest_transfer_fee_cases(addresses, epoch):
+    """(label, instruction, expect_ok, reason, signers,
+    model, expected_return) rows. Pure. addresses
+    carries member_a..c, mallory, holder, mint_key,
+    new_key, multisig, mint, alt_mint, src, dst, and
+    fee_dst; epoch is the epoch the mints initialized
+    in, which the leg does not cross. The multisig is
+    already initialized 2-of-3 and is the rate authority
+    at 500 basis points and both fee authorities of both
+    mints; mint_key is the plain mint authority; the
+    holder owns the funded source, the destination with
+    a pre-existing balance, and the fee destination.
+    Model is the exact state after the case: supply,
+    each amount and withheld fee, the mint's harvested
+    withheld total, the newer fee triple, which role
+    holds each of the three authorities (None once
+    cleared), and the current rate and rate stage (0
+    initial, then one per landed update; the runner
+    derives the pre-update average and timestamps from
+    the read-back mint). expected_return is the exact
+    return-data bytes a conversion answers, or None
+    where nothing is answered. Each refusal differs
+    from a succeeding instruction in one respect --
+    threshold, repetition, signer set, authority
+    account, instruction form, the stated fee, or an
+    authority being cleared."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    fee_dst = addresses["fee_dst"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    new_key = addresses["new_key"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    initial_fee = (epoch, EXT_FEE_MAXIMUM,
+                   EXT_FEE_BASIS_POINTS)
+    model = {
+        "supply": (ITF_SRC_AMOUNT + ITF_DST_AMOUNT_BEFORE
+                   + ITF_FEE_DST_AMOUNT_BEFORE),
+        "src_amount": ITF_SRC_AMOUNT, "src_withheld": 0,
+        "dst_amount": ITF_DST_AMOUNT_BEFORE,
+        "dst_withheld": 0,
+        "fee_dst_amount": ITF_FEE_DST_AMOUNT_BEFORE,
+        "fee_dst_withheld": 0, "mint_withheld": 0,
+        "newer": initial_fee,
+        "rate_authority": "multisig",
+        "config_authority": "multisig",
+        "withdraw_authority": "multisig",
+        "current_rate": ITF_INITIAL_RATE, "rate_stage": 0}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok, reason,
+                     signers, model, expected_return))
+
+    def update_rate(authority, signer_accounts, rate,
+                    **kwargs):
+        return update_rate_instruction(
+            mint, authority, signer_accounts, rate, **kwargs)
+
+    def set_fee(authority, signer_accounts, basis_points,
+                maximum, **kwargs):
+        return set_transfer_fee_instruction(
+            mint, authority, signer_accounts, basis_points,
+            maximum, **kwargs)
+
+    def withdraw_mint(authority, signer_accounts, **kwargs):
+        return withdraw_withheld_from_mint_instruction(
+            mint, fee_dst, authority, signer_accounts,
+            **kwargs)
+
+    def set_authority(authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts, authority_type,
+            new_authority, token_2022, **kwargs)
+
+    def with_fee(source, dest, amount, fee):
+        return transfer_checked_with_fee_instruction(
+            source, mint, dest, holder, [], amount, fee,
+            authority_signer=True)
+
+    def plain(amount):
+        return (chain.b58decode(token_2022),
+                [(src, False, True), (dst, False, True),
+                 (holder, True, False)],
+                bytes([3]) + struct.pack("<Q", amount))
+
+    def amount_to_ui(amount):
+        return amount_to_ui_amount_instruction(
+            mint, amount, token_2022)
+
+    def ui_to_amount(text):
+        return ui_amount_to_amount_instruction(
+            mint, text, token_2022)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    wrong_fee = "the stated fee is not the fee the mint charges"
+    plain_reason = ("the plain form carries no mint "
+                    "account to charge the fee from; the "
+                    "interest display does not change "
+                    "that")
+    refusal = ITF_REFUSAL_AMOUNT
+    # The display answers first, the account size is
+    # the fee tail's 178, neither extension
+    # re-initializes, and the plain form refuses for
+    # want of the mint. A wrong stated fee refuses, the
+    # correct fee withholds exactly on the raw units
+    # named, and the destination's raw balance converts
+    # at the accrued display.
+    add("amount-to-ui-amount-initial",
+        amount_to_ui(ITF_SRC_AMOUNT),
+        True, None, (), b"1")
+    add("ui-amount-to-amount-initial",
+        ui_to_amount("1"),
+        True, None, (), u64(ITF_SRC_AMOUNT))
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (), u64(ITF_ACCOUNT_LEN))
+    add("reinitialize-interest-bearing",
+        initialize_interest_bearing_instruction(
+            mint, multisig, ITF_INITIAL_RATE),
+        False, "the interest-bearing config is already "
+               "initialized on the mint", ())
+    add("reinitialize-transfer-fee-config",
+        initialize_transfer_fee_config_instruction(
+            mint, multisig, multisig),
+        False, "the transfer-fee config is already "
+               "initialized on the mint", ())
+    add("transfer-plain-initial", plain(refusal),
+        False, plain_reason, ("holder",))
+    add("transfer-with-fee-wrong-fee-initial",
+        with_fee(src, dst, ITF_FIRST_TRANSFER,
+                 ITF_FIRST_WRONG_FEE),
+        False, wrong_fee, ("holder",))
+    add("transfer-with-fee-initial",
+        with_fee(src, dst, ITF_FIRST_TRANSFER,
+                 ITF_FIRST_FEE),
+        True, None, ("holder",),
+        src_amount=ITF_SRC_AMOUNT - ITF_FIRST_TRANSFER,
+        dst_amount=(ITF_DST_AMOUNT_BEFORE
+                    + ITF_FIRST_TRANSFER - ITF_FIRST_FEE),
+        dst_withheld=ITF_FIRST_FEE)
+    add("amount-to-ui-amount-dst-after-fee",
+        amount_to_ui(ITF_DST_AMOUNT_BEFORE
+                     + ITF_FIRST_TRANSFER - ITF_FIRST_FEE),
+        True, None, (), b"0.097507")
+    # The round trip back withholds its own fee in the
+    # source: the source ends short of where it started
+    # by exactly the two withheld fees, and its raw
+    # balance converts at the same accrued display.
+    add("transfer-back-round-trip",
+        with_fee(dst, src, ITF_ROUND_TRIP_TRANSFER,
+                 ITF_ROUND_TRIP_FEE),
+        True, None, ("holder",),
+        src_amount=(ITF_SRC_AMOUNT - ITF_FIRST_TRANSFER
+                    + ITF_ROUND_TRIP_TRANSFER
+                    - ITF_ROUND_TRIP_FEE),
+        src_withheld=ITF_ROUND_TRIP_FEE,
+        dst_amount=ITF_DST_AMOUNT_BEFORE)
+    add("amount-to-ui-amount-src-after-round-trip",
+        amount_to_ui(ITF_SRC_AMOUNT - ITF_FIRST_TRANSFER
+                     + ITF_ROUND_TRIP_TRANSFER
+                     - ITF_ROUND_TRIP_FEE),
+        True, None, (), b"0.995062")
+    # Updating the rate with fees withheld takes the
+    # threshold and the right authority account, then
+    # lands at threshold, folding the initial rate into
+    # the pre-update average over the elapsed span and
+    # moving no withheld field.
+    add("update-rate-one-member",
+        update_rate(multisig, [(a, True)], ITF_UPDATED_RATE),
+        False, threshold, ("member_a",))
+    add("update-rate-duplicate-member",
+        update_rate(multisig, [(a, True), (a, True)],
+                    ITF_UPDATED_RATE),
+        False, duplicate, ("member_a",))
+    add("update-rate-member-and-nonmember",
+        update_rate(multisig, [(a, True), (mallory, True)],
+                    ITF_UPDATED_RATE),
+        False, nonmember, ("member_a", "mallory"))
+    add("update-rate-unsigned-beside-one-member",
+        update_rate(multisig, [(multisig, False), (a, True)],
+                    ITF_UPDATED_RATE),
+        False, unsigned, ("member_a",))
+    add("update-rate-wrong-authority",
+        update_rate(holder, [(a, True), (b, True)],
+                    ITF_UPDATED_RATE),
+        False, "the authority account is not the "
+               "mint's rate authority",
+        ("member_a", "member_b"))
+    add("update-rate-two-members",
+        update_rate(multisig, [(a, True), (b, True)],
+                    ITF_UPDATED_RATE),
+        True, None, ("member_a", "member_b"),
+        current_rate=ITF_UPDATED_RATE, rate_stage=1)
+    # SetTransferFee takes the same threshold and
+    # authority while interest accrues, then lands
+    # stamped two epochs out: the older fee still
+    # charges, so stating the newer fee refuses and
+    # stating the older fee lands.
+    add("set-transfer-fee-one-member",
+        set_fee(multisig, [(c, True)],
+                ITF_NEW_FEE_BASIS_POINTS,
+                ITF_NEW_FEE_MAXIMUM),
+        False, threshold, ("member_c",))
+    add("set-transfer-fee-duplicate-member",
+        set_fee(multisig, [(c, True), (c, True)],
+                ITF_NEW_FEE_BASIS_POINTS,
+                ITF_NEW_FEE_MAXIMUM),
+        False, duplicate, ("member_c",))
+    add("set-transfer-fee-member-and-nonmember",
+        set_fee(multisig, [(c, True), (mallory, True)],
+                ITF_NEW_FEE_BASIS_POINTS,
+                ITF_NEW_FEE_MAXIMUM),
+        False, nonmember, ("member_c", "mallory"))
+    add("set-transfer-fee-unsigned-beside-one-member",
+        set_fee(multisig, [(multisig, False), (c, True)],
+                ITF_NEW_FEE_BASIS_POINTS,
+                ITF_NEW_FEE_MAXIMUM),
+        False, unsigned, ("member_c",))
+    add("set-transfer-fee-wrong-authority",
+        set_fee(holder, [(b, True), (c, True)],
+                ITF_NEW_FEE_BASIS_POINTS,
+                ITF_NEW_FEE_MAXIMUM),
+        False, "the authority account is not the "
+               "mint's transfer-fee config authority",
+        ("member_b", "member_c"))
+    add("set-transfer-fee-two-members",
+        set_fee(multisig, [(b, True), (c, True)],
+                ITF_NEW_FEE_BASIS_POINTS,
+                ITF_NEW_FEE_MAXIMUM),
+        True, None, ("member_b", "member_c"),
+        newer=(epoch + 2, ITF_NEW_FEE_MAXIMUM,
+               ITF_NEW_FEE_BASIS_POINTS))
+    add("transfer-with-fee-newer-fee-stated",
+        with_fee(src, dst, ITF_OLDER_TRANSFER,
+                 ITF_NEWER_FEE_STATED),
+        False, "the fee just set is stamped two "
+               "epochs out, so the older fee still "
+               "charges and the newer stated fee "
+               "is wrong",
+        ("holder",))
+    add("transfer-with-fee-older-fee-stated",
+        with_fee(src, dst, ITF_OLDER_TRANSFER,
+                 ITF_OLDER_FEE),
+        True, None, ("holder",),
+        src_amount=(ITF_SRC_AMOUNT - ITF_FIRST_TRANSFER
+                    + ITF_ROUND_TRIP_TRANSFER
+                    - ITF_ROUND_TRIP_FEE
+                    - ITF_OLDER_TRANSFER),
+        dst_amount=(ITF_DST_AMOUNT_BEFORE
+                    + ITF_OLDER_TRANSFER - ITF_OLDER_FEE),
+        dst_withheld=ITF_FIRST_FEE + ITF_OLDER_FEE)
+    # Harvesting both accounts' withheld fees to the
+    # mint lands with no authority at all, and
+    # withdrawing the harvested total takes the
+    # threshold and the right authority account, then
+    # lands; neither disturbs the accrual fields.
+    add("harvest-withheld-to-mint",
+        harvest_withheld_instruction(mint, [dst, src]),
+        True, None, (),
+        src_withheld=0, dst_withheld=0,
+        mint_withheld=(ITF_FIRST_FEE + ITF_OLDER_FEE
+                       + ITF_ROUND_TRIP_FEE))
+    add("withdraw-from-mint-one-member",
+        withdraw_mint(multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("withdraw-from-mint-duplicate-member",
+        withdraw_mint(multisig, [(a, True), (a, True)]),
+        False, duplicate, ("member_a",))
+    add("withdraw-from-mint-member-and-nonmember",
+        withdraw_mint(multisig,
+                      [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("withdraw-from-mint-unsigned-beside-one-member",
+        withdraw_mint(multisig,
+                      [(multisig, False), (a, True)]),
+        False, unsigned, ("member_a",))
+    add("withdraw-from-mint-wrong-authority",
+        withdraw_mint(holder, [(a, True), (b, True)]),
+        False, "the authority account is not the "
+               "mint's withdraw-withheld authority",
+        ("member_a", "member_b"))
+    add("withdraw-from-mint-two-members",
+        withdraw_mint(multisig, [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        mint_withheld=0,
+        fee_dst_amount=(ITF_FEE_DST_AMOUNT_BEFORE
+                        + ITF_FIRST_FEE + ITF_OLDER_FEE
+                        + ITF_ROUND_TRIP_FEE))
+    # Rotating the rate authority to the plain key
+    # strands the former multisig for updating alone:
+    # the plain key updates the rate to 250, folding the
+    # elapsed span into the pre-update average, while
+    # the fee authorities are still the multisig's.
+    add("rotate-rate-authority-two-members",
+        set_authority(multisig, [(a, True), (c, True)],
+                      7, new_key),
+        True, None, ("member_a", "member_c"),
+        rate_authority="new_key")
+    add("update-rate-by-former-multisig",
+        update_rate(multisig, [(a, True), (b, True)],
+                    ITF_FINAL_RATE),
+        False, "the former multisig is no longer "
+               "the rate authority",
+        ("member_a", "member_b"))
+    add("update-rate-by-new-authority",
+        update_rate(new_key, [], ITF_FINAL_RATE,
+                    authority_signer=True),
+        True, None, ("new_key",),
+        current_rate=ITF_FINAL_RATE, rate_stage=2)
+    # Rotating the fee config authority strands the
+    # former multisig for setting the fee alone; the
+    # plain key sets the newer fee again, stamped two
+    # epochs out as before.
+    add("rotate-fee-config-two-members",
+        set_authority(multisig, [(a, True), (c, True)],
+                      4, new_key),
+        True, None, ("member_a", "member_c"),
+        config_authority="new_key")
+    add("set-transfer-fee-by-former-multisig",
+        set_fee(multisig, [(a, True), (b, True)],
+                ITF_ROTATED_FEE_BASIS_POINTS,
+                ITF_ROTATED_FEE_MAXIMUM),
+        False, "the multisig is no longer the "
+               "transfer-fee config authority",
+        ("member_a", "member_b"))
+    add("set-transfer-fee-by-new-authority",
+        set_fee(new_key, [],
+                ITF_ROTATED_FEE_BASIS_POINTS,
+                ITF_ROTATED_FEE_MAXIMUM,
+                authority_signer=True),
+        True, None, ("new_key",),
+        newer=(epoch + 2, ITF_ROTATED_FEE_MAXIMUM,
+               ITF_ROTATED_FEE_BASIS_POINTS))
+    # Rotating the withdraw authority strands the
+    # former multisig for withdrawing alone; a fresh
+    # transfer withholds the ceiling-rounded fee and
+    # the plain key withdraws it directly.
+    add("rotate-withdraw-two-members",
+        set_authority(multisig, [(b, True), (c, True)],
+                      5, new_key),
+        True, None, ("member_b", "member_c"),
+        withdraw_authority="new_key")
+    add("transfer-with-fee-after-rotations",
+        with_fee(src, dst, ITF_FINAL_TRANSFER,
+                 ITF_FINAL_FEE),
+        True, None, ("holder",),
+        src_amount=(ITF_SRC_AMOUNT - ITF_FIRST_TRANSFER
+                    + ITF_ROUND_TRIP_TRANSFER
+                    - ITF_ROUND_TRIP_FEE
+                    - ITF_OLDER_TRANSFER
+                    - ITF_FINAL_TRANSFER),
+        dst_amount=(ITF_DST_AMOUNT_BEFORE
+                    + ITF_OLDER_TRANSFER - ITF_OLDER_FEE
+                    + ITF_FINAL_TRANSFER - ITF_FINAL_FEE),
+        dst_withheld=ITF_FINAL_FEE)
+    add("withdraw-dst-withheld-by-former-multisig",
+        withdraw_withheld_instruction(
+            mint, fee_dst, multisig, [dst],
+            [(a, True), (b, True)]),
+        False, "the multisig is no longer the "
+               "withdraw-withheld authority",
+        ("member_a", "member_b"))
+    add("withdraw-dst-withheld-by-new-authority",
+        withdraw_withheld_instruction(
+            mint, fee_dst, new_key, [dst], [],
+            authority_signer=True),
+        True, None, ("new_key",),
+        dst_withheld=0,
+        fee_dst_amount=(ITF_FEE_DST_AMOUNT_BEFORE
+                        + ITF_FIRST_FEE + ITF_OLDER_FEE
+                        + ITF_ROUND_TRIP_FEE
+                        + ITF_FINAL_FEE))
+    # Clearing the rate authority strands the display
+    # rate -- updating and rotating back refuse -- while
+    # the conversion keeps answering and the fee admin
+    # still sets the newer fee.
+    add("clear-rate-authority",
+        set_authority(new_key, [], 7, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        rate_authority=None)
+    add("update-rate-after-clear",
+        update_rate(new_key, [], ITF_INITIAL_RATE,
+                    authority_signer=True),
+        False, "the rate authority was cleared; "
+               "no account can update it",
+        ("new_key",))
+    add("rotate-rate-authority-after-clear",
+        set_authority(new_key, [], 7, multisig,
+                      authority_signer=True),
+        False, "a cleared rate authority cannot "
+               "be set again", ("new_key",))
+    add("amount-to-ui-amount-after-rate-clear",
+        amount_to_ui(ITF_SRC_AMOUNT),
+        True, None, (), b"1")
+    add("set-transfer-fee-after-rate-clear",
+        set_fee(new_key, [],
+                ITF_CLEARED_FEE_BASIS_POINTS,
+                ITF_CLEARED_FEE_MAXIMUM,
+                authority_signer=True),
+        True, None, ("new_key",),
+        newer=(epoch + 2, ITF_CLEARED_FEE_MAXIMUM,
+               ITF_CLEARED_FEE_BASIS_POINTS))
+    # Clearing the fee config authority locks the fee
+    # alone: setting it refuses, but the older fee
+    # keeps charging on raw units.
+    add("clear-fee-config-authority",
+        set_authority(new_key, [], 4, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        config_authority=None)
+    add("set-transfer-fee-after-clear",
+        set_fee(new_key, [],
+                ITF_CLEARED_FEE_BASIS_POINTS,
+                ITF_CLEARED_FEE_MAXIMUM,
+                authority_signer=True),
+        False, "the transfer-fee config authority "
+               "is cleared, so the fee is locked",
+        ("new_key",))
+    add("transfer-with-fee-after-config-clear",
+        with_fee(src, dst, ITF_FINAL_TRANSFER,
+                 ITF_FINAL_FEE),
+        True, None, ("holder",),
+        src_amount=(ITF_SRC_AMOUNT - ITF_FIRST_TRANSFER
+                    + ITF_ROUND_TRIP_TRANSFER
+                    - ITF_ROUND_TRIP_FEE
+                    - ITF_OLDER_TRANSFER
+                    - 2 * ITF_FINAL_TRANSFER),
+        dst_amount=(ITF_DST_AMOUNT_BEFORE
+                    + ITF_OLDER_TRANSFER - ITF_OLDER_FEE
+                    + 2 * (ITF_FINAL_TRANSFER
+                           - ITF_FINAL_FEE)),
+        dst_withheld=ITF_FINAL_FEE)
+    # Clearing the withdraw authority locks
+    # withdrawing alone: the withheld fee can still be
+    # harvested to the mint, where it strands, and the
+    # display conversion still answers with every
+    # authority cleared.
+    add("clear-withdraw-authority",
+        set_authority(new_key, [], 5, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        withdraw_authority=None)
+    add("withdraw-dst-withheld-after-clear",
+        withdraw_withheld_instruction(
+            mint, fee_dst, new_key, [dst], [],
+            authority_signer=True),
+        False, "the withdraw-withheld authority "
+               "is cleared, so no account can "
+               "withdraw",
+        ("new_key",))
+    add("harvest-withheld-after-clears",
+        harvest_withheld_instruction(mint, [dst]),
+        True, None, (),
+        dst_withheld=0, mint_withheld=ITF_FINAL_FEE)
+    add("ui-amount-to-amount-after-clears",
+        ui_to_amount("1"),
+        True, None, (), u64(ITF_SRC_AMOUNT))
+    return rows
+
+
+def _multisig_interest_transfer_fee_leg(url, payer):
+    """InterestBearingConfig + TransferFeeConfig combo
+    leg.
+
+    Setup creates the 355-byte multisig, a 334-byte
+    mint whose InterestBearingConfig (500 basis points)
+    and TransferFeeConfig (250 basis points, maximum
+    fee 4000) extensions are initialized in that order
+    before InitializeMint, which names a plain mint
+    authority and no freeze authority (the multisig is
+    the rate authority and both fee authorities), a
+    second 334-byte mint initialized in the reverse
+    order, and 178-byte source, destination, and fee
+    destination accounts owned by a separate holder;
+    the mint key mints the modeled balances in setup.
+    The multisig_interest_transfer_fee_cases sequence
+    then runs as signed transactions with the validator
+    payer as fee payer only; bytes and lamports of the
+    multisig, both mints, source, destination, fee
+    destination, holder, and mallory are read back
+    after every case and compared to the exact modeled
+    state, refusals included, and the return data
+    parsed from getTransaction is compared byte for
+    byte. The interest timestamps are read back from
+    the mint: the initialization timestamp never moves,
+    the last update timestamp and pre-update average
+    move only on a landed rate update (at threshold
+    with fees withheld, and by the rotated rate
+    authority), each recomputed exactly by the
+    time-weighted formula, and fee transfers,
+    SetTransferFee, harvesting, withdrawing, and
+    clearing any authority leave them untouched. The
+    fee fields are stamped with the epoch read before
+    the mints initialize and the epoch is read again
+    after the last case. Other extensions are not
+    exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-interest-transfer-fee-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "alt_mint",
+                     "src", "dst", "fee_dst")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": ITF_MINT_LEN,
+              "alt_mint": ITF_MINT_LEN,
+              "src": ITF_ACCOUNT_LEN,
+              "dst": ITF_ACCOUNT_LEN,
+              "fee_dst": ITF_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    alt_mint = account_kps["alt_mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    fee_dst = account_kps["fee_dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    epoch = _rpc(url, "getEpochInfo", [])["epoch"]
+    send_step("initialize-interest-bearing", [payer], [
+        initialize_interest_bearing_instruction(
+            mint, multisig, ITF_INITIAL_RATE)])
+    send_step("initialize-transfer-fee-config", [payer], [
+        initialize_transfer_fee_config_instruction(
+            mint, multisig, multisig)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey, None,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-alt-transfer-fee-config",
+              [payer], [
+                  initialize_transfer_fee_config_instruction(
+                      alt_mint, multisig, multisig)])
+    send_step("initialize-alt-interest-bearing", [payer], [
+        initialize_interest_bearing_instruction(
+            alt_mint, multisig, ITF_INITIAL_RATE)])
+    send_step("initialize-alt-mint", [payer], [
+        initialize_mint2_instruction(
+            alt_mint, behavior.DECIMALS, mint_key.pubkey,
+            None, behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst),
+                          ("initialize-fee-dst", fee_dst)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, ITF_SRC_AMOUNT),
+            ("mint-dst-amount", dst, ITF_DST_AMOUNT_BEFORE),
+            ("mint-fee-dst-amount", fee_dst,
+             ITF_FEE_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "new_key": new_key.pubkey}
+    alt_model = {
+        "supply": 0, "mint_withheld": 0,
+        "newer": (epoch, EXT_FEE_MAXIMUM,
+                  EXT_FEE_BASIS_POINTS),
+        "rate_authority": "multisig",
+        "config_authority": "multisig",
+        "withdraw_authority": "multisig",
+        "current_rate": ITF_INITIAL_RATE, "rate_stage": 0}
+
+    def modeled_state(model, interest, alt_interest):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": interest_transfer_fee_mint_bytes(
+                model, pubkeys, interest, epoch),
+            "alt_mint": interest_transfer_fee_mint_bytes(
+                alt_model, pubkeys, alt_interest, epoch,
+                reversed_order=True),
+            "src": extension_account_bytes(
+                mint, holder.pubkey, model["src_amount"],
+                model["src_withheld"]),
+            "dst": extension_account_bytes(
+                mint, holder.pubkey, model["dst_amount"],
+                model["dst_withheld"]),
+            "fee_dst": extension_account_bytes(
+                mint, holder.pubkey,
+                model["fee_dst_amount"],
+                model["fee_dst_withheld"]),
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents, "holder": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "alt_mint": alt_mint, "src": src, "dst": dst,
+               "fee_dst": fee_dst,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_interest_transfer_fee_cases(
+        addresses, epoch)
+    # The first case is a conversion, so the pre-state
+    # is its model exactly, at the initial interest
+    # fields read back from both mints.
+    pre_model = cases[0][5]
+    previous = snapshot()
+    fallback = {
+        "rate_authority": None, "config_authority": None,
+        "withdraw_authority": None, "withheld": 0,
+        "older": (epoch, EXT_FEE_MAXIMUM,
+                  EXT_FEE_BASIS_POINTS),
+        "newer": (epoch, EXT_FEE_MAXIMUM,
+                  EXT_FEE_BASIS_POINTS),
+        "initialization_timestamp": 0,
+        "pre_update_average_rate": ITF_INITIAL_RATE,
+        "last_update_timestamp": 0,
+        "current_rate": ITF_INITIAL_RATE}
+    interest = interest_transfer_fee_mint_decode(
+        previous["mint"][1]) or dict(fallback)
+    alt_interest = interest_transfer_fee_mint_decode(
+        previous["alt_mint"][1], reversed_order=True) \
+        or dict(fallback)
+    initial_interest = dict(interest)
+    pre_state_match = bool(
+        interest["rate_authority"] == multisig
+        and interest["config_authority"] == multisig
+        and interest["withdraw_authority"] == multisig
+        and interest["withheld"] == 0
+        and interest["older"] == alt_model["newer"]
+        and interest["newer"] == alt_model["newer"]
+        and interest["initialization_timestamp"]
+        == interest["last_update_timestamp"]
+        and interest["pre_update_average_rate"]
+        == ITF_INITIAL_RATE
+        and interest["current_rate"] == ITF_INITIAL_RATE
+        and alt_interest["rate_authority"] == multisig
+        and alt_interest["config_authority"] == multisig
+        and alt_interest["withdraw_authority"] == multisig
+        and alt_interest["withheld"] == 0
+        and alt_interest["older"] == alt_model["newer"]
+        and alt_interest["newer"] == alt_model["newer"]
+        and alt_interest["initialization_timestamp"]
+        == alt_interest["last_update_timestamp"]
+        and alt_interest["pre_update_average_rate"]
+        == ITF_INITIAL_RATE
+        and alt_interest["current_rate"]
+        == ITF_INITIAL_RATE
+        and all(previous[role]
+                == (modeled_lamports(pre_model)[role],
+                    modeled_state(pre_model, interest,
+                                  alt_interest)[role])
+                for role in watched))
+    update_labels = (
+        "update-rate-two-members",
+        "update-rate-by-new-authority")
+    interest_after_update = {}
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        clock_before = clock_unix_timestamp(url)
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        decoded = interest_transfer_fee_mint_decode(
+            after["mint"][1]) or {}
+        authority_match = bool(
+            decoded.get("rate_authority") == (
+                pubkeys[model["rate_authority"]]
+                if model["rate_authority"] else None)
+            and decoded.get("config_authority") == (
+                pubkeys[model["config_authority"]]
+                if model["config_authority"] else None)
+            and decoded.get("withdraw_authority") == (
+                pubkeys[model["withdraw_authority"]]
+                if model["withdraw_authority"] else None)
+            and decoded.get("withheld")
+            == model["mint_withheld"]
+            and decoded.get("older") == alt_model["newer"]
+            and decoded.get("newer") == model["newer"])
+        if label in update_labels and err is None:
+            expected_pre = time_weighted_average_rate(
+                interest["initialization_timestamp"],
+                interest["pre_update_average_rate"],
+                interest["last_update_timestamp"],
+                interest["current_rate"],
+                decoded.get("last_update_timestamp", -1))
+            interest_match = bool(
+                authority_match
+                and decoded.get("initialization_timestamp")
+                == interest["initialization_timestamp"]
+                and decoded.get("last_update_timestamp", -1)
+                >= interest["last_update_timestamp"]
+                and decoded.get("pre_update_average_rate")
+                == expected_pre
+                and decoded.get("current_rate")
+                == model["current_rate"])
+            interest = {
+                **interest,
+                "pre_update_average_rate": expected_pre,
+                "last_update_timestamp":
+                    decoded.get("last_update_timestamp", -1),
+                "current_rate": model["current_rate"]}
+            interest_after_update[label] = dict(interest)
+        else:
+            interest_match = bool(
+                authority_match
+                and decoded.get("initialization_timestamp")
+                == interest["initialization_timestamp"]
+                and decoded.get("last_update_timestamp")
+                == interest["last_update_timestamp"]
+                and decoded.get("pre_update_average_rate")
+                == interest["pre_update_average_rate"]
+                and decoded.get("current_rate")
+                == interest["current_rate"])
+        expected = modeled_state(model, interest,
+                                 alt_interest)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "interest_match": interest_match,
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": None,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    epoch_after = _rpc(url, "getEpochInfo", [])["epoch"]
+    decoded = interest_transfer_fee_mint_decode(
+        final["mint"][1]) or {}
+    alt_decoded = interest_transfer_fee_mint_decode(
+        final["alt_mint"][1], reversed_order=True) or {}
+    alt_mint_decoded = behavior.decode_mint(
+        final["alt_mint"][1]) or {}
+    first_update = interest_after_update.get(
+        "update-rate-two-members", {})
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is the "
+                "rate authority at 500 basis points "
+                "and both fee authorities of a "
+                "334-byte mint carrying "
+                "InterestBearingConfig (type 10) "
+                "then TransferFeeConfig (type 1), "
+                "and of a second 334-byte mint "
+                "carrying the pair in the reverse "
+                "order, both initialized before "
+                "InitializeMint with a plain mint "
+                "authority and no freeze authority, "
+                "so the pair coexists in both "
+                "orders. The holder owns 178-byte "
+                "source, destination, and fee "
+                "destination accounts carrying only "
+                "the TransferFeeAmount tail. "
+                "Re-initializing either extension "
+                "refuses Custom 6. The fee charges "
+                "on the raw units named while the "
+                "display conversion accrues on its "
+                "own clock: a plain transfer is "
+                "Custom 31, a wrong stated fee "
+                "Custom 32, the correct fee "
+                "withholds exactly in the "
+                "destination, and a round trip out "
+                "and back loses exactly the two "
+                "withheld fees. Updating the rate, "
+                "SetTransferFee, and withdrawing "
+                "refuse the threshold shapes and a "
+                "wrong authority (Custom 4), then "
+                "land at threshold: the rate "
+                "update with fees withheld folds "
+                "the initial rate into the "
+                "pre-update average over the "
+                "read-back timestamps, "
+                "SetTransferFee stamps the newer "
+                "fee two epochs out while interest "
+                "accrues so the older fee still "
+                "charges, and harvesting and "
+                "withdrawing move the withheld "
+                "total without disturbing the "
+                "accrual fields. Rotating each "
+                "authority to a plain key strands "
+                "the former multisig for that "
+                "authority alone. Clearing the "
+                "rate authority strands the display "
+                "rate (update Custom 29, rotate "
+                "Custom 15) while the fee admin "
+                "still works, and clearing the fee "
+                "config and withdraw authorities "
+                "locks each alone (Custom 29) "
+                "while the fee keeps charging, "
+                "harvesting still lands, and the "
+                "conversion still answers. The fee "
+                "payer is a separate key and signs "
+                "no case as a member. Other "
+                "extensions are not exercised; not "
+                "an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "alt_mint": chain.b58encode(alt_mint),
+        "mint_len": ITF_MINT_LEN,
+        "alt_mint_len": ITF_MINT_LEN,
+        "account_len": ITF_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "fee_dst": chain.b58encode(fee_dst),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "fee_dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "rate_authority_before": chain.b58encode(multisig),
+        "config_authority_before":
+            chain.b58encode(multisig),
+        "withdraw_authority_before":
+            chain.b58encode(multisig),
+        "rate_authority_after": None,
+        "config_authority_after": None,
+        "withdraw_authority_after": None,
+        "rate_authority_decoded": b58_or_none(
+            decoded.get("rate_authority")),
+        "config_authority_decoded": b58_or_none(
+            decoded.get("config_authority")),
+        "withdraw_authority_decoded": b58_or_none(
+            decoded.get("withdraw_authority")),
+        "alt_rate_authority_decoded": b58_or_none(
+            alt_decoded.get("rate_authority")),
+        "alt_config_authority_decoded": b58_or_none(
+            alt_decoded.get("config_authority")),
+        "alt_withdraw_authority_decoded": b58_or_none(
+            alt_decoded.get("withdraw_authority")),
+        "alt_current_rate_decoded":
+            alt_decoded.get("current_rate"),
+        "alt_supply_after": alt_mint_decoded.get("supply"),
+        "initial_rate": ITF_INITIAL_RATE,
+        "updated_rate": ITF_UPDATED_RATE,
+        "final_rate": ITF_FINAL_RATE,
+        "initialization_timestamp":
+            initial_interest.get(
+                "initialization_timestamp"),
+        "last_update_timestamp_after_first_update":
+            first_update.get("last_update_timestamp"),
+        "pre_update_average_rate_after_first_update":
+            first_update.get("pre_update_average_rate"),
+        "last_update_timestamp_after":
+            interest.get("last_update_timestamp"),
+        "pre_update_average_rate_after":
+            interest.get("pre_update_average_rate"),
+        "current_rate_after": final_model["current_rate"],
+        "current_rate_decoded": decoded.get("current_rate"),
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": [],
+        "mint_required_error_code": ITF_MINT_REQUIRED_CODE,
+        "fee_mismatch_error_code": ITF_FEE_MISMATCH_CODE,
+        "already_in_use_error_code": ITF_ALREADY_IN_USE_CODE,
+        "owner_mismatch_error_code":
+            ITF_OWNER_MISMATCH_CODE,
+        "no_authority_error_code": ITF_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            ITF_AUTHORITY_NOT_SUPPORTED_CODE,
+        "fee_basis_points": EXT_FEE_BASIS_POINTS,
+        "fee_maximum": EXT_FEE_MAXIMUM,
+        "fee_epoch": epoch,
+        "epoch_after": epoch_after,
+        "new_fee_basis_points": ITF_NEW_FEE_BASIS_POINTS,
+        "new_fee_maximum": ITF_NEW_FEE_MAXIMUM,
+        "rotated_fee_basis_points":
+            ITF_ROTATED_FEE_BASIS_POINTS,
+        "rotated_fee_maximum": ITF_ROTATED_FEE_MAXIMUM,
+        "cleared_fee_basis_points":
+            ITF_CLEARED_FEE_BASIS_POINTS,
+        "cleared_fee_maximum": ITF_CLEARED_FEE_MAXIMUM,
+        "new_fee_epoch": epoch + 2,
+        "refusal_amount": ITF_REFUSAL_AMOUNT,
+        "first_transfer_amount": ITF_FIRST_TRANSFER,
+        "first_fee": ITF_FIRST_FEE,
+        "first_wrong_fee": ITF_FIRST_WRONG_FEE,
+        "round_trip_transfer_amount":
+            ITF_ROUND_TRIP_TRANSFER,
+        "round_trip_fee": ITF_ROUND_TRIP_FEE,
+        "round_trip_loss": ITF_ROUND_TRIP_LOSS,
+        "older_transfer_amount": ITF_OLDER_TRANSFER,
+        "older_fee": ITF_OLDER_FEE,
+        "newer_fee_stated": ITF_NEWER_FEE_STATED,
+        "final_transfer_amount": ITF_FINAL_TRANSFER,
+        "final_fee": ITF_FINAL_FEE,
+        "src_amount_before": ITF_SRC_AMOUNT,
+        "dst_amount_before": ITF_DST_AMOUNT_BEFORE,
+        "fee_dst_amount_before": ITF_FEE_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "src_withheld_after": final_model["src_withheld"],
+        "dst_amount_after": final_model["dst_amount"],
+        "dst_withheld_after": final_model["dst_withheld"],
+        "fee_dst_amount_after":
+            final_model["fee_dst_amount"],
+        "fee_dst_withheld_after":
+            final_model["fee_dst_withheld"],
+        "mint_withheld_after": final_model["mint_withheld"],
+        "mint_withheld_decoded": decoded.get("withheld"),
+        "older_fee_decoded": (list(decoded["older"])
+                              if "older" in decoded
+                              else None),
+        "newer_fee_decoded": (list(decoded["newer"])
+                              if "newer" in decoded
+                              else None),
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "fee_dst_tail_hex": (final["fee_dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "alt_mint_tail_hex": (final["alt_mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model, interest,
+                             alt_interest)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "alt_mint_decoded": alt_mint_decoded,
+        "interest_decoded": {
+            **decoded,
+            "rate_authority": b58_or_none(
+                decoded.get("rate_authority")),
+            "config_authority": b58_or_none(
+                decoded.get("config_authority")),
+            "withdraw_authority": b58_or_none(
+                decoded.get("withdraw_authority")),
+            "older": (list(decoded["older"])
+                      if "older" in decoded else None),
+            "newer": (list(decoded["newer"])
+                      if "newer" in decoded else None)},
+        "alt_interest_decoded": {
+            **alt_decoded,
+            "rate_authority": b58_or_none(
+                alt_decoded.get("rate_authority")),
+            "config_authority": b58_or_none(
+                alt_decoded.get("config_authority")),
+            "withdraw_authority": b58_or_none(
+                alt_decoded.get("withdraw_authority")),
+            "older": (list(alt_decoded["older"])
+                      if "older" in alt_decoded
+                      else None),
+            "newer": (list(alt_decoded["newer"])
+                      if "newer" in alt_decoded
+                      else None)},
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+        "fee_dst_decoded": behavior.decode_account(
+            final["fee_dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and epoch_after == epoch
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["interest_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and len(interest_after_update) == 2
+        and first_update.get("pre_update_average_rate")
+            == ITF_INITIAL_RATE
+        and alt_decoded.get("rate_authority") == multisig
+        and alt_decoded.get("config_authority") == multisig
+        and alt_decoded.get("withdraw_authority")
+            == multisig
+        and alt_decoded.get("current_rate")
+            == ITF_INITIAL_RATE
+        and alt_mint_decoded.get("supply") == 0
+        and final_model["rate_authority"] is None
+        and final_model["config_authority"] is None
+        and final_model["withdraw_authority"] is None
+        and final_model["current_rate"] == ITF_FINAL_RATE
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["fee_dst_amount"]
+            + final_model["mint_withheld"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -49738,6 +51075,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                         url, payer)
                 multisig_pausable_interest["preload"] = \
                     preload
+            if "token_2022_multisig_interest" \
+                    "_transfer_fee" in selected:
+                multisig_interest_transfer_fee = \
+                    _multisig_interest_transfer_fee_leg(
+                        url, payer)
+                multisig_interest_transfer_fee[
+                    "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
                 lookup_table["preload"] = preload
@@ -59551,6 +60895,336 @@ def _multisig_pausable_interest_leg_ok(leg):
             None, None, None, None, '31'])
 
 
+def _multisig_interest_transfer_fee_leg_ok(leg):
+    """Main-gate shape for the interest-bearing +
+    transfer-fee combo multisig leg. Pure. One 2-of-3
+    multisig is the rate authority at 500 basis points
+    and both fee authorities of a 334-byte mint
+    carrying InterestBearingConfig type 10 then
+    TransferFeeConfig type 1, and of a second 334-byte
+    mint carrying the pair in the reverse order, both
+    initialized before InitializeMint, so the pair
+    coexists in both orders; the holder owns 178-byte
+    accounts carrying only the TransferFeeAmount tail.
+    Re-initializing either extension refuses Custom 6.
+    The fee charges on the raw units named while the
+    display conversion accrues on its own clock: a
+    plain transfer is Custom 31, a wrong stated fee
+    Custom 32, the correct fee withholds exactly, and
+    a round trip out and back loses exactly the two
+    withheld fees. Updating the rate, SetTransferFee,
+    and withdrawing refuse the threshold shapes and a
+    wrong authority (Custom 4), then land at
+    threshold: the rate update with fees withheld
+    folds the initial rate into the pre-update average
+    over the read-back timestamps, SetTransferFee
+    stamps the newer fee two epochs out while interest
+    accrues so the older fee still charges, and
+    harvesting and withdrawing move the withheld total
+    without disturbing the accrual fields. Rotating
+    each authority to a plain key strands the former
+    multisig for that authority alone. Clearing the
+    rate authority strands the display rate (update
+    Custom 29, rotate Custom 15) while the fee admin
+    still works, and clearing the fee config and
+    withdraw authorities locks each alone (Custom 29)
+    while the fee keeps charging, harvesting still
+    lands, and the conversion still answers."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == ITF_MINT_LEN
+        and leg.get("alt_mint_len") == ITF_MINT_LEN
+        and leg.get("account_len") == ITF_ACCOUNT_LEN
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("fee_dst_owner")
+            == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("rate_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("config_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("withdraw_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("rate_authority_after") is None
+        and leg.get("config_authority_after") is None
+        and leg.get("withdraw_authority_after") is None
+        and leg.get("rate_authority_decoded") is None
+        and leg.get("config_authority_decoded") is None
+        and leg.get("withdraw_authority_decoded") is None
+        and leg.get("alt_rate_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_config_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_withdraw_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_current_rate_decoded")
+            == ITF_INITIAL_RATE
+        and leg.get("alt_supply_after") == 0
+        and leg.get("initial_rate") == ITF_INITIAL_RATE
+        and leg.get("updated_rate") == ITF_UPDATED_RATE
+        and leg.get("final_rate") == ITF_FINAL_RATE
+        and leg.get("current_rate_after") == ITF_FINAL_RATE
+        and leg.get("current_rate_decoded")
+            == ITF_FINAL_RATE
+        and leg.get("initialization_timestamp") is not None
+        and leg.get("initialization_timestamp")
+            <= leg.get(
+                "last_update_timestamp_after_first_update")
+            <= leg.get("last_update_timestamp_after")
+            <= leg.get("clock_at_end")
+        and leg.get(
+            "pre_update_average_rate_after_first_update")
+            == ITF_INITIAL_RATE
+        and ITF_FINAL_RATE
+            <= leg.get("pre_update_average_rate_after")
+            <= ITF_UPDATED_RATE
+        and leg.get("clock_at_start")
+            <= leg.get("clock_at_end")
+        and leg.get("waits") == []
+        and leg.get("mint_required_error_code")
+            == ITF_MINT_REQUIRED_CODE
+        and leg.get("fee_mismatch_error_code")
+            == ITF_FEE_MISMATCH_CODE
+        and leg.get("already_in_use_error_code")
+            == ITF_ALREADY_IN_USE_CODE
+        and leg.get("owner_mismatch_error_code")
+            == ITF_OWNER_MISMATCH_CODE
+        and leg.get("no_authority_error_code")
+            == ITF_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == ITF_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("fee_basis_points")
+            == EXT_FEE_BASIS_POINTS
+        and leg.get("fee_maximum") == EXT_FEE_MAXIMUM
+        and leg.get("epoch_after") == leg.get("fee_epoch")
+        and leg.get("new_fee_basis_points")
+            == ITF_NEW_FEE_BASIS_POINTS
+        and leg.get("new_fee_maximum")
+            == ITF_NEW_FEE_MAXIMUM
+        and leg.get("rotated_fee_basis_points")
+            == ITF_ROTATED_FEE_BASIS_POINTS
+        and leg.get("rotated_fee_maximum")
+            == ITF_ROTATED_FEE_MAXIMUM
+        and leg.get("cleared_fee_basis_points")
+            == ITF_CLEARED_FEE_BASIS_POINTS
+        and leg.get("cleared_fee_maximum")
+            == ITF_CLEARED_FEE_MAXIMUM
+        and leg.get("new_fee_epoch")
+            == (leg.get("fee_epoch") or 0) + 2
+        and leg.get("round_trip_loss") == 4938
+        and leg.get("supply_after") == 1000020
+        and leg.get("src_amount_after") == 965056
+        and leg.get("src_withheld_after") == 0
+        and leg.get("dst_amount_after") == 29261
+        and leg.get("dst_withheld_after") == 0
+        and leg.get("fee_dst_amount_after") == 5452
+        and leg.get("fee_dst_withheld_after") == 0
+        and leg.get("mint_withheld_after") == 251
+        and leg.get("mint_withheld_decoded") == 251
+        and leg.get("older_fee_decoded")
+            == [leg.get("fee_epoch"), EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS]
+        and leg.get("newer_fee_decoded")
+            == [leg.get("new_fee_epoch"),
+                ITF_CLEARED_FEE_MAXIMUM,
+                ITF_CLEARED_FEE_BASIS_POINTS]
+        and leg.get("src_tail_hex")
+            == "02020008000000000000000000"
+        and leg.get("dst_tail_hex")
+            == "02020008000000000000000000"
+        and leg.get("fee_dst_tail_hex")
+            == "02020008000000000000000000"
+        and leg.get("mint_tail_hex")
+            == "01" + "0a003400" + "00" * 32
+            + struct.pack(
+                "<qhqh",
+                leg.get("initialization_timestamp") or 0,
+                leg.get("pre_update_average_rate_after") or 0,
+                leg.get("last_update_timestamp_after") or 0,
+                ITF_FINAL_RATE).hex()
+            + "01006c00" + "00" * 64
+            + struct.pack(
+                "<Q", ITF_FINAL_FEE).hex()
+            + struct.pack(
+                "<QQH", leg.get("fee_epoch") or 0,
+                EXT_FEE_MAXIMUM,
+                EXT_FEE_BASIS_POINTS).hex()
+            + struct.pack(
+                "<QQH", leg.get("new_fee_epoch") or 0,
+                ITF_CLEARED_FEE_MAXIMUM,
+                ITF_CLEARED_FEE_BASIS_POINTS).hex()
+        and len(leg.get("alt_mint_tail_hex") or "") == 338
+        and (leg.get("alt_mint_tail_hex") or "")
+            .startswith("0101006c00")
+        and (leg.get("alt_mint_tail_hex") or "")[226:234]
+            == "0a003400"
+        and (leg.get("alt_mint_tail_hex") or "")
+            .endswith("f401")
+        and [s.get("step") for s in leg.get("setup") or []]
+            == ['create-multisig', 'create-mint',
+            'create-alt_mint', 'create-src', 'create-dst',
+            'create-fee_dst', 'initialize-multisig',
+            'initialize-interest-bearing',
+            'initialize-transfer-fee-config',
+            'initialize-mint',
+            'initialize-alt-transfer-fee-config',
+            'initialize-alt-interest-bearing',
+            'initialize-alt-mint', 'initialize-src',
+            'initialize-dst', 'initialize-fee-dst',
+            'mint-src-amount', 'mint-dst-amount',
+            'mint-fee-dst-amount']
+        and all(s.get("err") is None
+                for s in leg.get("setup") or [])
+        and final_model.get("rate_authority") is None
+        and final_model.get("config_authority") is None
+        and final_model.get("withdraw_authority") is None
+        and final_model.get("current_rate")
+            == ITF_FINAL_RATE
+        and final_model.get("rate_stage") == 2
+        and final_model.get("mint_withheld")
+            == ITF_FINAL_FEE
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("interest_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(c.get("clock_before_send") is not None
+                and c.get("wait_until") is None
+                for c in cases)
+        and [c.get("label") for c in cases] ==
+            ['amount-to-ui-amount-initial',
+            'ui-amount-to-amount-initial',
+            'get-account-data-size',
+            'reinitialize-interest-bearing',
+            'reinitialize-transfer-fee-config',
+            'transfer-plain-initial',
+            'transfer-with-fee-wrong-fee-initial',
+            'transfer-with-fee-initial',
+            'amount-to-ui-amount-dst-after-fee',
+            'transfer-back-round-trip',
+            'amount-to-ui-amount-src-after-round-trip',
+            'update-rate-one-member',
+            'update-rate-duplicate-member',
+            'update-rate-member-and-nonmember',
+            'update-rate-unsigned-beside-one-member',
+            'update-rate-wrong-authority',
+            'update-rate-two-members',
+            'set-transfer-fee-one-member',
+            'set-transfer-fee-duplicate-member',
+            'set-transfer-fee-member-and-nonmember',
+            'set-transfer-fee-unsigned-beside-one-member',
+            'set-transfer-fee-wrong-authority',
+            'set-transfer-fee-two-members',
+            'transfer-with-fee-newer-fee-stated',
+            'transfer-with-fee-older-fee-stated',
+            'harvest-withheld-to-mint',
+            'withdraw-from-mint-one-member',
+            'withdraw-from-mint-duplicate-member',
+            'withdraw-from-mint-member-and-nonmember',
+            'withdraw-from-mint-unsigned-beside-one-member',
+            'withdraw-from-mint-wrong-authority',
+            'withdraw-from-mint-two-members',
+            'rotate-rate-authority-two-members',
+            'update-rate-by-former-multisig',
+            'update-rate-by-new-authority',
+            'rotate-fee-config-two-members',
+            'set-transfer-fee-by-former-multisig',
+            'set-transfer-fee-by-new-authority',
+            'rotate-withdraw-two-members',
+            'transfer-with-fee-after-rotations',
+            'withdraw-dst-withheld-by-former-multisig',
+            'withdraw-dst-withheld-by-new-authority',
+            'clear-rate-authority', 'update-rate-after-clear',
+            'rotate-rate-authority-after-clear',
+            'amount-to-ui-amount-after-rate-clear',
+            'set-transfer-fee-after-rate-clear',
+            'clear-fee-config-authority',
+            'set-transfer-fee-after-clear',
+            'transfer-with-fee-after-config-clear',
+            'clear-withdraw-authority',
+            'withdraw-dst-withheld-after-clear',
+            'harvest-withheld-after-clears',
+            'ui-amount-to-amount-after-clears']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, True, True, False, False, False, False,
+            True, True, True, True, False, False, False,
+            False, False, True, False, False, False, False,
+            False, True, False, True, True, False, False,
+            False, False, False, True, True, False, True,
+            True, False, True, True, True, False, True, True,
+            False, False, True, True, True, False, True, True,
+            False, True, True]
+        and [c.get("error_kind") for c in cases] ==
+            [None, None, None, 'Custom', 'Custom', 'Custom',
+            'Custom', None, None, None, None, missing,
+            missing, missing, missing, 'Custom', None,
+            missing, missing, missing, missing,
+            'Custom', None, 'Custom', None, None, missing,
+            missing, missing, missing, 'Custom', None,
+            None, 'Custom', None, None, 'Custom', None, None,
+            None, 'Custom', None, None, 'Custom', 'Custom',
+            None, None, None, 'Custom', None, None, 'Custom',
+            None, None]
+        and [c.get("error_code") for c in cases] ==
+            [None, None, None, 6, 6, 31, 32, None, None, None,
+            None, None, None, None, None, 4, None, None, None,
+            None, None, 4, None, 32, None, None, None, None,
+            None, None, 4, None, None, 4, None, None, 4, None,
+            None, None, 4, None, None, 29, 15, None, None,
+            None, 29, None, None, 29, None, None]
+        and [c.get("signers") for c in cases] ==
+            [[], [], [], [], [], ['holder'], ['holder'],
+            ['holder'], [], ['holder'], [], ['member_a'],
+            ['member_a'], ['member_a', 'mallory'],
+            ['member_a'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_c'],
+            ['member_c'], ['member_c', 'mallory'],
+            ['member_c'], ['member_b', 'member_c'],
+            ['member_b', 'member_c'], ['holder'], ['holder'],
+            [], ['member_a'], ['member_a'],
+            ['member_a', 'mallory'], ['member_a'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_b'],
+            ['member_a', 'member_c'],
+            ['member_a', 'member_b'], ['new_key'],
+            ['member_a', 'member_c'],
+            ['member_a', 'member_b'], ['new_key'],
+            ['member_b', 'member_c'], ['holder'],
+            ['member_a', 'member_b'], ['new_key'],
+            ['new_key'], ['new_key'], ['new_key'], [],
+            ['new_key'], ['new_key'], ['new_key'], ['holder'],
+            ['new_key'], ['new_key'], [], []]
+        and [c.get("return_data_hex") for c in cases]
+            ==
+            ['31', '40420f0000000000', 'b200000000000000',
+            None, None, None, None, None, '302e303937353037',
+            None, '302e393935303632', None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, '31', None,
+            None, None, None, None, None, None,
+            '40420f0000000000'])
+
+
 def _multisig_pausable_leg_ok(leg):
     """Main-gate shape for the Pausable multisig leg.
     Pure. One 2-of-3 multisig is the 203-byte mint's
@@ -62354,6 +64028,13 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig"
                         "_pausable_interest")
+                    or {}),
+        "token_2022_multisig_interest_transfer_fee":
+            lambda:
+                _multisig_interest_transfer_fee_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_interest_transfer_fee")
                     or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
