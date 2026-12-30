@@ -3403,5 +3403,93 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+
+    def test_metaplex_candy_machine_v2_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "metaplex-candy-machine-v2-2026-12-30.json")
+        r = json.loads(path.read_text())
+        # Receipt #71. Legacy, deprecated program,
+        # labelled as such. ID verified at issuance
+        # from the official
+        # metaplex-foundation/metaplex-program-library
+        # repo: candy-machine/program/src/lib.rs
+        # declares this ID in declare_id! (read at
+        # b1a749e30b26e0f0f650cbb0165283d1fa70f2d7),
+        # and candy-machine/program at master
+        # 59d2fc725f2006607cba45f1077de5085b4db450 is
+        # titled Metaplex Candy Machine V2. No ID was
+        # taken from memory, an aggregator, or docs
+        # alone. The deployed mainnet account lines
+        # up: executable, non-empty, upgradeable
+        # loader, so the fallback was not needed.
+        # Distinct from every earlier receipt: no
+        # earlier checked-in receipt pins this ID.
+        # This pins deployed bytes and authority
+        # only; behavior is unchecked and this is
+        # not an audit.
+        self.assertEqual(
+            r["label"],
+            "Metaplex Candy Machine v2 "
+            "(legacy, deprecated)")
+        self.assertEqual(
+            r["program_id"],
+            "cndy3Z4yapfJBmL3ShUp5exZKqR3z33thTze"
+            "NMm2gRZ")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         878160)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "194a6af24b00128953fec5a77cc080887fa586"
+            "949ba96a97cb59980d4cdbeb58")
+        self.assertEqual(r["elf"]["text_len"], 650256)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         191972176)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        # Live upgrade authority is an off-curve PDA: no
+        # private key can sign for it directly; which
+        # program derives it, and any threshold, members
+        # or timelock behind it, are not read. It is the
+        # same authority as the earlier Metaplex
+        # receipts.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "bfQVv6niKVgEURYqQ1beJmiEQQN7MrvLRvk3mZGFubb")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        # No verified-build record under the current
+        # upgrade authority; absence pinned, so there
+        # is no record to predate the deployment slot.
+        # A record under a different signer is not
+        # read, and no rebuild is run.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "9tTzxzWGKJL3mqCcrDU1GfTVYGXrDLTWJZEznuQxkUjd")
+        self.assertEqual(vb["deployed_slot"], 191972176)
+        # Canonical IDL and security metadata both
+        # absent; absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["GUjNJaBRa3igBbZu9bH4evoTANDh6dhewi8QW2XuHuQi",
+             "ConvN6v6PsUvDmciwSoLZTDwnwuvWaPKHFuqD9SH1peW"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
