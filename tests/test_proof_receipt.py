@@ -3232,5 +3232,90 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_jito_restaking_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jito-restaking-2026-12-30.json")
+        r = json.loads(path.read_text())
+        # Receipt #69. ID verified at issuance from
+        # the official jito-foundation/restaking
+        # repo at
+        # 3ca67182bc6294edf996dc13508555a80bc1fbe1:
+        # restaking_program/src/lib.rs declares
+        # declare_id!(env!("RESTAKING_PROGRAM_ID")),
+        # and that variable is set to this ID in
+        # both .cargo/config.toml and
+        # config/program.env, with the same address
+        # in idl/jito_restaking.json metadata.
+        # Docs alone were not trusted. The deployed
+        # mainnet account lines up: executable,
+        # non-empty, upgradeable loader. Distinct
+        # from Jito Vault (#67) and Jito Tip
+        # Distribution (#20), and from every
+        # earlier receipt: no earlier checked-in
+        # receipt pins this ID. Not a legacy
+        # program. This pins deployed bytes and
+        # authority only; behavior is unchecked
+        # and this is not an audit.
+        self.assertEqual(r["label"],
+                         "Jito Restaking")
+        self.assertEqual(
+            r["program_id"],
+            "RestkWeAVL8fRGgzhfeoqFhsqKRchg6aa1XrcH"
+            "96z4Q")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         192944)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "6ec3a480d17c9e369904e5a41dfb229ba5229f"
+            "b966083932a57b57c7123fc7ed")
+        self.assertEqual(r["elf"]["text_len"], 174760)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         482293793)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        # Live upgrade authority is an off-curve PDA: no
+        # private key can sign for it directly; which
+        # program derives it, and any threshold, members
+        # or timelock behind it, are not read. It is the
+        # same authority as Jito Vault (#67).
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "5eosrve6LktMZgVNszYzebgmmC7BjLK8NoWyRQtcmGTF")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        # No verified-build record under the current
+        # upgrade authority; absence pinned, so there
+        # is no record to predate the deployment slot.
+        # A record under a different signer is not
+        # read, and no rebuild is run.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "HczsRgtTXdUeipgrVsbCzjRc8dZU9nTaz71FSwRdoYFz")
+        self.assertEqual(vb["deployed_slot"], 482293793)
+        # Canonical IDL and security metadata both
+        # absent; absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["DmMKTaA9GbNR5xTjAbz3BvKeE4ND7ve1UkEHHkdMxvzs",
+             "CfctrATPiJXpNEa4TC4Q8k8KWEHfyP8mMPSAZ1qtDWmx"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
