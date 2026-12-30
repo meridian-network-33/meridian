@@ -11654,6 +11654,230 @@ def check_token_2022_multisig_nontransferable_transfer_fee(out):
         if not c["actual_ok"]
     ), nf
 
+def check_token_2022_multisig_pausable_interest(out):
+    pi = out["token_2022_multisig_pausable_interest"]
+    assert (
+        pi["preload"] == "agave genesis --bpf-program"
+    ), pi
+    assert pi["all_agree"] and pi["pre_state_match"], pi
+    assert (
+        pi["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), pi
+    assert (
+        pi["multisig_len"] == 355 and
+        len(set(pi["members"])) == 3
+    ), pi
+    assert (
+        pi["mint_len"] == 259 and
+        pi["alt_mint_len"] == 259 and
+        pi["account_len"] == 170
+    ), pi
+    assert (
+        pi["pause_authority_before"] ==
+        pi["multisig_account"] and
+        pi["rate_authority_before"] ==
+        pi["multisig_account"] and
+        pi["pause_authority_after"] is None and
+        pi["rate_authority_after"] is None and
+        pi["pause_authority_decoded"] is None and
+        pi["rate_authority_decoded"] is None and
+        pi["alt_pause_authority_decoded"] ==
+        pi["multisig_account"] and
+        pi["alt_rate_authority_decoded"] ==
+        pi["multisig_account"] and
+        pi["alt_paused_decoded"] == 0 and
+        pi["alt_current_rate_decoded"] == 500 and
+        pi["alt_supply_after"] == 0 and
+        pi["paused_after"] is True and
+        pi["paused_decoded"] == 1 and
+        pi["dst_state_after"] == 1 and
+        pi["spare_closed"] is True and
+        pi["holder_lamports_before"] == 0 and
+        pi["holder_lamports_delta"] ==
+        pi["spare_lamports_before_close"] and
+        pi["holder_lamports_after"] ==
+        pi["spare_lamports_before_close"]
+    ), pi
+    assert (
+        [s["step"] for s in pi["setup"]] ==
+        ['create-multisig', 'create-mint', 'create-alt_mint',
+        'create-src', 'create-dst', 'create-spare',
+        'initialize-multisig', 'initialize-pausable',
+        'initialize-interest-bearing', 'initialize-mint',
+        'initialize-alt-interest-bearing',
+        'initialize-alt-pausable', 'initialize-alt-mint',
+        'initialize-src', 'initialize-dst', 'initialize-spare',
+        'mint-src-amount', 'mint-dst-amount']
+        and all(s["err"] is None for s in pi["setup"])
+    ), pi
+    assert (
+        pi["initial_rate"] == 500 and
+        pi["updated_rate"] == 1000 and
+        pi["rotated_rate"] == 250 and
+        pi["final_rate"] == 750 and
+        pi["current_rate_after"] == 750 and
+        pi["current_rate_decoded"] == 750 and
+        pi["initialization_timestamp"] <=
+        pi["last_update_timestamp_after_first_update"] <=
+        pi["last_update_timestamp_after"] <=
+        pi["clock_at_end"] and
+        pi["pre_update_average_rate_after_first_update"]
+        == 500 and
+        250 <= pi["pre_update_average_rate_after"] <= 1000
+    ), pi
+    assert pi["waits"] == [], pi
+    assert (
+        pi["mint_paused_error_code"] == 67 and
+        pi["mint_required_error_code"] == 31 and
+        pi["already_in_use_error_code"] == 6 and
+        pi["owner_mismatch_error_code"] == 4 and
+        pi["no_authority_error_code"] == 29 and
+        pi["authority_not_supported_error_code"] == 15
+    ), pi
+    assert (
+        pi["supply_after"] == 1000007 and
+        pi["src_amount_after"] == 889994 and
+        pi["dst_amount_after"] == 110013 and
+        pi["delegate_after"] is None and
+        pi["delegated_amount_after"] == 0 and
+        pi["src_tail_hex"] == "021b000000" and
+        pi["dst_tail_hex"] == "021b000000" and
+        pi["mint_tail_hex"] ==
+        "01" + "1a002100" + "00" * 32 + "01"
+        + "0a003400" + "00" * 32
+        + struct.pack(
+            "<qhqh", pi["initialization_timestamp"],
+            pi["pre_update_average_rate_after"],
+            pi["last_update_timestamp_after"], 750).hex()
+        and len(pi["alt_mint_tail_hex"]) == 188
+        and pi["alt_mint_tail_hex"].startswith("010a003400")
+        and pi["alt_mint_tail_hex"][114:122] == "1a002100"
+        and pi["alt_mint_tail_hex"].endswith("00")
+    ), pi
+    assert (
+        [c["label"] for c in pi["cases"]] ==
+        ['amount-to-ui-amount-initial',
+        'ui-amount-to-amount-initial', 'get-account-data-size',
+        'reinitialize-pausable',
+        'reinitialize-interest-bearing',
+        'transfer-plain-before-pause',
+        'transfer-checked-before-pause', 'pause-one-member',
+        'pause-duplicate-member', 'pause-member-and-nonmember',
+        'pause-unsigned-beside-one-member',
+        'pause-wrong-authority', 'pause-two-members',
+        'pause-again-three-members',
+        'transfer-checked-while-paused',
+        'transfer-plain-while-paused', 'mint-to-while-paused',
+        'burn-while-paused', 'amount-to-ui-amount-while-paused',
+        'ui-amount-to-amount-while-paused',
+        'update-rate-one-member-while-paused',
+        'update-rate-duplicate-member-while-paused',
+        'update-rate-member-and-nonmember-while-paused',
+        'update-rate-unsigned-beside-one-member-while-paused',
+        'update-rate-wrong-authority-while-paused',
+        'update-rate-two-members-while-paused',
+        'approve-delegate-while-paused',
+        'delegate-transfer-while-paused',
+        'revoke-delegate-while-paused',
+        'freeze-dst-while-paused', 'thaw-dst-while-paused',
+        'close-spare-while-paused', 'resume-one-member',
+        'resume-wrong-authority', 'resume-two-members',
+        'transfer-checked-after-resume',
+        'rotate-pause-authority-two-members',
+        'pause-by-former-multisig',
+        'update-rate-by-multisig-after-pause-rotate',
+        'rotate-rate-authority-two-members',
+        'update-rate-by-former-multisig',
+        'pause-by-new-authority',
+        'clear-pause-authority-while-paused',
+        'resume-after-clear',
+        'rotate-pause-authority-after-clear',
+        'update-rate-by-new-authority-while-stranded-paused',
+        'amount-to-ui-amount-after-pause-clear-while-paused',
+        'transfer-checked-after-pause-clear-while-paused',
+        'transfer-plain-after-pause-clear-while-paused',
+        'burn-checked-after-pause-clear-while-paused',
+        'clear-rate-authority-while-stranded-paused',
+        'update-rate-after-clear',
+        'rotate-rate-authority-after-clear',
+        'amount-to-ui-amount-after-both-clears-while-paused']
+    ), pi
+    assert (
+        [c["actual_ok"] for c in pi["cases"]] ==
+        [True, True, True, False, False, False, True, False,
+        False, False, False, False, True, True, False, False,
+        False, False, True, True, False, False, False, False,
+        False, True, True, False, True, True, True, True, False,
+        False, True, True, True, False, True, True, False, True,
+        True, False, False, True, True, False, False, False,
+        True, False, False, True]
+    ), pi
+    assert (
+        [c["error_kind"] for c in pi["cases"]] ==
+        [None, None, None, 'Custom', 'Custom', 'Custom', None,
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'Custom', None, None, 'Custom', 'Custom', 'Custom',
+        'Custom', None, None, 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, None,
+        'Custom', None, None, None, None,
+        'MissingRequiredSignature', 'Custom', None, None, None,
+        'Custom', None, None, 'Custom', None, None, 'Custom',
+        'Custom', None, None, 'Custom', 'Custom', 'Custom',
+        None, 'Custom', 'Custom', None]
+    ), pi
+    assert (
+        [c["error_code"] for c in pi["cases"]] ==
+        [None, None, None, 6, 6, 31, None, None, None, None,
+        None, 4, None, None, 67, 31, 67, 67, None, None, None,
+        None, None, None, 4, None, None, 67, None, None, None,
+        None, None, 4, None, None, None, 4, None, None, 4, None,
+        None, 15, 15, None, None, 67, 31, 67, None, 29, 15,
+        None]
+    ), pi
+    assert (
+        [c["signers"] for c in pi["cases"]] ==
+        [[], [], [], [], [], ['holder'], ['holder'],
+        ['member_a'], ['member_a'], ['member_a', 'mallory'],
+        ['member_a'], ['member_a', 'member_b'], ['member_a',
+        'member_b'], ['member_a', 'member_b', 'member_c'],
+        ['holder'], ['holder'], ['mint_key'], ['holder'], [],
+        [], ['member_a'], ['member_a'], ['member_a', 'mallory'],
+        ['member_a'], ['member_a', 'member_b'], ['member_a',
+        'member_b'], ['holder'], ['delegate'], ['holder'],
+        ['freeze_key'], ['freeze_key'], ['holder'],
+        ['member_b'], ['member_b', 'member_c'], ['member_b',
+        'member_c'], ['holder'], ['member_a', 'member_c'],
+        ['member_a', 'member_c'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'],
+        ['new_key'], ['new_key'], ['new_key'], ['new_key'],
+        ['new_key'], [], ['holder'], ['holder'], ['holder'],
+        ['new_key'], ['new_key'], ['new_key'], []]
+    ), pi
+    assert (
+        [c["return_data_hex"] for c in pi["cases"]]
+        ==
+        ['31', '40420f0000000000', 'aa00000000000000', None,
+        None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, '31', '40420f0000000000',
+        None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, '31',
+        None, None, None, None, None, None, '31']
+    ), pi
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["interest_match"] and c["return_match"]
+        for c in pi["cases"]
+    ), pi
+    assert all(
+        c["unchanged"] for c in pi["cases"]
+        if not c["actual_ok"]
+    ), pi
+
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -11762,6 +11986,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_interest_default_state,
     "token_2022_multisig_nontransferable_transfer_fee":
         check_token_2022_multisig_nontransferable_transfer_fee,
+    "token_2022_multisig_pausable_interest":
+        check_token_2022_multisig_pausable_interest,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,
