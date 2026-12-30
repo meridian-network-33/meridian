@@ -1796,3 +1796,24 @@ behavior unchecked, verified fresh, not an audit. Outreach
 0 stars 3 forks, saviorand awesome-lean-programming PR merged,
 issue checks hit GitHub API rate limit, forks last known clean.
 1240 tests.
+
+## 2026-12-30 iteration 65
+Validator: NonTransferable + TransferFee combo multisig leg
+54 cases exact bytes refusals unchanged. Combo coexists in
+both InitializeMint orders. Every transfer form refuses
+Custom 37 non-transferable before any fee check, plain
+Custom 31 and wrong fee Custom 32 never surface, no fee is
+ever withheld, harvest and withdraw of the zero land, fee
+authorities rotate and clear independently. Bridge: computed
+bound composed into the proper slice statement in Lean,
+width and base exact against entry pc 282 and the truncated
+lddw sites, census 3358/7024 47.8% over 170 executions
+jumps165/629 opcode 0xaf and 65/67 abort sites unvisited
+equivalence not proved. Receipt MPL Agent Identity
+sixty-eighth, ID verified official metaplex-foundation/
+mpl-agent declare_id, off-curve PDA authority, no verified
+build record, IDL/security absent, behavior unchecked,
+verified fresh, not an audit. Outreach 0 stars 3 forks,
+saviorand awesome-lean-programming PR merged, starter
+issues open, forks last known clean.
+1255 tests.
