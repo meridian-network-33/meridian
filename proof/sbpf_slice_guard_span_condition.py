@@ -642,6 +642,8 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
         receipts_dir,
         exclude={OWN_RECEIPT,
                  "memo-slice-guard-fuel-"
+                 "2026-12-29.json",
+                 "memo-slice-guard-widen-"
                  "2026-12-29.json"})
 
 
