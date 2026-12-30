@@ -991,6 +991,8 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
                  "memo-slice-guard-entry-"
                  "2026-12-30.json",
                  "memo-slice-guard-witness-"
+                 "2026-12-30.json",
+                 "memo-slice-guard-classify-"
                  "2026-12-30.json"})
 
 
