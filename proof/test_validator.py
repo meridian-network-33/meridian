@@ -1828,6 +1828,52 @@ account's bytes and lamports unchanged, exact modeled
 bytes after every case. Other extensions are not
 exercised.
 
+Then the Token-2022 CPI-guard + scaled-ui-amount
+combo leg: the CPI-guard legs ran the guard beside
+memo, freeze/close, and permanent-delegate extensions
+with no display multiplier and the scaled-ui-amount
+legs ScaledUiAmount beside fee, interest, pausable,
+non-transferable, default-state, and memo extensions
+with no CPI lock, so this leg combines ScaledUiAmount
+(type 25) alone on one 226-byte mint -- GetAccountDataSize
+answers the plain 165, the guard being an account
+extension the mint does not require -- with CpiGuard
+(type 11) on the 176-byte source and destination, one
+2-of-3 multisig as multiplier authority at 2.5 and
+source owner, the checked-in CPI helper forwarding the
+CPI transfers. A CPI transfer out lands before the
+lock, into the already-locked destination. Enabling
+the source guard refuses the threshold shapes and a
+wrong authority (Custom 4), then the owner's CPI
+transfer out refuses Custom 42 checked and plain, at
+threshold and below it -- the guard refusal ahead of
+the threshold check -- while a direct transfer, MintTo
+in, a direct approve, and an approved delegate's CPI
+transfer out land the raw units named, unscaled, and
+the conversions answer throughout: scheduling while
+locked refuses the threshold shapes and a wrong
+authority, an invalid multiplier refuses on the
+threshold first and Custom 66 at it, and the scheduled
+3.3 takes effect while still locked. Rotating the
+multiplier authority strands the former multisig for
+updating alone -- it still toggles the guard as owner,
+the exact refusal amount landing through CPI while
+unlocked -- and clearing it while locked does not
+cancel the pending 6.25 schedule or lift the lock.
+Rotating the source owner while locked refuses Custom
+47, so the lock cannot be handed over that way;
+disabling first lets it land, clearing the delegate,
+and the new owner re-enables the guard, its own CPI
+transfer out refusing Custom 42 while a direct
+transfer lands, clearing the owner while locked
+refusing Custom 47 too -- the guard refusal ahead of
+the plain-pubkey clear refusal -- with the multiplier
+frozen at 6.25 (update Custom 29, rotate Custom 15).
+Every refusal
+leaves every watched account's bytes and lamports
+unchanged, exact modeled bytes after every case. Other
+extensions are not exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2777,6 +2823,7 @@ LEG_NAMES = (
     "token_2022_multisig_nontransferable_transfer_fee",
     "token_2022_multisig_pausable_interest",
     "token_2022_multisig_interest_transfer_fee",
+    "token_2022_multisig_cpi_guard_scaled_ui_amount",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -2925,6 +2972,8 @@ LEG_RESULT_VARS = {
         "multisig_pausable_interest",
     "token_2022_multisig_interest_transfer_fee":
         "multisig_interest_transfer_fee",
+    "token_2022_multisig_cpi_guard_scaled_ui_amount":
+        "multisig_cpi_guard_scaled_ui_amount",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -44318,6 +44367,1110 @@ def _multisig_interest_transfer_fee_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 CPI-guard + scaled-ui leg ------------------
+# The CPI-guard legs ran the guard beside memo,
+# freeze/close, permanent-delegate, and no mint
+# extension at all, and the scaled-ui-amount legs ran
+# ScaledUiAmount beside fee, interest, pausable,
+# non-transferable, default-state, and memo extensions
+# with no CPI lock, so this leg combines ScaledUiAmount
+# (type 25, 56-byte value) alone on one mint -- 165 + 1
+# + 60 = 226 bytes, so GetAccountDataSize answers the
+# plain 165, the guard being an account extension the
+# mint does not require -- with CpiGuard (type 11,
+# one-byte flag) on the 176-byte source and destination
+# accounts, the shape the earlier guard legs created.
+# One 2-of-3 multisig is the multiplier authority at
+# 2.5 and the source owner (the authority the guard
+# toggle validates against); a plain key is mint
+# authority, there is no freeze authority, and a holder
+# owns the destination. The caller is the checked-in
+# CPI helper the guard legs built, forwarding one
+# Token-2022 transfer per instruction, so the lock is
+# read at CPI depth exactly as there. The interaction
+# pinned is lock against display: a CPI transfer out
+# lands before the lock, into the already-locked
+# destination, because the lock guards the source;
+# enabling the source guard refuses the threshold
+# shapes and a wrong authority (Custom 4), then the
+# owner's CPI transfer out refuses Custom 42 checked
+# and plain, at threshold and below it -- the guard
+# refusal ahead of the threshold check -- while a
+# direct transfer, MintTo in, a direct approve, and an
+# approved delegate's CPI transfer out land under the
+# lock, the raw units named, unscaled, and the
+# conversions answer throughout. Scheduling while
+# locked refuses the threshold shapes and a wrong
+# authority, an invalid multiplier refuses on the
+# threshold first and Custom 66 at it, and the
+# scheduled 3.3 takes effect while still locked with
+# the stored field still 2.5; an immediate update to
+# 4.0 then lands at threshold. Rotating the multiplier
+# authority to a plain key strands the former multisig
+# for updating alone -- it still disables and
+# re-enables the guard as source owner, the exact
+# refusal amount landing through CPI while unlocked --
+# and the plain key schedules 6.25 and clears the
+# multiplier authority while locked, which does not
+# cancel the schedule (4.0 pending, 6.25 after) and
+# does not lift the lock. Rotating the source owner
+# while locked refuses Custom 47, so the lock cannot
+# be handed over that way; disabling first lets the
+# rotation land (clearing the delegate), the former
+# multisig then cannot re-enable the guard (Custom 4),
+# and the new owner enables it, its own CPI transfer
+# out refusing Custom 42 while a direct transfer lands
+# raw, with the multiplier frozen at 6.25 (update
+# Custom 29, rotate Custom 15). Every refusal leaves
+# every watched account's bytes and lamports unchanged,
+# exact modeled bytes after every case. Other
+# extensions are not exercised.
+CSU_MINT_LEN = 226
+CSU_ACCOUNT_LEN = 176
+CSU_SRC_AMOUNT = 1_000_000
+CSU_REFUSAL_AMOUNT = 111_111
+CSU_BEFORE_LOCK_AMOUNT = 10_001
+CSU_DIRECT_AMOUNT = 30_000
+CSU_MINT_TO_AMOUNT = 500
+CSU_APPROVED_AMOUNT = 50_000
+CSU_DELEGATE_AMOUNT = 11_111
+CSU_PENDING_AMOUNT = 7_003
+CSU_CLEARED_PENDING_AMOUNT = 6_003
+CSU_AFTER_OWNER_AMOUNT = 5_003
+CSU_INITIAL_MULTIPLIER = 2.5
+CSU_SCHEDULED_MULTIPLIER = 3.3
+CSU_UPDATED_MULTIPLIER = 4.0
+CSU_CLEARED_MULTIPLIER = 6.25
+CSU_FIRST_DELAY = 20
+CSU_CLEARED_DELAY = 20
+CSU_GUARD_LOCKED_CODE = 42
+CSU_SET_OWNER_LOCKED_CODE = 47
+CSU_CLEAR_OWNER_LOCKED_CODE = 47
+CSU_OWNER_MISMATCH_CODE = 4
+
+
+def cpi_guard_scaled_mint_bytes(model, pubkeys):
+    """Exact modeled bytes of the 226-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, no
+    freeze authority) zero-padded to 165 bytes, account
+    type 1, then the ScaledUiAmount TLV (the modeled
+    multiplier authority role, multiplier, effective
+    timestamp, and new multiplier). Authority roles
+    resolve through pubkeys, None is the zero slot."""
+    authority = model["multiplier_authority"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": None})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 25, 56)
+            + (pubkeys[authority] if authority
+               else bytes(32))
+            + struct.pack(
+                "<dqd", model["multiplier"],
+                model["new_multiplier_effective_timestamp"],
+                model["new_multiplier"]))
+
+
+def cpi_guard_scaled_mint_decode(data):
+    """Decoded ScaledUiAmount fields of a modeled combo
+    mint, or None if the tail is not account type 1 then
+    the 56-byte type-25 TLV. Pure. The multiplier
+    authority decodes as a raw pubkey, None for the
+    all-zero OptionalNonZeroPubkey."""
+    if not data or len(data) != CSU_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 1)
+    if (kind, size) != (25, 56):
+        return None
+    pos = behavior.ACCOUNT_LEN + 5
+    authority = data[pos:pos + 32]
+    multiplier, timestamp, new_multiplier = \
+        struct.unpack_from("<dqd", data, pos + 32)
+    return {
+        "multiplier_authority": (
+            None if authority == bytes(32)
+            else authority),
+        "multiplier": multiplier,
+        "new_multiplier_effective_timestamp": timestamp,
+        "new_multiplier": new_multiplier,
+    }
+
+
+def cpi_guard_scaled_account_bytes(mint, owner, amount,
+                                   delegate,
+                                   delegated_amount, guard):
+    """Exact modeled bytes of a 176-byte account. Pure.
+    The 165-byte base account (the delegate pubkey is
+    listed only while an allowance stands), account
+    type 2, then the CpiGuard TLV once the guard has
+    first been enabled (guard None before that),
+    zero-padded to 176 bytes."""
+    out = (behavior.encode_account({
+               "initialized": True, "mint": mint,
+               "owner": owner, "amount": amount,
+               "delegate": delegate,
+               "state": ACCOUNT_STATE_INITIALIZED,
+               "is_native": None,
+               "delegated_amount": delegated_amount,
+               "close_authority": None})
+           + bytes([2]))
+    if guard is not None:
+        out += (struct.pack("<HH", 11, 1)
+                + bytes([1 if guard else 0]))
+    return out + bytes(CSU_ACCOUNT_LEN - len(out))
+
+
+def cpi_guard_scaled_account_decode(data):
+    """Decoded guard flag of a modeled combo account,
+    or None if the tail is not account type 2 followed
+    by zero padding or the one-byte type-11 TLV. Pure.
+    A guard never enabled decodes as guard None."""
+    if not data or len(data) != CSU_ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 1:]
+    if tail == bytes(len(tail)):
+        return {"guard": None}
+    kind, size = struct.unpack_from("<HH", tail)
+    if (kind, size) != (11, 1) or tail[4] not in (0, 1):
+        return None
+    if tail[5:] != bytes(len(tail) - 5):
+        return None
+    return {"guard": bool(tail[4])}
+
+
+def multisig_cpi_guard_scaled_cases(addresses, clock):
+    """Generator of (label, instruction, expect_ok,
+    reason, signers, model, expected_return, wait_until)
+    rows. instruction is one instruction tuple, sent as
+    one signed transaction; the CPI rows target the
+    helper program, which forwards the transfer into
+    Token-2022 at CPI depth. addresses carries
+    member_a..c, mallory, holder, delegate, mint_key,
+    new_key, payer, multisig, mint, src, dst, and
+    helper; clock is a callable returning the current
+    Clock unix_timestamp, called only when a schedule
+    case is built, which -- because this is a generator
+    the runner consumes as it executes -- is just before
+    that case is sent, so each effective timestamp is a
+    fixed delay ahead of the validator clock at send
+    time on either backend. wait_until is the timestamp
+    the runner must poll the clock past before sending
+    the row, or None. The multisig is already
+    initialized 2-of-3 and is the multiplier authority
+    at 2.5 and the source owner; mint_key is the plain
+    mint authority and the holder owns dst, both
+    accounts starting empty and unlocked. Model is the
+    exact state after the case: supply, each amount,
+    each guard flag (None before the first enable
+    writes the TLV), the delegated amount, which role
+    owns the source and holds the multiplier authority
+    (None once cleared), and the multiplier, new
+    multiplier, and effective timestamp fields.
+    expected_return is the exact return-data bytes a
+    conversion answers, or None where nothing is
+    answered. Each refusal differs from a succeeding
+    instruction in one respect -- threshold, repetition,
+    signer set, authority account, call depth, the
+    lock, instruction form, or the multiplier shape."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    helper = addresses["helper"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    model = {
+        "supply": 0,
+        "src_amount": 0, "dst_amount": 0,
+        "guard_src": None, "guard_dst": None,
+        "delegated_amount": 0, "src_owner": "multisig",
+        "multiplier_authority": "multisig",
+        "multiplier": CSU_INITIAL_MULTIPLIER,
+        "new_multiplier": CSU_INITIAL_MULTIPLIER,
+        "new_multiplier_effective_timestamp": 0}
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, wait_until=None,
+            **updates):
+        nonlocal model
+        model = {**model, **updates}
+        return (label, instruction, expect_ok, reason,
+                signers, model, expected_return, wait_until)
+
+    def moved(amount):
+        return {
+            "src_amount": model["src_amount"] - amount,
+            "dst_amount": model["dst_amount"] + amount}
+
+    def guard_src(enable, signer_accounts, **kwargs):
+        return cpi_guard_instruction(
+            src, multisig, signer_accounts, enable,
+            **kwargs)
+
+    def cpi_out(amount, signer_accounts, **kwargs):
+        return cpi_helper_transfer_instruction(
+            helper, src, mint, dst, multisig,
+            signer_accounts, amount, **kwargs)
+
+    def direct_out(amount, signer_accounts):
+        return extension_transfer_checked_instruction(
+            src, mint, dst, multisig, signer_accounts,
+            amount)
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def update(authority, signer_accounts, multiplier,
+               timestamp, **kwargs):
+        return update_scaled_ui_amount_instruction(
+            mint, authority, signer_accounts, multiplier,
+            timestamp, **kwargs)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def amount_to_ui(amount):
+        return amount_to_ui_amount_instruction(
+            mint, amount, token_2022)
+
+    def ui_to_amount(text):
+        return ui_amount_to_amount_instruction(
+            mint, text, token_2022)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    locked = ("the source is CPI-guard locked; a transfer "
+              "out through CPI is refused")
+    refusal = CSU_REFUSAL_AMOUNT
+    far = SCALED_UI_SCHEDULE_FAR_TIMESTAMP
+    # The display answers before any account is funded,
+    # and the account size is the plain 165: the guard
+    # is an account extension the mint does not require,
+    # even though both accounts carry room for its tail.
+    yield add("amount-to-ui-amount-initial",
+              amount_to_ui(CSU_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("ui-amount-to-amount-initial",
+              ui_to_amount("2.5"),
+              True, None, (), u64(CSU_SRC_AMOUNT - 1))
+    yield add("get-account-data-size",
+              get_account_data_size_instruction(
+                  mint, token_2022),
+              True, None, (), u64(behavior.ACCOUNT_LEN))
+    # Funding the source, locking the destination by its
+    # holder, then a CPI transfer out of the still
+    # unlocked source into the locked destination lands
+    # the raw units named: the lock guards the source.
+    yield add("mint-to-src", mint_to(src, CSU_SRC_AMOUNT),
+              True, None, ("mint_key",),
+              supply=CSU_SRC_AMOUNT, src_amount=CSU_SRC_AMOUNT)
+    yield add("enable-cpi-guard-dst-by-holder",
+              cpi_guard_instruction(
+                  dst, holder, [], True,
+                  authority_signer=True),
+              True, None, ("holder",), guard_dst=True)
+    yield add("cpi-transfer-checked-before-lock",
+              cpi_out(CSU_BEFORE_LOCK_AMOUNT,
+                      [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              **moved(CSU_BEFORE_LOCK_AMOUNT))
+    # Enabling the source guard takes the threshold and
+    # the right authority account, then lands.
+    yield add("enable-cpi-guard-src-one-member",
+              guard_src(True, [(a, True)]),
+              False, threshold, ("member_a",))
+    yield add("enable-cpi-guard-src-duplicate-member",
+              guard_src(True, [(a, True), (a, True)]),
+              False, duplicate, ("member_a",))
+    yield add("enable-cpi-guard-src-member-and-nonmember",
+              guard_src(True, [(a, True), (mallory, True)]),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("enable-cpi-guard-src-unsigned-beside-one-member",
+              guard_src(True, [(multisig, False), (a, True)]),
+              False, unsigned, ("member_a",))
+    yield add("enable-cpi-guard-src-wrong-authority",
+              cpi_guard_instruction(
+                  src, mallory, [], True,
+                  authority_signer=True),
+              False, "the signer is not the account owner",
+              ("mallory",))
+    yield add("enable-cpi-guard-src-two-members",
+              guard_src(True, [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              guard_src=True)
+    # Locked, the owner's CPI transfer out refuses
+    # Custom 42 checked and plain, at threshold and
+    # below it -- the guard refusal ahead of the
+    # threshold check -- while the same movement sent
+    # directly, MintTo in, a direct approve, and the
+    # approved delegate's CPI transfer out land raw,
+    # unscaled, under the lock.
+    yield add("cpi-transfer-checked-from-locked-src",
+              cpi_out(refusal, [(a, True), (b, True)]),
+              False, locked, ("member_a", "member_b"))
+    yield add("cpi-transfer-plain-from-locked-src",
+              cpi_out(refusal, [(a, True), (b, True)],
+                      checked=False),
+              False, locked, ("member_a", "member_b"))
+    yield add("cpi-transfer-from-locked-src-one-member",
+              cpi_out(refusal, [(a, True)]),
+              False, locked + "; one member is also below "
+                     "the threshold",
+              ("member_a",))
+    yield add("cpi-transfer-from-locked-src-member-and-"
+              "nonmember",
+              cpi_out(refusal, [(a, True), (mallory, True)]),
+              False, locked + "; a nonmember signature also "
+                     "does not count toward the threshold",
+              ("member_a", "mallory"))
+    yield add("direct-transfer-checked-from-locked-src",
+              direct_out(CSU_DIRECT_AMOUNT,
+                         [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              **moved(CSU_DIRECT_AMOUNT))
+    yield add("mint-to-locked-src",
+              mint_to(src, CSU_MINT_TO_AMOUNT),
+              True, None, ("mint_key",),
+              supply=CSU_SRC_AMOUNT + CSU_MINT_TO_AMOUNT,
+              src_amount=(model["src_amount"]
+                          + CSU_MINT_TO_AMOUNT))
+    yield add("approve-delegate-direct-while-locked",
+              multisig_approve_instruction(
+                  src, delegate, multisig,
+                  CSU_APPROVED_AMOUNT, token_2022,
+                  signer_accounts=[(a, True), (b, True)],
+                  owner_signer=False),
+              True, None, ("member_a", "member_b"),
+              delegated_amount=CSU_APPROVED_AMOUNT)
+    yield add("cpi-transfer-by-delegate-from-locked-src",
+              cpi_helper_transfer_instruction(
+                  helper, src, mint, dst, delegate, [],
+                  CSU_DELEGATE_AMOUNT,
+                  authority_signer=True),
+              True, None, ("delegate",),
+              delegated_amount=(CSU_APPROVED_AMOUNT
+                                - CSU_DELEGATE_AMOUNT),
+              **moved(CSU_DELEGATE_AMOUNT))
+    # Scheduling while locked takes the threshold and
+    # the right authority account; the invalid shapes
+    # pin the ordering -- below threshold the threshold
+    # refusal wins, at threshold the scale refusal
+    # lands -- then the schedule lands.
+    yield add("schedule-one-member-while-locked",
+              update(multisig, [(a, True)],
+                     CSU_SCHEDULED_MULTIPLIER, far),
+              False, threshold, ("member_a",))
+    yield add("schedule-member-and-nonmember-while-locked",
+              update(multisig, [(a, True), (mallory, True)],
+                     CSU_SCHEDULED_MULTIPLIER, far),
+              False, nonmember, ("member_a", "mallory"))
+    yield add("schedule-unsigned-beside-one-member-while-locked",
+              update(multisig, [(multisig, False), (a, True)],
+                     CSU_SCHEDULED_MULTIPLIER, far),
+              False, unsigned, ("member_a",))
+    yield add("schedule-wrong-authority-while-locked",
+              update(holder, [(a, True), (b, True)],
+                     CSU_SCHEDULED_MULTIPLIER, far),
+              False, "the authority account is not the "
+                     "mint's multiplier authority",
+              ("member_a", "member_b"))
+    yield add("update-invalid-multiplier-one-member",
+              update(multisig, [(a, True)], 0.0, 0),
+              False, "the multiplier is invalid and the "
+                     "signer set is also below threshold; "
+                     "the threshold refusal wins",
+              ("member_a",))
+    yield add("update-invalid-multiplier-two-members",
+              update(multisig, [(a, True), (b, True)], 0.0, 0),
+              False, "the multiplier is not a positive "
+                     "normal f64",
+              ("member_a", "member_b"))
+    first_effective = clock() + CSU_FIRST_DELAY
+    yield add("schedule-two-members-while-locked",
+              update(multisig, [(a, True), (b, True)],
+                     CSU_SCHEDULED_MULTIPLIER,
+                     first_effective),
+              True, None, ("member_a", "member_b"),
+              new_multiplier=CSU_SCHEDULED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              first_effective)
+    # While 3.3 is pending the conversion still answers
+    # at 2.5, the owner's CPI transfer out still
+    # refuses, and a direct transfer lands raw; after
+    # the boundary the conversion answers at 3.3 with
+    # the stored multiplier field still 2.5, and the
+    # schedule firing does not lift the lock. An
+    # immediate update to 4.0 then folds both fields.
+    yield add("amount-to-ui-amount-pending-while-locked",
+              amount_to_ui(CSU_SRC_AMOUNT),
+              True, None, (), b"2.5")
+    yield add("cpi-transfer-from-locked-src-pending",
+              cpi_out(refusal, [(a, True), (b, True)]),
+              False, locked, ("member_a", "member_b"))
+    yield add("direct-transfer-from-locked-src-pending",
+              direct_out(CSU_PENDING_AMOUNT,
+                         [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              **moved(CSU_PENDING_AMOUNT))
+    yield add("amount-to-ui-amount-after-effective-while-locked",
+              amount_to_ui(CSU_SRC_AMOUNT),
+              True, None, (), b"3.3",
+              wait_until=first_effective)
+    yield add("cpi-transfer-from-locked-src-after-effective",
+              cpi_out(refusal, [(a, True), (b, True)]),
+              False, locked, ("member_a", "member_b"))
+    yield add("update-multiplier-immediate-two-members",
+              update(multisig, [(a, True), (b, True)],
+                     CSU_UPDATED_MULTIPLIER, 0),
+              True, None, ("member_a", "member_b"),
+              multiplier=CSU_UPDATED_MULTIPLIER,
+              new_multiplier=CSU_UPDATED_MULTIPLIER,
+              new_multiplier_effective_timestamp=0)
+    # Rotating the multiplier authority to the plain
+    # key strands the former multisig for updating
+    # alone: it still disables and re-enables the guard
+    # as source owner, and the exact refusal amount
+    # lands through CPI only while unlocked.
+    yield add("rotate-multiplier-authority-two-members",
+              set_authority(mint, multisig,
+                            [(a, True), (b, True)], 15,
+                            new_key),
+              True, None, ("member_a", "member_b"),
+              multiplier_authority="new_key")
+    yield add("update-by-former-multisig",
+              update(multisig, [(a, True), (b, True)],
+                     CSU_CLEARED_MULTIPLIER, far),
+              False, "the former multisig is no longer "
+                     "the multiplier authority",
+              ("member_a", "member_b"))
+    yield add("disable-cpi-guard-two-members-after-"
+              "multiplier-rotate",
+              guard_src(False, [(a, True), (c, True)]),
+              True, None, ("member_a", "member_c"),
+              guard_src=False)
+    yield add("cpi-transfer-checked-from-unlocked-src",
+              cpi_out(refusal, [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              **moved(refusal))
+    yield add("enable-cpi-guard-again-two-members",
+              guard_src(True, [(b, True), (c, True)]),
+              True, None, ("member_b", "member_c"),
+              guard_src=True)
+    # The plain key schedules 6.25 and clears the
+    # multiplier authority while locked. The pending
+    # schedule does not cancel and the clear does not
+    # lift the lock: the conversion keeps 4.0 pending,
+    # the owner's CPI transfer out still refuses and a
+    # direct transfer lands raw, and after the boundary
+    # the conversion answers at 6.25.
+    cleared_effective = clock() + CSU_CLEARED_DELAY
+    yield add("schedule-before-clear-by-new-authority",
+              update(new_key, [], CSU_CLEARED_MULTIPLIER,
+                     cleared_effective,
+                     authority_signer=True),
+              True, None, ("new_key",),
+              new_multiplier=CSU_CLEARED_MULTIPLIER,
+              new_multiplier_effective_timestamp=
+              cleared_effective)
+    yield add("clear-multiplier-authority-while-locked",
+              set_authority(mint, new_key, [], 15, None,
+                            authority_signer=True),
+              True, None, ("new_key",),
+              multiplier_authority=None)
+    yield add("amount-to-ui-amount-cleared-pending-while-locked",
+              amount_to_ui(CSU_SRC_AMOUNT),
+              True, None, (), b"4")
+    yield add("cpi-transfer-from-locked-src-cleared-pending",
+              cpi_out(refusal, [(a, True), (b, True)]),
+              False, locked, ("member_a", "member_b"))
+    yield add("direct-transfer-from-locked-src-cleared-pending",
+              direct_out(CSU_CLEARED_PENDING_AMOUNT,
+                         [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              **moved(CSU_CLEARED_PENDING_AMOUNT))
+    yield add(
+        "amount-to-ui-amount-cleared-after-effective-while-locked",
+        amount_to_ui(CSU_SRC_AMOUNT),
+        True, None, (), b"6.25",
+        wait_until=cleared_effective)
+    # Rotating the source owner while locked refuses,
+    # so the lock cannot be handed over that way;
+    # disabling first lets the rotation land, clearing
+    # the delegate, and strands the former multisig for
+    # the guard alone. The new owner re-enables it, its
+    # own CPI transfer out refuses while a direct
+    # transfer lands, clearing the owner while locked
+    # refuses Custom 47 too -- the guard refusal ahead
+    # of the plain-pubkey clear refusal -- and the
+    # multiplier stays frozen at 6.25 throughout.
+    yield add("rotate-src-owner-while-locked-two-members",
+              set_authority(src, multisig,
+                            [(a, True), (c, True)], 2,
+                            new_key),
+              False, "the source is CPI-guard locked; "
+                     "rotating its owner directly is "
+                     "refused",
+              ("member_a", "member_c"))
+    yield add("disable-cpi-guard-two-members-before-owner-rotate",
+              guard_src(False, [(a, True), (b, True)]),
+              True, None, ("member_a", "member_b"),
+              guard_src=False)
+    yield add("rotate-src-owner-two-members",
+              set_authority(src, multisig,
+                            [(a, True), (c, True)], 2,
+                            new_key),
+              True, None, ("member_a", "member_c"),
+              src_owner="new_key", delegated_amount=0)
+    yield add("enable-cpi-guard-by-former-multisig",
+              guard_src(True, [(a, True), (b, True)]),
+              False, "the multisig is no longer the "
+                     "source owner, so it cannot toggle "
+                     "the guard",
+              ("member_a", "member_b"))
+    yield add("enable-cpi-guard-by-new-authority",
+              cpi_guard_instruction(
+                  src, new_key, [], True,
+                  authority_signer=True),
+              True, None, ("new_key",), guard_src=True)
+    yield add("cpi-transfer-from-locked-src-by-new-authority",
+              cpi_helper_transfer_instruction(
+                  helper, src, mint, dst, new_key, [],
+                  refusal, authority_signer=True),
+              False, locked, ("new_key",))
+    yield add("direct-transfer-from-locked-src-by-new-authority",
+              extension_transfer_checked_instruction(
+                  src, mint, dst, new_key, [],
+                  CSU_AFTER_OWNER_AMOUNT,
+                  authority_signer=True),
+              True, None, ("new_key",),
+              **moved(CSU_AFTER_OWNER_AMOUNT))
+    yield add("clear-src-owner-by-new-authority-while-locked",
+              set_authority(src, new_key, [], 2, None,
+                            authority_signer=True),
+              False, "the source is CPI-guard locked; "
+                     "clearing its owner is refused on "
+                     "the guard, ahead of the plain-"
+                     "pubkey clear refusal, so the lock "
+                     "cannot be stranded that way",
+              ("new_key",))
+    yield add("update-multiplier-after-clear",
+              update(new_key, [], 9.0, 0,
+                     authority_signer=True),
+              False, "the multiplier authority was "
+                     "cleared; no account can update it",
+              ("new_key",))
+    yield add("rotate-multiplier-authority-after-clear",
+              set_authority(mint, new_key, [], 15,
+                            multisig, authority_signer=True),
+              False, "a cleared multiplier authority "
+                     "cannot be set again",
+              ("new_key",))
+
+
+def _multisig_cpi_guard_scaled_leg(url, payer):
+    """CpiGuard lock + scaled-ui-amount combo leg.
+
+    Setup deploys the checked-in CPI helper ELF (sha256
+    pinned, re-asserted by fixture_pin_mismatches
+    before the validator boots) through the upgradeable
+    loader under a throwaway key, then creates the
+    355-byte multisig, a 226-byte mint whose
+    ScaledUiAmount extension is initialized before
+    InitializeMint, which names a plain mint authority
+    and no freeze authority (the multisig is the
+    multiplier authority), and 176-byte source and
+    destination accounts -- multisig-owned and
+    holder-owned -- starting empty and unlocked, with
+    room for the CpiGuard tail. The
+    multisig_cpi_guard_scaled_cases generator then runs
+    as signed transactions with the validator payer as
+    fee payer only, each schedule set a fixed delay
+    ahead of the Clock sysvar read at send time and the
+    runner polling the sysvar past each effective
+    timestamp before the after-effective conversions;
+    bytes and lamports of the multisig, mint, source,
+    and destination are read back after every case and
+    compared to the exact modeled state, refusals
+    included, the return data parsed from
+    getTransaction is compared byte for byte, each case
+    records whether it went through the helper and the
+    CPI depth the transaction logs show, and the clock
+    before every case and every wait is recorded.
+    Genesis preload of the pinned Token-2022 bytes, as
+    in the other legs; not an audit."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-cpi-guard-scaled-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    helper_kp = throwaway("helper-program")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst")}
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    helper_elf = CGH_HELPER_FIXTURE.read_bytes()
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    for step in deploy_program(url, payer, helper_kp,
+                               helper_elf):
+        setup.append({"step": "deploy-helper-"
+                              + step["step"],
+                      "sig": step.get("sig"),
+                      "err": step.get("err")})
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": CSU_MINT_LEN,
+              "src": CSU_ACCOUNT_LEN,
+              "dst": CSU_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-scaled-ui-amount", [payer], [
+        initialize_scaled_ui_amount_instruction(
+            mint, multisig, CSU_INITIAL_MULTIPLIER)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            None, behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account, owner in (
+            ("initialize-src", src, multisig),
+            ("initialize-dst", dst, holder.pubkey)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, owner,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "new_key": new_key.pubkey}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": cpi_guard_scaled_mint_bytes(model, pubkeys),
+            "src": cpi_guard_scaled_account_bytes(
+                mint, pubkeys[model["src_owner"]],
+                model["src_amount"],
+                delegate.pubkey
+                if model["delegated_amount"] else None,
+                model["delegated_amount"],
+                model["guard_src"]),
+            "dst": cpi_guard_scaled_account_bytes(
+                mint, holder.pubkey, model["dst_amount"],
+                None, 0, model["guard_dst"]),
+            "holder": None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents, "holder": 0, "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "delegate": delegate.pubkey,
+        "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "helper": helper_kp.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key, "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_cpi_guard_scaled_cases(
+        addresses, lambda: clock_unix_timestamp(url))
+    first = next(cases)
+    # The first case is a conversion, so the pre-state
+    # is its model exactly.
+    pre_model = first[5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    waits = []
+    final_model = pre_model
+
+    def case_rows():
+        yield first
+        yield from cases
+
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return, wait_until in \
+            case_rows():
+        if wait_until is not None:
+            wait = _wait_clock_at_least(url, wait_until)
+            wait["label"] = label
+            waits.append(wait)
+        clock_before = clock_unix_timestamp(url)
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "via_cpi": instruction[0] == helper_kp.pubkey,
+            "cpi_max_depth":
+                evidence["cpi"]["max_depth"],
+            "cpi_inner_program_ids":
+                evidence["cpi"]["inner_program_ids"],
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": wait_until,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = cpi_guard_scaled_mint_decode(
+        final["mint"][1]) or {}
+    decoded_src = cpi_guard_scaled_account_decode(
+        final["src"][1]) or {}
+    decoded_dst = cpi_guard_scaled_account_decode(
+        final["dst"][1]) or {}
+    by_label = {r["label"]: r for r in rows}
+    effective = {
+        "first": by_label["schedule-two-members-while-locked"]
+            ["model"]["new_multiplier_effective_timestamp"],
+        "cleared": by_label[
+            "schedule-before-clear-by-new-authority"]
+            ["model"]["new_multiplier_effective_timestamp"],
+    }
+    pending = {
+        "amount-to-ui-amount-pending-while-locked":
+            effective["first"],
+        "cpi-transfer-from-locked-src-pending":
+            effective["first"],
+        "direct-transfer-from-locked-src-pending":
+            effective["first"],
+        "clear-multiplier-authority-while-locked":
+            effective["cleared"],
+        "amount-to-ui-amount-cleared-pending-while-locked":
+            effective["cleared"],
+        "cpi-transfer-from-locked-src-cleared-pending":
+            effective["cleared"],
+        "direct-transfer-from-locked-src-cleared-pending":
+            effective["cleared"],
+    }
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; the caller is the checked-in "
+                "CPI helper (proof/cpi-helper-program, "
+                "sha256 pinned and re-asserted before "
+                "deploy), deployed through the "
+                "upgradeable loader under a throwaway "
+                "key on this local validator and "
+                "nowhere else, forwarding one "
+                "Token-2022 transfer per instruction "
+                "with signer and writable flags as "
+                "granted and the token program account "
+                "checked against the canonical id. One "
+                "2-of-3 multisig is the multiplier "
+                "authority of a 226-byte mint carrying "
+                "only ScaledUiAmount (type 25) and "
+                "owns the 176-byte source account, "
+                "with a plain mint authority, no "
+                "freeze authority, and a holder-owned "
+                "176-byte destination, so both "
+                "accounts have room for the CpiGuard "
+                "(type 11) tail while "
+                "GetAccountDataSize answers the plain "
+                "165. A CPI transfer out lands before "
+                "the lock, into the already-locked "
+                "destination. Enabling the source "
+                "guard refuses one member, a "
+                "duplicate, a member plus a "
+                "nonmember, and the unsigned multisig "
+                "beside one member, and a wrong "
+                "authority account (Custom 4), then "
+                "lands at threshold. Locked, the "
+                "owner's CPI transfer out refuses "
+                "Custom 42 checked and plain, at "
+                "threshold and below it, while a "
+                "direct transfer, MintTo in, a direct "
+                "approve, and an approved delegate's "
+                "CPI transfer out land the raw units "
+                "named, unscaled. Scheduling while "
+                "locked lands at threshold and takes "
+                "effect while still locked, an "
+                "invalid multiplier refusing on the "
+                "threshold first and Custom 66 at it. "
+                "Rotating the multiplier authority "
+                "strands the former multisig for "
+                "updating alone -- it still toggles "
+                "the guard as owner -- and clearing "
+                "it while locked with 6.25 pending "
+                "does not cancel the schedule or lift "
+                "the lock. Rotating the source owner "
+                "while locked refuses Custom 47; "
+                "disabling first lets it land, "
+                "clearing the delegate, and the new "
+                "owner re-enables the guard, clearing "
+                "the owner while locked refusing "
+                "Custom 47 too, with the multiplier "
+                "frozen at 6.25 (update "
+                "Custom 29, rotate Custom 15). Every "
+                "refusal leaves every watched account "
+                "unchanged, exact modeled bytes and "
+                "lamports after every case. Other "
+                "extensions are not exercised; "
+                "not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "helper_program_id": helper_kp.address,
+        "helper_fixture":
+            "proof/cpi-helper-program/deploy/"
+            "meridian_cpi_helper.so",
+        "helper_elf_bytes": len(helper_elf),
+        "helper_elf_sha256":
+            hashlib.sha256(helper_elf).hexdigest(),
+        "helper_pin_sha256": CGH_HELPER_ELF_SHA256,
+        "helper_fixture_matches_pin":
+            hashlib.sha256(helper_elf).hexdigest()
+            == CGH_HELPER_ELF_SHA256,
+        "helper_sbpf_version":
+            helper_elf[0x30] if len(helper_elf) > 0x30
+            else None,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": CSU_MINT_LEN,
+        "account_len": CSU_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "src_owner_before": chain.b58encode(multisig),
+        "src_owner_after": chain.b58encode(new_key.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "multiplier_authority_before":
+            chain.b58encode(multisig),
+        "multiplier_authority_after": None,
+        "multiplier_authority_decoded": b58_or_none(
+            decoded.get("multiplier_authority")),
+        "guard_src_after": final_model["guard_src"],
+        "guard_src_decoded": decoded_src.get("guard"),
+        "guard_dst_after": final_model["guard_dst"],
+        "guard_dst_decoded": decoded_dst.get("guard"),
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "initial_multiplier": CSU_INITIAL_MULTIPLIER,
+        "scheduled_multiplier": CSU_SCHEDULED_MULTIPLIER,
+        "updated_multiplier": CSU_UPDATED_MULTIPLIER,
+        "cleared_multiplier": CSU_CLEARED_MULTIPLIER,
+        "first_delay_seconds": CSU_FIRST_DELAY,
+        "cleared_delay_seconds": CSU_CLEARED_DELAY,
+        "first_effective_timestamp": effective["first"],
+        "cleared_effective_timestamp": effective["cleared"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": waits,
+        "multiplier_after": final_model["multiplier"],
+        "multiplier_decoded": decoded.get("multiplier"),
+        "new_multiplier_after":
+            final_model["new_multiplier"],
+        "new_multiplier_decoded":
+            decoded.get("new_multiplier"),
+        "effective_timestamp_after": final_model[
+            "new_multiplier_effective_timestamp"],
+        "effective_timestamp_decoded": decoded.get(
+            "new_multiplier_effective_timestamp"),
+        "cpi_guard_locked_error_code": CSU_GUARD_LOCKED_CODE,
+        "set_owner_locked_error_code":
+            CSU_SET_OWNER_LOCKED_CODE,
+        "clear_owner_while_locked_error_code":
+            CSU_CLEAR_OWNER_LOCKED_CODE,
+        "owner_mismatch_error_code": CSU_OWNER_MISMATCH_CODE,
+        "invalid_scale_error_code":
+            SCALED_UI_INVALID_SCALE_CODE,
+        "no_authority_error_code":
+            SCALED_UI_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE,
+        "refusal_amount": CSU_REFUSAL_AMOUNT,
+        "before_lock_amount": CSU_BEFORE_LOCK_AMOUNT,
+        "direct_amount": CSU_DIRECT_AMOUNT,
+        "mint_to_amount": CSU_MINT_TO_AMOUNT,
+        "approved_amount": CSU_APPROVED_AMOUNT,
+        "delegate_amount": CSU_DELEGATE_AMOUNT,
+        "pending_amount": CSU_PENDING_AMOUNT,
+        "cleared_pending_amount":
+            CSU_CLEARED_PENDING_AMOUNT,
+        "after_owner_amount": CSU_AFTER_OWNER_AMOUNT,
+        "src_amount_before": 0,
+        "dst_amount_before": 0,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and leg["helper_fixture_matches_pin"]
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and len(waits) == 2
+        and all(w["clock_before_wait"]
+                < w["target_timestamp"]
+                <= w["clock_after_wait"] for w in waits)
+        and all(by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(r["clock_before_send"] >= r["wait_until"]
+                for r in rows
+                if r["wait_until"] is not None)
+        and final_model["multiplier_authority"] is None
+        and final_model["src_owner"] == "new_key"
+        and final_model["guard_src"] is True
+        and final_model["guard_dst"] is True
+        and final_model["delegated_amount"] == 0
+        and final_model["multiplier"]
+            == CSU_UPDATED_MULTIPLIER
+        and final_model["new_multiplier"]
+            == CSU_CLEARED_MULTIPLIER
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -51081,6 +52234,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_interest_transfer_fee_leg(
                         url, payer)
                 multisig_interest_transfer_fee[
+                    "preload"] = preload
+            if "token_2022_multisig_cpi_guard" \
+                    "_scaled_ui_amount" in selected:
+                multisig_cpi_guard_scaled_ui_amount = \
+                    _multisig_cpi_guard_scaled_leg(
+                        url, payer)
+                multisig_cpi_guard_scaled_ui_amount[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -61225,6 +62385,322 @@ def _multisig_interest_transfer_fee_leg_ok(leg):
             '40420f0000000000'])
 
 
+def _multisig_cpi_guard_scaled_leg_ok(leg):
+    """Main-gate shape for the CPI-guard +
+    scaled-ui-amount combo multisig leg. Pure. The
+    caller is the checked-in CPI helper (sha256 pinned,
+    sBPF v3, deployed through the upgradeable loader
+    under a throwaway key) forwarding one Token-2022
+    transfer per instruction; one 2-of-3 multisig is
+    the 226-byte mint's multiplier authority
+    (ScaledUiAmount type 25) and owns the 176-byte
+    source account, and the holder owns the 176-byte
+    destination. A CPI transfer out lands before the
+    lock, into the already-locked destination.
+    Enabling the source guard refuses the threshold
+    shapes and a wrong authority (Custom 4), then the
+    owner's CPI transfer out refuses Custom 42 checked
+    and plain, at threshold and below it -- the guard
+    refusal ahead of the threshold check -- while a
+    direct transfer, MintTo in, a direct approve, and
+    an approved delegate's CPI transfer out land raw,
+    unscaled, and the conversions answer throughout:
+    scheduling while locked lands at threshold and the
+    scheduled 3.3 takes effect while still locked, an
+    invalid multiplier Custom 66 at threshold while
+    the same update below threshold refuses on the
+    threshold first. Rotating the multiplier authority
+    strands the former multisig for updating alone --
+    it still toggles the guard as owner, the exact
+    refusal amount landing through CPI while unlocked
+    -- and clearing it while locked with 6.25 pending
+    does not cancel the schedule or lift the lock.
+    Rotating the source owner while locked refuses
+    Custom 47; disabling first lets it land, clearing
+    the delegate, and the new owner re-enables the
+    guard, its own CPI transfer out refusing Custom
+    42 while a direct transfer lands, clearing the
+    owner while locked refusing Custom 47 too, with
+    the multiplier frozen at 6.25 (update Custom 29,
+    rotate Custom 15)."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    waits = leg.get("waits") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    by_label = {c.get("label"): c for c in cases}
+    effective = {
+        "first": leg.get("first_effective_timestamp"),
+        "cleared": leg.get("cleared_effective_timestamp"),
+    }
+    pending = {
+        "amount-to-ui-amount-pending-while-locked":
+            effective["first"],
+        "cpi-transfer-from-locked-src-pending":
+            effective["first"],
+        "direct-transfer-from-locked-src-pending":
+            effective["first"],
+        "clear-multiplier-authority-while-locked":
+            effective["cleared"],
+        "amount-to-ui-amount-cleared-pending-while-locked":
+            effective["cleared"],
+        "cpi-transfer-from-locked-src-cleared-pending":
+            effective["cleared"],
+        "direct-transfer-from-locked-src-cleared-pending":
+            effective["cleared"],
+    }
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("helper_fixture")
+            == "proof/cpi-helper-program/deploy/"
+               "meridian_cpi_helper.so"
+        and leg.get("helper_elf_bytes") == 25576
+        and leg.get("helper_elf_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_pin_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_fixture_matches_pin") is True
+        and leg.get("helper_sbpf_version") == 3
+        and leg.get("helper_program_id")
+        and leg.get("helper_program_id")
+            not in members
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == CSU_MINT_LEN
+        and leg.get("account_len") == CSU_ACCOUNT_LEN
+        and leg.get("src_owner_before")
+            == leg.get("multisig_account")
+        and leg.get("src_owner_after")
+            == leg.get("new_key_account")
+        and leg.get("dst_owner")
+            == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("delegate_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("multiplier_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("multiplier_authority_after") is None
+        and leg.get("multiplier_authority_decoded") is None
+        and leg.get("guard_src_after") is True
+        and leg.get("guard_src_decoded") is True
+        and leg.get("guard_dst_after") is True
+        and leg.get("guard_dst_decoded") is True
+        and leg.get("delegated_amount_after") == 0
+        and leg.get("initial_multiplier")
+            == CSU_INITIAL_MULTIPLIER
+        and leg.get("scheduled_multiplier")
+            == CSU_SCHEDULED_MULTIPLIER
+        and leg.get("updated_multiplier")
+            == CSU_UPDATED_MULTIPLIER
+        and leg.get("cleared_multiplier")
+            == CSU_CLEARED_MULTIPLIER
+        and leg.get("first_delay_seconds") == CSU_FIRST_DELAY
+        and leg.get("cleared_delay_seconds")
+            == CSU_CLEARED_DELAY
+        and leg.get("clock_at_start")
+            < effective["first"]
+            < effective["cleared"]
+            <= leg.get("clock_at_end")
+        and [w.get("label") for w in waits] == [
+            "amount-to-ui-amount-after-effective-while-locked",
+            "amount-to-ui-amount-cleared-after-effective"
+            "-while-locked"]
+        and [w.get("target_timestamp") for w in waits]
+            == [effective["first"], effective["cleared"]]
+        and all(w.get("clock_before_wait")
+                < w.get("target_timestamp")
+                <= w.get("clock_after_wait") for w in waits)
+        and all((by_label.get(label) or {}).get(
+                "clock_before_send") is not None
+                and by_label[label]["clock_before_send"]
+                < target
+                for label, target in pending.items())
+        and all(c.get("clock_before_send") is not None
+                and c["clock_before_send"]
+                >= c["wait_until"]
+                for c in cases
+                if c.get("wait_until") is not None)
+        and leg.get("multiplier_after")
+            == CSU_UPDATED_MULTIPLIER
+        and leg.get("multiplier_decoded")
+            == CSU_UPDATED_MULTIPLIER
+        and leg.get("new_multiplier_after")
+            == CSU_CLEARED_MULTIPLIER
+        and leg.get("new_multiplier_decoded")
+            == CSU_CLEARED_MULTIPLIER
+        and leg.get("effective_timestamp_after")
+            == effective["cleared"]
+        and leg.get("effective_timestamp_decoded")
+            == effective["cleared"]
+        and leg.get("cpi_guard_locked_error_code")
+            == CSU_GUARD_LOCKED_CODE
+        and leg.get("set_owner_locked_error_code")
+            == CSU_SET_OWNER_LOCKED_CODE
+        and leg.get("clear_owner_while_locked_error_code")
+            == CSU_CLEAR_OWNER_LOCKED_CODE
+        and leg.get("owner_mismatch_error_code")
+            == CSU_OWNER_MISMATCH_CODE
+        and leg.get("invalid_scale_error_code")
+            == SCALED_UI_INVALID_SCALE_CODE
+        and leg.get("no_authority_error_code")
+            == SCALED_UI_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == SCALED_UI_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("supply_after") == 1000500
+        and leg.get("src_amount_after") == 820268
+        and leg.get("dst_amount_after") == 180232
+        and leg.get("src_tail_hex")
+            == "020b000100010000000000"
+        and leg.get("dst_tail_hex")
+            == "020b000100010000000000"
+        and leg.get("mint_tail_hex")
+            == "01" + "19003800" + "00" * 32
+            + struct.pack(
+                "<dqd", CSU_UPDATED_MULTIPLIER,
+                effective["cleared"] or 0,
+                CSU_CLEARED_MULTIPLIER).hex()
+        and final_model.get("multiplier_authority") is None
+        and final_model.get("src_owner") == "new_key"
+        and final_model.get("guard_src") is True
+        and final_model.get("guard_dst") is True
+        and final_model.get("delegated_amount") == 0
+        and final_model.get("multiplier")
+            == CSU_UPDATED_MULTIPLIER
+        and final_model.get("new_multiplier")
+            == CSU_CLEARED_MULTIPLIER
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(c.get("cpi_inner_program_ids")
+                == [behavior.TOKEN_2022_PROGRAM_ID]
+                for c in cases
+                if c.get("cpi_max_depth") == 2)
+        and [c.get("label") for c in cases] ==
+            ['amount-to-ui-amount-initial', 'ui-amount-to-amount-initial',
+            'get-account-data-size', 'mint-to-src',
+            'enable-cpi-guard-dst-by-holder',
+            'cpi-transfer-checked-before-lock',
+            'enable-cpi-guard-src-one-member',
+            'enable-cpi-guard-src-duplicate-member',
+            'enable-cpi-guard-src-member-and-nonmember',
+            'enable-cpi-guard-src-unsigned-beside-one-member',
+            'enable-cpi-guard-src-wrong-authority',
+            'enable-cpi-guard-src-two-members',
+            'cpi-transfer-checked-from-locked-src',
+            'cpi-transfer-plain-from-locked-src',
+            'cpi-transfer-from-locked-src-one-member',
+            'cpi-transfer-from-locked-src-member-and-nonmember',
+            'direct-transfer-checked-from-locked-src', 'mint-to-locked-src',
+            'approve-delegate-direct-while-locked',
+            'cpi-transfer-by-delegate-from-locked-src',
+            'schedule-one-member-while-locked',
+            'schedule-member-and-nonmember-while-locked',
+            'schedule-unsigned-beside-one-member-while-locked',
+            'schedule-wrong-authority-while-locked',
+            'update-invalid-multiplier-one-member',
+            'update-invalid-multiplier-two-members',
+            'schedule-two-members-while-locked',
+            'amount-to-ui-amount-pending-while-locked',
+            'cpi-transfer-from-locked-src-pending',
+            'direct-transfer-from-locked-src-pending',
+            'amount-to-ui-amount-after-effective-while-locked',
+            'cpi-transfer-from-locked-src-after-effective',
+            'update-multiplier-immediate-two-members',
+            'rotate-multiplier-authority-two-members',
+            'update-by-former-multisig',
+            'disable-cpi-guard-two-members-after-multiplier-rotate',
+            'cpi-transfer-checked-from-unlocked-src',
+            'enable-cpi-guard-again-two-members',
+            'schedule-before-clear-by-new-authority',
+            'clear-multiplier-authority-while-locked',
+            'amount-to-ui-amount-cleared-pending-while-locked',
+            'cpi-transfer-from-locked-src-cleared-pending',
+            'direct-transfer-from-locked-src-cleared-pending',
+            'amount-to-ui-amount-cleared-after-effective-while-locked',
+            'rotate-src-owner-while-locked-two-members',
+            'disable-cpi-guard-two-members-before-owner-rotate',
+            'rotate-src-owner-two-members',
+            'enable-cpi-guard-by-former-multisig',
+            'enable-cpi-guard-by-new-authority',
+            'cpi-transfer-from-locked-src-by-new-authority',
+            'direct-transfer-from-locked-src-by-new-authority',
+            'clear-src-owner-by-new-authority-while-locked',
+            'update-multiplier-after-clear',
+            'rotate-multiplier-authority-after-clear']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, True, True, True, True, True, False, False, False, False,
+            False, True, False, False, False, False, True, True, True, True,
+            False, False, False, False, False, False, True, True, False,
+            True, True, False, True, True, False, True, True, True, True,
+            True, True, False, True, True, False, True, True, False, True,
+            False, True, False, False, False]
+        and [c.get("error_kind") for c in cases] ==
+            [None, None, None, None, None, None, 'MissingRequiredSignature',
+            'MissingRequiredSignature', 'MissingRequiredSignature',
+            'MissingRequiredSignature', 'Custom', None, 'Custom', 'Custom',
+            'Custom', 'Custom', None, None, None, None,
+            'MissingRequiredSignature', 'MissingRequiredSignature',
+            'MissingRequiredSignature', 'Custom',
+            'MissingRequiredSignature', 'Custom', None, None, 'Custom',
+            None, None, 'Custom', None, None, 'Custom', None, None, None,
+            None, None, None, 'Custom', None, None, 'Custom', None, None,
+            'Custom', None, 'Custom', None, 'Custom', 'Custom', 'Custom']
+        and [c.get("error_code") for c in cases] ==
+            [None, None, None, None, None, None, None, None, None, None, 4,
+            None, 42, 42, 42, 42, None, None, None, None, None, None, None,
+            4, None, 66, None, None, 42, None, None, 42, None, None, 4,
+            None, None, None, None, None, None, 42, None, None, 47, None,
+            None, 4, None, 42, None, 47, 29, 15]
+        and [c.get("signers") for c in cases] ==
+            [[], [], [], ['mint_key'], ['holder'], ['member_a', 'member_b'],
+            ['member_a'], ['member_a'], ['member_a', 'mallory'],
+            ['member_a'], ['mallory'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['member_a'], ['member_a', 'mallory'], ['member_a', 'member_b'],
+            ['mint_key'], ['member_a', 'member_b'], ['delegate'],
+            ['member_a'], ['member_a', 'mallory'], ['member_a'],
+            ['member_a', 'member_b'], ['member_a'], ['member_a',
+            'member_b'], ['member_a', 'member_b'], [], ['member_a',
+            'member_b'], ['member_a', 'member_b'], [], ['member_a',
+            'member_b'], ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a', 'member_c'], ['member_a',
+            'member_b'], ['member_b', 'member_c'], ['new_key'], ['new_key'],
+            [], ['member_a', 'member_b'], ['member_a', 'member_b'], [],
+            ['member_a', 'member_c'], ['member_a', 'member_b'], ['member_a',
+            'member_c'], ['member_a', 'member_b'], ['new_key'], ['new_key'],
+            ['new_key'], ['new_key'], ['new_key'], ['new_key']]
+        and [c.get("via_cpi") for c in cases] ==
+            [False, False, False, False, False, True, False, False, False,
+            False, False, False, True, True, True, True, False, False,
+            False, True, False, False, False, False, False, False, False,
+            False, True, False, False, True, False, False, False, False,
+            True, False, False, False, False, True, False, False, False,
+            False, False, False, False, True, False, False, False, False]
+        and [c.get("cpi_max_depth") for c in cases] ==
+            [1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 2, 1,
+            1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2,
+            1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1]
+        and [c.get("return_data_hex") for c in cases]
+            ==
+            ['322e35', '3f420f0000000000', 'a500000000000000', None, None,
+            None, None, None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None, None, None,
+            None, None, '322e35', None, None, '332e33', None, None, None,
+            None, None, None, None, None, None, '34', None, None,
+            '362e3235', None, None, None, None, None, None, None, None,
+            None, None])
+
+
 def _multisig_pausable_leg_ok(leg):
     """Main-gate shape for the Pausable multisig leg.
     Pure. One 2-of-3 multisig is the 203-byte mint's
@@ -64036,6 +65512,12 @@ def _run_ok(out):
                         "token_2022_multisig"
                         "_interest_transfer_fee")
                     or {}),
+        "token_2022_multisig_cpi_guard_scaled_ui_amount":
+            lambda:
+                _multisig_cpi_guard_scaled_leg_ok(
+                    out.get(
+                        "token_2022_multisig_cpi_guard"
+                        "_scaled_ui_amount") or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
