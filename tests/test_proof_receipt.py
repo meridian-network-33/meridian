@@ -2779,5 +2779,76 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_metaplex_nft_packs_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "metaplex-nft-packs-2026-12-30.json")
+        r = json.loads(path.read_text())
+        # ID verified at issuance from declare_id! in the
+        # official Metaplex repo
+        # (metaplex-foundation/metaplex-program-library,
+        # nft-packs/program/src/lib.rs). No official
+        # Metaplex deprecated statement for NFT Packs was
+        # found at issuance and it remains listed in that
+        # repo, so the label carries no legacy/deprecated
+        # tag. Distinct from every earlier receipt: no
+        # earlier checked-in receipt pins this ID. This
+        # pins deployed bytes and authority only; behavior
+        # is unchecked and this is not an audit.
+        self.assertEqual(r["label"], "Metaplex NFT Packs")
+        self.assertEqual(
+            r["program_id"],
+            "packFeFNZzMfD9aVWL7QbGz1WcU7R9zpf6pvNsw2BLu")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         854816)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "64690d0b406a4f09a4fa34d0ab97d8331ee4d96d"
+            "dae56f861b70f6360b9f89c2")
+        self.assertEqual(r["elf"]["text_len"], 292880)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         145403496)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        # Live upgrade authority is an off-curve PDA: no
+        # private key can sign for it directly; which
+        # program derives it and any threshold, members
+        # or timelock behind it are not read.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "bfQVv6niKVgEURYqQ1beJmiEQQN7MrvLRvk3mZGFubb")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        # No verified-build record under the current
+        # upgrade authority; absence pinned, a record
+        # under a different signer is not read, and no
+        # rebuild is run.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "92Nf8q1E6zUSezZdk4mjMuRv993VMxPKBnDzXtZHHGcS")
+        # Canonical IDL and security metadata both absent;
+        # absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["4FDsdtaiw5smz4E47ZM6BV6C8d6iucvpEfECUB9pJkpf",
+             "28zPaGc7EJvkWxHDWYG3u3du2geqSYaeuw6EHi7FS9LU"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
