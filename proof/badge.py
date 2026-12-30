@@ -196,6 +196,9 @@ RECEIPTS = {
     "jito-restaking":
         "proof/receipts/"
         "jito-restaking-2026-12-30.json",
+    "metaplex-fixed-price-sale":
+        "proof/receipts/"
+        "metaplex-fixed-price-sale-2026-12-30.json",
 }
 
 COLORS = {
