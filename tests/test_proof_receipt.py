@@ -3152,5 +3152,85 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_mpl_agent_identity_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "mpl-agent-identity-2026-12-30.json")
+        r = json.loads(path.read_text())
+        # Receipt #68. ID verified at issuance from
+        # the official metaplex-foundation/mpl-agent
+        # repo at
+        # a46fba6a13f079c0bc5d4abd983fe12a95905bd6:
+        # programs/mpl-agent-identity/src/lib.rs
+        # declares this ID with declare_id!, the same
+        # address is in idls/mpl_agent_identity.json
+        # and the repo README, and official Metaplex
+        # docs list it as the mainnet Agent Identity
+        # program. The deployed mainnet account lines
+        # up: executable, non-empty, upgradeable
+        # loader. Distinct from every earlier receipt:
+        # no earlier checked-in receipt pins this ID.
+        # Not a legacy program. This pins deployed
+        # bytes and authority only; behavior is
+        # unchecked and this is not an audit.
+        self.assertEqual(r["label"],
+                         "MPL Agent Identity")
+        self.assertEqual(
+            r["program_id"],
+            "1DREGFgysWYxLnRnKQnwrxnJQeSMk2HmGaC6whw"
+            "2B2p")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         127176)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "5fd9efad22e3b4bb4af928a2d067030180314be"
+            "fb66e641b07f4f54527c2c578")
+        self.assertEqual(r["elf"]["text_len"], 105744)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         409000381)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        # Live upgrade authority is an off-curve PDA: no
+        # private key can sign for it directly; which
+        # program derives it, and any threshold, members
+        # or timelock behind it, are not read.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "bfQVv6niKVgEURYqQ1beJmiEQQN7MrvLRvk3mZGFubb")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        # No verified-build record under the current
+        # upgrade authority; absence pinned, so there
+        # is no record to predate the deployment slot.
+        # A record under a different signer is not
+        # read, and no rebuild is run.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "CB63sPUFWf7hAjQAtvPPcbfqRwpm48V7WkvtoFggmGEp")
+        self.assertEqual(vb["deployed_slot"], 409000381)
+        # Canonical IDL and security metadata both
+        # absent; absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["FfrTxsXWH5bbg6fSkEntvHsE9WY6qSw5WMfnVSSaWLjj",
+             "E9Xgw1VVDfqPNPju2SdpLFuiCbBtvErwFPXtWuXrQDNK"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
