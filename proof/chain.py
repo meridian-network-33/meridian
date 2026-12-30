@@ -23,6 +23,7 @@ RPC_DEFAULT = "https://api.mainnet-beta.solana.com"
 UPGRADEABLE_LOADER = "BPFLoaderUpgradeab1e11111111111111111111111"
 LOADER_V2 = "BPFLoader2111111111111111111111111111111111"
 LOADER_V1 = "BPFLoader1111111111111111111111111111111111"
+NATIVE_LOADER = "NativeLoader1111111111111111111111111111111"
 
 _B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
@@ -168,6 +169,16 @@ def parse_program_account(owner, data):
     if owner in (LOADER_V2, LOADER_V1):
         return {"loader": "immutable", "kind": "program",
                 "programdata": None}
+    if owner == NATIVE_LOADER:
+        # Native/builtin program: the account data is a
+        # nameplate (e.g. b"zk_elgamal_proof_program"), not
+        # bytecode. The implementation lives in validator
+        # software, so there is no on-chain ELF to pin and
+        # no upgrade authority; a validator or feature-gate
+        # change can change behavior without moving this
+        # account.
+        return {"loader": "native", "kind": "program",
+                "programdata": None}
     return {"loader": "unknown", "kind": "unknown", "owner": owner}
 
 
@@ -255,19 +266,32 @@ def quantum_inventory(program_id, url=RPC_DEFAULT, fetched=None):
             "rotation": "authority can be reassigned or burned by "
                         "the current authority key",
         })
-    immutable = info.get("found") and not info.get("upgrade_authority")
+    # A native/builtin program has no upgrade authority but
+    # is not immutable: validator software and feature gates
+    # select its implementation, and neither is on chain in
+    # the program account.
+    immutable = (info.get("found")
+                 and not info.get("upgrade_authority")
+                 and info.get("loader") != "native")
+    unchecked = [
+        "fund-moving authority keys inside program state "
+        "(needs the program's own account layout)",
+        "whether any listed key is a multisig or "
+        "hardware-held",
+        "post-quantum backup keys held off chain",
+    ]
+    if info.get("loader") == "native":
+        unchecked.append(
+            "validator software version and feature-gate "
+            "state selecting the native implementation "
+            "(no ELF is on chain to pin)")
     return {
         "program_id": program_id,
         "found": bool(info.get("found")),
         "loader": info.get("loader"),
         "immutable": immutable,
         "keys": keys,
-        "unchecked": [
-            "fund-moving authority keys inside program state "
-            "(needs the program's own account layout)",
-            "whether any listed key is a multisig or hardware-held",
-            "post-quantum backup keys held off chain",
-        ],
+        "unchecked": unchecked,
         "target_note": "native post-quantum signatures targeted "
                        "Feb 2027, not live at protocol level — a "
                        "target, not a promise",

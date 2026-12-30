@@ -201,6 +201,19 @@ def readiness(inventory):
                 "no post-quantum backup registered for the "
                 "upgrade authority — if classical signatures "
                 "break, whoever forges first owns the upgrade")
+    elif inventory.get("loader") == "native":
+        exercised.append("no upgrade authority — this is a "
+                         "native/builtin program, so there is "
+                         "no authority key to migrate; the "
+                         "implementation is selected by "
+                         "validator software and feature "
+                         "gates, which this inventory does "
+                         "not pin")
+        unchecked.append("validator software version and "
+                         "feature-gate state selecting the "
+                         "native implementation were not "
+                         "inventoried; behavior can change "
+                         "without the program account moving")
     else:
         exercised.append("no upgrade authority — the deployed "
                          "bytes cannot be replaced, so there is "

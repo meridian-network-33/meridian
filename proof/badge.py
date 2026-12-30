@@ -184,6 +184,9 @@ RECEIPTS = {
     "mpl-noop":
         "proof/receipts/"
         "mpl-noop-2026-12-30.json",
+    "zk-elgamal-proof":
+        "proof/receipts/"
+        "zk-elgamal-proof-2026-12-30.json",
 }
 
 COLORS = {

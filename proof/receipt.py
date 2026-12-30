@@ -29,6 +29,13 @@ nothing else:
               the live deployment (proof/authority.py). No
               rebuild is run; source correspondence stays
               unchecked.
+  native      a native/builtin program (NativeLoader owner)
+              has no on-chain ELF: its account data is a
+              nameplate, pinned by hash and labelled exactly
+              as such. The hash does not pin the validator
+              implementation; validator version and
+              feature-gate state are unchecked, and behavior
+              can change without the account moving.
   behavior    optional (--behavior): where a model exists for the
               program (proof/behavior.py), the pinned ELF is run
               in LiteSVM through a fixed sequence of real
@@ -94,8 +101,23 @@ NOT_RUN = [
 ]
 
 
-def _not_run(behavior, metadata=None):
+def _not_run(behavior, metadata=None, native=False):
     entries = [dict(entry) for entry in NOT_RUN]
+    if native:
+        for entry in entries:
+            if entry["check"].startswith("layout intake"):
+                entry["reason"] = (
+                    "no source taken in; layout_hash is "
+                    "null, so this receipt binds the "
+                    "nameplate, metadata and authority "
+                    "pins only, not the native "
+                    "implementation")
+        entries.insert(0, {
+            "check": "ELF census and interpreter run",
+            "reason": "native/builtin program with no "
+                      "on-chain ELF; the account data is a "
+                      "nameplate, not bytecode, so there is "
+                      "no .text to census or execute"})
     if metadata:
         for entry in entries:
             if entry["check"].startswith("IDL intake"):
@@ -166,7 +188,7 @@ def fetch_elf(program_id, url=chain.RPC_DEFAULT, commitment=None):
     return data
 
 
-def _metadata_claim(metadata):
+def _metadata_claim(metadata, native=False):
     if not metadata:
         return ""
     parts = []
@@ -184,7 +206,9 @@ def _metadata_claim(metadata):
                 f"at {pin['address']}")
     return (" Metadata pin: " + "; ".join(parts)
             + ". A metadata change stales this receipt even "
-              "if the ELF does not move.")
+              "if the "
+            + ("nameplate" if native else "ELF")
+            + " does not move.")
 
 
 def _authority_claim(authority):
@@ -215,6 +239,25 @@ def _authority_claim(authority):
 def statement_for(info, behavior=None, metadata=None,
                   authority=None):
     authority_name = info.get("upgrade_authority") or "none"
+    if info.get("loader") == "native":
+        return (
+            f"Program {info['program_id']} is a native/"
+            f"builtin program under loader native (owner "
+            f"{info.get('owner')}) with no on-chain ELF and "
+            f"no upgrade authority. Its account data "
+            f"({info['bytecode_len']} bytes, sha256 "
+            f"{info['bytecode_sha256']}) is a nameplate only "
+            f"and does not pin the validator implementation, "
+            f"as read at slot {info['slot']}. Nothing about "
+            f"program behavior is claimed."
+            f"{_metadata_claim(metadata, native=True)}"
+            f"{_authority_claim(authority)} "
+            f"A validator software or feature-gate change "
+            f"can change behavior without changing this "
+            f"account, so fresh means only that the account, "
+            f"metadata and authority pins still match. "
+            f"Nothing about source correspondence or safety "
+            f"is claimed.")
     if behavior and behavior.get("level") == "litesvm":
         behavior_claim = (
             f"Behavior was checked on "
@@ -272,11 +315,21 @@ def assemble_receipt(info, elf, second_info, issued_at,
     pinned = chain.tie(pid, fetched=info)
     inventory = chain.quantum_inventory(pid, fetched=info)
     readiness = qday.readiness(inventory)
-    parsed = sbpf.parse_elf(elf)
-    census = census_text(parsed["text"])
-    run = cubench.measure_text(parsed["text"], max_steps=MAX_STEPS)
-    run["input"] = ("zeroed flat memory, r1=0; the empty-input "
-                    "path only, not a real instruction")
+    native = info.get("loader") == "native"
+    if native:
+        if behavior is not None:
+            raise ValueError(
+                "behavior leg needs an on-chain ELF; a "
+                "native/builtin program has none")
+        parsed = census = run = None
+    else:
+        parsed = sbpf.parse_elf(elf)
+        census = census_text(parsed["text"])
+        run = cubench.measure_text(parsed["text"],
+                                   max_steps=MAX_STEPS)
+        run["input"] = ("zeroed flat memory, r1=0; the "
+                        "empty-input path only, not a real "
+                        "instruction")
     att = attestation.issue_receipt(
         pid, info["bytecode_sha256"], info.get("upgrade_authority"),
         statement_for(info, behavior, metadata, authority_leg), slot=info["slot"],
@@ -290,27 +343,51 @@ def assemble_receipt(info, elf, second_info, issued_at,
         "upgrade_authority": second_info.get("upgrade_authority"),
         "layout_hash": None})
     authority = info.get("upgrade_authority")
-    exercised = [
-        "bytecode tie: deployed ELF hash pinned on first read, "
-        "matched on second read"
-        if second_tie["verdict"] == "match" else
-        "bytecode tie: second read did not match the pinned "
-        "hash — see tie.second_read",
-        "upgrade-authority inventory read from the loader "
-        "account" if authority else
-        "upgrade-authority inventory: no upgrade authority "
-        "on chain for this program",
-        "attestation issued and checked fresh against the "
-        "second read" if staleness["status"] == "fresh" else
-        "attestation issued; staleness check against the "
-        "second read did not say fresh — see "
-        "staleness_at_issue",
-        "ELF sections parsed; .text opcode census by linear "
-        "sweep",
-        "one bounded interpreter run on zeroed input "
-        f"({run['measured_steps']} steps, halt "
-        f"{run['halt']}); empty-input path only",
-    ]
+    if native:
+        exercised = [
+            "native/builtin program: account owner is the "
+            "NativeLoader and the account data is a "
+            "nameplate, not bytecode; there is no on-chain "
+            "ELF to pin",
+            "account-data tie: nameplate hash pinned on "
+            "first read, matched on second read; this pins "
+            "the nameplate only, not the validator "
+            "implementation"
+            if second_tie["verdict"] == "match" else
+            "account-data tie: second read did not match "
+            "the pinned nameplate hash — see "
+            "tie.second_read",
+            "upgrade-authority inventory: no upgrade "
+            "authority on chain for this native program",
+            "attestation issued and checked fresh against "
+            "the second read" if staleness["status"] ==
+            "fresh" else
+            "attestation issued; staleness check against "
+            "the second read did not say fresh — see "
+            "staleness_at_issue",
+        ]
+    else:
+        exercised = [
+            "bytecode tie: deployed ELF hash pinned on first read, "
+            "matched on second read"
+            if second_tie["verdict"] == "match" else
+            "bytecode tie: second read did not match the pinned "
+            "hash — see tie.second_read",
+            "upgrade-authority inventory read from the loader "
+            "account" if authority else
+            "upgrade-authority inventory: no upgrade authority "
+            "on chain for this program",
+            "attestation issued and checked fresh against the "
+            "second read" if staleness["status"] == "fresh" else
+            "attestation issued; staleness check against the "
+            "second read did not say fresh — see "
+            "staleness_at_issue",
+            "ELF sections parsed; .text opcode census by linear "
+            "sweep",
+            "one bounded interpreter run on zeroed input "
+            f"({run['measured_steps']} steps, halt "
+            f"{run['halt']}); empty-input path only",
+        ]
     unchecked = [
         "whether deployed bytes correspond to any source",
         "fund-moving authority keys inside program state",
@@ -320,6 +397,20 @@ def assemble_receipt(info, elf, second_info, issued_at,
         "whether any authority key is a multisig or "
         "hardware-held",
     ]
+    if native:
+        unchecked = [
+            item for item in unchecked
+            if "multisig or" not in item
+            and "deployed bytes correspond" not in item]
+        unchecked += [
+            "the native implementation itself: no ELF is "
+            "on chain, so the nameplate hash does not pin "
+            "validator code",
+            "validator software version and feature-gate "
+            "state selecting the native implementation; "
+            "behavior can change without this account "
+            "moving",
+        ]
     if authority_leg:
         unchecked = [
             item for item in unchecked
@@ -414,14 +505,18 @@ def assemble_receipt(info, elf, second_info, issued_at,
             "bytecode_len": info["bytecode_len"],
             "bytecode_sha256": info["bytecode_sha256"],
             "is_elf": info.get("is_elf"),
+            **({"native_nameplate": elf.decode(
+                    "utf-8", "replace")}
+               if native else {}),
         },
         "tie": {"pinned": pinned, "second_read": second_tie},
         "inventory": inventory,
         "readiness": readiness,
-        "elf": {"sections": parsed["sections"],
-                "text_len": parsed["text_len"],
-                "census": census,
-                "zeroed_input_run": run},
+        "elf": (None if native else
+                {"sections": parsed["sections"],
+                 "text_len": parsed["text_len"],
+                 "census": census,
+                 "zeroed_input_run": run}),
         "attestation": att,
         "staleness_at_issue": staleness,
         "layout_hash": None,
@@ -431,7 +526,8 @@ def assemble_receipt(info, elf, second_info, issued_at,
         "proved": [],
         "exercised": exercised,
         "unchecked": unchecked,
-        "not_run": _not_run(behavior, metadata),
+        "not_run": _not_run(behavior, metadata,
+                            native=native),
         "not_an_audit": True,
     }
 
@@ -470,7 +566,8 @@ def build_receipt(program_id, url=chain.RPC_DEFAULT, label=None,
         commitment=commitment)
     authority = authority_mod.authority_leg(
         program_id, info.get("upgrade_authority"),
-        info.get("deployed_slot"), url, commitment=commitment)
+        info.get("deployed_slot"), url, commitment=commitment,
+        loader=info.get("loader"))
     second_info = chain.program_bytes(program_id, url, commitment)
     issued_at = datetime.now(UTC).strftime(
         "%Y-%m-%dT%H:%M:%SZ")
@@ -715,6 +812,29 @@ def audit_receipt(receipt):
                   len(digest) == 64 and all(
                       c in "0123456789abcdef" for c in digest),
                   "not a sha256 hex digest")
+    if prog.get("loader") == "native":
+        check("program.native_owner",
+              prog.get("owner") == chain.NATIVE_LOADER,
+              "native loader without NativeLoader owner")
+        check("program.native_is_elf",
+              prog.get("is_elf") is False,
+              "native program account data is a nameplate, "
+              "not an ELF")
+        check("program.native_upgrade_authority",
+              prog.get("upgrade_authority") is None,
+              "native program with an upgrade authority")
+        check("elf.native",
+              receipt.get("elf") is None,
+              "native program receipt carries an ELF leg")
+        nameplate = prog.get("native_nameplate")
+        check("program.native_nameplate",
+              isinstance(nameplate, str)
+              and len(nameplate.encode()) ==
+              prog.get("bytecode_len")
+              and hashlib.sha256(
+                  nameplate.encode()).hexdigest() == elf_sha,
+              "nameplate does not hash to the pinned "
+              "account-data hash")
     slots = [receipt.get("read_slot"),
              receipt.get("second_read_slot")]
     check("slots", all(isinstance(x, int) for x in slots)
@@ -807,7 +927,8 @@ def verify_receipt(receipt, url=chain.RPC_DEFAULT,
             receipt["program_id"],
             current_info.get("upgrade_authority"),
             current_info.get("deployed_slot"), url,
-            commitment=commitment)
+            commitment=commitment,
+            loader=current_info.get("loader"))
     return verify_against(
         receipt, current_info,
         current_metadata=current_metadata,
@@ -817,8 +938,10 @@ def verify_receipt(receipt, url=chain.RPC_DEFAULT,
 def render_summary(receipt):
     """Markdown summary generated from the receipt dict, so the
     numbers in the doc are the numbers in the JSON."""
-    p, elf = receipt["program"], receipt["elf"]
-    census, run = elf["census"], elf["zeroed_input_run"]
+    p, elf = receipt["program"], receipt.get("elf")
+    native = p.get("loader") == "native"
+    census = elf["census"] if elf else None
+    run = elf["zeroed_input_run"] if elf else None
     title = receipt.get("label") or receipt["program_id"]
     lines = [
         f"# Receipt — {title}",
@@ -840,11 +963,22 @@ def render_summary(receipt):
         "",
         f"- Loader: `{p['loader']}` (owner `{p['owner']}`), "
         f"executable: {p['executable']}"
-        + ("; upgrade authority is none, so the loader cannot "
+        + ("; native/builtin program with no on-chain ELF "
+           "and no upgrade authority — the implementation "
+           "is selected by validator software and feature "
+           "gates, which this receipt does not pin."
+           if native else
+           "; upgrade authority is none, so the loader cannot "
            "replace these bytes." if not p["upgrade_authority"]
            else "."),
-        f"- Deployed bytes: {p['bytecode_len']} bytes, ELF: "
-        f"{p['is_elf']}, sha256 `{p['bytecode_sha256']}`.",
+        (f"- Account data (nameplate only, not bytecode): "
+         f"`{p.get('native_nameplate')}`, "
+         f"{p['bytecode_len']} bytes, ELF: {p['is_elf']}, "
+         f"sha256 `{p['bytecode_sha256']}`. The hash pins "
+         f"the nameplate, not the validator implementation."
+         if native else
+         f"- Deployed bytes: {p['bytecode_len']} bytes, ELF: "
+         f"{p['is_elf']}, sha256 `{p['bytecode_sha256']}`."),
         f"- Tie: pinned on first read, second read verdict "
         f"`{receipt['tie']['second_read']['verdict']}`.",
         f"- Upgrade authority: "
@@ -853,28 +987,49 @@ def render_summary(receipt):
         f"`{receipt['readiness']['grade']}` (grade is about "
         "authority-key migration exposure, not safety).",
         f"- Attestation `{receipt['attestation']['receipt_id']}` "
-        f"binds program id, ELF hash, upgrade authority and "
-        f"statement hash; staleness at issue: "
+        + ("binds program id, nameplate hash, upgrade "
+           "authority and statement hash; " if native else
+           "binds program id, ELF hash, upgrade authority "
+           "and statement hash; ")
+        + f"staleness at issue: "
         f"`{receipt['staleness_at_issue']['status']}`. "
         "layout_hash is null — no source or IDL was taken in.",
-        f"- ELF sections: {', '.join(s for s in elf['sections'] if s)}. "
-        f".text is {elf['text_len']} bytes.",
-        f"- Opcode census (linear sweep, unreachable bytes "
-        f"counted): {census['instructions_counted']} instructions "
-        f"in {census['instruction_slots']} slots, "
-        f"{census['distinct_opcodes']} distinct opcodes, mix "
-        f"{census['op_mix']}, {census['call_sites']} call sites "
-        f"to {len(census['call_immediates'])} distinct "
-        "immediates (listed raw in the JSON; not named).",
-        f"- Interpreter run on zeroed input: "
-        f"{run['measured_steps']} steps, halt `{run['halt']}`, "
-        f"r0={run['r0']}, modeled CU {run['modeled_cu']} "
-        f"({run['unpriced_calls']} unpriced calls). Empty-input "
-        "path only; not a validator run, not a real instruction.",
-        "",
-        "## Exercised",
-        "",
     ]
+    if native:
+        lines += [
+            "- ELF: none on chain. No ELF sections, opcode "
+            "census or interpreter run exist for this "
+            "receipt; behavior is unchecked and a validator "
+            "or feature-gate change can change it without "
+            "this account moving.",
+            "",
+            "## Exercised",
+            "",
+        ]
+    else:
+        lines += [
+            f"- ELF sections: "
+            f"{', '.join(s for s in elf['sections'] if s)}. "
+            f".text is {elf['text_len']} bytes.",
+            f"- Opcode census (linear sweep, unreachable "
+            f"bytes counted): "
+            f"{census['instructions_counted']} instructions "
+            f"in {census['instruction_slots']} slots, "
+            f"{census['distinct_opcodes']} distinct opcodes, "
+            f"mix {census['op_mix']}, "
+            f"{census['call_sites']} call sites to "
+            f"{len(census['call_immediates'])} distinct "
+            "immediates (listed raw in the JSON; not named).",
+            f"- Interpreter run on zeroed input: "
+            f"{run['measured_steps']} steps, halt "
+            f"`{run['halt']}`, r0={run['r0']}, modeled CU "
+            f"{run['modeled_cu']} ({run['unpriced_calls']} "
+            "unpriced calls). Empty-input path only; not a "
+            "validator run, not a real instruction.",
+            "",
+            "## Exercised",
+            "",
+        ]
     metadata = receipt.get("metadata")
     if metadata:
         meta_lines = ["## Canonical metadata pin", ""]
@@ -903,7 +1058,8 @@ def render_summary(receipt):
         meta_lines.append(
             "- A metadata authority, mutable flag, or data "
             "hash change stales this receipt even when the "
-            "ELF and upgrade authority do not move. "
+            + ("nameplate" if native else "ELF")
+            + " and upgrade authority do not move. "
             "Non-canonical third-party metadata is not read.")
         meta_lines.append("")
         at = lines.index("## Exercised")

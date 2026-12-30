@@ -1,0 +1,198 @@
+{
+  "schema": "meridian-receipt/1",
+  "label": "ZK ElGamal Proof",
+  "program_id": "ZkE1Gama1Proof11111111111111111111111111111",
+  "issued_at": "2026-12-30T07:29:36Z",
+  "rpc_url": "https://api.mainnet-beta.solana.com",
+  "read_slot": 487711268,
+  "second_read_slot": 487711305,
+  "program": {
+    "owner": "NativeLoader1111111111111111111111111111111",
+    "executable": true,
+    "loader": "native",
+    "programdata": null,
+    "deployed_slot": null,
+    "upgrade_authority": null,
+    "bytecode_len": 24,
+    "bytecode_sha256": "823847f35c17abb45e5a2ac63f3465cfb1a940ed4463d6c5cd511c430bd04aec",
+    "is_elf": false,
+    "native_nameplate": "zk_elgamal_proof_program"
+  },
+  "tie": {
+    "pinned": {
+      "program_id": "ZkE1Gama1Proof11111111111111111111111111111",
+      "verdict": "pinned",
+      "note": "hash recorded; a later report card must name this exact hash or say the program changed",
+      "bytecode_sha256": "823847f35c17abb45e5a2ac63f3465cfb1a940ed4463d6c5cd511c430bd04aec",
+      "expected_sha256": null,
+      "bytecode_len": 24,
+      "upgrade_authority": null,
+      "slot": 487711268
+    },
+    "second_read": {
+      "program_id": "ZkE1Gama1Proof11111111111111111111111111111",
+      "verdict": "match",
+      "note": "deployed bytes are the bytes the report card names",
+      "bytecode_sha256": "823847f35c17abb45e5a2ac63f3465cfb1a940ed4463d6c5cd511c430bd04aec",
+      "expected_sha256": "823847f35c17abb45e5a2ac63f3465cfb1a940ed4463d6c5cd511c430bd04aec",
+      "bytecode_len": 24,
+      "upgrade_authority": null,
+      "slot": 487711305
+    }
+  },
+  "inventory": {
+    "program_id": "ZkE1Gama1Proof11111111111111111111111111111",
+    "found": true,
+    "loader": "native",
+    "immutable": false,
+    "keys": [],
+    "unchecked": [
+      "fund-moving authority keys inside program state (needs the program's own account layout)",
+      "whether any listed key is a multisig or hardware-held",
+      "post-quantum backup keys held off chain",
+      "validator software version and feature-gate state selecting the native implementation (no ELF is on chain to pin)"
+    ],
+    "target_note": "native post-quantum signatures targeted Feb 2027, not live at protocol level \u2014 a target, not a promise",
+    "not_an_audit": true
+  },
+  "readiness": {
+    "grade": "partial",
+    "proved": [],
+    "exercised": [
+      "no upgrade authority \u2014 this is a native/builtin program, so there is no authority key to migrate; the implementation is selected by validator software and feature gates, which this inventory does not pin"
+    ],
+    "unchecked": [
+      "validator software version and feature-gate state selecting the native implementation were not inventoried; behavior can change without the program account moving",
+      "no recovery commitment registered \u2014 after a cutover there would be no trusted way to prove ownership of classical-key accounts",
+      "fund-moving keys inside program state were not inventoried",
+      "native post-quantum signing is a Feb 2027 target, not live; every migration date here is a target, not a promise"
+    ],
+    "templates": [
+      "witness-dedup",
+      "convex-bulk",
+      "two-epoch-bar",
+      "gap-breaks-chain",
+      "register-before-cutover",
+      "verify-before-lookup",
+      "size-honesty"
+    ],
+    "not_an_audit": true
+  },
+  "elf": null,
+  "attestation": {
+    "program_id": "ZkE1Gama1Proof11111111111111111111111111111",
+    "elf_sha256": "823847f35c17abb45e5a2ac63f3465cfb1a940ed4463d6c5cd511c430bd04aec",
+    "upgrade_authority": null,
+    "statement": "Program ZkE1Gama1Proof11111111111111111111111111111 is a native/builtin program under loader native (owner NativeLoader1111111111111111111111111111111) with no on-chain ELF and no upgrade authority. Its account data (24 bytes, sha256 823847f35c17abb45e5a2ac63f3465cfb1a940ed4463d6c5cd511c430bd04aec) is a nameplate only and does not pin the validator implementation, as read at slot 487711268. Nothing about program behavior is claimed. Metadata pin: no canonical idl metadata account at E61EZ3CXMkfNznwiogP1wK5JkPKNnNWciaSUvaswsZoJ; no canonical security metadata account at HbEF6DsJYvvgFrSXXHDiAECNkabUybZgYbAgEkXD7ecW. A metadata change stales this receipt even if the nameplate does not move. Authority leg: authority classification none; verified-build leg not-derivable. A classification or verified-build change stales this receipt. A validator software or feature-gate change can change behavior without changing this account, so fresh means only that the account, metadata and authority pins still match. Nothing about source correspondence or safety is claimed.",
+    "statement_hash": "2f7ff2973df113949917da49cd0eee25903dba75fe9e4017b70302383f36296b",
+    "slot": 487711268,
+    "checker": "meridian proof/receipt.py (local, unsigned)",
+    "layout_hash": null,
+    "receipt_id": "d3b8de5e6452f3f006b2c59caa0b305b9d41b63eced66ea64196768b42935527"
+  },
+  "staleness_at_issue": {
+    "status": "fresh",
+    "reasons": [],
+    "receipt_id": "d3b8de5e6452f3f006b2c59caa0b305b9d41b63eced66ea64196768b42935527",
+    "note": "stale means re-check and re-issue; the old receipt says nothing about current bytes"
+  },
+  "layout_hash": null,
+  "metadata": {
+    "program_id": "ZkE1Gama1Proof11111111111111111111111111111",
+    "metadata_program": "ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S",
+    "canonical_only": true,
+    "pins": [
+      {
+        "seed": "idl",
+        "address": "E61EZ3CXMkfNznwiogP1wK5JkPKNnNWciaSUvaswsZoJ",
+        "bump": 254,
+        "exists": false,
+        "read_slot": 487711287,
+        "note": "no canonical metadata account at this address; absence is pinned, so one appearing later changes the receipt"
+      },
+      {
+        "seed": "security",
+        "address": "HbEF6DsJYvvgFrSXXHDiAECNkabUybZgYbAgEkXD7ecW",
+        "bump": 255,
+        "exists": false,
+        "read_slot": 487711291,
+        "note": "no canonical metadata account at this address; absence is pinned, so one appearing later changes the receipt"
+      }
+    ],
+    "second_read": {
+      "verdict": "match",
+      "changed_fields": {}
+    },
+    "note": "canonical metadata only (seeds idl, security); stored data is hashed, not parsed, decompressed, or followed to a URL or external account; non-canonical third-party metadata is not read"
+  },
+  "authority": {
+    "program_id": "ZkE1Gama1Proof11111111111111111111111111111",
+    "classification": {
+      "authority": null,
+      "classification": "none",
+      "on_curve": null,
+      "note": "no upgrade authority; this is a native/builtin program, so the implementation is selected by validator software and feature gates rather than by an on-chain ELF or an authority key"
+    },
+    "verified_build": {
+      "status": "not-derivable",
+      "reason": "native/builtin program: no on-chain ELF and no upgrade authority, so no verified-build record is derivable; the validator implementation and its source correspondence are not checked by this leg and absence of a record is not claimed"
+    },
+    "unchecked": [
+      "validator software version and feature-gate state selecting the native implementation",
+      "whether the validator implementation corresponds to any recorded repo and commit (no rebuild is run and no ELF is on chain)",
+      "verification records under any signer (none is derivable without an upgrade authority)"
+    ]
+  },
+  "behavior": null,
+  "proved": [],
+  "exercised": [
+    "native/builtin program: account owner is the NativeLoader and the account data is a nameplate, not bytecode; there is no on-chain ELF to pin",
+    "account-data tie: nameplate hash pinned on first read, matched on second read; this pins the nameplate only, not the validator implementation",
+    "upgrade-authority inventory: no upgrade authority on chain for this native program",
+    "attestation issued and checked fresh against the second read",
+    "upgrade authority classified none: no upgrade authority; this is a native/builtin program, so the implementation is selected by validator software and feature gates rather than by an on-chain ELF or an authority key",
+    "verified-build leg not-derivable: native/builtin program: no on-chain ELF and no upgrade authority, so no verified-build record is derivable; the validator implementation and its source correspondence are not checked by this leg and absence of a record is not claimed",
+    "canonical idl metadata: no account at the derived address; absence pinned",
+    "canonical security metadata: no account at the derived address; absence pinned"
+  ],
+  "unchecked": [
+    "program behavior on any real instruction",
+    "fund-moving authority keys inside program state",
+    "account layouts (no source or IDL taken in)",
+    "CPI targets and authority reach",
+    "validator execution and runtime CU",
+    "the native implementation itself: no ELF is on chain, so the nameplate hash does not pin validator code",
+    "validator software version and feature-gate state selecting the native implementation; behavior can change without this account moving",
+    "validator software version and feature-gate state selecting the native implementation",
+    "whether the validator implementation corresponds to any recorded repo and commit (no rebuild is run and no ELF is on chain)",
+    "verification records under any signer (none is derivable without an upgrade authority)",
+    "canonical metadata contents (hashed, not parsed, decompressed, or followed to a URL/external account) and non-canonical third-party metadata"
+  ],
+  "not_run": [
+    {
+      "check": "ELF census and interpreter run",
+      "reason": "native/builtin program with no on-chain ELF; the account data is a nameplate, not bytecode, so there is no .text to census or execute"
+    },
+    {
+      "check": "layout intake (proof/layout.py)",
+      "reason": "no source taken in; layout_hash is null, so this receipt binds the nameplate, metadata and authority pins only, not the native implementation"
+    },
+    {
+      "check": "fund-moving key inventory (proof/keys.py)",
+      "reason": "needs an IDL or source account layout; neither was taken in"
+    },
+    {
+      "check": "CPI authority reach (proof/cpireach.py)",
+      "reason": "lexical source scan; no source taken in"
+    },
+    {
+      "check": "IDL intake (proof/idl.py)",
+      "reason": "canonical IDL metadata account is pinned by hash (see metadata); its contents are not parsed and no invariants were drafted, approved or modeled for this program"
+    },
+    {
+      "check": "validator execution",
+      "reason": "not run for this receipt; the local validator leg (proof/test_validator.py) deploys and executes the settlement program locally, it does not execute this mainnet program"
+    }
+  ],
+  "not_an_audit": true
+}

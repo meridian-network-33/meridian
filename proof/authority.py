@@ -46,17 +46,24 @@ PINNED_FIELDS = ("classification", "on_curve", "account_owner",
 
 
 def classify_authority(authority, url=chain.RPC_DEFAULT,
-                       commitment=None, fetched=None):
+                       commitment=None, fetched=None,
+                       loader=None):
     """What kind of key the upgrade authority is, from chain state.
 
     fetched, when given, is an (account-or-None, slot) pair
     shaped like chain._account output, so tests need no network.
     """
     if not authority:
+        note = ("no upgrade authority; this is a native/"
+                "builtin program, so the implementation is "
+                "selected by validator software and feature "
+                "gates rather than by an on-chain ELF or an "
+                "authority key"
+                if loader == "native" else
+                "no upgrade authority; the loader cannot "
+                "replace these bytes")
         return {"authority": None, "classification": "none",
-                "on_curve": None,
-                "note": "no upgrade authority; the loader cannot "
-                        "replace these bytes"}
+                "on_curve": None, "note": note}
     raw = chain.b58decode(authority)
     on_curve = chain.is_on_curve(raw)
     acct, slot = fetched if fetched is not None else \
@@ -162,7 +169,7 @@ def parse_build_params(data):
 
 def verified_build_leg(program_id, authority, deployed_slot,
                        url=chain.RPC_DEFAULT, commitment=None,
-                       fetched=None):
+                       fetched=None, loader=None):
     """Pin the authority's on-chain verification record, if any.
 
     Without an upgrade authority there is no signer to derive
@@ -170,11 +177,19 @@ def verified_build_leg(program_id, authority, deployed_slot,
     is not read, so absence is not claimed in that case.
     """
     if not authority:
-        return {"status": "not-derivable",
-                "reason": "no upgrade authority to derive the "
-                          "verification record address from; a "
-                          "whitelisted signer may exist and is "
-                          "not read, so absence is not claimed"}
+        reason = ("native/builtin program: no on-chain ELF "
+                  "and no upgrade authority, so no "
+                  "verified-build record is derivable; the "
+                  "validator implementation and its source "
+                  "correspondence are not checked by this "
+                  "leg and absence of a record is not "
+                  "claimed"
+                  if loader == "native" else
+                  "no upgrade authority to derive the "
+                  "verification record address from; a "
+                  "whitelisted signer may exist and is "
+                  "not read, so absence is not claimed")
+        return {"status": "not-derivable", "reason": reason}
     address, bump = chain.find_program_address(
         [VERIFY_SEED, chain.b58decode(authority),
          chain.b58decode(program_id)], VERIFY_PROGRAM)
@@ -235,16 +250,26 @@ def verified_build_leg(program_id, authority, deployed_slot,
 
 
 def authority_leg(program_id, authority, deployed_slot,
-                  url=chain.RPC_DEFAULT, commitment=None):
+                  url=chain.RPC_DEFAULT, commitment=None,
+                  loader=None):
     """Classification plus verified-build pin, one receipt leg."""
     return {
         "program_id": program_id,
         "classification": classify_authority(
-            authority, url, commitment=commitment),
+            authority, url, commitment=commitment,
+            loader=loader),
         "verified_build": verified_build_leg(
             program_id, authority, deployed_slot, url,
-            commitment=commitment),
-        "unchecked": [
+            commitment=commitment, loader=loader),
+        "unchecked": ([
+            "validator software version and feature-gate "
+            "state selecting the native implementation",
+            "whether the validator implementation "
+            "corresponds to any recorded repo and commit "
+            "(no rebuild is run and no ELF is on chain)",
+            "verification records under any signer (none "
+            "is derivable without an upgrade authority)",
+        ] if loader == "native" else [
             "which program derives an off-curve authority, and "
             "any threshold, members or timelock behind it",
             "hardware custody or key sharing for an on-curve "
@@ -253,7 +278,7 @@ def authority_leg(program_id, authority, deployed_slot,
             "repo and commit (no rebuild is run)",
             "verification records under signers other than the "
             "current upgrade authority",
-        ],
+        ]),
     }
 
 

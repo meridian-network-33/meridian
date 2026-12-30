@@ -93,6 +93,52 @@ class Assemble(unittest.TestCase):
         self.assertEqual(len(r["inventory"]["keys"]), 1)
         self.assertEqual(r["readiness"]["grade"], "exposed")
 
+    def test_native_program_receipt_labels_nameplate(self):
+        # Native/builtin: account data is a nameplate, not
+        # bytecode. The receipt must label it exactly, carry
+        # no ELF leg, and never claim the hash pins the
+        # validator implementation.
+        nameplate = b"zk_elgamal_proof_program"
+        def native_info(slot):
+            return {"program_id": "Prog111", "found": True,
+                    "slot": slot,
+                    "owner": "NativeLoader1111111111111111111111111111111",
+                    "executable": True, "loader": "native",
+                    "upgrade_authority": None,
+                    "deployed_slot": None,
+                    "bytecode_len": len(nameplate),
+                    "bytecode_sha256": hashlib.sha256(
+                        nameplate).hexdigest(),
+                    "is_elf": False}
+        r = receipt.assemble_receipt(
+            native_info(100), nameplate, native_info(101),
+            "2026-12-30T00:00:00Z", label="Native fixture")
+        self.assertEqual(r["program"]["loader"], "native")
+        self.assertFalse(r["program"]["is_elf"])
+        self.assertEqual(r["program"]["native_nameplate"],
+                         "zk_elgamal_proof_program")
+        self.assertIsNone(r["elf"])
+        self.assertIsNone(
+            r["program"]["upgrade_authority"])
+        self.assertFalse(r["inventory"]["immutable"])
+        self.assertEqual(
+            r["staleness_at_issue"]["status"], "fresh")
+        statement = r["attestation"]["statement"]
+        self.assertIn("native/builtin", statement)
+        self.assertIn("no on-chain ELF", statement)
+        self.assertIn("does not pin the validator "
+                      "implementation", statement)
+        self.assertTrue(any(
+            "validator software version" in item
+            for item in r["unchecked"]))
+        self.assertEqual(
+            receipt.audit_receipt(r)["status"],
+            "consistent")
+        summary = receipt.render_summary(r)
+        self.assertIn("nameplate only, not bytecode",
+                      summary)
+        self.assertIn("ELF: none on chain", summary)
+
     def test_behavior_leg_attaches_and_rewords_limits(self):
         elf, _text = fixture_elf()
         info = info_for(elf)
@@ -2930,6 +2976,101 @@ class CheckedInReceipt(unittest.TestCase):
              "AQBPjbPMsVUKiz1QArG8uSTAZpsQDhd6W9XHzpm5qynR"])
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
+
+
+    def test_zk_elgamal_proof_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "zk-elgamal-proof-2026-12-30.json")
+        r = json.loads(path.read_text())
+        # Receipt #66. ID verified at issuance from the
+        # official solana-program/zk-elgamal-proof repo at
+        # 6366a8acbe66f5263c41edc81c7eb43b17649e26:
+        # interface/Cargo.toml [package.metadata.solana]
+        # program-id, with interface/src/lib.rs calling it
+        # "The native ZK ElGamal proof program" and
+        # re-exporting solana_sdk_ids::zk_elgamal_proof_
+        # program::{check_id, id, ID}. The candidate ID
+        # was not trusted from memory. Fallback Binary
+        # Option was checked and not used: its official
+        # declare_id! in the archived solana-labs
+        # solana-program-library (binary-option/program/
+        # src/lib.rs) is
+        # betw959P4WToez4DkuXwNsJszqbpe3HuY56AcG5yevx, but
+        # on mainnet that account is system-owned,
+        # non-executable and empty, so it is not a live
+        # program to receipt. This program is native/
+        # builtin with no on-chain ELF, so the receipt
+        # labels it exactly and pins the 24-byte account
+        # nameplate only; the hash does not pin the
+        # validator implementation, validator version and
+        # feature-gate state are unchecked, behavior is
+        # unchecked, and this is not an audit. Distinct
+        # from every earlier receipt: no earlier
+        # checked-in receipt pins this ID.
+        self.assertEqual(r["label"], "ZK ElGamal Proof")
+        self.assertEqual(
+            r["program_id"],
+            "ZkE1Gama1Proof11111111111111111111111111111")
+        self.assertEqual(r["program"]["loader"], "native")
+        self.assertEqual(
+            r["program"]["owner"],
+            "NativeLoader1111111111111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        self.assertFalse(r["program"]["is_elf"])
+        self.assertIsNone(r["elf"])
+        self.assertEqual(
+            r["program"]["native_nameplate"],
+            "zk_elgamal_proof_program")
+        self.assertEqual(r["program"]["bytecode_len"], 24)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "823847f35c17abb45e5a2ac63f3465cfb1a940ed4463"
+            "d6c5cd511c430bd04aec")
+        self.assertIsNone(r["program"]["programdata"])
+        self.assertIsNone(r["program"]["deployed_slot"])
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        # No upgrade authority exists to classify on/off
+        # curve; classification is none, and the program
+        # is not immutable because validator software and
+        # feature gates select the implementation.
+        self.assertIsNone(
+            r["program"]["upgrade_authority"])
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"], "none")
+        self.assertIsNone(cls["authority"])
+        self.assertIsNone(cls["on_curve"])
+        self.assertFalse(r["inventory"]["immutable"])
+        self.assertEqual(r["inventory"]["keys"], [])
+        # No verified-build record is derivable without an
+        # upgrade authority; absence is not claimed and no
+        # rebuild is run.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "not-derivable")
+        self.assertIn("native/builtin", vb["reason"])
+        # Canonical IDL and security metadata both absent;
+        # absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["E61EZ3CXMkfNznwiogP1wK5JkPKNnNWciaSUvaswsZoJ",
+             "HbEF6DsJYvvgFrSXXHDiAECNkabUybZgYbAgEkXD7ecW"])
+        self.assertIn(
+            "does not pin the validator implementation",
+            r["attestation"]["statement"])
+        self.assertTrue(any(
+            "validator software version" in item
+            for item in r["unchecked"]))
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+        self.assertEqual(
+            receipt.audit_receipt(r)["status"],
+            "consistent")
 
 if __name__ == "__main__":
     unittest.main()
