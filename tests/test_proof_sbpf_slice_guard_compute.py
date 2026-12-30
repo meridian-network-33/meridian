@@ -71,9 +71,9 @@ import sbpf_site_census as sc  # noqa: E402
 import sbpf_slice  # noqa: E402
 import sbpf_slice_guard as sg  # noqa: E402
 import sbpf_slice_guard_bound as gb  # noqa: E402
+import sbpf_slice_guard_compute as gcomp  # noqa: E402
 import sbpf_slice_guard_extremal as gext  # noqa: E402
 import sbpf_slice_guard_fuel as gfuel  # noqa: E402
-import sbpf_slice_guard_compute as gcomp  # noqa: E402
 import sbpf_slice_guard_hull as ghull  # noqa: E402
 import sbpf_slice_guard_minimal as gmin  # noqa: E402
 import sbpf_slice_guard_shape as gs  # noqa: E402
@@ -623,8 +623,8 @@ class SliceGuardComputeCases(unittest.TestCase):
               row["proper"])
              for row in bound["compute_values"]],
             gcomp.COMPUTE_VALUES)
-        for (lo, hi, base, width, end, span_ok,
-             is_minimal, proper) in \
+        for (lo, hi, base, width, end, _span_ok,
+             _is_minimal, proper) in \
                 gcomp.COMPUTE_VALUES:
             self.assertEqual(
                 gcomp.slice_guard_compute_minimal(
