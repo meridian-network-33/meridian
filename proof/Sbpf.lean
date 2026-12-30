@@ -29525,6 +29525,588 @@ theorem serEntry_bridge_distance_guard_classify
         hhi hslot hsucceeding⟩
 
 
+/- The pc 46 to pc 0 edge, characterized, and
+   the succeeding traces split, in
+   `BridgeDistance`. Iteration 68 classified
+   the decided traces: 157 failing, each first
+   hitting pc 0 from predecessor pc 46, and
+   22 succeeding, none reaching pc 0. This leg
+   characterizes that edge itself. Pc 46 in the
+   pinned text is a callImm slot with immediate
+   -47 (kernel-decided in the remainder
+   fragment), and `relPc 46 (-47) = some 0`
+   (`relPc_46_neg47`), so a non-syscall callImm
+   step at pc 46 is a call to pc 0 exactly when
+   the call depth is below `maxCallDepth`: it
+   runs to pc 0 with a fresh frame whose return
+   pc is 47 pushed on the old stack
+   (`step_callImm_46_to_0_of_depth_lt`), and at
+   or past the depth boundary it faults
+   `callDepth` in place and the edge is not
+   taken (`step_callImm_46_callDepth_of_depth_ge`);
+   those are the only two cases
+   (`step_callImm_46_cases`), and with two fuel
+   units the trace itself carries the edge
+   (`traceFuel_edge46To0_of_depth_lt`). On a pc
+   list, `edge46To0Ok` is true exactly when
+   the list splits around an adjacent 46, 0
+   pair (`edge46To0Ok_eq_true_iff`), and
+   `firstZeroFrom46Ok` is true exactly when
+   the first hitting index of pc 0 is a
+   successor index whose predecessor entry is
+   pc 46, with every earlier entry nonzero and
+   the edge in the trace edges
+   (`firstZeroFrom46Ok_eq_true_iff`); that
+   implies the failing class value and the
+   edge value (`firstZeroFrom46Ok_true_imp`),
+   while a succeeding list (pc 0 absent) has
+   both values false
+   (`spanStartSucceedingOk_true_imp_edge_false`).
+   `SpanStartFailingFrom46` names the failing
+   class with the first entry into pc 0 from
+   pc 46, characterized exactly as the failing
+   class plus the boolean
+   (`serEntry_spanStartFailingFrom46_iff`).
+   The succeeding class splits exactly, for a
+   span containing 282, into minimum below the
+   entry pc (computed slice proper, base below
+   282) and minimum exactly the entry pc
+   (computed base exactly 282), never both
+   (`serEntry_spanStartSucceeding_split_of_span`).
+   `BridgeDistance` at entry pc 282 comes with
+   the classification, the failing-from-46
+   characterization, the succeeding split,
+   the succeeding side carrying no 46 to 0
+   edge, and the step dichotomy at pc 46 as
+   the exactly stated remainder
+   (`serEntry_bridge_distance_guard_edge`).
+   Over the decided set (recounted in Python,
+   re-derived in tests, not one Lean theorem
+   over the traces) every failing trace first
+   enters pc 0 from pc 46, pc 46 is visited
+   only by failing traces and every visit
+   steps to pc 0, and no succeeding trace
+   visits pc 46 or carries the edge; that a
+   failing trace not run enters pc 0 from
+   pc 46 is not claimed, and which class an
+   unrun input falls in is not claimed. The
+   callx register check is still discharged
+   only over the decided executions, opcode
+   0xaf at 2985 / 2992 and 65 of 67 abort
+   sites stay unvisited, unvisited does not
+   mean unreachable, and whole-program
+   equivalence is not proved. This is the
+   model against itself; it does not prove
+   the model matches the ELF, the interpreter
+   or Agave on any input.
+   proof/sbpf_slice_guard_edge.py
+   kernel-decides the census over the decided
+   executions, the edge boolean values and
+   the remainder counts. -/
+
+/-- The pc 46 to pc 0 edge value on a pc
+    list: true exactly when some adjacent
+    pair is 46 followed by 0. -/
+def edge46To0Ok (pcs : List Nat) : Bool :=
+  decide ((46, 0) ∈ traceEdges pcs)
+
+/-- The first-entry-from-46 value on a pc
+    list: true exactly when the first hitting
+    index of pc 0 is a successor index whose
+    predecessor entry is pc 46. -/
+def firstZeroFrom46Ok (pcs : List Nat) :
+    Bool :=
+  match spanStartFirstZero pcs with
+  | some (k + 1) => pcs[k]? == some 46
+  | _ => false
+
+/-- The relative target of the call at pc 46
+    with immediate -47 is pc 0: 46 + 1 - 47. -/
+theorem relPc_46_neg47 :
+    relPc 46 (-47) = some 0 := by
+  decide
+
+/-- A non-syscall callImm step at pc 46 with
+    immediate -47, below the call depth
+    boundary, runs to pc 0: the fresh frame
+    returns to pc 47 and sits on the old
+    stack, so the stack grows by exactly one
+    frame. This is the pc 46 to pc 0 edge as
+    a step. -/
+theorem step_callImm_46_to_0_of_depth_lt
+    {prog : Prog} {s : State}
+    (hinsn : prog.insnAt 46
+      = some (.callImm (-47)))
+    (hsys : prog.syscallAt 46 = none)
+    (hpc : s.pc = 46)
+    (hdepth : s.stack.length < maxCallDepth) :
+    ∃ s' frame, step prog s = .running s'
+      ∧ s'.pc = 0
+      ∧ s'.stack = frame :: s.stack
+      ∧ frame.retPc = 47
+      ∧ s'.stack.length
+          = s.stack.length + 1 := by
+  refine ⟨{ setReg s 10
+        (s.regs 10 + stackFrame + stackGap) with
+      pc := 0,
+      stack := ⟨47, s.regs 6, s.regs 7,
+        s.regs 8, s.regs 9, s.regs 10⟩
+        :: s.stack },
+    ⟨47, s.regs 6, s.regs 7, s.regs 8,
+      s.regs 9, s.regs 10⟩, ?_, rfl, rfl, rfl,
+    rfl⟩
+  simp [step, callTo, hpc, hinsn, hsys,
+    relPc, hdepth]
+
+/-- At or past the call depth boundary the
+    same step faults `callDepth` in place:
+    the pc 46 to pc 0 edge is not taken and
+    pc 0 is not entered by this step. The
+    depth is the exact boundary of the edge. -/
+theorem step_callImm_46_callDepth_of_depth_ge
+    {prog : Prog} {s : State}
+    (hinsn : prog.insnAt 46
+      = some (.callImm (-47)))
+    (hsys : prog.syscallAt 46 = none)
+    (hpc : s.pc = 46)
+    (hdepth : maxCallDepth ≤ s.stack.length) :
+    step prog s = .fault .callDepth s := by
+  simp [step, callTo, hpc, hinsn, hsys,
+    relPc, hdepth]
+
+/-- The pc 46 step dichotomy, exact: a
+    non-syscall callImm step at pc 46 with
+    immediate -47 either runs to pc 0 with a
+    return-47 frame pushed (depth below
+    `maxCallDepth`) or faults `callDepth` in
+    place (depth at or past it), and the
+    depth condition decides which. There is
+    no third outcome and no other target. -/
+theorem step_callImm_46_cases
+    {prog : Prog} {s : State}
+    (hinsn : prog.insnAt 46
+      = some (.callImm (-47)))
+    (hsys : prog.syscallAt 46 = none)
+    (hpc : s.pc = 46) :
+    (s.stack.length < maxCallDepth
+      ∧ ∃ s' frame, step prog s = .running s'
+          ∧ s'.pc = 0
+          ∧ s'.stack = frame :: s.stack
+          ∧ frame.retPc = 47)
+    ∨ (maxCallDepth ≤ s.stack.length
+      ∧ step prog s = .fault .callDepth s) := by
+  by_cases hdepth :
+      s.stack.length < maxCallDepth
+  · obtain ⟨s', frame, hstep, hpc', hstack,
+      hret, -⟩ :=
+      step_callImm_46_to_0_of_depth_lt hinsn
+        hsys hpc hdepth
+    exact Or.inl ⟨hdepth, s', frame, hstep,
+      hpc', hstack, hret⟩
+  · have hge : maxCallDepth ≤ s.stack.length :=
+      Nat.le_of_not_lt hdepth
+    exact Or.inr ⟨hge,
+      step_callImm_46_callDepth_of_depth_ge
+        hinsn hsys hpc hge⟩
+
+/-- With two fuel units the trace of the
+    pc 46 call itself carries the edge: the
+    trace starts 46, 0 and `(46, 0)` is in
+    its trace edges, below the depth
+    boundary. -/
+theorem traceFuel_edge46To0_of_depth_lt
+    {prog : Prog} {s : State} {n : Nat}
+    (hinsn : prog.insnAt 46
+      = some (.callImm (-47)))
+    (hsys : prog.syscallAt 46 = none)
+    (hpc : s.pc = 46)
+    (hdepth : s.stack.length < maxCallDepth) :
+    (46, 0) ∈ traceEdges
+        (traceFuel prog (n + 2) s)
+      ∧ edge46To0Ok (traceFuel prog (n + 2) s)
+          = true := by
+  obtain ⟨s', -, hstep, hpc', -, -, -⟩ :=
+    step_callImm_46_to_0_of_depth_lt hinsn
+      hsys hpc hdepth
+  have htrace : traceFuel prog (n + 2) s
+      = 46 :: traceFuel prog (n + 1) s' := by
+    rw [traceFuel_succ, hstep, hpc]
+  have hhead : (traceFuel prog (n + 1)
+        s').head? = some 0 := by
+    have h := traceFuel_head?
+      (prog := prog) (n := n + 1)
+      (by omega) s'
+    rwa [hpc'] at h
+  have hedge : (46, 0) ∈ traceEdges
+      (traceFuel prog (n + 2) s) := by
+    rw [htrace]
+    cases hrest : traceFuel prog (n + 1) s' with
+    | nil => simp [hrest] at hhead
+    | cons b rest =>
+      simp [hrest] at hhead
+      subst hhead
+      simp [traceEdges]
+  exact ⟨hedge, by simp [edge46To0Ok, hedge]⟩
+
+/-- The edge value is true exactly when the
+    pc list splits around an adjacent 46, 0
+    pair: nothing weaker or stronger is
+    hidden in the boolean. -/
+theorem edge46To0Ok_eq_true_iff
+    {pcs : List Nat} :
+    edge46To0Ok pcs = true
+      ↔ ∃ pre post,
+          pcs = pre ++ 46 :: 0 :: post := by
+  simp [edge46To0Ok, mem_traceEdges_iff]
+
+/-- The first-entry-from-46 value is true
+    exactly when the first hitting index of
+    pc 0 is a successor index `k + 1` whose
+    predecessor entry at `k` is pc 46, the
+    entry at `k + 1` is pc 0, every earlier
+    entry is nonzero, and the edge `(46, 0)`
+    is in the trace edges. -/
+theorem firstZeroFrom46Ok_eq_true_iff
+    {pcs : List Nat} :
+    firstZeroFrom46Ok pcs = true
+      ↔ ∃ k, spanStartFirstZero pcs
+            = some (k + 1)
+          ∧ pcs[k]? = some 46
+          ∧ pcs[k + 1]? = some 0
+          ∧ (∀ j < k + 1, pcs[j]? ≠ some 0)
+          ∧ (46, 0) ∈ traceEdges pcs := by
+  constructor
+  · intro h
+    unfold firstZeroFrom46Ok at h
+    cases hfirst : spanStartFirstZero pcs with
+    | none => simp [hfirst] at h
+    | some i =>
+      cases i with
+      | zero => simp [hfirst] at h
+      | succ k =>
+        have hpred : pcs[k]? = some 46 := by
+          simpa [hfirst] using h
+        obtain ⟨-, hget, hfirst'⟩ :=
+          spanStartFirstZero_eq_some_iff.mp
+            hfirst
+        exact ⟨k, rfl, hpred, hget, hfirst',
+          mem_traceEdges_of_getElem?_succ hpred
+            hget⟩
+  · rintro ⟨k, hfirst, hpred, -, -, -⟩
+    unfold firstZeroFrom46Ok
+    rw [hfirst]
+    simp [hpred]
+
+/-- First entry from pc 46 implies the
+    failing class value and the edge value:
+    pc 0 is present, entered first from 46. -/
+theorem firstZeroFrom46Ok_true_imp
+    {pcs : List Nat}
+    (h : firstZeroFrom46Ok pcs = true) :
+    spanStartFailingOk pcs = true
+      ∧ edge46To0Ok pcs = true
+      ∧ spanStartSucceedingOk pcs = false := by
+  obtain ⟨k, -, -, hget, -, hedge⟩ :=
+    firstZeroFrom46Ok_eq_true_iff.mp h
+  have hzero : 0 ∈ pcs := by
+    have hmem := List.mem_of_getElem? hget
+    exact hmem
+  exact ⟨by
+      simp [spanStartFailingOk,
+        spanStartProperOk_eq_false_iff, hzero],
+    by simp [edge46To0Ok, hedge],
+    by simp [spanStartSucceedingOk,
+      spanStartProperOk, hzero]⟩
+
+/-- A succeeding pc list carries no pc 46 to
+    pc 0 edge and no first entry from 46:
+    pc 0 is absent, so neither value can be
+    true. The succeeding traces are exactly
+    the edge-free side at pc 0. -/
+theorem spanStartSucceedingOk_true_imp_edge_false
+    {pcs : List Nat}
+    (h : spanStartSucceedingOk pcs = true) :
+    edge46To0Ok pcs = false
+      ∧ firstZeroFrom46Ok pcs = false := by
+  have hzero : 0 ∉ pcs :=
+    spanStartSucceedingOk_eq_true_iff.mp h
+  constructor
+  · cases hedge : edge46To0Ok pcs with
+    | false => rfl
+    | true =>
+      obtain ⟨pre, post, hsplit⟩ :=
+        edge46To0Ok_eq_true_iff.mp hedge
+      exfalso
+      apply hzero
+      rw [hsplit]
+      simp
+  · cases hfirst : firstZeroFrom46Ok pcs with
+    | false => rfl
+    | true =>
+      obtain ⟨-, -, hsucceeding⟩ :=
+        firstZeroFrom46Ok_true_imp hfirst
+      rw [h] at hsucceeding
+      exact Bool.noConfusion hsucceeding
+
+/-- The failing class with first entry into
+    pc 0 from pc 46, in full: the failing
+    class of iteration 68 plus the
+    first-entry-from-46 boolean on the trace.
+    Every decided failing trace is in this
+    class (Python-derived recount); that an
+    unrun failing trace is, is not claimed. -/
+def SpanStartFailingFrom46 (fp : FProg)
+    (imageLen n lo hi : Nat)
+    (entries : List SerEntry)
+    (ix prog : List Nat) : Prop :=
+  SpanStartFailing fp imageLen n lo hi
+      entries ix prog
+    ∧ firstZeroFrom46Ok
+        (traceFuel (absProg fp) n
+          (serAbsEntry imageLen 282 entries ix
+            prog))
+        = true
+
+/-- The failing-from-46 class characterized
+    exactly: the failing class and the
+    boolean, with the exact first hitting
+    index, predecessor entry pc 46 and edge
+    unpacked from the boolean. -/
+theorem serEntry_spanStartFailingFrom46_iff
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat} :
+    SpanStartFailingFrom46 fp imageLen n lo hi
+        entries ix prog
+      ↔ SpanStartFailing fp imageLen n lo hi
+            entries ix prog
+          ∧ ∃ k, spanStartFirstZero
+                (traceFuel (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog))
+                = some (k + 1)
+              ∧ (traceFuel (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog))[k]?
+                  = some 46
+              ∧ (traceFuel (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog))[k + 1]?
+                  = some 0
+              ∧ (∀ j < k + 1,
+                  (traceFuel (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog))[j]?
+                    ≠ some 0)
+              ∧ (46, 0) ∈ traceEdges
+                  (traceFuel (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)) := by
+  constructor
+  · intro h
+    exact ⟨h.1,
+      firstZeroFrom46Ok_eq_true_iff.mp h.2⟩
+  · intro h
+    exact ⟨h.1,
+      firstZeroFrom46Ok_eq_true_iff.mpr h.2⟩
+
+/-- The succeeding class below the entry pc:
+    succeeding with span minimum below 282,
+    so the computed proper slice starts below
+    the entry pc. The decided minima 2 and 62
+    are this side. -/
+def SpanStartSucceedingBelowEntry (fp : FProg)
+    (imageLen n lo hi : Nat)
+    (entries : List SerEntry)
+    (ix prog : List Nat) : Prop :=
+  SpanStartSucceeding fp imageLen n lo hi
+      entries ix prog
+    ∧ lo < 282
+
+/-- The succeeding class at the entry pc:
+    succeeding with span minimum exactly 282,
+    so the computed proper slice starts
+    exactly at the entry pc. -/
+def SpanStartSucceedingAtEntry (fp : FProg)
+    (imageLen n lo hi : Nat)
+    (entries : List SerEntry)
+    (ix prog : List Nat) : Prop :=
+  SpanStartSucceeding fp imageLen n lo hi
+      entries ix prog
+    ∧ lo = 282
+
+/-- The succeeding split, exact: for a span
+    containing the entry pc 282, a succeeding
+    trace is in exactly one of the
+    below-entry and at-entry subclasses, the
+    computed base is the minimum on both
+    sides (below 282 on the first, exactly
+    282 on the second), and neither subclass
+    carries the pc 46 to pc 0 edge or a first
+    entry from 46. -/
+theorem serEntry_spanStartSucceeding_split_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hlo : lo ≤ 282)
+    (hsucceeding : SpanStartSucceeding fp
+      imageLen n lo hi entries ix prog) :
+    ((SpanStartSucceedingBelowEntry fp
+          imageLen n lo hi entries ix prog
+        ∧ ¬ SpanStartSucceedingAtEntry fp
+            imageLen n lo hi entries ix prog
+        ∧ (sliceGuardComputeMinimal fp lo
+              hi).1 < 282)
+      ∨ (SpanStartSucceedingAtEntry fp
+            imageLen n lo hi entries ix prog
+          ∧ ¬ SpanStartSucceedingBelowEntry fp
+              imageLen n lo hi entries ix prog
+          ∧ (sliceGuardComputeMinimal fp lo
+                hi).1 = 282))
+      ∧ edge46To0Ok
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282 entries
+                ix prog))
+          = false
+      ∧ firstZeroFrom46Ok
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282 entries
+                ix prog))
+          = false := by
+  have hedge :=
+    spanStartSucceedingOk_true_imp_edge_false
+      (pcs := traceFuel (absProg fp) n
+        (serAbsEntry imageLen 282 entries ix
+          prog)) hsucceeding.1
+  refine ⟨?_, hedge.1, hedge.2⟩
+  by_cases hbelow : lo < 282
+  · refine Or.inl ⟨⟨hsucceeding, hbelow⟩,
+      fun hat => by have h2 := hat.2; omega,
+      ?_⟩
+    rw [sliceGuardComputeMinimal_fst]
+    exact hbelow
+  · have hat : lo = 282 := by omega
+    refine Or.inr ⟨⟨hsucceeding, hat⟩,
+      fun hbelow' => by
+        have h2 := hbelow'.2; omega, ?_⟩
+    rw [sliceGuardComputeMinimal_fst]
+    exact hat
+
+/-- `BridgeDistance` at the concrete Memo
+    entry pc 282 with the pc 46 to pc 0 edge
+    characterized: under only the standing
+    destination bound and well-formedness,
+    for every slice the bridge distance
+    statement holds at entry 282, and for
+    every trace span containing 282 the
+    succeeding / failing classification of
+    iteration 68 holds, the failing-from-46
+    class is exactly the failing class with
+    first entry from pc 46, a succeeding
+    trace splits exactly below-entry or
+    at-entry with no 46 to 0 edge, and the
+    pc 46 callImm step dichotomy (runs to
+    pc 0 below the depth boundary, faults
+    `callDepth` at or past it) holds for
+    every program and state meeting the slot
+    hypotheses, all as the exactly stated
+    remainder. Which class an unrun input
+    falls in, and whether an unrun failing
+    trace enters pc 0 from pc 46, are not
+    claimed. -/
+theorem serEntry_bridge_distance_guard_edge
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N n
+        entries ix prog
+      ∧ (∀ lo hi,
+          SerEntryTraceSpan fp imageLen 282 n
+              entries ix prog lo hi
+            → lo ≤ 282 → 282 ≤ hi
+            → 0 < fp.slotCount
+            → ((SpanStartSucceeding fp imageLen
+                    n lo hi entries ix prog
+                  ∧ ¬ SpanStartFailing fp
+                      imageLen n lo hi entries
+                      ix prog)
+                ∨ (SpanStartFailing fp imageLen
+                      n lo hi entries ix prog
+                    ∧ ¬ SpanStartSucceeding fp
+                        imageLen n lo hi entries
+                        ix prog))
+              ∧ (SpanStartFailingFrom46 fp
+                    imageLen n lo hi entries ix
+                    prog
+                  ↔ SpanStartFailing fp imageLen
+                      n lo hi entries ix prog
+                    ∧ firstZeroFrom46Ok
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen 282
+                            entries ix prog))
+                        = true)
+              ∧ (SpanStartSucceeding fp
+                    imageLen n lo hi entries ix
+                    prog
+                  → ((SpanStartSucceedingBelowEntry
+                          fp imageLen n lo hi
+                          entries ix prog
+                        ∧ ¬ SpanStartSucceedingAtEntry
+                            fp imageLen n lo hi
+                            entries ix prog)
+                      ∨ (SpanStartSucceedingAtEntry
+                            fp imageLen n lo hi
+                            entries ix prog
+                          ∧ ¬ SpanStartSucceedingBelowEntry
+                              fp imageLen n lo hi
+                              entries ix prog))
+                    ∧ edge46To0Ok
+                          (traceFuel (absProg fp) n
+                            (serAbsEntry imageLen
+                              282 entries ix prog))
+                        = false
+                    ∧ firstZeroFrom46Ok
+                          (traceFuel (absProg fp) n
+                            (serAbsEntry imageLen
+                              282 entries ix prog))
+                        = false))
+      ∧ ∀ (prog' : Prog) (s : State),
+          prog'.insnAt 46
+              = some (.callImm (-47))
+            → prog'.syscallAt 46 = none
+            → s.pc = 46
+            → (s.stack.length < maxCallDepth
+                ∧ ∃ s' frame,
+                    step prog' s = .running s'
+                      ∧ s'.pc = 0
+                      ∧ s'.stack = frame :: s.stack
+                      ∧ frame.retPc = 47)
+              ∨ (maxCallDepth ≤ s.stack.length
+                ∧ step prog' s
+                    = .fault .callDepth s) := by
+  refine ⟨serEntry_bridge_distance hbound hWF
+      hcount hix hprog,
+    fun lo hi hspan hlo hhi hslot => ?_,
+    fun prog' s hinsn hsys hpc =>
+      step_callImm_46_cases hinsn hsys hpc⟩
+  refine ⟨serEntry_spanStart_classify_of_span
+      hspan hlo hhi hslot, Iff.rfl, ?_⟩
+  intro hsucceeding
+  obtain ⟨hsplit, hedge, hfirst⟩ :=
+    serEntry_spanStartSucceeding_split_of_span
+      hlo hsucceeding
+  refine ⟨?_, hedge, hfirst⟩
+  rcases hsplit with ⟨hbelow, hnot_at, -⟩
+    | ⟨hat, hnot_below, -⟩
+  · exact Or.inl ⟨hbelow, hnot_at⟩
+  · exact Or.inr ⟨hat, hnot_below⟩
+
+
 
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
