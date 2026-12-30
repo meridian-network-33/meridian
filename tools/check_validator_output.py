@@ -11878,6 +11878,264 @@ def check_token_2022_multisig_pausable_interest(out):
     ), pi
 
 
+def check_token_2022_multisig_interest_transfer_fee(out):
+    itf = out["token_2022_multisig_interest_transfer_fee"]
+    assert (
+        itf["preload"] == "agave genesis --bpf-program"
+    ), itf
+    assert itf["all_agree"] and itf["pre_state_match"], itf
+    assert (
+        itf["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), itf
+    assert (
+        itf["multisig_len"] == 355 and
+        len(set(itf["members"])) == 3
+    ), itf
+    assert (
+        itf["mint_len"] == 334 and
+        itf["alt_mint_len"] == 334 and
+        itf["account_len"] == 178
+    ), itf
+    assert (
+        itf["rate_authority_before"] ==
+        itf["multisig_account"] and
+        itf["config_authority_before"] ==
+        itf["multisig_account"] and
+        itf["withdraw_authority_before"] ==
+        itf["multisig_account"] and
+        itf["rate_authority_after"] is None and
+        itf["config_authority_after"] is None and
+        itf["withdraw_authority_after"] is None and
+        itf["rate_authority_decoded"] is None and
+        itf["config_authority_decoded"] is None and
+        itf["withdraw_authority_decoded"] is None and
+        itf["alt_rate_authority_decoded"] ==
+        itf["multisig_account"] and
+        itf["alt_config_authority_decoded"] ==
+        itf["multisig_account"] and
+        itf["alt_withdraw_authority_decoded"] ==
+        itf["multisig_account"] and
+        itf["alt_current_rate_decoded"] == 500 and
+        itf["alt_supply_after"] == 0
+    ), itf
+    assert (
+        [s["step"] for s in itf["setup"]] ==
+        ['create-multisig', 'create-mint', 'create-alt_mint',
+        'create-src', 'create-dst', 'create-fee_dst',
+        'initialize-multisig', 'initialize-interest-bearing',
+        'initialize-transfer-fee-config', 'initialize-mint',
+        'initialize-alt-transfer-fee-config',
+        'initialize-alt-interest-bearing',
+        'initialize-alt-mint', 'initialize-src',
+        'initialize-dst', 'initialize-fee-dst',
+        'mint-src-amount', 'mint-dst-amount',
+        'mint-fee-dst-amount']
+        and all(s["err"] is None for s in itf["setup"])
+    ), itf
+    assert (
+        itf["initial_rate"] == 500 and
+        itf["updated_rate"] == 1000 and
+        itf["final_rate"] == 250 and
+        itf["current_rate_after"] == 250 and
+        itf["current_rate_decoded"] == 250 and
+        itf["initialization_timestamp"] <=
+        itf["last_update_timestamp_after_first_update"] <=
+        itf["last_update_timestamp_after"] <=
+        itf["clock_at_end"] and
+        itf["pre_update_average_rate_after_first_update"]
+        == 500 and
+        250 <= itf["pre_update_average_rate_after"] <= 1000
+    ), itf
+    assert itf["waits"] == [], itf
+    assert (
+        itf["mint_required_error_code"] == 31 and
+        itf["fee_mismatch_error_code"] == 32 and
+        itf["already_in_use_error_code"] == 6 and
+        itf["owner_mismatch_error_code"] == 4 and
+        itf["no_authority_error_code"] == 29 and
+        itf["authority_not_supported_error_code"] == 15
+    ), itf
+    assert (
+        itf["fee_basis_points"] == 250 and
+        itf["fee_maximum"] == 4000 and
+        itf["epoch_after"] == itf["fee_epoch"] and
+        itf["new_fee_epoch"] == itf["fee_epoch"] + 2 and
+        itf["round_trip_loss"] == 4938 and
+        itf["supply_after"] == 1000020 and
+        itf["src_amount_after"] == 965056 and
+        itf["src_withheld_after"] == 0 and
+        itf["dst_amount_after"] == 29261 and
+        itf["dst_withheld_after"] == 0 and
+        itf["fee_dst_amount_after"] == 5452 and
+        itf["fee_dst_withheld_after"] == 0 and
+        itf["mint_withheld_after"] == 251 and
+        itf["mint_withheld_decoded"] == 251 and
+        itf["older_fee_decoded"] ==
+        [itf["fee_epoch"], 4000, 250] and
+        itf["newer_fee_decoded"] ==
+        [itf["new_fee_epoch"], 6000, 300] and
+        itf["src_tail_hex"] ==
+        "02020008000000000000000000" and
+        itf["dst_tail_hex"] ==
+        "02020008000000000000000000" and
+        itf["fee_dst_tail_hex"] ==
+        "02020008000000000000000000" and
+        itf["mint_tail_hex"] ==
+        "01" + "0a003400" + "00" * 32
+        + struct.pack(
+            "<qhqh", itf["initialization_timestamp"],
+            itf["pre_update_average_rate_after"],
+            itf["last_update_timestamp_after"], 250).hex()
+        + "01006c00" + "00" * 64
+        + struct.pack("<Q", 251).hex()
+        + struct.pack(
+            "<QQH", itf["fee_epoch"], 4000, 250).hex()
+        + struct.pack(
+            "<QQH", itf["new_fee_epoch"], 6000, 300).hex()
+        and len(itf["alt_mint_tail_hex"]) == 338
+        and itf["alt_mint_tail_hex"].startswith(
+            "0101006c00")
+        and itf["alt_mint_tail_hex"][226:234] == "0a003400"
+        and itf["alt_mint_tail_hex"].endswith("f401")
+    ), itf
+    assert (
+        [c["label"] for c in itf["cases"]] ==
+        ['amount-to-ui-amount-initial',
+        'ui-amount-to-amount-initial',
+        'get-account-data-size',
+        'reinitialize-interest-bearing',
+        'reinitialize-transfer-fee-config',
+        'transfer-plain-initial',
+        'transfer-with-fee-wrong-fee-initial',
+        'transfer-with-fee-initial',
+        'amount-to-ui-amount-dst-after-fee',
+        'transfer-back-round-trip',
+        'amount-to-ui-amount-src-after-round-trip',
+        'update-rate-one-member',
+        'update-rate-duplicate-member',
+        'update-rate-member-and-nonmember',
+        'update-rate-unsigned-beside-one-member',
+        'update-rate-wrong-authority',
+        'update-rate-two-members',
+        'set-transfer-fee-one-member',
+        'set-transfer-fee-duplicate-member',
+        'set-transfer-fee-member-and-nonmember',
+        'set-transfer-fee-unsigned-beside-one-member',
+        'set-transfer-fee-wrong-authority',
+        'set-transfer-fee-two-members',
+        'transfer-with-fee-newer-fee-stated',
+        'transfer-with-fee-older-fee-stated',
+        'harvest-withheld-to-mint',
+        'withdraw-from-mint-one-member',
+        'withdraw-from-mint-duplicate-member',
+        'withdraw-from-mint-member-and-nonmember',
+        'withdraw-from-mint-unsigned-beside-one-member',
+        'withdraw-from-mint-wrong-authority',
+        'withdraw-from-mint-two-members',
+        'rotate-rate-authority-two-members',
+        'update-rate-by-former-multisig',
+        'update-rate-by-new-authority',
+        'rotate-fee-config-two-members',
+        'set-transfer-fee-by-former-multisig',
+        'set-transfer-fee-by-new-authority',
+        'rotate-withdraw-two-members',
+        'transfer-with-fee-after-rotations',
+        'withdraw-dst-withheld-by-former-multisig',
+        'withdraw-dst-withheld-by-new-authority',
+        'clear-rate-authority', 'update-rate-after-clear',
+        'rotate-rate-authority-after-clear',
+        'amount-to-ui-amount-after-rate-clear',
+        'set-transfer-fee-after-rate-clear',
+        'clear-fee-config-authority',
+        'set-transfer-fee-after-clear',
+        'transfer-with-fee-after-config-clear',
+        'clear-withdraw-authority',
+        'withdraw-dst-withheld-after-clear',
+        'harvest-withheld-after-clears',
+        'ui-amount-to-amount-after-clears']
+    ), itf
+    assert (
+        [c["actual_ok"] for c in itf["cases"]] ==
+        [True, True, True, False, False, False, False, True,
+        True, True, True, False, False, False, False, False,
+        True, False, False, False, False, False, True, False,
+        True, True, False, False, False, False, False, True,
+        True, False, True, True, False, True, True, True,
+        False, True, True, False, False, True, True, True,
+        False, True, True, False, True, True]
+    ), itf
+    assert (
+        [c["error_kind"] for c in itf["cases"]] ==
+        [None, None, None, 'Custom', 'Custom', 'Custom',
+        'Custom', None, None, None, None,
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None,
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, 'Custom',
+        None, None, 'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, None,
+        'Custom', None, None, 'Custom', None, None, None,
+        'Custom', None, None, 'Custom', 'Custom', None, None,
+        None, 'Custom', None, None, 'Custom', None, None]
+    ), itf
+    assert (
+        [c["error_code"] for c in itf["cases"]] ==
+        [None, None, None, 6, 6, 31, 32, None, None, None,
+        None, None, None, None, None, 4, None, None, None,
+        None, None, 4, None, 32, None, None, None, None, None,
+        None, 4, None, None, 4, None, None, 4, None, None,
+        None, 4, None, None, 29, 15, None, None, None, 29,
+        None, None, 29, None, None]
+    ), itf
+    assert (
+        [c["signers"] for c in itf["cases"]] ==
+        [[], [], [], [], [], ['holder'], ['holder'],
+        ['holder'], [], ['holder'], [], ['member_a'],
+        ['member_a'], ['member_a', 'mallory'], ['member_a'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'],
+        ['member_c'], ['member_c'], ['member_c', 'mallory'],
+        ['member_c'], ['member_b', 'member_c'],
+        ['member_b', 'member_c'], ['holder'], ['holder'], [],
+        ['member_a'], ['member_a'], ['member_a', 'mallory'],
+        ['member_a'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['member_a', 'member_c'],
+        ['member_a', 'member_b'], ['new_key'],
+        ['member_a', 'member_c'], ['member_a', 'member_b'],
+        ['new_key'], ['member_b', 'member_c'], ['holder'],
+        ['member_a', 'member_b'], ['new_key'], ['new_key'],
+        ['new_key'], ['new_key'], [], ['new_key'],
+        ['new_key'], ['new_key'], ['holder'], ['new_key'],
+        ['new_key'], [], []]
+    ), itf
+    assert (
+        [c["return_data_hex"] for c in itf["cases"]] ==
+        ['31', '40420f0000000000', 'b200000000000000', None,
+        None, None, None, None, '302e303937353037', None,
+        '302e393935303632', None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None,
+        None, None, '31', None, None, None, None, None, None,
+        None, '40420f0000000000']
+    ), itf
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["interest_match"] and c["return_match"]
+        for c in itf["cases"]
+    ), itf
+    assert all(
+        c["unchanged"] for c in itf["cases"]
+        if not c["actual_ok"]
+    ), itf
+
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -11988,6 +12246,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_nontransferable_transfer_fee,
     "token_2022_multisig_pausable_interest":
         check_token_2022_multisig_pausable_interest,
+    "token_2022_multisig_interest_transfer_fee":
+        check_token_2022_multisig_interest_transfer_fee,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,
