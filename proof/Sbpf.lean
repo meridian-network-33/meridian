@@ -31800,6 +31800,565 @@ theorem serEntry_bridge_distance_witness_unique
 
 
 
+/- The residual failing class, composed
+   into `BridgeDistance`. Iteration 71
+   proved the witness index unique:
+   163 failing decided traces each with
+   exactly one witness candidate and 25
+   succeeding with none. This leg names
+   what is left over.
+   `FailingWithoutWitness pcs` says pc 0
+   is present but no witness index
+   exists, so the list is failing yet
+   first enters pc 0 some other way.
+   Every pc list is exactly one of
+   succeeding, unique-witness, or
+   residual (`witness_trichotomy`), the
+   boolean `failingWithoutWitnessOk`
+   decides the residual class
+   (`failingWithoutWitnessOk_eq_true_iff`,
+   `failingWithoutWitness_decidable`),
+   and residual is exactly a first
+   hitting index that is index 0 or has
+   a predecessor entry other than pc 46
+   (and other than pc 0)
+   (`failingWithoutWitness_iff_firstZero`):
+   `[282, 7, 0]`, `[282, 0, 46, 0]` and
+   `[0]` are residual, `[282, 46, 0]`
+   and `[282]` are not
+   (`failingWithoutWitness_examples`).
+   The boundary hypothesis of iterations
+   70 and 71 is exactly not residual at
+   the pc-list level
+   (`boundary_iff_not_failingWithoutWitness`),
+   so under a span containing 282 and
+   that hypothesis failing is exactly
+   unique-witness existence
+   (`serEntry_spanStartFailing_iff_existsUnique_of_boundary_of_span`),
+   while a residual trace is failing,
+   violates the boundary hypothesis,
+   and first enters pc 0 from a named
+   predecessor other than 46 and 0, all
+   composed into `BridgeDistance` as the
+   exactly stated remainder
+   (`serEntry_bridge_distance_witness_residual`).
+   Over the decided set (recounted in
+   Python, re-derived in tests, not one
+   Lean theorem over the traces) no
+   decided trace is residual, so the
+   boundary hypothesis holds for every
+   decided trace and failing there is
+   exactly unique-witness existence.
+   That an unrun failing trace is not
+   residual is not claimed, and which
+   of the three classes an input not run
+   falls in is not claimed. The callx
+   register check is still discharged
+   only over the decided executions,
+   opcode 0xaf at 2985 / 2992 and 65 of
+   67 abort sites stay unvisited,
+   unvisited does not mean unreachable,
+   and whole-program equivalence is not
+   proved. This is the model against
+   itself; it does not prove the model
+   matches the ELF, the interpreter or
+   Agave on any input.
+   proof/sbpf_slice_guard_witness_residual.py
+   kernel-decides the census over the
+   decided executions, the residual
+   checker values and the remainder
+   counts. -/
+
+/-- The residual failing class on a pc
+    list: pc 0 is present, so the list is
+    failing, but no witness index exists,
+    so pc 0 is first entered some way
+    other than via the pc 46 to pc 0
+    edge. -/
+def FailingWithoutWitness (pcs : List Nat) :
+    Prop :=
+  0 ∈ pcs
+    ∧ ¬ ∃ k, FailingWitnessIndex pcs k
+
+/-- The boolean residual checker: the
+    failing class value and the negation
+    of the failing-edge checker. -/
+def failingWithoutWitnessOk (pcs : List Nat) :
+    Bool :=
+  spanStartFailingOk pcs
+    && !failingEdge46To0Ok pcs
+
+/-- The residual checker is true exactly
+    on the residual class: nothing weaker
+    or stronger is hidden in the boolean. -/
+theorem failingWithoutWitnessOk_eq_true_iff
+    {pcs : List Nat} :
+    failingWithoutWitnessOk pcs = true
+      ↔ FailingWithoutWitness pcs := by
+  unfold failingWithoutWitnessOk
+    FailingWithoutWitness
+  rw [Bool.and_eq_true,
+    spanStartFailingOk_eq_true_iff]
+  constructor
+  · rintro ⟨h0, hnot⟩
+    refine ⟨h0, ?_⟩
+    apply failingEdge46To0Ok_eq_false_iff_no_witness.mp
+    cases hcheck : failingEdge46To0Ok pcs with
+    | false => rfl
+    | true => simp [hcheck] at hnot
+  · rintro ⟨h0, hnone⟩
+    refine ⟨h0, ?_⟩
+    rw [failingEdge46To0Ok_eq_false_iff_no_witness.mpr
+      hnone]
+    rfl
+
+/-- The residual class is decidable, by
+    evaluating the residual checker. -/
+def failingWithoutWitness_decidable
+    (pcs : List Nat) :
+    Decidable (FailingWithoutWitness pcs) :=
+  decidable_of_decidable_of_iff
+    failingWithoutWitnessOk_eq_true_iff
+
+/-- The trichotomy, exact: every pc list
+    is succeeding with no unique witness
+    and not residual, or unique-witness
+    and neither succeeding nor residual,
+    or residual with the succeeding value
+    false, the checker false and the
+    computed witness `none`. No fourth
+    case and no overlap. -/
+theorem witness_trichotomy (pcs : List Nat) :
+    (spanStartSucceedingOk pcs = true
+        ∧ ¬ FailingWitnessExistsUnique pcs
+        ∧ ¬ FailingWithoutWitness pcs)
+      ∨ (FailingWitnessExistsUnique pcs
+          ∧ spanStartSucceedingOk pcs = false
+          ∧ ¬ FailingWithoutWitness pcs)
+      ∨ (FailingWithoutWitness pcs
+          ∧ spanStartSucceedingOk pcs = false
+          ∧ failingEdge46To0Ok pcs = false
+          ∧ failingEdge46To0Witness pcs
+              = none) := by
+  by_cases h0 : 0 ∈ pcs
+  · by_cases hw :
+        ∃ k, FailingWitnessIndex pcs k
+    · refine Or.inr (Or.inl ⟨?_, ?_, ?_⟩)
+      · exact
+          failingEdge46To0Ok_eq_true_iff_existsUnique.mp
+            (by
+              obtain ⟨k, hk⟩ := hw
+              have hwit :
+                  failingEdge46To0Witness pcs
+                    = some k :=
+                failingEdge46To0Witness_eq_some_iff.mpr
+                  hk
+              simp [failingEdge46To0Ok, hwit])
+      · have hcheck :
+            failingEdge46To0Ok pcs = true := by
+          obtain ⟨k, hk⟩ := hw
+          have hwit :
+              failingEdge46To0Witness pcs
+                = some k :=
+            failingEdge46To0Witness_eq_some_iff.mpr
+              hk
+          simp [failingEdge46To0Ok, hwit]
+        exact (failingEdge46To0Ok_true_imp
+          hcheck).2.2.2
+      · intro hres
+        exact hres.2 hw
+    · refine Or.inr (Or.inr ⟨⟨h0, hw⟩, ?_,
+        failingEdge46To0Ok_eq_false_iff_no_witness.mpr
+          hw,
+        failingEdge46To0Witness_eq_none_iff.mpr
+          hw⟩)
+      cases hsucc : spanStartSucceedingOk pcs
+          with
+      | false => rfl
+      | true =>
+        exact absurd h0
+          (spanStartSucceedingOk_eq_true_iff.mp
+            hsucc)
+  · refine Or.inl ⟨
+      spanStartSucceedingOk_eq_true_iff.mpr h0,
+      ?_, fun hres => h0 hres.1⟩
+    rintro ⟨k, hk, -⟩
+    exact h0 (List.mem_of_getElem? hk.2.1)
+
+/-- Residual is exactly a first hitting
+    index entered some other way: the
+    first-zero computation is `some i`
+    with `i = 0`, or `i = k + 1` with a
+    named predecessor entry at `k` that
+    is neither pc 46 nor pc 0. -/
+theorem failingWithoutWitness_iff_firstZero
+    {pcs : List Nat} :
+    FailingWithoutWitness pcs
+      ↔ ∃ i, spanStartFirstZero pcs = some i
+          ∧ (i = 0
+            ∨ ∃ k pred, i = k + 1
+                ∧ pcs[k]? = some pred
+                ∧ pred ≠ 46 ∧ pred ≠ 0) := by
+  constructor
+  · rintro ⟨h0, hnone⟩
+    cases hzero : spanStartFirstZero pcs with
+    | none =>
+      exact absurd h0
+        (spanStartFirstZero_eq_none_iff.mp
+          hzero)
+    | some i =>
+      refine ⟨i, rfl, ?_⟩
+      cases i with
+      | zero => exact Or.inl rfl
+      | succ k =>
+        obtain ⟨pred, hpred, hpred0, -, -⟩ :=
+          spanStartFirstZero_predecessor hzero
+        refine Or.inr ⟨k, pred, rfl, hpred,
+          ?_, hpred0⟩
+        intro hp46
+        exact hnone ⟨k,
+          failingWitnessIndex_of_firstZero
+            hzero (by rw [hpred, hp46])⟩
+  · rintro ⟨i, hzero, hi⟩
+    obtain ⟨-, hget, -⟩ :=
+      spanStartFirstZero_eq_some_iff.mp hzero
+    refine ⟨List.mem_of_getElem? hget, ?_⟩
+    rintro ⟨k, hk⟩
+    have hwit :
+        failingEdge46To0Witness pcs = some k :=
+      failingEdge46To0Witness_eq_some_iff.mpr
+        hk
+    have hfirst :
+        spanStartFirstZero pcs = some (k + 1) := by
+      have hcheck :
+          failingEdge46To0Ok pcs = true := by
+        simp [failingEdge46To0Ok, hwit]
+      obtain ⟨j, hjwit, hjzero, -, -, -, -, -,
+        -⟩ :=
+        failingEdge46To0Ok_eq_true_iff.mp hcheck
+      rw [hwit] at hjwit
+      simp at hjwit
+      subst hjwit
+      exact hjzero
+    rw [hzero] at hfirst
+    simp at hfirst
+    subst hfirst
+    rcases hi with hi | ⟨j, pred, hij, hpred,
+      hpred46, -⟩
+    · omega
+    · have hjk : j = k := by omega
+      subst hjk
+      rw [hk.1] at hpred
+      simp at hpred
+      exact hpred46 hpred.symm
+
+/-- The boundary hypothesis at the pc-list
+    level is exactly not residual:
+    succeeding, or first entry into pc 0
+    from pc 46, holds exactly when the
+    list is not failing without a
+    witness. -/
+theorem boundary_iff_not_failingWithoutWitness
+    {pcs : List Nat} :
+    (spanStartSucceedingOk pcs = true
+        ∨ firstZeroFrom46Ok pcs = true)
+      ↔ ¬ FailingWithoutWitness pcs := by
+  constructor
+  · rintro (hsucc | hfirst) hres
+    · exact absurd hres.1
+        (spanStartSucceedingOk_eq_true_iff.mp
+          hsucc)
+    · have hcheck :
+          failingEdge46To0Ok pcs = true :=
+        firstZeroFrom46Ok_iff_failingEdge46To0Ok.mp
+          hfirst
+      obtain ⟨k, hk, -⟩ :=
+        failingEdge46To0Ok_eq_true_iff_existsUnique.mp
+          hcheck
+      exact hres.2 ⟨k, hk⟩
+  · intro hnot
+    by_cases h0 : 0 ∈ pcs
+    · have hw :
+          ∃ k, FailingWitnessIndex pcs k := by
+        by_cases hw :
+            ∃ k, FailingWitnessIndex pcs k
+        · exact hw
+        · exact absurd ⟨h0, hw⟩ hnot
+      obtain ⟨k, hk⟩ := hw
+      refine Or.inr ?_
+      apply firstZeroFrom46Ok_iff_failingEdge46To0Ok.mpr
+      have hwit :
+          failingEdge46To0Witness pcs = some k :=
+        failingEdge46To0Witness_eq_some_iff.mpr hk
+      simp [failingEdge46To0Ok, hwit]
+    · exact Or.inl
+        (spanStartSucceedingOk_eq_true_iff.mpr
+          h0)
+
+/-- The residual examples are exact:
+    `[282, 7, 0]` (predecessor pc 7),
+    `[282, 0, 46, 0]` (pc 0 entered
+    before the edge) and `[0]` (first
+    hitting index 0) are residual with
+    the residual checker true, while the
+    unique-witness list `[282, 46, 0]`
+    and the succeeding list `[282]` are
+    not residual with the checker false. -/
+theorem failingWithoutWitness_examples :
+    FailingWithoutWitness [282, 7, 0]
+      ∧ FailingWithoutWitness [282, 0, 46, 0]
+      ∧ FailingWithoutWitness [0]
+      ∧ ¬ FailingWithoutWitness [282, 46, 0]
+      ∧ ¬ FailingWithoutWitness [282]
+      ∧ failingWithoutWitnessOk [282, 7, 0]
+          = true
+      ∧ failingWithoutWitnessOk [282, 0, 46, 0]
+          = true
+      ∧ failingWithoutWitnessOk [0] = true
+      ∧ failingWithoutWitnessOk [282, 46, 0]
+          = false
+      ∧ failingWithoutWitnessOk [282]
+          = false := by
+  have hnot1 :
+      ¬ FailingWithoutWitness [282, 46, 0] := by
+    intro h
+    have hok :=
+      failingWithoutWitnessOk_eq_true_iff.mpr h
+    rw [show failingWithoutWitnessOk
+        [282, 46, 0] = false from by decide]
+      at hok
+    exact Bool.noConfusion hok
+  have hnot2 :
+      ¬ FailingWithoutWitness [282] := by
+    intro h
+    have hok :=
+      failingWithoutWitnessOk_eq_true_iff.mpr h
+    rw [show failingWithoutWitnessOk [282]
+        = false from by decide] at hok
+    exact Bool.noConfusion hok
+  exact ⟨
+    failingWithoutWitnessOk_eq_true_iff.mp
+      (by decide),
+    failingWithoutWitnessOk_eq_true_iff.mp
+      (by decide),
+    failingWithoutWitnessOk_eq_true_iff.mp
+      (by decide),
+    hnot1, hnot2, by decide, by decide,
+    by decide, by decide, by decide⟩
+
+/-- Under a span containing 282 and the
+    exact boundary hypothesis, failing is
+    exactly unique-witness existence: the
+    residual case is the only way failing
+    could hold without a unique witness,
+    and the boundary hypothesis excludes
+    it. Which class an unrun input falls
+    in is not claimed. -/
+theorem serEntry_spanStartFailing_iff_existsUnique_of_boundary_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount)
+    (hboundary : SpanStartSucceeding fp
+        imageLen n lo hi entries ix prog
+      ∨ firstZeroFrom46Ok
+          (traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+          = true) :
+    SpanStartFailing fp imageLen n lo hi
+        entries ix prog
+      ↔ FailingWitnessExistsUnique
+          (traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)) := by
+  rw [serEntry_spanStartFailing_iff_checker_of_boundary_of_span
+    hspan hlo hhi hslot hboundary]
+  exact failingEdge46To0Ok_eq_true_iff_existsUnique
+
+/-- `BridgeDistance` at the concrete Memo
+    entry pc 282 with the residual class
+    composed against the failing class:
+    under only the standing destination
+    bound and well-formedness, for every
+    slice the bridge distance statement
+    holds at entry 282, and for every
+    trace span containing 282 the trace
+    is exactly one of succeeding,
+    unique-witness or residual
+    (`witness_trichotomy`), under the
+    exact boundary hypothesis failing
+    holds exactly when a unique witness
+    index exists and the trace is not
+    residual, and a residual trace is
+    failing, violates that boundary
+    hypothesis, and first enters pc 0 at
+    a successor index from a named
+    predecessor entry other than pc 46
+    and pc 0 (the trace head is pc 282,
+    so the index-0 residual case cannot
+    occur on a trace), all as the exactly
+    stated remainder. That an unrun
+    failing trace is not residual, and
+    which class an unrun input falls in,
+    are not claimed. -/
+theorem serEntry_bridge_distance_witness_residual
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N n
+        entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen 282 n
+              entries ix prog lo hi
+            → lo ≤ 282 → 282 ≤ hi
+            → 0 < fp.slotCount
+            → ((spanStartSucceedingOk
+                    (traceFuel (absProg fp) n
+                      (serAbsEntry imageLen 282
+                        entries ix prog))
+                    = true
+                  ∧ ¬ FailingWitnessExistsUnique
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog))
+                  ∧ ¬ FailingWithoutWitness
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog)))
+                ∨ (FailingWitnessExistsUnique
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog))
+                    ∧ spanStartSucceedingOk
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog))
+                        = false
+                    ∧ ¬ FailingWithoutWitness
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog)))
+                ∨ (FailingWithoutWitness
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog))
+                    ∧ spanStartSucceedingOk
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog))
+                        = false
+                    ∧ failingEdge46To0Ok
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog))
+                        = false
+                    ∧ failingEdge46To0Witness
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog))
+                        = none))
+              ∧ ((SpanStartSucceeding fp
+                      imageLen n lo hi entries
+                      ix prog
+                    ∨ firstZeroFrom46Ok
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen 282
+                            entries ix prog))
+                        = true)
+                  → (SpanStartFailing fp
+                        imageLen n lo hi entries
+                        ix prog
+                      ↔ FailingWitnessExistsUnique
+                          (traceFuel (absProg fp)
+                            n (serAbsEntry
+                              imageLen 282 entries
+                              ix prog)))
+                    ∧ ¬ FailingWithoutWitness
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen 282
+                            entries ix prog)))
+              ∧ (FailingWithoutWitness
+                    (traceFuel (absProg fp) n
+                      (serAbsEntry imageLen 282
+                        entries ix prog))
+                  → SpanStartFailing fp
+                        imageLen n lo hi entries
+                        ix prog
+                    ∧ ¬ (SpanStartSucceeding fp
+                          imageLen n lo hi
+                          entries ix prog
+                        ∨ firstZeroFrom46Ok
+                            (traceFuel
+                              (absProg fp) n
+                              (serAbsEntry
+                                imageLen 282
+                                entries ix prog))
+                            = true)
+                    ∧ ∃ k pred,
+                        spanStartFirstZero
+                            (traceFuel
+                              (absProg fp) n
+                              (serAbsEntry
+                                imageLen 282
+                                entries ix prog))
+                            = some (k + 1)
+                          ∧ (traceFuel
+                              (absProg fp) n
+                              (serAbsEntry
+                                imageLen 282
+                                entries ix prog))[k]?
+                              = some pred
+                          ∧ pred ≠ 46
+                          ∧ pred ≠ 0) := by
+  refine ⟨serEntry_bridge_distance hbound hWF
+      hcount hix hprog,
+    fun lo hi hspan hlo hhi hslot => ?_⟩
+  refine ⟨witness_trichotomy _, fun hboundary =>
+    ⟨serEntry_spanStartFailing_iff_existsUnique_of_boundary_of_span
+      hspan hlo hhi hslot hboundary, ?_⟩,
+    fun hres => ⟨?_, ?_, ?_⟩⟩
+  · apply boundary_iff_not_failingWithoutWitness.mp
+    rcases hboundary with hsucceeding | hfirst
+    · exact Or.inl hsucceeding.1
+    · exact Or.inr hfirst
+  · apply (serEntry_spanStartFailing_iff_checker_false_of_span
+      hspan hlo hhi hslot).mpr
+    exact spanStartProperOk_eq_false_iff.mpr
+      hres.1
+  · intro hboundary
+    apply boundary_iff_not_failingWithoutWitness.mp
+      _ hres
+    rcases hboundary with hsucceeding | hfirst
+    · exact Or.inl hsucceeding.1
+    · exact Or.inr hfirst
+  · obtain ⟨i, hzero, hi⟩ :=
+      failingWithoutWitness_iff_firstZero.mp hres
+    rcases hi with hi | ⟨k, pred, hik, hpred,
+      hpred46, hpred0⟩
+    · subst hi
+      obtain ⟨-, hget, -⟩ :=
+        spanStartFirstZero_eq_some_iff.mp hzero
+      have hhead :=
+        serEntry_trace_getElem?_zero_282_of_span
+          hspan
+      rw [hhead] at hget
+      simp at hget
+    · refine ⟨k, pred, ?_, hpred, hpred46,
+        hpred0⟩
+      rw [hik] at hzero
+      exact hzero
+
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's

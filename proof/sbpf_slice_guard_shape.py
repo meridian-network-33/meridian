@@ -658,7 +658,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
                   "memo-slice-guard-edge-2026-12-30.json",
                   "memo-slice-guard-failing-edge-2026-12-30.json",
                   "memo-slice-guard-witness-"
-                  "unique-2026-12-30.json"})
+                  "unique-2026-12-30.json",
+                  "memo-slice-guard-witness-"
+                  "residual-2026-12-30.json"})
 
 
 def census_data(elf, cases):
