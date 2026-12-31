@@ -2970,6 +2970,7 @@ LEG_NAMES = (
     "token_2022_multisig_nontransferable_cpi_guard",
     "token_2022_multisig_cpi_guard_default_state",
     "token_2022_multisig_memo_transfer_cpi_guard",
+    "token_2022_multisig_nontransferable_default_state",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3132,6 +3133,8 @@ LEG_RESULT_VARS = {
         "multisig_cpi_guard_default_state",
     "token_2022_multisig_memo_transfer_cpi_guard":
         "multisig_memo_transfer_cpi_guard",
+    "token_2022_multisig_nontransferable_default_state":
+        "multisig_nontransferable_default_state",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -51446,6 +51449,1082 @@ def _multisig_cpi_guard_default_state_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 non-transferable + default-state leg ------
+# The non-transferable legs ran NonTransferable beside
+# interest, scaled-ui, transfer-fee, pausable, and
+# CPI-guard extensions on mints whose accounts start
+# initialized, and the default-state legs
+# DefaultAccountState beside fee, memo, pausable,
+# scaled-ui, interest, and CPI-guard extensions whose
+# balances move once thawed, so this leg combines
+# NonTransferable (type 9, empty value) with
+# DefaultAccountState (type 6, one-byte value,
+# initialized frozen) alone on one mint,
+# non-transferable first before InitializeMint, so the
+# mint is 165 + 1 + 4 + 5 = 175 bytes; a second
+# 175-byte mint initialized in the reverse order,
+# default-state first, also initializes, so the pair
+# coexists in both orders with no invalid-combination
+# refusal (Custom 51) and the tail in initialization
+# order. One 2-of-3 multisig is the freeze authority
+# of both mints (the authority thaw, freeze, and
+# UpdateDefaultAccountState validate against) and owns
+# the source; a plain key is mint authority, and a
+# holder owns the destination and the empty spare, all
+# three accounts starting frozen by default and empty
+# at 174 bytes carrying the NonTransferableAccount and
+# ImmutableOwner zero-length tails (the ATA
+# ImmutableOwner first), so GetAccountDataSize answers
+# 174, and re-initializing either extension refuses
+# Custom 6. The interaction pinned is precedence
+# between the frozen state and the non-transferable
+# mint, and it is asymmetric by direction: out of a
+# frozen source, checked, plain, and delegate
+# transfers refuse Custom 17 frozen ahead of Custom
+# 37 non-transferable, while into a frozen
+# destination the same three forms refuse Custom 37
+# ahead of the destination's frozen state -- the
+# source state is read before the non-transferable
+# check and the destination state after it. MintTo
+# into and plain and checked burns out of a frozen
+# account refuse Custom 17, as do approving or
+# revoking on a frozen account; thawing at
+# threshold leaves the
+# non-transferable refusal standing alone on every
+# transfer form (Custom 37) while MintTo, burns,
+# approve, and revoke land, and re-freezing brings
+# Custom 17 back ahead of it. Updating the default to
+# initialized at threshold does not thaw the standing
+# accounts, and closing the frozen zero-balance spare
+# lands. The freeze and mint authorities are
+# independent: rotating the freeze authority to a
+# plain key strands the former multisig for freezing
+# alone while the mint key still mints, and clearing
+# the freeze authority while the source is frozen
+# strands it frozen (thaw Custom 16,
+# UpdateDefaultAccountState Custom 29) with transfers
+# and burns still refusing Custom 17 and MintTo into
+# a thawed account still landing. Every refusal
+# leaves every watched account's bytes and lamports
+# unchanged, exact modeled bytes after every case.
+# Other extensions are not exercised.
+NTD_MINT_LEN = 175
+NTD_ACCOUNT_LEN = 174
+NTD_ATA_LEN = 174
+NTD_SRC_AMOUNT = 1_000_000
+NTD_REFUSAL_AMOUNT = 111_111
+NTD_DELEGATE_REFUSAL_AMOUNT = 1_000
+NTD_APPROVED_AMOUNT = 50_000
+NTD_REAPPROVE_AMOUNT = 70_000
+NTD_BURN_SRC_AMOUNT = 10_000
+NTD_DST_AMOUNT = 7
+NTD_BURN_DST_AMOUNT = 7
+NTD_MINT_TO_ATA_AMOUNT = 40_000
+NTD_MINT_AFTER_ROTATE_AMOUNT = 3_000
+NTD_MINT_AFTER_CLEAR_AMOUNT = 2_000
+NTD_FROZEN_CODE = 17
+NTD_NON_TRANSFERABLE_CODE = 37
+NTD_ALREADY_IN_USE_CODE = 6
+NTD_OWNER_MISMATCH_CODE = 4
+NTD_MINT_CANNOT_FREEZE_CODE = 16
+NTD_NO_AUTHORITY_CODE = 29
+NTD_INVALID_COMBINATION_CODE = 51
+
+
+def nontransferable_default_state_mint_bytes(
+        model, pubkeys, reversed_order=False):
+    """Exact modeled bytes of the 175-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, the
+    modeled freeze authority role) zero-padded to 165
+    bytes, account type 1, then the empty
+    NonTransferable TLV and the DefaultAccountState
+    TLV (the modeled default state byte), in the
+    order the leg initializes them; reversed_order is
+    the second mint's default-state-first tail.
+    Authority roles resolve through pubkeys, None is
+    the zero slot."""
+    freeze = model["freeze_authority"]
+    non_transferable_tlv = struct.pack("<HH", 9, 0)
+    default_state_tlv = (struct.pack("<HH", 6, 1)
+                         + bytes([model["default_state"]]))
+    tail = (default_state_tlv + non_transferable_tlv
+            if reversed_order
+            else non_transferable_tlv + default_state_tlv)
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": (pubkeys[freeze]
+                                     if freeze
+                                     else None)})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1]) + tail)
+
+
+def nontransferable_default_state_mint_decode(
+        data, reversed_order=False):
+    """Decoded extension fields of a modeled combo
+    mint, or None if the tail is not account type 1
+    with the empty type-9 TLV and the one-byte type-6
+    TLV in the named order, the state byte outside
+    (1, 2). Pure."""
+    if not data or len(data) != NTD_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    pos = behavior.ACCOUNT_LEN + 1
+
+    def default_state_at(offset):
+        if struct.unpack_from("<HH", data, offset) \
+                != (6, 1):
+            return None
+        state = data[offset + 4]
+        if state not in (ACCOUNT_STATE_INITIALIZED,
+                         ACCOUNT_STATE_FROZEN):
+            return None
+        return {"default_state": state}
+
+    if reversed_order:
+        decoded = default_state_at(pos)
+        if struct.unpack_from("<HH", data, pos + 5) \
+                != (9, 0):
+            return None
+    else:
+        if struct.unpack_from("<HH", data, pos) != (9, 0):
+            return None
+        decoded = default_state_at(pos + 4)
+    if decoded is None:
+        return None
+    return {"non_transferable": True, **decoded}
+
+
+def nontransferable_default_state_account_bytes(
+        mint, owner, amount, state, delegate=None,
+        delegated_amount=0, ata=False):
+    """Exact modeled bytes of a 174-byte token account
+    for the combo mint. Pure: the 165-byte base
+    account, account type 2, and the
+    NonTransferableAccount and ImmutableOwner
+    zero-length TLVs. Plain accounts get that order
+    from InitializeAccount; the ATA gets
+    ImmutableOwner from the Associated Token program
+    first, so its order is ImmutableOwner,
+    NonTransferableAccount."""
+    tail = (struct.pack("<HH", 7, 0)
+            + struct.pack("<HH", 13, 0) if ata else
+            struct.pack("<HH", 13, 0)
+            + struct.pack("<HH", 7, 0))
+    return (behavior.encode_account({
+                "initialized": True, "mint": mint,
+                "owner": owner, "amount": amount,
+                "delegate": delegate, "state": state,
+                "is_native": None,
+                "delegated_amount": delegated_amount,
+                "close_authority": None})
+            + bytes([2]) + tail)
+
+
+def nontransferable_default_state_account_decode(
+        data, ata=False):
+    """Decoded extension fields of a modeled combo
+    account, or None if the tail is not account type
+    2 with the zero-length type-13 and type-7 TLVs in
+    the named order. Pure."""
+    if not data or len(data) != NTD_ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 1:]
+    expected = ((7, 0), (13, 0)) if ata else ((13, 0), (7, 0))
+    if struct.unpack_from("<HH", tail) != expected[0]:
+        return None
+    if struct.unpack_from("<HH", tail, 4) != expected[1]:
+        return None
+    return {"non_transferable_account": True,
+            "immutable_owner": True}
+
+
+def multisig_nontransferable_default_state_cases(addresses):
+    """(label, instruction, expect_ok, reason, signers,
+    model, expected_return) rows. Pure. addresses
+    carries member_a..c, mallory, holder, delegate,
+    mint_key, new_key, payer, ata_owner, multisig,
+    mint, alt_mint, src, dst, spare, and ata. The
+    multisig is already initialized 2-of-3, is the
+    freeze authority of both mints, and owns the
+    source; mint_key is the plain mint authority and
+    the holder owns the destination and the empty
+    spare, all three accounts starting frozen by
+    default and empty, with no delegate, and the ATA
+    does not exist yet. Model is the exact state after
+    the case: supply, source, destination, and ATA
+    amounts, whether the ATA exists, each account's
+    base state, the mint's default state, which role
+    holds the freeze authority (None once cleared),
+    the source delegate role and delegated amount,
+    and whether the spare is closed. expected_return
+    is the exact return-data bytes the account-size
+    and ATA-create cases answer, or None where nothing
+    is answered. Each refusal differs from a
+    succeeding instruction in one respect -- threshold,
+    repetition, signer set, authority account,
+    instruction form, an account being frozen, the
+    mint being non-transferable, or an authority being
+    rotated or cleared."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    spare, ata = addresses["spare"], addresses["ata"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    payer, ata_owner = addresses["payer"], addresses["ata_owner"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    token_key = chain.b58decode(token_2022)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+    frozen = ACCOUNT_STATE_FROZEN
+    live = ACCOUNT_STATE_INITIALIZED
+    model = {
+        "supply": 0,
+        "src_amount": 0, "dst_amount": 0,
+        "ata_exists": False, "ata_amount": 0,
+        "src_state": frozen, "dst_state": frozen,
+        "spare_state": frozen, "ata_state": frozen,
+        "default_state": frozen,
+        "freeze_authority": "multisig",
+        "delegate": None, "delegated_amount": 0,
+        "spare_closed": False}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok, reason,
+                     signers, model, expected_return))
+
+    def thaw(account, authority, signer_accounts, **kwargs):
+        return multisig_freeze_instruction(
+            account, mint, authority, signer_accounts,
+            token_2022, thaw=True, **kwargs)
+
+    def freeze(account, authority, signer_accounts,
+               **kwargs):
+        return multisig_freeze_instruction(
+            account, mint, authority, signer_accounts,
+            token_2022, **kwargs)
+
+    def checked(dest, authority, signer_accounts, amount,
+                **kwargs):
+        return extension_transfer_checked_instruction(
+            src, mint, dest, authority, signer_accounts,
+            amount, **kwargs)
+
+    def plain(dest, signer_accounts, amount):
+        return multisig_plain_transfer_instruction(
+            src, dest, multisig, signer_accounts, amount,
+            token_2022)
+
+    def delegate_transfer(dest):
+        return checked(dest, delegate, [],
+                       NTD_DELEGATE_REFUSAL_AMOUNT,
+                       authority_signer=True)
+
+    def approve(amount, signer_accounts):
+        return multisig_approve_instruction(
+            src, delegate, multisig, amount, token_2022,
+            signer_accounts=signer_accounts,
+            owner_signer=False)
+
+    def revoke(signer_accounts):
+        return multisig_revoke_instruction(
+            src, multisig, token_2022,
+            signer_accounts=signer_accounts,
+            owner_signer=False)
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def burn(account, authority, signer_accounts, amount,
+             **kwargs):
+        return multisig_burn_instruction(
+            account, mint, authority, signer_accounts,
+            amount, token_2022, **kwargs)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority,
+                      **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def create_ata():
+        return (chain.b58decode(ATA_PROGRAM_ID),
+                [(payer, True, True), (ata, False, True),
+                 (ata_owner, False, False),
+                 (mint, False, False),
+                 (system_key, False, False),
+                 (token_key, False, False)],
+                b"\x00")
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    frozen_reason = ("the account is frozen; "
+                     "transferring, minting, burning, "
+                     "approving, and revoking are "
+                     "refused")
+    non_transferable = ("the mint is non-transferable, so "
+                        "the balance cannot move")
+    refusal = NTD_REFUSAL_AMOUNT
+    two = [(a, True), (b, True)]
+    # The account size is the combo pair's 174, and
+    # re-initializing either extension on the live
+    # mint refuses. MintTo into the source refuses
+    # while it stands frozen by default; thawing takes
+    # the threshold shapes and the right authority
+    # account, then lands, and the funding MintTo
+    # lands.
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (), u64(NTD_ACCOUNT_LEN))
+    add("reinitialize-non-transferable",
+        initialize_non_transferable_instruction(mint),
+        False, "the non-transferable extension cannot "
+               "be initialized after the mint", ())
+    add("reinitialize-default-account-state",
+        initialize_default_account_state_instruction(
+            mint, frozen),
+        False, "the default state cannot be initialized "
+               "after the mint", ())
+    add("mint-to-frozen-src", mint_to(src, NTD_SRC_AMOUNT),
+        False, frozen_reason, ("mint_key",))
+    add("thaw-src-one-member",
+        thaw(src, multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("thaw-src-duplicate-member",
+        thaw(src, multisig, [(a, True), (a, True)]),
+        False, duplicate, ("member_a",))
+    add("thaw-src-member-and-nonmember",
+        thaw(src, multisig, [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("thaw-src-unsigned-beside-one-member",
+        thaw(src, multisig, [(multisig, False), (a, True)]),
+        False, unsigned, ("member_a",))
+    add("thaw-src-wrong-authority",
+        thaw(src, mallory, [], authority_signer=True),
+        False, "the signer is not the freeze authority",
+        ("mallory",))
+    add("thaw-src-two-members", thaw(src, multisig, two),
+        True, None, ("member_a", "member_b"),
+        src_state=live)
+    add("mint-to-src", mint_to(src, NTD_SRC_AMOUNT),
+        True, None, ("mint_key",),
+        supply=NTD_SRC_AMOUNT, src_amount=NTD_SRC_AMOUNT)
+    # Into the still-frozen destination, checked and
+    # plain transfers refuse non-transferable ahead
+    # of the destination's frozen state -- the plain
+    # form's missing-mint refusal never surfaces
+    # either -- while MintTo into it refuses frozen.
+    # Burning and approving on the thawed source
+    # land, and the approved delegate's transfer
+    # into the frozen destination refuses
+    # non-transferable too.
+    add("transfer-checked-into-frozen-dst",
+        checked(dst, multisig, two, refusal),
+        False, non_transferable + "; the destination "
+               "is frozen by default as well, but the "
+               "non-transferable refusal is read "
+               "before the destination state",
+        ("member_a", "member_b"))
+    add("transfer-plain-into-frozen-dst",
+        plain(dst, two, refusal),
+        False, non_transferable + "; the plain form "
+               "names no mint and the destination is "
+               "frozen, but the non-transferable "
+               "refusal wins over both",
+        ("member_a", "member_b"))
+    add("mint-to-frozen-dst", mint_to(dst, refusal),
+        False, frozen_reason, ("mint_key",))
+    add("burn-src-thawed",
+        burn(src, multisig, two, NTD_BURN_SRC_AMOUNT),
+        True, None, ("member_a", "member_b"),
+        supply=model["supply"] - NTD_BURN_SRC_AMOUNT,
+        src_amount=NTD_SRC_AMOUNT - NTD_BURN_SRC_AMOUNT)
+    add("approve-delegate-thawed-src",
+        approve(NTD_APPROVED_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        delegate="delegate",
+        delegated_amount=NTD_APPROVED_AMOUNT)
+    add("delegate-transfer-into-frozen-dst",
+        delegate_transfer(dst),
+        False, non_transferable + "; the destination "
+               "is frozen as well, but the "
+               "non-transferable refusal wins for "
+               "the delegate too",
+        ("delegate",))
+    # Thawing the destination at threshold and minting
+    # into it land; with both sides thawed every
+    # transfer form refuses non-transferable alone,
+    # while a checked burn out of the destination
+    # lands.
+    add("thaw-dst-two-members",
+        thaw(dst, multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        dst_state=live)
+    add("mint-to-dst-thawed", mint_to(dst, NTD_DST_AMOUNT),
+        True, None, ("mint_key",),
+        supply=model["supply"] + NTD_DST_AMOUNT,
+        dst_amount=NTD_DST_AMOUNT)
+    add("transfer-checked-thawed",
+        checked(dst, multisig, two, refusal),
+        False, non_transferable,
+        ("member_a", "member_b"))
+    add("transfer-plain-thawed", plain(dst, two, refusal),
+        False, non_transferable + "; the plain form "
+               "names no mint, but the "
+               "non-transferable refusal wins",
+        ("member_a", "member_b"))
+    add("delegate-transfer-thawed", delegate_transfer(dst),
+        False, "an approved delegate still cannot move "
+               "non-transferable tokens",
+        ("delegate",))
+    add("burn-checked-dst-thawed",
+        burn(dst, holder, [], NTD_BURN_DST_AMOUNT,
+             authority_signer=True, checked=True),
+        True, None, ("holder",),
+        supply=model["supply"] - NTD_BURN_DST_AMOUNT,
+        dst_amount=NTD_DST_AMOUNT - NTD_BURN_DST_AMOUNT)
+    # Re-freezing the source takes the threshold, then
+    # lands, and the frozen refusal returns ahead of
+    # the non-transferable refusal in every form:
+    # checked, plain, and delegate transfers out to
+    # the thawed destination, MintTo in, plain and
+    # checked burns out, and approving or revoking
+    # the standing delegate.
+    add("freeze-src-one-member",
+        freeze(src, multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("freeze-src-two-members",
+        freeze(src, multisig, [(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        src_state=frozen)
+    add("transfer-checked-frozen-src",
+        checked(dst, multisig, two, refusal),
+        False, frozen_reason + "; re-freezing brings "
+               "the frozen refusal back ahead of the "
+               "non-transferable refusal",
+        ("member_a", "member_b"))
+    add("transfer-plain-frozen-src",
+        plain(dst, two, refusal),
+        False, frozen_reason + "; the plain form names "
+               "no mint, but the frozen source "
+               "refusal wins",
+        ("member_a", "member_b"))
+    add("delegate-transfer-frozen-src",
+        delegate_transfer(dst),
+        False, frozen_reason + "; the delegate's "
+               "authority does not thaw the source",
+        ("delegate",))
+    add("mint-to-frozen-src-again",
+        mint_to(src, refusal),
+        False, frozen_reason, ("mint_key",))
+    add("burn-frozen-src",
+        burn(src, multisig, two, refusal),
+        False, frozen_reason, ("member_a", "member_b"))
+    add("burn-checked-frozen-src",
+        burn(src, multisig, two, refusal, checked=True),
+        False, frozen_reason, ("member_a", "member_b"))
+    add("approve-delegate-frozen-src",
+        approve(NTD_REAPPROVE_AMOUNT, two),
+        False, frozen_reason, ("member_a", "member_b"))
+    add("revoke-delegate-frozen-src", revoke(two),
+        False, frozen_reason, ("member_a", "member_b"))
+    # Closing the frozen zero-balance spare lands, its
+    # rent to the holder. The ATA is created at the
+    # same 174 bytes frozen by default, and MintTo
+    # into it refuses frozen. Updating the default to
+    # initialized refuses below threshold, then lands
+    # at threshold and does not thaw the standing
+    # source: a transfer out still refuses frozen.
+    add("close-frozen-spare",
+        multisig_close_instruction(
+            spare, holder, holder, [], token_2022,
+            authority_signer=True),
+        True, None, ("holder",), spare_closed=True)
+    add("create-ata-default-frozen", create_ata(),
+        True, None, (), u64(NTD_ATA_LEN),
+        ata_exists=True)
+    add("mint-to-frozen-ata",
+        mint_to(ata, NTD_MINT_TO_ATA_AMOUNT),
+        False, frozen_reason + "; the new ATA starts "
+               "frozen by default",
+        ("mint_key",))
+    add("update-default-state-one-member",
+        update_default_account_state_instruction(
+            mint, multisig, [(a, True)], live),
+        False, threshold, ("member_a",))
+    add("update-default-state-two-members",
+        update_default_account_state_instruction(
+            mint, multisig, two, live),
+        True, None, ("member_a", "member_b"),
+        default_state=live)
+    add("transfer-checked-after-default-update"
+        "-still-frozen-src",
+        checked(dst, multisig, two, refusal),
+        False, frozen_reason + "; updating the default "
+               "does not thaw accounts that already "
+               "exist",
+        ("member_a", "member_b"))
+    # Thawing the source again leaves the
+    # non-transferable refusal standing alone on the
+    # transfer, while revoking the delegate lands.
+    # Thawing the ATA and minting into it land.
+    add("thaw-src-again-two-members",
+        thaw(src, multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        src_state=live)
+    add("transfer-checked-after-thaw",
+        checked(dst, multisig, two, refusal),
+        False, non_transferable + "; thawing leaves "
+               "the non-transferable refusal standing "
+               "alone",
+        ("member_a", "member_b"))
+    add("revoke-delegate-thawed", revoke(two),
+        True, None, ("member_a", "member_b"),
+        delegate=None, delegated_amount=0)
+    add("thaw-ata-two-members",
+        thaw(ata, multisig, [(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        ata_state=live)
+    add("mint-to-ata", mint_to(ata, NTD_MINT_TO_ATA_AMOUNT),
+        True, None, ("mint_key",),
+        supply=model["supply"] + NTD_MINT_TO_ATA_AMOUNT,
+        ata_amount=NTD_MINT_TO_ATA_AMOUNT)
+    # The freeze authority rotates at threshold to the
+    # plain key; the former multisig can no longer
+    # freeze, and the mint authority is independent of
+    # the rotation -- the mint key still mints into
+    # the thawed destination. The plain key freezes
+    # the source, then clears the freeze authority
+    # while it is frozen, stranding it frozen: thawing
+    # and updating the default refuse, MintTo into the
+    # thawed destination still lands, and a burn and
+    # a transfer out of the stranded source still
+    # refuse frozen ahead of non-transferable.
+    add("rotate-freeze-authority-two-members",
+        set_authority(mint, multisig, two, 1, new_key),
+        True, None, ("member_a", "member_b"),
+        freeze_authority="new_key")
+    add("freeze-src-by-former-multisig",
+        freeze(src, multisig, [(a, True), (c, True)]),
+        False, "the multisig is no longer the freeze "
+               "authority",
+        ("member_a", "member_c"))
+    add("mint-to-dst-after-freeze-rotate",
+        mint_to(dst, NTD_MINT_AFTER_ROTATE_AMOUNT),
+        True, None, ("mint_key",),
+        supply=(model["supply"]
+                + NTD_MINT_AFTER_ROTATE_AMOUNT),
+        dst_amount=(model["dst_amount"]
+                    + NTD_MINT_AFTER_ROTATE_AMOUNT))
+    add("freeze-src-by-new-authority",
+        freeze(src, new_key, [], authority_signer=True),
+        True, None, ("new_key",), src_state=frozen)
+    add("clear-freeze-authority-while-frozen",
+        set_authority(mint, new_key, [], 1, None,
+                      authority_signer=True),
+        True, None, ("new_key",), freeze_authority=None)
+    add("thaw-src-after-clear",
+        thaw(src, new_key, [], authority_signer=True),
+        False, "the freeze authority was cleared; no "
+               "account can thaw the source",
+        ("new_key",))
+    add("update-default-state-after-clear",
+        update_default_account_state_instruction(
+            mint, new_key, [], frozen,
+            authority_signer=True),
+        False, "the freeze authority was cleared; no "
+               "account can update the default state",
+        ("new_key",))
+    add("mint-to-dst-after-clear",
+        mint_to(dst, NTD_MINT_AFTER_CLEAR_AMOUNT),
+        True, None, ("mint_key",),
+        supply=(model["supply"]
+                + NTD_MINT_AFTER_CLEAR_AMOUNT),
+        dst_amount=(model["dst_amount"]
+                    + NTD_MINT_AFTER_CLEAR_AMOUNT))
+    add("burn-frozen-src-after-clear",
+        burn(src, multisig, two, refusal),
+        False, frozen_reason + "; the source is "
+               "stranded frozen after the clear",
+        ("member_a", "member_b"))
+    add("transfer-checked-stranded-frozen-src",
+        checked(dst, multisig, two, refusal),
+        False, frozen_reason + "; the source is "
+               "stranded frozen after the clear",
+        ("member_a", "member_b"))
+    return rows
+
+
+def _multisig_nontransferable_default_state_leg(url, payer):
+    """Non-transferable + default-state combo leg.
+
+    Setup creates the 355-byte multisig, a 175-byte
+    mint whose NonTransferable and
+    DefaultAccountState (initialized frozen)
+    extensions are initialized in that order before
+    InitializeMint, which names a plain mint
+    authority and the multisig as freeze authority, a
+    second 175-byte mint initialized in the reverse
+    order, and 174-byte source, destination, and
+    spare accounts -- multisig-owned, holder-owned,
+    and holder-owned -- starting frozen by default
+    and empty; the ATA is created inside the cases.
+    The multisig_nontransferable_default_state_cases
+    sequence then runs as signed transactions with
+    the validator payer as fee payer only; bytes and
+    lamports of the multisig, both mints, source,
+    destination, spare, ATA, holder, and mallory are
+    read back after every case and compared to the
+    exact modeled state, refusals included, the
+    spare's rent landing in the holder account when
+    it closes while frozen, and the return data
+    parsed from getTransaction is compared byte for
+    byte. Other extensions are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-nontransferable-"
+            f"default-state-{name}".encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    ata_owner = throwaway("ata-owner")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "alt_mint",
+                     "src", "dst", "spare")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": NTD_MINT_LEN,
+              "alt_mint": NTD_MINT_LEN,
+              "src": NTD_ACCOUNT_LEN,
+              "dst": NTD_ACCOUNT_LEN,
+              "spare": NTD_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    alt_mint = account_kps["alt_mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    spare = account_kps["spare"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-non-transferable", [payer], [
+        initialize_non_transferable_instruction(mint)])
+    send_step("initialize-default-account-state", [payer], [
+        initialize_default_account_state_instruction(
+            mint, ACCOUNT_STATE_FROZEN)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            multisig, behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-alt-default-account-state",
+              [payer], [
+                  initialize_default_account_state_instruction(
+                      alt_mint, ACCOUNT_STATE_FROZEN)])
+    send_step("initialize-alt-non-transferable", [payer], [
+        initialize_non_transferable_instruction(alt_mint)])
+    send_step("initialize-alt-mint", [payer], [
+        initialize_mint2_instruction(
+            alt_mint, behavior.DECIMALS, mint_key.pubkey,
+            multisig, behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account, owner in (
+            ("initialize-src", src, multisig),
+            ("initialize-dst", dst, holder.pubkey),
+            ("initialize-spare", spare, holder.pubkey)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, owner,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    ata, _ata_bump = ata_address(
+        ata_owner.pubkey, mint, behavior.TOKEN_2022_PROGRAM_ID)
+    ata_rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [NTD_ATA_LEN])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "new_key": new_key.pubkey}
+    alt_model = {
+        "supply": 0,
+        "default_state": ACCOUNT_STATE_FROZEN,
+        "freeze_authority": "multisig"}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": nontransferable_default_state_mint_bytes(
+                model, pubkeys),
+            "alt_mint":
+                nontransferable_default_state_mint_bytes(
+                    alt_model, pubkeys,
+                    reversed_order=True),
+            "src": nontransferable_default_state_account_bytes(
+                mint, multisig, model["src_amount"],
+                model["src_state"],
+                delegate=(delegate.pubkey
+                          if model["delegate"] else None),
+                delegated_amount=model["delegated_amount"]),
+            "dst": nontransferable_default_state_account_bytes(
+                mint, holder.pubkey, model["dst_amount"],
+                model["dst_state"]),
+            "spare": (None if model["spare_closed"] else
+                      nontransferable_default_state_account_bytes(
+                          mint, holder.pubkey, 0,
+                          model["spare_state"])),
+            "ata": (nontransferable_default_state_account_bytes(
+                        mint, ata_owner.pubkey,
+                        model["ata_amount"],
+                        model["ata_state"], ata=True)
+                    if model["ata_exists"] else None),
+            "holder": b"" if model["spare_closed"] else None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "spare": 0 if model["spare_closed"]
+                         else rents["spare"],
+                "ata": ata_rent if model["ata_exists"] else 0,
+                "holder": rents["spare"]
+                          if model["spare_closed"] else 0,
+                "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "alt_mint": alt_mint, "src": src, "dst": dst,
+               "spare": spare, "ata": ata,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "delegate": delegate.pubkey,
+        "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "ata_owner": ata_owner.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key,
+                  "new_key": new_key, "ata_owner": ata_owner}
+    cases = multisig_nontransferable_default_state_cases(
+        addresses)
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = nontransferable_default_state_mint_decode(
+        final["mint"][1]) or {}
+    alt_decoded = nontransferable_default_state_mint_decode(
+        final["alt_mint"][1], reversed_order=True) or {}
+    alt_mint_decoded = behavior.decode_mint(
+        final["alt_mint"][1]) or {}
+    decoded_src = \
+        nontransferable_default_state_account_decode(
+            final["src"][1]) or {}
+    decoded_ata = \
+        nontransferable_default_state_account_decode(
+            final["ata"][1], ata=True) or {}
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is the "
+                "freeze authority of a 175-byte mint "
+                "carrying NonTransferable (type 9) "
+                "then DefaultAccountState (type 6, "
+                "initialized frozen), and of a second "
+                "175-byte mint carrying the pair in "
+                "the reverse order, both initialized "
+                "before InitializeMint with a plain "
+                "mint authority, so the pair coexists "
+                "in both orders with no Custom 51. "
+                "The multisig owns the 174-byte "
+                "source and the holder the 174-byte "
+                "destination and spare, all starting "
+                "frozen by default and empty and "
+                "carrying the NonTransferableAccount "
+                "and ImmutableOwner tails, the ATA "
+                "the same two with ImmutableOwner "
+                "first. Re-initializing either "
+                "extension refuses Custom 6. The "
+                "precedence is asymmetric by "
+                "direction: out of a frozen source, "
+                "checked, plain, and delegate "
+                "transfers refuse Custom 17 frozen "
+                "ahead of Custom 37 "
+                "non-transferable, while into a "
+                "frozen destination the same three "
+                "forms refuse Custom 37 ahead of the "
+                "destination's frozen state. MintTo "
+                "into and plain and checked burns "
+                "out of a frozen account refuse "
+                "Custom 17, as do approving or "
+                "revoking on one; thawing at "
+                "threshold leaves Custom 37 standing "
+                "alone on every transfer form while "
+                "MintTo, burns, approve, and revoke "
+                "land, and re-freezing brings Custom "
+                "17 back. Updating the default to "
+                "initialized at threshold does not "
+                "thaw the standing accounts, and "
+                "closing the frozen zero-balance "
+                "spare lands. Rotating the freeze "
+                "authority to a plain key strands "
+                "the former multisig for freezing "
+                "alone while the mint key still "
+                "mints, and clearing it while the "
+                "source is frozen strands the source "
+                "frozen (thaw Custom 16, "
+                "update-default Custom 29) with "
+                "transfers and burns still refusing "
+                "Custom 17 and MintTo into a thawed "
+                "account still landing. The fee "
+                "payer is a separate key and signs "
+                "no case as a member. Other "
+                "extensions are not exercised; not "
+                "an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "alt_mint": chain.b58encode(alt_mint),
+        "mint_len": NTD_MINT_LEN,
+        "alt_mint_len": NTD_MINT_LEN,
+        "account_len": NTD_ACCOUNT_LEN,
+        "ata_len": NTD_ATA_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "spare": chain.b58encode(spare),
+        "ata": chain.b58encode(ata),
+        "src_owner": chain.b58encode(multisig),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "ata_owner_account": chain.b58encode(ata_owner.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "freeze_authority_before": chain.b58encode(multisig),
+        "freeze_authority_rotated_to":
+            chain.b58encode(new_key.pubkey),
+        "freeze_authority_after": None,
+        "default_state_after": final_model["default_state"],
+        "default_state_decoded":
+            decoded.get("default_state"),
+        "non_transferable_decoded":
+            decoded.get("non_transferable"),
+        "alt_default_state_decoded":
+            alt_decoded.get("default_state"),
+        "alt_non_transferable_decoded":
+            alt_decoded.get("non_transferable"),
+        "alt_supply_after": alt_mint_decoded.get("supply"),
+        "src_state_after": final_model["src_state"],
+        "dst_state_after": final_model["dst_state"],
+        "ata_state_after": final_model["ata_state"],
+        "spare_closed": final["spare"] == (0, None),
+        "spare_lamports_before_close": rents["spare"],
+        "holder_lamports_before": 0,
+        "holder_lamports_after": final["holder"][0],
+        "holder_lamports_delta": final["holder"][0],
+        "frozen_error_code": NTD_FROZEN_CODE,
+        "non_transferable_error_code":
+            NTD_NON_TRANSFERABLE_CODE,
+        "already_in_use_error_code": NTD_ALREADY_IN_USE_CODE,
+        "owner_mismatch_error_code": NTD_OWNER_MISMATCH_CODE,
+        "mint_cannot_freeze_error_code":
+            NTD_MINT_CANNOT_FREEZE_CODE,
+        "no_authority_error_code": NTD_NO_AUTHORITY_CODE,
+        "invalid_combination_error_code":
+            NTD_INVALID_COMBINATION_CODE,
+        "refusal_amount": NTD_REFUSAL_AMOUNT,
+        "approved_amount": NTD_APPROVED_AMOUNT,
+        "src_amount_before": 0,
+        "dst_amount_before": 0,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "ata_amount_after": final_model["ata_amount"],
+        "delegate_after": final_model["delegate"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "ata_tail_hex": (final["ata"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "alt_mint_tail_hex": (final["alt_mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "alt_mint_decoded": alt_mint_decoded,
+        "extension_decoded": decoded,
+        "alt_extension_decoded": alt_decoded,
+        "src_extension_decoded": decoded_src,
+        "ata_extension_decoded": decoded_ata,
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+        "ata_decoded": behavior.decode_account(
+            final["ata"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and alt_decoded.get("non_transferable") is True
+        and alt_decoded.get("default_state")
+            == ACCOUNT_STATE_FROZEN
+        and alt_mint_decoded.get("supply") == 0
+        and final_model["freeze_authority"] is None
+        and final_model["default_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["src_state"]
+            == ACCOUNT_STATE_FROZEN
+        and final_model["dst_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["ata_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["spare_closed"]
+        and final_model["delegate"] is None
+        and leg["holder_lamports_delta"]
+            == leg["spare_lamports_before_close"]
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["ata_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer + CPI-guard leg -----------
 # The first memo/CPI-guard leg put both account
 # extensions on the destination and sampled the guard
@@ -59306,6 +60385,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_memo_transfer_cpi_guard_leg(
                         url, payer)
                 multisig_memo_transfer_cpi_guard[
+                    "preload"] = preload
+            if "token_2022_multisig_nontransferable" \
+                    "_default_state" in selected:
+                multisig_nontransferable_default_state = \
+                    _multisig_nontransferable_default_state_leg(
+                        url, payer)
+                multisig_nontransferable_default_state[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -73970,6 +75056,267 @@ def _multisig_cpi_guard_default_state_leg_ok(leg):
             None, None, None, None, None, None, None])
 
 
+def _multisig_nontransferable_default_state_leg_ok(leg):
+    """Main-gate shape for the non-transferable +
+    default-state combo multisig leg. Pure. One 2-of-3
+    multisig is the freeze authority of a 175-byte
+    mint carrying NonTransferable then
+    DefaultAccountState (initialized frozen), and of
+    a second 175-byte mint carrying the pair in the
+    reverse order, both initialized before
+    InitializeMint with no Custom 51, and owns the
+    174-byte source; the holder owns the 174-byte
+    destination and spare, all starting frozen by
+    default and empty, and the ATA is created frozen
+    by default at the same 174 bytes.
+    Re-initializing either extension refuses Custom
+    6. The precedence is asymmetric by direction:
+    out of a frozen source, checked, plain, and
+    delegate transfers refuse Custom 17 frozen ahead
+    of Custom 37 non-transferable, while into a
+    frozen destination the same three forms refuse
+    Custom 37 ahead of the destination's frozen
+    state. MintTo into and plain and checked burns
+    out of a frozen account refuse Custom 17, as do
+    approving or revoking on one; thawing at
+    threshold leaves Custom 37 standing alone on
+    every transfer form while MintTo, burns,
+    approve, and revoke land, and re-freezing brings
+    Custom 17 back. Updating the default to
+    initialized at threshold does not thaw the
+    standing accounts, and closing the frozen
+    zero-balance spare lands. Rotating the freeze
+    authority strands the former multisig for
+    freezing alone while the mint key still mints,
+    and clearing it while frozen strands the source
+    frozen (thaw Custom 16, update-default Custom
+    29) with transfers and burns still refusing
+    Custom 17 and MintTo into a thawed account still
+    landing."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == NTD_MINT_LEN
+        and leg.get("alt_mint_len") == NTD_MINT_LEN
+        and leg.get("account_len") == NTD_ACCOUNT_LEN
+        and leg.get("ata_len") == NTD_ATA_LEN
+        and leg.get("src_owner")
+            == leg.get("multisig_account")
+        and leg.get("dst_owner")
+            == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("ata_owner_account") not in members
+        and leg.get("delegate_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("freeze_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("freeze_authority_rotated_to")
+            == leg.get("new_key_account")
+        and leg.get("freeze_authority_after") is None
+        and leg.get("default_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("default_state_decoded")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("non_transferable_decoded") is True
+        and leg.get("alt_default_state_decoded")
+            == ACCOUNT_STATE_FROZEN
+        and leg.get("alt_non_transferable_decoded")
+            is True
+        and leg.get("alt_supply_after") == 0
+        and leg.get("frozen_error_code") == NTD_FROZEN_CODE
+        and leg.get("non_transferable_error_code")
+            == NTD_NON_TRANSFERABLE_CODE
+        and leg.get("already_in_use_error_code")
+            == NTD_ALREADY_IN_USE_CODE
+        and leg.get("owner_mismatch_error_code")
+            == NTD_OWNER_MISMATCH_CODE
+        and leg.get("mint_cannot_freeze_error_code")
+            == NTD_MINT_CANNOT_FREEZE_CODE
+        and leg.get("no_authority_error_code")
+            == NTD_NO_AUTHORITY_CODE
+        and leg.get("invalid_combination_error_code")
+            == NTD_INVALID_COMBINATION_CODE
+        and leg.get("refusal_amount") == NTD_REFUSAL_AMOUNT
+        and leg.get("approved_amount")
+            == NTD_APPROVED_AMOUNT
+        and leg.get("src_amount_before") == 0
+        and leg.get("dst_amount_before") == 0
+        and leg.get("supply_after") == 1035000
+        and leg.get("src_amount_after") == 990000
+        and leg.get("dst_amount_after") == 5000
+        and leg.get("ata_amount_after") == 40000
+        and leg.get("src_state_after")
+            == ACCOUNT_STATE_FROZEN
+        and leg.get("dst_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("ata_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("delegate_after") is None
+        and leg.get("delegated_amount_after") == 0
+        and leg.get("spare_closed") is True
+        and leg.get("holder_lamports_before") == 0
+        and leg.get("holder_lamports_delta")
+            == leg.get("spare_lamports_before_close")
+        and leg.get("spare_lamports_before_close")
+        and leg.get("src_tail_hex")
+            == "020d00000007000000"
+        and leg.get("dst_tail_hex")
+            == "020d00000007000000"
+        and leg.get("ata_tail_hex")
+            == "02070000000d000000"
+        and leg.get("mint_tail_hex")
+            == "01090000000600010001"
+        and leg.get("alt_mint_tail_hex")
+            == "01060001000209000000"
+        and final_model.get("default_state")
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model.get("freeze_authority") is None
+        and final_model.get("src_state")
+            == ACCOUNT_STATE_FROZEN
+        and final_model.get("dst_state")
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model.get("ata_state")
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model.get("spare_closed") is True
+        and final_model.get("delegated_amount") == 0
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] ==
+            ['get-account-data-size',
+            'reinitialize-non-transferable',
+            'reinitialize-default-account-state',
+            'mint-to-frozen-src', 'thaw-src-one-member',
+            'thaw-src-duplicate-member',
+            'thaw-src-member-and-nonmember',
+            'thaw-src-unsigned-beside-one-member',
+            'thaw-src-wrong-authority',
+            'thaw-src-two-members', 'mint-to-src',
+            'transfer-checked-into-frozen-dst',
+            'transfer-plain-into-frozen-dst',
+            'mint-to-frozen-dst', 'burn-src-thawed',
+            'approve-delegate-thawed-src',
+            'delegate-transfer-into-frozen-dst',
+            'thaw-dst-two-members', 'mint-to-dst-thawed',
+            'transfer-checked-thawed',
+            'transfer-plain-thawed',
+            'delegate-transfer-thawed',
+            'burn-checked-dst-thawed',
+            'freeze-src-one-member',
+            'freeze-src-two-members',
+            'transfer-checked-frozen-src',
+            'transfer-plain-frozen-src',
+            'delegate-transfer-frozen-src',
+            'mint-to-frozen-src-again', 'burn-frozen-src',
+            'burn-checked-frozen-src',
+            'approve-delegate-frozen-src',
+            'revoke-delegate-frozen-src',
+            'close-frozen-spare',
+            'create-ata-default-frozen',
+            'mint-to-frozen-ata',
+            'update-default-state-one-member',
+            'update-default-state-two-members',
+            'transfer-checked-after-default-update-still-frozen-src',
+            'thaw-src-again-two-members',
+            'transfer-checked-after-thaw',
+            'revoke-delegate-thawed',
+            'thaw-ata-two-members', 'mint-to-ata',
+            'rotate-freeze-authority-two-members',
+            'freeze-src-by-former-multisig',
+            'mint-to-dst-after-freeze-rotate',
+            'freeze-src-by-new-authority',
+            'clear-freeze-authority-while-frozen',
+            'thaw-src-after-clear',
+            'update-default-state-after-clear',
+            'mint-to-dst-after-clear',
+            'burn-frozen-src-after-clear',
+            'transfer-checked-stranded-frozen-src']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, False, False, False, False, False,
+            False, False, False, True, True, False, False,
+            False, True, True, False, True, True, False,
+            False, False, True, False, True, False, False,
+            False, False, False, False, False, False,
+            True, True, False, False, True, False, True,
+            False, True, True, True, True, False, True,
+            True, True, False, False, True, False, False]
+        and [c.get("error_kind") for c in cases] ==
+            [None, 'Custom', 'Custom', 'Custom',
+            'MissingRequiredSignature',
+            'MissingRequiredSignature',
+            'MissingRequiredSignature',
+            'MissingRequiredSignature', 'Custom', None,
+            None, 'Custom', 'Custom', 'Custom', None,
+            None, 'Custom', None, None, 'Custom',
+            'Custom', 'Custom', None,
+            'MissingRequiredSignature', None, 'Custom',
+            'Custom', 'Custom', 'Custom', 'Custom',
+            'Custom', 'Custom', 'Custom', None, None,
+            'Custom', 'MissingRequiredSignature', None,
+            'Custom', None, 'Custom', None, None, None,
+            None, 'Custom', None, None, None, 'Custom',
+            'Custom', None, 'Custom', 'Custom']
+        and [c.get("error_code") for c in cases] ==
+            [None, 6, 6, 17, None, None, None, None, 4,
+            None, None, 37, 37, 17, None, None, 37, None,
+            None, 37, 37, 37, None, None, None, 17, 17,
+            17, 17, 17, 17, 17, 17, None, None, 17, None,
+            None, 17, None, 37, None, None, None, None, 4,
+            None, None, None, 16, 29, None, 17, 17]
+        and [c.get("signers") for c in cases] ==
+            [[], [], [], ['mint_key'], ['member_a'],
+            ['member_a'], ['member_a', 'mallory'],
+            ['member_a'], ['mallory'], ['member_a',
+            'member_b'], ['mint_key'], ['member_a',
+            'member_b'], ['member_a', 'member_b'],
+            ['mint_key'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['delegate'],
+            ['member_b', 'member_c'], ['mint_key'],
+            ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['delegate'], ['holder'],
+            ['member_a'], ['member_a', 'member_c'],
+            ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['delegate'], ['mint_key'],
+            ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['holder'], [],
+            ['mint_key'], ['member_a'], ['member_a',
+            'member_b'], ['member_a', 'member_b'],
+            ['member_b', 'member_c'], ['member_a',
+            'member_b'], ['member_a', 'member_b'],
+            ['member_a', 'member_c'], ['mint_key'],
+            ['member_a', 'member_b'], ['member_a',
+            'member_c'], ['mint_key'], ['new_key'],
+            ['new_key'], ['new_key'], ['new_key'],
+            ['mint_key'], ['member_a', 'member_b'],
+            ['member_a', 'member_b']]
+        and [c.get("return_data_hex") for c in cases] ==
+            ['ae00000000000000', None, None, None, None,
+            None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None,
+            None, 'ae00000000000000', None, None, None,
+            None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None,
+            None, None])
+
+
 def _multisig_memo_transfer_cpi_guard_leg_ok(leg):
     """Main-gate shape for the memo-transfer +
     CPI-guard combo multisig leg. Pure. The caller is
@@ -74682,6 +76029,13 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig_memo_transfer"
                         "_cpi_guard") or {}),
+        "token_2022_multisig_nontransferable_default_state":
+            lambda:
+                _multisig_nontransferable_default_state_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_nontransferable_default_state")
+                    or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:

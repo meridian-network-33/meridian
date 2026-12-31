@@ -19365,6 +19365,625 @@ class TransactionShapeTest(unittest.TestCase):
                 for i, case in enumerate(leg["cases"])]}
         ))
 
+    def _multisig_nontransferable_default_state_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "new_key", "payer",
+                 "ata_owner", "multisig", "mint",
+                 "alt_mint", "src", "dst", "spare",
+                 "ata")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=232)}
+
+    def _multisig_nontransferable_default_state_cases(self):
+        addresses = self \
+            ._multisig_nontransferable_default_state_addresses()
+        return list(
+            test_validator
+            .multisig_nontransferable_default_state_cases(
+                addresses))
+
+    def test_multisig_nontransferable_default_state_shapes(self):
+        addresses = self \
+            ._multisig_nontransferable_default_state_addresses()
+        cases = self \
+            ._multisig_nontransferable_default_state_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 21)
+        # Every instruction targets Token-2022 except
+        # the ATA create, which targets the Associated
+        # Token program.
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        ata_program = chain.b58decode(
+            test_validator.ATA_PROGRAM_ID)
+        self.assertTrue(all(
+            case[1][0] in (token_2022, ata_program)
+            for case in cases))
+        self.assertEqual(
+            [i for i, case in enumerate(cases)
+             if case[1][0] == ata_program], [34])
+        # Refusals leave the model untouched and answer
+        # no return data.
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+                self.assertIsNone(case[6])
+        # Every account starts frozen by default; the
+        # source thaws at 9, re-freezes at 24, thaws
+        # again at 39 after the default update at 37,
+        # and is stranded frozen from 47. The
+        # destination thaws at 17, the ATA created
+        # frozen at 34 thaws at 42, the default moves
+        # to initialized at 37 without thawing the
+        # standing accounts, the freeze authority
+        # rotates at 44 and clears at 48, and the
+        # delegate approved at 15 is revoked at 41.
+        self.assertEqual(
+            [cases[i][5]["src_state"]
+             for i in (0, 8, 9, 23, 24, 37, 38, 39,
+                       46, 47, 53)],
+            [2, 2, 1, 1, 2, 2, 2, 1, 1, 2, 2])
+        self.assertEqual(
+            [cases[i][5]["dst_state"]
+             for i in (0, 16, 17, 53)],
+            [2, 2, 1, 1])
+        self.assertEqual(
+            [cases[i][5]["ata_state"]
+             for i in (33, 34, 41, 42, 53)],
+            [2, 2, 2, 1, 1])
+        self.assertEqual(
+            [cases[i][5]["default_state"]
+             for i in (0, 36, 37, 53)],
+            [2, 2, 1, 1])
+        self.assertEqual(
+            [cases[i][5]["freeze_authority"]
+             for i in (43, 44, 47, 48)],
+            ["multisig", "new_key", "new_key", None])
+        self.assertEqual(
+            [cases[i][5]["delegated_amount"]
+             for i in (14, 15, 32, 40, 41, 53)],
+            [0, 50000, 50000, 50000, 0, 0])
+        self.assertEqual(
+            [cases[i][5]["spare_closed"]
+             for i in (32, 33)],
+            [False, True])
+        self.assertEqual(
+            [cases[i][5]["ata_exists"]
+             for i in (33, 34)],
+            [False, True])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 1035000)
+        self.assertEqual(final["src_amount"], 990000)
+        self.assertEqual(final["dst_amount"], 5000)
+        self.assertEqual(final["ata_amount"], 40000)
+        # Re-initializing is [32] for NonTransferable
+        # and [28, 0, state] for DefaultAccountState,
+        # the mint alone writable. Thawing is [11] and
+        # freezing [10] on the account writable, the
+        # mint, the freeze authority unsigned, then
+        # the member signer accounts; the unsigned
+        # form lists the multisig itself unsigned
+        # beside one member. Updating the default is
+        # [28, 1, state] on the mint writable, the
+        # freeze authority, then the members.
+        self.assertEqual(cases[1][1][2], bytes([32]))
+        self.assertEqual(
+            cases[1][1][1],
+            [(addresses["mint"], False, True)])
+        self.assertEqual(cases[2][1][2], bytes([28, 0, 2]))
+        self.assertEqual(cases[9][1][2], bytes([11]))
+        self.assertEqual(
+            cases[9][1][1],
+            [(addresses["src"], False, True),
+             (addresses["mint"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[7][1][1],
+            [(addresses["src"], False, True),
+             (addresses["mint"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False)])
+        self.assertEqual(cases[24][1][2], bytes([10]))
+        self.assertEqual(cases[37][1][2], bytes([28, 1, 1]))
+        self.assertEqual(
+            cases[37][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(cases[50][1][2], bytes([28, 1, 2]))
+        # Checked transfer is [12, amount, decimals]
+        # on source, mint, destination, the multisig
+        # owner unsigned, then the members; plain is
+        # [3, amount] with no mint account; the
+        # delegate's row lists the delegate signing.
+        self.assertEqual(
+            cases[19][1][2],
+            bytes([12]) + struct.pack("<Q", 111111)
+            + bytes([behavior.DECIMALS]))
+        self.assertEqual(
+            cases[19][1][1],
+            [(addresses["src"], False, True),
+             (addresses["mint"], False, False),
+             (addresses["dst"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[20][1][2],
+            bytes([3]) + struct.pack("<Q", 111111))
+        self.assertEqual(
+            cases[20][1][1],
+            [(addresses["src"], False, True),
+             (addresses["dst"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[21][1][1][3],
+            (addresses["delegate"], True, False))
+        # Approve is [4, amount] on the source, the
+        # delegate, the multisig owner unsigned, then
+        # the members; revoke is [5]. Burn is [8,
+        # amount] and checked burn [15, amount,
+        # decimals]. Closing the spare is [9] with
+        # rent to the holder.
+        self.assertEqual(
+            cases[15][1][2],
+            bytes([4]) + struct.pack("<Q", 50000))
+        self.assertEqual(
+            cases[15][1][1],
+            [(addresses["src"], False, True),
+             (addresses["delegate"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(cases[41][1][2], bytes([5]))
+        self.assertEqual(
+            cases[14][1][2],
+            bytes([8]) + struct.pack("<Q", 10000))
+        self.assertEqual(
+            cases[22][1][2],
+            bytes([15]) + struct.pack("<Q", 7)
+            + bytes([behavior.DECIMALS]))
+        self.assertEqual(cases[33][1][2], bytes([9]))
+        self.assertEqual(
+            cases[33][1][1],
+            [(addresses["spare"], False, True),
+             (addresses["holder"], False, True),
+             (addresses["holder"], True, False)])
+        # The ATA create is the Associated Token
+        # program's plain Create, answering the
+        # 174-byte account size like the query.
+        self.assertEqual(cases[34][1][2], b"\x00")
+        self.assertEqual(
+            cases[34][6], struct.pack("<Q", 174))
+        self.assertEqual(
+            cases[0][6], struct.pack("<Q", 174))
+        # Rotating and clearing the freeze authority
+        # is SetAuthority type 1.
+        self.assertEqual(
+            cases[44][1][2],
+            bytes([6, 1, 1]) + addresses["new_key"])
+        self.assertEqual(cases[48][1][2], bytes([6, 1, 0]))
+
+    def test_multisig_nontransferable_default_state_layout(self):
+        addresses = self \
+            ._multisig_nontransferable_default_state_addresses()
+        cases = self \
+            ._multisig_nontransferable_default_state_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "mint_key": addresses["mint_key"],
+                   "new_key": addresses["new_key"]}
+
+        # Mint before the first case and final: 175
+        # bytes, zero padding to the account-type byte
+        # at 165, then the empty NonTransferable TLV
+        # (type 9) and the DefaultAccountState TLV
+        # (type 6, length 1), the default state byte
+        # after it; the base mint carries the freeze
+        # authority slot, the multisig before the
+        # rotation and none after the clear.
+        def mint_bytes(index, reversed_order=False):
+            return test_validator \
+                .nontransferable_default_state_mint_bytes(
+                    cases[index][5], pubkeys,
+                    reversed_order=reversed_order)
+
+        for index in (0, 53):
+            data = mint_bytes(index)
+            self.assertEqual(len(data), 175)
+            self.assertEqual(data[82:165], bytes(83))
+            self.assertEqual(data[165], 1)
+            self.assertEqual(
+                data[166:170], struct.pack("<HH", 9, 0))
+            self.assertEqual(
+                data[170:174], struct.pack("<HH", 6, 1))
+        self.assertEqual(mint_bytes(0)[174], 2)
+        self.assertEqual(mint_bytes(53)[174], 1)
+        self.assertEqual(
+            test_validator
+            .nontransferable_default_state_mint_decode(
+                mint_bytes(0)),
+            {"non_transferable": True,
+             "default_state": 2})
+        self.assertEqual(
+            test_validator
+            .nontransferable_default_state_mint_decode(
+                mint_bytes(53)),
+            {"non_transferable": True,
+             "default_state": 1})
+        # The reverse-order mint carries the
+        # DefaultAccountState TLV first, then the
+        # empty NonTransferable TLV, and decodes only
+        # in that order.
+        alt_model = {"supply": 0, "default_state": 2,
+                     "freeze_authority": "multisig"}
+        alt = test_validator \
+            .nontransferable_default_state_mint_bytes(
+                alt_model, pubkeys, reversed_order=True)
+        self.assertEqual(len(alt), 175)
+        self.assertEqual(
+            alt[166:170], struct.pack("<HH", 6, 1))
+        self.assertEqual(alt[170], 2)
+        self.assertEqual(
+            alt[171:175], struct.pack("<HH", 9, 0))
+        self.assertEqual(
+            test_validator
+            .nontransferable_default_state_mint_decode(
+                alt, reversed_order=True),
+            {"non_transferable": True,
+             "default_state": 2})
+        self.assertIsNone(
+            test_validator
+            .nontransferable_default_state_mint_decode(alt))
+        self.assertIsNone(
+            test_validator
+            .nontransferable_default_state_mint_decode(
+                mint_bytes(0), reversed_order=True))
+        # A swapped TLV type, a state byte outside
+        # (1, 2), or a truncated mint does not decode.
+        data = bytearray(mint_bytes(53))
+        data[166:168] = struct.pack("<H", 6)
+        self.assertIsNone(
+            test_validator
+            .nontransferable_default_state_mint_decode(
+                bytes(data)))
+        data = bytearray(mint_bytes(53))
+        data[174] = 3
+        self.assertIsNone(
+            test_validator
+            .nontransferable_default_state_mint_decode(
+                bytes(data)))
+        self.assertIsNone(
+            test_validator
+            .nontransferable_default_state_mint_decode(
+                mint_bytes(53)[:174]))
+        decoded_before = behavior.decode_mint(mint_bytes(0))
+        self.assertEqual(
+            decoded_before["mint_authority"],
+            chain.b58encode(addresses["mint_key"]))
+        self.assertEqual(
+            decoded_before["freeze_authority"],
+            chain.b58encode(addresses["multisig"]))
+        decoded_final = behavior.decode_mint(mint_bytes(53))
+        self.assertEqual(decoded_final["supply"], 1035000)
+        self.assertIsNone(decoded_final["freeze_authority"])
+        # Accounts are 174 bytes: the base account,
+        # account type 2, then the zero-length
+        # NonTransferableAccount (type 13) and
+        # ImmutableOwner (type 7) TLVs; the ATA
+        # carries them in the reverse order.
+        def account_bytes(amount, owner=None, state=2,
+                          delegate=None, delegated=0,
+                          ata=False):
+            return test_validator \
+                .nontransferable_default_state_account_bytes(
+                    addresses["mint"],
+                    owner or addresses["multisig"],
+                    amount, state, delegate, delegated,
+                    ata=ata)
+
+        frozen = account_bytes(0)
+        self.assertEqual(len(frozen), 174)
+        self.assertEqual(frozen[165], 2)
+        self.assertEqual(
+            frozen[166:],
+            struct.pack("<HH", 13, 0)
+            + struct.pack("<HH", 7, 0))
+        self.assertEqual(
+            test_validator
+            .nontransferable_default_state_account_decode(
+                frozen),
+            {"non_transferable_account": True,
+             "immutable_owner": True})
+        ata = account_bytes(40000,
+                            owner=addresses["ata_owner"],
+                            state=1, ata=True)
+        self.assertEqual(
+            ata[166:],
+            struct.pack("<HH", 7, 0)
+            + struct.pack("<HH", 13, 0))
+        self.assertEqual(
+            test_validator
+            .nontransferable_default_state_account_decode(
+                ata, ata=True),
+            {"non_transferable_account": True,
+             "immutable_owner": True})
+        self.assertIsNone(
+            test_validator
+            .nontransferable_default_state_account_decode(
+                ata))
+        self.assertIsNone(
+            test_validator
+            .nontransferable_default_state_account_decode(
+                frozen, ata=True))
+        # A memo TLV in the NonTransferableAccount's
+        # place or a truncated account does not
+        # decode.
+        data = bytearray(frozen)
+        data[166:168] = struct.pack("<H", 8)
+        self.assertIsNone(
+            test_validator
+            .nontransferable_default_state_account_decode(
+                bytes(data)))
+        self.assertIsNone(
+            test_validator
+            .nontransferable_default_state_account_decode(
+                frozen[:173]))
+        decoded_account = behavior.decode_account(frozen)
+        self.assertEqual(decoded_account["amount"], 0)
+        self.assertEqual(decoded_account["state"], 2)
+        self.assertEqual(
+            decoded_account["owner"],
+            chain.b58encode(addresses["multisig"]))
+        # The delegate pubkey and allowance ride the
+        # base account while an allowance stands.
+        delegated = account_bytes(
+            990000, state=1,
+            delegate=addresses["delegate"],
+            delegated=50000)
+        decoded_delegated = behavior.decode_account(
+            delegated)
+        self.assertEqual(
+            decoded_delegated["delegate"],
+            chain.b58encode(addresses["delegate"]))
+        self.assertEqual(
+            decoded_delegated["delegated_amount"], 50000)
+
+    def _multisig_nontransferable_default_state_leg(self):
+        cases = self \
+            ._multisig_nontransferable_default_state_cases()
+        missing = "MissingRequiredSignature"
+        kinds = [None] * 54
+        codes = [None] * 54
+        for i in (4, 5, 6, 7, 23, 36):
+            kinds[i] = missing
+        for i, code in ((1, 6), (2, 6), (3, 17),
+                        (8, 4), (11, 37), (12, 37),
+                        (13, 17), (16, 37), (19, 37),
+                        (20, 37), (21, 37), (25, 17),
+                        (26, 17), (27, 17), (28, 17),
+                        (29, 17), (30, 17), (31, 17),
+                        (32, 17), (35, 17), (38, 17),
+                        (40, 37), (45, 4), (49, 16),
+                        (50, 29), (52, 17), (53, 17)):
+            kinds[i] = "Custom"
+            codes[i] = code
+        members = ["member-a", "member-b", "member-c"]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "alt_mint": "alt-mint",
+            "src": "src", "dst": "dst",
+            "spare": "spare", "ata": "ata",
+            "mint_len": 175, "alt_mint_len": 175,
+            "account_len": 174, "ata_len": 174,
+            "src_owner": "multisig",
+            "dst_owner": "holder",
+            "holder_account": "holder",
+            "ata_owner_account": "ata-owner",
+            "delegate_account": "delegate",
+            "mint_authority_account": "mint-key",
+            "new_key_account": "new-key",
+            "freeze_authority_before": "multisig",
+            "freeze_authority_rotated_to": "new-key",
+            "freeze_authority_after": None,
+            "default_state_after": 1,
+            "default_state_decoded": 1,
+            "non_transferable_decoded": True,
+            "alt_default_state_decoded": 2,
+            "alt_non_transferable_decoded": True,
+            "alt_supply_after": 0,
+            "frozen_error_code": 17,
+            "non_transferable_error_code": 37,
+            "already_in_use_error_code": 6,
+            "owner_mismatch_error_code": 4,
+            "mint_cannot_freeze_error_code": 16,
+            "no_authority_error_code": 29,
+            "invalid_combination_error_code": 51,
+            "refusal_amount": 111111,
+            "approved_amount": 50000,
+            "src_amount_before": 0,
+            "dst_amount_before": 0,
+            "supply_after": 1035000,
+            "src_amount_after": 990000,
+            "dst_amount_after": 5000,
+            "ata_amount_after": 40000,
+            "src_state_after": 2,
+            "dst_state_after": 1,
+            "ata_state_after": 1,
+            "delegate_after": None,
+            "delegated_amount_after": 0,
+            "spare_closed": True,
+            "spare_lamports_before_close": 780225,
+            "holder_lamports_before": 0,
+            "holder_lamports_delta": 780225,
+            "src_tail_hex": "020d00000007000000",
+            "dst_tail_hex": "020d00000007000000",
+            "ata_tail_hex": "02070000000d000000",
+            "mint_tail_hex": "01090000000600010001",
+            "alt_mint_tail_hex": "01060001000209000000",
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "return_data_hex": (
+                     ret.hex() if ret is not None
+                     else None),
+                 "return_match": True,
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model,
+                     ret), kind, code
+                in zip(cases, kinds, codes,
+                       strict=True)]}
+
+    def test_multisig_nontransferable_default_state_gate(self):
+        gate = test_validator \
+            ._multisig_nontransferable_default_state_leg_ok
+        leg = self._multisig_nontransferable_default_state_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "default_state_after": 2}))
+        self.assertFalse(gate(
+            {**leg, "alt_default_state_decoded": 1}))
+        self.assertFalse(gate(
+            {**leg, "non_transferable_decoded": False}))
+        self.assertFalse(gate(
+            {**leg, "freeze_authority_after": "new-key"}))
+        self.assertFalse(gate(
+            {**leg, "src_owner": "holder"}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1035001}))
+        self.assertFalse(gate(
+            {**leg, "spare_closed": False}))
+        self.assertFalse(gate(
+            {**leg, "frozen_error_code": 37}))
+        self.assertFalse(gate(
+            {**leg, "non_transferable_error_code": 17}))
+        self.assertFalse(gate(
+            {**leg, "already_in_use_error_code": 51}))
+        self.assertFalse(gate(
+            {**leg, "owner_mismatch_error_code": 15}))
+        self.assertFalse(gate(
+            {**leg, "mint_cannot_freeze_error_code": 29}))
+        self.assertFalse(gate(
+            {**leg, "no_authority_error_code": 16}))
+        self.assertFalse(gate(
+            {**leg, "invalid_combination_error_code": 6}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 171}))
+        self.assertFalse(gate(
+            {**leg, "alt_mint_len": 170}))
+        self.assertFalse(gate(
+            {**leg, "account_len": 165}))
+        self.assertFalse(gate(
+            {**leg, "ata_len": 170}))
+
+    def test_multisig_nontransferable_default_state_mutations(self):
+        gate = test_validator \
+            ._multisig_nontransferable_default_state_leg_ok
+        leg = self._multisig_nontransferable_default_state_leg()
+        # Re-initializing either extension, minting
+        # into a frozen account, thawing, freezing,
+        # or updating the default below threshold or
+        # by the wrong authority, any transfer, mint,
+        # burn, approve, or revoke with a frozen side,
+        # any transfer thawed, freezing by the former
+        # authority, or thawing or updating the
+        # default after the clear succeeding each
+        # fails.
+        for index in (1, 2, 3, 4, 5, 6, 7, 8, 11, 12,
+                      13, 16, 19, 20, 21, 23, 25, 26,
+                      27, 28, 29, 30, 31, 32, 35, 36,
+                      38, 40, 45, 49, 50, 52, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The account-size query, thawing, minting,
+        # burning, approving, or revoking thawed,
+        # freezing, closing the frozen spare, creating
+        # or thawing the ATA, updating the default,
+        # rotating or clearing the freeze authority,
+        # or minting after the rotation or the clear
+        # failing each fails.
+        for index in (0, 9, 10, 14, 15, 17, 18, 22,
+                      24, 33, 34, 37, 39, 41, 42, 43,
+                      44, 46, 47, 48, 51):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 17}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The precedence reading the other way -- a
+        # transfer out of a frozen source as the
+        # non-transferable refusal (Custom 37) instead
+        # of the freeze, a transfer into a frozen
+        # destination as the freeze instead of
+        # non-transferable, a thawed transfer as the
+        # freeze, the plain frozen transfer as the
+        # missing-mint refusal (Custom 31),
+        # re-initializing as the
+        # invalid-combination refusal (Custom 51),
+        # thawing after the clear as the owner
+        # mismatch or updating the default after it
+        # as the cannot-freeze refusal -- the
+        # account-size query answering 165, or a
+        # refusal that moved state each fail.
+        for index, kind, code in (
+                (25, "Custom", 37), (27, "Custom", 37),
+                (53, "Custom", 37),
+                (11, "Custom", 17), (12, "Custom", 17),
+                (16, "Custom", 17),
+                (19, "Custom", 17), (40, "Custom", 17),
+                (12, "Custom", 31), (26, "Custom", 31),
+                (1, "Custom", 51), (2, "Custom", 51),
+                (49, "Custom", 4), (50, "Custom", 16),
+                (4, "Custom", 4)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case,
+                 "return_data_hex": "a500000000000000"}
+                if i == 0 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 25 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
     def _multisig_memo_transfer_cpi_guard_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "delegate",
