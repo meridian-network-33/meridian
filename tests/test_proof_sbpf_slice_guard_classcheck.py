@@ -116,9 +116,7 @@ import sbpf_site_census as sc  # noqa: E402
 import sbpf_slice  # noqa: E402
 import sbpf_slice_guard as sg  # noqa: E402
 import sbpf_slice_guard_bound as gb  # noqa: E402
-import sbpf_slice_guard_classcode as gclasscode  # noqa: E402
 import sbpf_slice_guard_classcheck as gent  # noqa: E402
-import sbpf_slice_guard_classdecide as gclassdecide  # noqa: E402
 import sbpf_slice_guard_compose as gcomp  # noqa: E402
 import sbpf_slice_guard_edge as gedge  # noqa: E402
 import sbpf_slice_guard_extremal as gext  # noqa: E402
