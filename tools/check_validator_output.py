@@ -15199,7 +15199,7 @@ def check_token_2022_multisig_memo_pausable_nontransferable(out):
          37,
          37,
          67,
-         67,
+         1,
          None,
          37,
          None,

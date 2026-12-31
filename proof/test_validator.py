@@ -57130,7 +57130,10 @@ def multisig_memo_pausable_nontransferable_cases(addresses):
         ("mint_key",))
     add("burn-gated-dst-while-paused",
         (burn(dst, multisig, two, refusal),),
-        False, "the mint is paused; burning is refused",
+        False, "the refusal amount exceeds the "
+               "destination balance, so insufficient "
+               "funds Custom 1 precedes the paused "
+               "refusal",
         ("member_a", "member_b"))
     add("disable-memo-dst-two-members-while-paused",
         (memo_gate(False, multisig,
@@ -82995,7 +82998,7 @@ def _multisig_memo_pausable_nontransferable_leg_ok(leg):
              37,
              37,
              67,
-             67,
+             1,
              None,
              37,
              None,
