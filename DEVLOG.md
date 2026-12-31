@@ -2133,3 +2133,29 @@ not cover current bytes, IDL present hashed not
 parsed, security absent, behavior unchecked,
 fresh, not audit. Vercel wait git only.
 1477 tests.
+
+## 2026-12-31 iteration 81
+Validator: MemoTransfer + Pausable + NonTransferable
+multisig 54 cases, the first triple. Every transfer
+form refuses non-transferable Custom 37 ahead of
+paused 67, memo-required 36 and plain-form 31,
+frozen source Custom 17 first, pause gates MintTo
+and burn at 67, authorities independent, clearing
+pause while paused strands mint. Modeled
+precedence, CI shard verifies.
+Bridge: model-rejection cause split in
+BridgeDistance, unsigned-only, invalid-only and
+both cells exhaustive, correspondence holds 93
+fails 125 over 218 executions, census 47.8%
+equivalence not proved. Residual cell left for
+iteration 82.
+Iter80 CI red both workflows: tests on census
+later-receipts list, validator multisig-d on
+interest-cpi rotate-owner state bytes; both
+fixed here.
+Receipt Jupiter Limit Order v2 eighty-fourth,
+official Jupiter docs ID, off-curve PDA
+authority, no verified build record, IDL/security
+absent, behavior unchecked, fresh, not audit.
+Vercel wait git only.
+1493 tests.
