@@ -2059,3 +2059,24 @@ declare_id, off-curve PDA authority, no verified
 build, IDL/security absent, behavior unchecked,
 fresh, not audit. Vercel wait git only.
 1432 tests.
+
+## 2026-12-31 iteration 78
+Validator: MemoTransfer + NonTransferable multisig
+54 cases. Non-transferable Custom 37 ahead of
+memo-required Custom 36 and plain-form 31, frozen
+source Custom 17 first, neither gate blocks MintTo
+or burn, gate owner cannot rotate away, authorities
+independent where they can move. Modeled precedence,
+CI shard verifies.
+Bridge: checker class code against Lean Memo model
+verdict in BridgeDistance. Correspondence is false
+both directions over 209 executions, characterized
+exactly, 33 code 0 and 176 unique-witness 0
+residual, census 47.8% equivalence not proved.
+Iter77 tests CI red fixed: census later-receipts
+list missed classexec receipt, completed.
+Receipt Meteora Alpha Vault eighty-first, official
+Meteora docs ID, off-curve PDA authority, no
+verified build, IDL/security absent, behavior
+unchecked, fresh, not audit. Vercel wait git only.
+1447 tests.
