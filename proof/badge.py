@@ -211,6 +211,9 @@ RECEIPTS = {
     "mpl-system-extras":
         "proof/receipts/"
         "mpl-system-extras-2026-12-31.json",
+    "mpl-token-extras":
+        "proof/receipts/"
+        "mpl-token-extras-2026-12-31.json",
 }
 
 COLORS = {
