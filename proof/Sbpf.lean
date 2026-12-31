@@ -32358,6 +32358,567 @@ theorem serEntry_bridge_distance_witness_residual
       exact hzero
 
 
+/- The succeeding class, characterized
+   exactly by no pc 46 to pc 0 edge and
+   the halt condition, composed into
+   `BridgeDistance`. Iteration 72 split
+   every pc list into succeeding,
+   unique-witness or residual. This leg
+   turns that around on the succeeding
+   side. A succeeding list carries no
+   46 to 0 edge and is not residual, and
+   that pair is exact at the pc-list
+   level (`succeeding_iff_noEdge_and_not_
+   residual`): no edge alone is not
+   enough, since the residual list
+   `[282, 7, 0]` has no edge and is
+   failing, and the halt condition alone
+   is not enough, since a unique-witness
+   list halts with the edge taken. The
+   halt condition says the fuel-bounded
+   outcome is terminal, halted or
+   faulted within the fuel rather than
+   still running (`HaltCondition`,
+   `haltCondition_iff_halted_or_fault`),
+   decided by evaluating
+   `haltConditionOk`. Under the exact
+   boundary hypothesis of iterations 70
+   to 72, which iteration 72 proved is
+   exactly not residual, succeeding and
+   halted together hold exactly when the
+   decidable checker
+   `succeedingNoEdgeHaltOk` on the trace
+   and the halt value is true: no edge
+   and the halt condition
+   (`succeedingNoEdgeHaltOk_eq_true_iff_
+   of_not_residual`,
+   `serEntry_spanStartSucceeding_and_
+   halt_iff_checker_of_boundary_of_span`),
+   so that conjunction is decidable by
+   evaluating the checker, not by search
+   over slices or indices. The halt
+   condition also pins the class: once
+   terminal within the fuel, extra fuel
+   appends no trace pcs, so the
+   succeeding value and the edge value
+   are stable under every larger fuel
+   (`succeeding_halt_stable`). All of
+   it composed into `BridgeDistance` as
+   the exactly stated remainder
+   (`serEntry_bridge_distance_
+   succeeding_no_edge_halt`), with the
+   residual case stated beside it: a
+   residual trace is not succeeding,
+   violates the boundary hypothesis,
+   and the checker there decides nothing
+   about succeeding without that
+   hypothesis, `[282, 7, 0]` with the
+   halt value true being the
+   counterexample. Which class an unrun
+   input falls in, and whether an unrun
+   execution reaches the halt condition
+   within a given fuel, are not claimed.
+   The callx register check is still
+   discharged only over the decided
+   executions, opcode 0xaf at 2985 /
+   2992 and 65 of 67 abort sites stay
+   unvisited, unvisited does not mean
+   unreachable, and whole-program
+   equivalence is not proved. This is
+   the model against itself; it does not
+   prove the model matches the ELF, the
+   interpreter or Agave on any input.
+   proof/sbpf_slice_guard_succeeding.py
+   kernel-decides the census over the
+   decided executions, the succeeding
+   checker values and the remainder
+   counts. -/
+
+/-- The halt condition on a fuel-bounded
+    execution: the outcome within the
+    fuel is terminal, halted or faulted,
+    not still running. -/
+def HaltCondition (prog : Prog)
+    (n : Nat) (s : State) : Prop :=
+  outcomeClass (runFuel prog n s)
+    ≠ .running
+
+/-- The boolean halt checker: decide the
+    halt condition by evaluating the
+    outcome class. -/
+def haltConditionOk (prog : Prog)
+    (n : Nat) (s : State) : Bool :=
+  decide (outcomeClass (runFuel prog n s)
+    ≠ .running)
+
+/-- The halt checker is true exactly on
+    the halt condition: nothing weaker
+    or stronger is hidden in the
+    boolean. -/
+theorem haltConditionOk_eq_true_iff
+    {prog : Prog} {n : Nat} {s : State} :
+    haltConditionOk prog n s = true
+      ↔ HaltCondition prog n s := by
+  simp [haltConditionOk, HaltCondition]
+
+/-- The halt condition unpacked: the
+    outcome is a halt with some value
+    and state, or a fault with some
+    fault and state. No third terminal
+    form, and still running is exactly
+    its negation. -/
+theorem haltCondition_iff_halted_or_fault
+    {prog : Prog} {n : Nat} {s : State} :
+    HaltCondition prog n s
+      ↔ (∃ r0 s', runFuel prog n s
+            = .halted r0 s')
+        ∨ (∃ f s', runFuel prog n s
+            = .fault f s') := by
+  unfold HaltCondition
+  cases hrun : runFuel prog n s with
+  | running t =>
+    simp [outcomeClass]
+  | halted r0 t =>
+    simp [outcomeClass]
+  | fault f t =>
+    simp [outcomeClass]
+
+/-- The succeeding class at the pc-list
+    level, exact: succeeding holds
+    exactly when there is no pc 46 to
+    pc 0 edge and the list is not
+    residual. No edge alone does not
+    suffice, the residual list
+    `[282, 7, 0]` being the
+    counterexample, and not residual
+    alone does not suffice, a
+    unique-witness list carrying the
+    edge. -/
+theorem succeeding_iff_noEdge_and_not_residual
+    {pcs : List Nat} :
+    spanStartSucceedingOk pcs = true
+      ↔ edge46To0Ok pcs = false
+        ∧ ¬ FailingWithoutWitness pcs := by
+  constructor
+  · intro hsucc
+    refine ⟨(spanStartSucceedingOk_true_imp_edge_false
+      hsucc).1, ?_⟩
+    intro hres
+    exact absurd hres.1
+      (spanStartSucceedingOk_eq_true_iff.mp
+        hsucc)
+  · rintro ⟨hedge, hnot⟩
+    apply spanStartSucceedingOk_eq_true_iff.mpr
+    intro h0
+    by_cases hw :
+        ∃ k, FailingWitnessIndex pcs k
+    · obtain ⟨k, hk⟩ := hw
+      have hcheck :
+          failingEdge46To0Ok pcs = true := by
+        have hwit :
+            failingEdge46To0Witness pcs
+              = some k :=
+          failingEdge46To0Witness_eq_some_iff.mpr
+            hk
+        simp [failingEdge46To0Ok, hwit]
+      have hedge' :=
+        (failingEdge46To0Ok_true_imp
+          hcheck).2.1
+      rw [hedge] at hedge'
+      exact Bool.noConfusion hedge'
+    · exact hnot ⟨h0, hw⟩
+
+/-- The decidable succeeding checker:
+    no pc 46 to pc 0 edge, and the halt
+    value true. -/
+def succeedingNoEdgeHaltOk
+    (pcs : List Nat) (halted : Bool) :
+    Bool :=
+  !edge46To0Ok pcs && halted
+
+/-- Under not residual, the succeeding
+    checker is exact: it is true exactly
+    when the list is succeeding and the
+    halt value is true, that is exactly
+    no edge and the halt condition.
+    Without not residual the forward
+    direction fails on `[282, 7, 0]`
+    with the halt value true. -/
+theorem succeedingNoEdgeHaltOk_eq_true_iff_of_not_residual
+    {pcs : List Nat} {halted : Bool}
+    (hnot : ¬ FailingWithoutWitness pcs) :
+    succeedingNoEdgeHaltOk pcs halted
+        = true
+      ↔ spanStartSucceedingOk pcs = true
+        ∧ halted = true := by
+  unfold succeedingNoEdgeHaltOk
+  rw [Bool.and_eq_true]
+  constructor
+  · rintro ⟨hedge, hhalt⟩
+    have hedge' : edge46To0Ok pcs
+        = false := by
+      cases h : edge46To0Ok pcs with
+      | false => rfl
+      | true => simp [h] at hedge
+    exact ⟨succeeding_iff_noEdge_and_not_residual.mpr
+      ⟨hedge', hnot⟩, hhalt⟩
+  · rintro ⟨hsucc, hhalt⟩
+    refine ⟨?_, hhalt⟩
+    rw [(spanStartSucceedingOk_true_imp_edge_false
+      hsucc).1]
+    rfl
+
+/-- Succeeding and halted together are
+    decidable under not residual, by
+    evaluating the succeeding checker
+    on the pc list and the halt value,
+    not by search over slices or
+    indices. -/
+def succeedingNoEdgeHalt_decidable_of_not_residual
+    {pcs : List Nat} {halted : Bool}
+    (hnot : ¬ FailingWithoutWitness pcs) :
+    Decidable (spanStartSucceedingOk pcs
+        = true ∧ halted = true) :=
+  decidable_of_decidable_of_iff
+    (succeedingNoEdgeHaltOk_eq_true_iff_of_not_residual
+      hnot)
+
+/-- The succeeding checker examples are
+    exact, and each hypothesis is
+    needed: `[282, 803, 7232]` halted
+    passes and is succeeding,
+    `[282, 46, 0]` halted fails on the
+    edge, `[282]` not halted fails on
+    the halt condition though it is
+    succeeding, and the residual list
+    `[282, 7, 0]` halted passes the
+    checker while failing, so the
+    boundary hypothesis cannot be
+    dropped. -/
+theorem succeedingNoEdgeHalt_examples :
+    succeedingNoEdgeHaltOk
+        [282, 803, 7232] true = true
+      ∧ spanStartSucceedingOk
+          [282, 803, 7232] = true
+      ∧ succeedingNoEdgeHaltOk
+          [282, 46, 0] true = false
+      ∧ spanStartSucceedingOk
+          [282, 46, 0] = false
+      ∧ succeedingNoEdgeHaltOk [282] false
+          = false
+      ∧ spanStartSucceedingOk [282] = true
+      ∧ succeedingNoEdgeHaltOk [282, 7, 0]
+          true = true
+      ∧ spanStartSucceedingOk [282, 7, 0]
+          = false
+      ∧ FailingWithoutWitness [282, 7, 0] := by
+  refine ⟨by decide, by decide, by decide,
+    by decide, by decide, by decide,
+    by decide, by decide, ?_⟩
+  exact failingWithoutWitnessOk_eq_true_iff.mp
+    (by decide)
+
+/-- The halt condition pins the class:
+    once terminal within the fuel, extra
+    fuel appends no trace pcs, so the
+    succeeding value, the edge value and
+    the succeeding checker value at the
+    halt value true are the same at
+    every larger fuel. -/
+theorem succeeding_halt_stable
+    {prog : Prog} {n : Nat} {s : State}
+    (hhalt : HaltCondition prog n s)
+    (k : Nat) :
+    traceFuel prog (n + k) s
+        = traceFuel prog n s
+      ∧ spanStartSucceedingOk
+          (traceFuel prog (n + k) s)
+        = spanStartSucceedingOk
+            (traceFuel prog n s)
+      ∧ edge46To0Ok
+          (traceFuel prog (n + k) s)
+        = edge46To0Ok (traceFuel prog n s)
+      ∧ succeedingNoEdgeHaltOk
+          (traceFuel prog (n + k) s) true
+        = succeedingNoEdgeHaltOk
+            (traceFuel prog n s) true := by
+  have htrace :
+      traceFuel prog (n + k) s
+        = traceFuel prog n s :=
+    traceFuel_append_terminal n k s hhalt
+  rw [htrace]
+  exact ⟨rfl, rfl, rfl, rfl⟩
+
+/-- Under a span containing 282 and the
+    exact boundary hypothesis,
+    succeeding and the halt condition
+    together hold exactly when the
+    succeeding checker on the trace and
+    the halt checker value is true: no
+    pc 46 to pc 0 edge and the halt
+    condition, decided by evaluating
+    the checker. Which class an unrun
+    input falls in is not claimed. -/
+theorem serEntry_spanStartSucceeding_and_halt_iff_checker_of_boundary_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      282 n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount)
+    (hboundary : SpanStartSucceeding fp
+        imageLen n lo hi entries ix prog
+      ∨ firstZeroFrom46Ok
+          (traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+          = true) :
+    (SpanStartSucceeding fp imageLen n lo
+        hi entries ix prog
+      ∧ HaltCondition (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog))
+      ↔ succeedingNoEdgeHaltOk
+          (traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+          (haltConditionOk (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+          = true := by
+  have hnot :
+      ¬ FailingWithoutWitness
+        (traceFuel (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog)) := by
+    apply boundary_iff_not_failingWithoutWitness.mp
+    rcases hboundary with hsucceeding
+      | hfirst
+    · exact Or.inl hsucceeding.1
+    · exact Or.inr hfirst
+  have hcheck :=
+    succeedingNoEdgeHaltOk_eq_true_iff_of_not_residual
+      (pcs := traceFuel (absProg fp) n
+        (serAbsEntry imageLen 282 entries
+          ix prog))
+      (halted := haltConditionOk
+        (absProg fp) n
+        (serAbsEntry imageLen 282 entries
+          ix prog)) hnot
+  constructor
+  · rintro ⟨hsucceeding, hhalt⟩
+    apply hcheck.mpr
+    exact ⟨hsucceeding.1,
+      haltConditionOk_eq_true_iff.mpr
+        hhalt⟩
+  · intro hok
+    obtain ⟨hsucc, hhalt⟩ := hcheck.mp hok
+    refine ⟨(serEntry_spanStartSucceeding_iff_checker_true_of_span
+      hspan hlo hhi hslot).mpr hsucc,
+      haltConditionOk_eq_true_iff.mp
+        hhalt⟩
+
+/-- Succeeding and the halt condition
+    together are decidable under a span
+    containing 282 and the exact
+    boundary hypothesis, by transport
+    along the checker characterization:
+    evaluating the succeeding checker on
+    the trace and the halt checker value
+    is the decision, not a search over
+    slices or indices. -/
+def serEntry_spanStartSucceeding_and_halt_decidable_of_boundary_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      282 n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount)
+    (hboundary : SpanStartSucceeding fp
+        imageLen n lo hi entries ix prog
+      ∨ firstZeroFrom46Ok
+          (traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+          = true) :
+    Decidable (SpanStartSucceeding fp
+        imageLen n lo hi entries ix prog
+      ∧ HaltCondition (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog)) :=
+  decidable_of_decidable_of_iff
+    (serEntry_spanStartSucceeding_and_halt_iff_checker_of_boundary_of_span
+      hspan hlo hhi hslot hboundary).symm
+
+/-- `BridgeDistance` at the concrete
+    Memo entry pc 282 with the
+    succeeding class characterized by
+    no pc 46 to pc 0 edge and the halt
+    condition: under only the standing
+    destination bound and
+    well-formedness, for every slice the
+    bridge distance statement holds at
+    entry 282, and for every trace span
+    containing 282, under the exact
+    boundary hypothesis succeeding and
+    the halt condition together hold
+    exactly when the decidable checker
+    on the trace and the halt checker
+    value is true, the trace is not
+    residual, and the succeeding and
+    edge values are stable under every
+    larger fuel once the halt condition
+    holds; a residual trace is not
+    succeeding, violates that boundary
+    hypothesis, and is failing, all as
+    the exactly stated remainder. That
+    an unrun trace is not residual, and
+    which class an unrun input falls
+    in, are not claimed. -/
+theorem serEntry_bridge_distance_succeeding_no_edge_halt
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen 282
+              n entries ix prog lo hi
+            → lo ≤ 282 → 282 ≤ hi
+            → 0 < fp.slotCount
+            → ((SpanStartSucceeding fp
+                    imageLen n lo hi entries
+                    ix prog
+                  ∨ firstZeroFrom46Ok
+                      (traceFuel (absProg fp)
+                        n (serAbsEntry
+                          imageLen 282 entries
+                          ix prog))
+                      = true)
+                → ((SpanStartSucceeding fp
+                        imageLen n lo hi
+                        entries ix prog
+                      ∧ HaltCondition
+                          (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog))
+                    ↔ succeedingNoEdgeHaltOk
+                        (traceFuel
+                          (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog))
+                        (haltConditionOk
+                          (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog))
+                        = true)
+                  ∧ ¬ FailingWithoutWitness
+                      (traceFuel (absProg fp)
+                        n (serAbsEntry
+                          imageLen 282 entries
+                          ix prog))
+                  ∧ (HaltCondition (absProg fp)
+                        n (serAbsEntry
+                          imageLen 282 entries
+                          ix prog)
+                      → ∀ k,
+                        spanStartSucceedingOk
+                            (traceFuel
+                              (absProg fp)
+                              (n + k)
+                              (serAbsEntry
+                                imageLen 282
+                                entries ix
+                                prog))
+                          = spanStartSucceedingOk
+                              (traceFuel
+                                (absProg fp) n
+                                (serAbsEntry
+                                  imageLen 282
+                                  entries ix
+                                  prog))
+                        ∧ edge46To0Ok
+                            (traceFuel
+                              (absProg fp)
+                              (n + k)
+                              (serAbsEntry
+                                imageLen 282
+                                entries ix
+                                prog))
+                          = edge46To0Ok
+                              (traceFuel
+                                (absProg fp) n
+                                (serAbsEntry
+                                  imageLen 282
+                                  entries ix
+                                  prog))))
+              ∧ (FailingWithoutWitness
+                    (traceFuel (absProg fp) n
+                      (serAbsEntry imageLen
+                        282 entries ix prog))
+                  → ¬ SpanStartSucceeding fp
+                        imageLen n lo hi
+                        entries ix prog
+                    ∧ SpanStartFailing fp
+                        imageLen n lo hi
+                        entries ix prog
+                    ∧ ¬ (SpanStartSucceeding
+                            fp imageLen n lo
+                            hi entries ix prog
+                          ∨ firstZeroFrom46Ok
+                              (traceFuel
+                                (absProg fp) n
+                                (serAbsEntry
+                                  imageLen 282
+                                  entries ix
+                                  prog))
+                              = true)) := by
+  refine ⟨serEntry_bridge_distance hbound
+      hWF hcount hix hprog,
+    fun lo hi hspan hlo hhi hslot => ?_⟩
+  refine ⟨fun hboundary => ⟨?_, ?_, ?_⟩,
+    fun hres => ⟨?_, ?_, ?_⟩⟩
+  · exact
+      serEntry_spanStartSucceeding_and_halt_iff_checker_of_boundary_of_span
+        hspan hlo hhi hslot hboundary
+  · apply boundary_iff_not_failingWithoutWitness.mp
+    rcases hboundary with hsucceeding
+      | hfirst
+    · exact Or.inl hsucceeding.1
+    · exact Or.inr hfirst
+  · intro hhalt k
+    obtain ⟨-, hsucc, hedge, -⟩ :=
+      succeeding_halt_stable hhalt k
+    exact ⟨hsucc, hedge⟩
+  · intro hsucceeding
+    exact absurd hres.1
+      (spanStartSucceedingOk_eq_true_iff.mp
+        hsucceeding.1)
+  · apply (serEntry_spanStartFailing_iff_checker_false_of_span
+      hspan hlo hhi hslot).mpr
+    exact spanStartProperOk_eq_false_iff.mpr
+      hres.1
+  · intro hboundary
+    apply boundary_iff_not_failingWithoutWitness.mp
+      _ hres
+    rcases hboundary with hsucceeding
+      | hfirst
+    · exact Or.inl hsucceeding.1
+    · exact Or.inr hfirst
+
 
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
