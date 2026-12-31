@@ -55585,9 +55585,11 @@ def _multisig_memo_interest_leg(url, payer):
 # strands the former multisig for updating alone,
 # rotating then clearing the freeze authority strands
 # freezing (Custom 16), rotating the source owner
-# strands the former multisig for guard toggling
-# alone, and clearing the rate authority locks it
-# alone (update Custom 29, rotate Custom 15) with
+# while locked refuses Custom 47 so disabling first
+# lets it land and strands the former multisig for
+# guard toggling alone once the holder re-locks, and
+# clearing the rate authority locks it alone
+# (update Custom 29, rotate Custom 15) with
 # the conversion still answering. Every refusal
 # leaves every watched account's bytes and lamports
 # unchanged, exact modeled bytes after every case,
@@ -55621,6 +55623,7 @@ ICG_NO_AUTHORITY_CODE = 29
 ICG_AUTHORITY_NOT_SUPPORTED_CODE = 15
 ICG_MINT_CANNOT_FREEZE_CODE = 16
 ICG_FROZEN_CODE = 17
+ICG_SET_OWNER_LOCKED_CODE = 47
 
 
 def interest_cpi_guard_account_bytes(
@@ -56032,10 +56035,32 @@ def multisig_interest_cpi_guard_cases(addresses):
         (freeze(holder, [], authority_signer=True),),
         False, "the freeze authority was cleared; the "
                "account cannot be frozen", ("holder",))
+    # Rotating the source owner while locked refuses
+    # Custom 47, so the lock cannot be handed over
+    # that way; disabling first lets the rotation
+    # land. The holder re-locks, which strands the
+    # former multisig for guard toggling alone, and
+    # the holder disabling again lets its CPI
+    # transfer out land.
+    add("rotate-src-owner-while-locked-two-members",
+        (set_authority(src, multisig, two, 2, holder),),
+        False, "the source is CPI-guard locked; "
+               "rotating its owner directly is "
+               "refused",
+        ("member_a", "member_b"))
+    add("disable-cpi-guard-two-members-before-owner-rotate",
+        (guard_src(False, [(a, True), (c, True)]),),
+        True, None, ("member_a", "member_c"),
+        guard_src=False)
     add("rotate-src-owner-two-members",
         (set_authority(src, multisig, two, 2, holder),),
         True, None, ("member_a", "member_b"),
         src_owner="holder")
+    add("enable-cpi-guard-by-holder",
+        (cpi_guard_instruction(
+            src, holder, [], True,
+            authority_signer=True),),
+        True, None, ("holder",), guard_src=True)
     add("disable-cpi-guard-by-former-multisig",
         (guard_src(False, [(a, True), (c, True)]),),
         False, "the multisig is no longer the source "
@@ -56427,9 +56452,12 @@ def _multisig_interest_cpi_guard_leg(url, payer):
                 "multisig for updating alone, rotating "
                 "then clearing the freeze authority "
                 "strands freezing (Custom 16), "
-                "rotating the source owner strands "
-                "the former multisig for guard "
-                "toggling alone, and clearing the "
+                "rotating the source owner while "
+                "locked refuses Custom 47 so "
+                "disabling first lets it land and "
+                "strands the former multisig for "
+                "guard toggling alone once the "
+                "holder re-locks, and clearing the "
                 "rate authority locks it alone "
                 "(update Custom 29, rotate Custom "
                 "15). The fee payer is a separate key "
@@ -56510,6 +56538,8 @@ def _multisig_interest_cpi_guard_leg(url, payer):
         "mint_cannot_freeze_error_code":
             ICG_MINT_CANNOT_FREEZE_CODE,
         "frozen_error_code": ICG_FROZEN_CODE,
+        "set_owner_locked_error_code":
+            ICG_SET_OWNER_LOCKED_CODE,
         "refusal_amount": ICG_REFUSAL_AMOUNT,
         "approved_amount": ICG_APPROVED_AMOUNT,
         "src_amount_before": 0,
@@ -81442,8 +81472,10 @@ def _multisig_interest_cpi_guard_leg_ok(leg):
     authority strands the former multisig for
     updating alone, rotating then clearing the freeze
     authority strands freezing (Custom 16), rotating
-    the source owner strands the former multisig for
-    guard toggling alone, and clearing the rate
+    the source owner while locked refuses Custom 47
+    so disabling first lets it land and strands the
+    former multisig for guard toggling alone once
+    the holder re-locks, and clearing the rate
     authority locks it alone (update Custom 29,
     rotate Custom 15)."""
     cases = leg.get("cases") or []
@@ -81514,6 +81546,8 @@ def _multisig_interest_cpi_guard_leg_ok(leg):
         and leg.get("mint_cannot_freeze_error_code")
             == ICG_MINT_CANNOT_FREEZE_CODE
         and leg.get("frozen_error_code") == ICG_FROZEN_CODE
+        and leg.get("set_owner_locked_error_code")
+            == ICG_SET_OWNER_LOCKED_CODE
         and leg.get("refusal_amount")
             == ICG_REFUSAL_AMOUNT
         and leg.get("approved_amount")
@@ -81601,7 +81635,10 @@ def _multisig_interest_cpi_guard_leg_ok(leg):
             'freeze-dst-by-former-freeze-key',
             'clear-freeze-authority',
             'freeze-dst-after-freeze-clear',
+            'rotate-src-owner-while-locked-two-members',
+            'disable-cpi-guard-two-members-before-owner-rotate',
             'rotate-src-owner-two-members',
+            'enable-cpi-guard-by-holder',
             'disable-cpi-guard-by-former-multisig',
             'disable-cpi-guard-by-holder',
             'cpi-transfer-by-holder-after-guard-disable',
@@ -81614,8 +81651,9 @@ def _multisig_interest_cpi_guard_leg_ok(leg):
             False, True, False, True, True, True, True, True,
             True, False, False, False, False, True, False, True,
             False, True, True, True, True, True, True, False,
-            True, False, True, False, True, False, True, False,
-            True, True, True, False, False, True]
+            True, False, True, False, True, False, False, True,
+            True, True, False, True, True, True, False, False,
+            True]
         and [c.get("error_kind") for c in cases] ==
             [None, 'Custom', None, None, None,
             'MissingRequiredSignature',
@@ -81627,15 +81665,15 @@ def _multisig_interest_cpi_guard_leg_ok(leg):
             'MissingRequiredSignature', 'Custom', None, 'Custom',
             None, 'Custom', None, None, None, None, None, None,
             'Custom', None, 'Custom', None, 'Custom', None,
-            'Custom', None, 'Custom', None, None, None, 'Custom',
-            'Custom', None]
+            'Custom', 'Custom', None, None, None, 'Custom',
+            None, None, None, 'Custom', 'Custom', None]
         and [c.get("error_code") for c in cases] ==
             [None, 6, None, None, None, None, None, 4, None, 42,
             42, 42, None, 45, 45, 43, 43, None, 44, None, None,
             None, None, None, None, None, None, None, 4, None,
             42, None, 17, None, None, None, None, None, None, 4,
-            None, 42, None, 4, None, 16, None, 4, None, None,
-            None, 29, 15, None]
+            None, 42, None, 4, None, 16, 47, None, None, None,
+            4, None, None, None, 29, 15, None]
         and [c.get("signers") for c in cases] ==
             [[], [], ['mint_key'], ['member_a', 'member_b'],
             ['member_a', 'member_b'], ['member_a'],
@@ -81657,8 +81695,10 @@ def _multisig_interest_cpi_guard_leg_ok(leg):
             ['new_key'], ['member_a', 'member_b'],
             ['freeze_key'], ['freeze_key'], ['holder'],
             ['holder'], ['member_a', 'member_b'],
-            ['member_a', 'member_c'], ['holder'], ['holder'],
-            ['new_key'], ['new_key'], ['new_key'], []]
+            ['member_a', 'member_c'], ['member_a', 'member_b'],
+            ['holder'], ['member_a', 'member_c'], ['holder'],
+            ['holder'], ['new_key'], ['new_key'], ['new_key'],
+            []]
         and [c.get("return_data_hex") for c in cases] ==
             ['a500000000000000', None, None, None, None, None,
             None, None, None, None, None, None, None, None, None,
@@ -81666,7 +81706,7 @@ def _multisig_interest_cpi_guard_leg_ok(leg):
             '40420f0000000000', None, None, None, None, None,
             None, None, None, None, None, None, None, None, None,
             None, None, None, None, None, None, None, None, None,
-            None, None, None, None, None, '31'])
+            None, None, None, None, None, None, None, None, '31'])
 
 
 def _multisig_memo_pausable_nontransferable_leg_ok(leg):

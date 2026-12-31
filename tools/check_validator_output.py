@@ -14770,7 +14770,8 @@ def check_token_2022_multisig_interest_cpi_guard(out):
         ic["no_authority_error_code"] == 29 and
         ic["authority_not_supported_error_code"] == 15 and
         ic["mint_cannot_freeze_error_code"] == 16 and
-        ic["frozen_error_code"] == 17
+        ic["frozen_error_code"] == 17 and
+        ic["set_owner_locked_error_code"] == 47
     ), ic
     assert (
         ic["supply_after"] == 999889 and
@@ -14818,7 +14819,10 @@ def check_token_2022_multisig_interest_cpi_guard(out):
         'update-rate-by-former-multisig', 'update-rate-by-new-authority',
         'cpi-transfer-owner-after-rate-rotation', 'rotate-freeze-authority',
         'freeze-dst-by-former-freeze-key', 'clear-freeze-authority',
-        'freeze-dst-after-freeze-clear', 'rotate-src-owner-two-members',
+        'freeze-dst-after-freeze-clear',
+        'rotate-src-owner-while-locked-two-members',
+        'disable-cpi-guard-two-members-before-owner-rotate',
+        'rotate-src-owner-two-members', 'enable-cpi-guard-by-holder',
         'disable-cpi-guard-by-former-multisig',
         'disable-cpi-guard-by-holder',
         'cpi-transfer-by-holder-after-guard-disable', 'clear-rate-authority',
@@ -14831,8 +14835,8 @@ def check_token_2022_multisig_interest_cpi_guard(out):
         False, False, True, False, False, False, False, True, False, True,
         True, True, True, True, True, False, False, False, False, True,
         False, True, False, True, True, True, True, True, True, False, True,
-        False, True, False, True, False, True, False, True, True, True,
-        False, False, True]
+        False, True, False, True, False, False, True, True, True, False,
+        True, True, True, False, False, True]
     ), ic
     assert (
         [c["error_kind"] for c in ic["cases"]] ==
@@ -14843,16 +14847,16 @@ def check_token_2022_multisig_interest_cpi_guard(out):
         'MissingRequiredSignature', 'MissingRequiredSignature',
         'MissingRequiredSignature', 'Custom', None, 'Custom', None, 'Custom',
         None, None, None, None, None, None, 'Custom', None, 'Custom', None,
-        'Custom', None, 'Custom', None, 'Custom', None, None, None, 'Custom',
-        'Custom', None]
+        'Custom', None, 'Custom', 'Custom', None, None, None, 'Custom',
+        None, None, None, 'Custom', 'Custom', None]
     ), ic
     assert (
         [c["error_code"] for c in ic["cases"]] ==
         [None, 6, None, None, None, None, None, 4, None, 42, 42, 42, None,
         45, 45, 43, 43, None, 44, None, None, None, None, None, None, None,
         None, None, 4, None, 42, None, 17, None, None, None, None, None,
-        None, 4, None, 42, None, 4, None, 16, None, 4, None, None, None, 29,
-        15, None]
+        None, 4, None, 42, None, 4, None, 16, 47, None, None, None, 4, None,
+        None, None, 29, 15, None]
     ), ic
     assert (
         [c["signers"] for c in ic["cases"]] ==
@@ -14871,6 +14875,7 @@ def check_token_2022_multisig_interest_cpi_guard(out):
         ['member_a', 'member_b'], ['member_a', 'member_c'], ['new_key'],
         ['member_a', 'member_b'], ['freeze_key'], ['freeze_key'], ['holder'],
         ['holder'], ['member_a', 'member_b'], ['member_a', 'member_c'],
+        ['member_a', 'member_b'], ['holder'], ['member_a', 'member_c'],
         ['holder'], ['holder'], ['new_key'], ['new_key'], ['new_key'], []]
     ), ic
     assert (
@@ -14880,7 +14885,7 @@ def check_token_2022_multisig_interest_cpi_guard(out):
         None, None, None, '31', '40420f0000000000', None, None, None, None,
         None, None, None, None, None, None, None, None, None, None, None,
         None, None, None, None, None, None, None, None, None, None, None,
-        None, None, '31']
+        None, None, None, None, None, '31']
     ), ic
     assert all(
         c["state_match"] and c["lamports_match"] and

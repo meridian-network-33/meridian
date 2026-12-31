@@ -21717,10 +21717,10 @@ class TransactionShapeTest(unittest.TestCase):
         addresses = \
             self._multisig_interest_cpi_guard_addresses()
         cases = self._multisig_interest_cpi_guard_cases()
-        self.assertEqual(len(cases), 54)
+        self.assertEqual(len(cases), 57)
         self.assertEqual(
             sum(ok for _l, _ix, ok, _r, _s, _m, _e
-                in cases), 29)
+                in cases), 31)
         token_2022 = chain.b58decode(
             behavior.TOKEN_2022_PROGRAM_ID)
         helper = addresses["helper"]
@@ -21731,7 +21731,7 @@ class TransactionShapeTest(unittest.TestCase):
             [i for i, case in enumerate(cases)
              if any(ix[0] == helper for ix in case[1])],
             [3, 9, 10, 11, 13, 14, 15, 16, 18, 22, 30,
-             41, 49])
+             41, 52])
         for case, prev in zip(cases[1:], cases,
                               strict=False):
             if not case[2]:
@@ -21739,26 +21739,30 @@ class TransactionShapeTest(unittest.TestCase):
                 self.assertIsNone(case[6])
         # The guard flag is unwritten before the enable
         # at 8, off at 34 while the destination is
-        # frozen, back on at 35, and off for good at 48
-        # under the holder. The rate updates at 29, 33,
-        # and 40, the rate authority rotates at 38 and
-        # clears at 50, the freeze authority rotates at
-        # 42 and clears at 44, the destination freezes
-        # at 31 and thaws at 36, the spare closes at
-        # 19, and the delegate approved at 4 is
-        # re-approved at 20 and revoked at 37.
+        # frozen, back on at 35, still on at 46 where
+        # rotating the owner refuses, off at 47 so the
+        # rotation at 48 lands, back on at 49 under
+        # the holder, and off for good at 51. The rate
+        # updates at 29, 33, and 40, the rate authority
+        # rotates at 38 and clears at 53, the freeze
+        # authority rotates at 42 and clears at 44, the
+        # destination freezes at 31 and thaws at 36,
+        # the spare closes at 19, and the delegate
+        # approved at 4 is re-approved at 20 and
+        # revoked at 37.
         self.assertEqual(
             [cases[i][5]["guard_src"]
-             for i in (0, 7, 8, 33, 34, 35, 47, 48, 53)],
+             for i in (0, 7, 8, 33, 34, 35, 46, 47, 48,
+                       49, 50, 51, 56)],
             [None, None, True, True, False, True, True,
-             False, False])
+             False, False, True, True, False, False])
         self.assertEqual(
             [cases[i][5]["current_rate"]
-             for i in (28, 29, 32, 33, 39, 40, 53)],
+             for i in (28, 29, 32, 33, 39, 40, 56)],
             [500, 1000, 1000, 250, 250, 750, 750])
         self.assertEqual(
             [cases[i][5]["rate_authority"]
-             for i in (37, 38, 49, 50)],
+             for i in (37, 38, 52, 53)],
             ["multisig", "new_key", "new_key", None])
         self.assertEqual(
             [cases[i][5]["freeze_authority"]
@@ -21766,11 +21770,13 @@ class TransactionShapeTest(unittest.TestCase):
             ["freeze_key", "holder", "holder", None])
         self.assertEqual(
             [cases[i][5]["dst_state"]
-             for i in (30, 31, 35, 36, 53)],
+             for i in (30, 31, 35, 36, 56)],
             [1, 2, 2, 1, 1])
         self.assertEqual(
-            [cases[i][5]["src_owner"] for i in (0, 45, 46)],
-            ["multisig", "multisig", "holder"])
+            [cases[i][5]["src_owner"]
+             for i in (0, 46, 47, 48)],
+            ["multisig", "multisig", "multisig",
+             "holder"])
         self.assertEqual(
             [cases[i][5]["spare_closed"]
              for i in (18, 19)],
@@ -21810,13 +21816,16 @@ class TransactionShapeTest(unittest.TestCase):
         self.assertEqual(
             cases[38][1][0][2],
             bytes([6, 7, 1]) + addresses["new_key"])
-        self.assertEqual(cases[50][1][0][2],
+        self.assertEqual(cases[53][1][0][2],
                          bytes([6, 7, 0]))
         self.assertEqual(
             cases[42][1][0][2],
             bytes([6, 1, 1]) + addresses["holder"])
         self.assertEqual(
             cases[46][1][0][2],
+            bytes([6, 2, 1]) + addresses["holder"])
+        self.assertEqual(
+            cases[48][1][0][2],
             bytes([6, 2, 1]) + addresses["holder"])
 
     def test_multisig_interest_cpi_guard_layout(self):
@@ -21855,7 +21864,7 @@ class TransactionShapeTest(unittest.TestCase):
             "pre_update_average_rate": 625,
             "last_update_timestamp": 1700000100,
             "current_rate": 750}
-        final_data = mint_bytes(53, final_interest)
+        final_data = mint_bytes(56, final_interest)
         self.assertEqual(
             test_validator
             .memo_interest_mint_decode(final_data),
@@ -21914,8 +21923,8 @@ class TransactionShapeTest(unittest.TestCase):
     def _multisig_interest_cpi_guard_leg(self):
         cases = self._multisig_interest_cpi_guard_cases()
         missing = "MissingRequiredSignature"
-        kinds = [None] * 54
-        codes = [None] * 54
+        kinds = [None] * 57
+        codes = [None] * 57
         for i in (5, 6, 25, 26, 27):
             kinds[i] = missing
         for i, code in ((1, 6), (7, 4), (9, 42),
@@ -21923,8 +21932,8 @@ class TransactionShapeTest(unittest.TestCase):
                         (14, 45), (15, 43), (16, 43),
                         (18, 44), (28, 4), (30, 42),
                         (32, 17), (39, 4), (41, 42),
-                        (43, 4), (45, 16), (47, 4),
-                        (51, 29), (52, 15)):
+                        (43, 4), (45, 16), (46, 47),
+                        (50, 4), (54, 29), (55, 15)):
             kinds[i] = "Custom"
             codes[i] = code
         members = ["member-a", "member-b", "member-c"]
@@ -21972,6 +21981,7 @@ class TransactionShapeTest(unittest.TestCase):
             "authority_not_supported_error_code": 15,
             "mint_cannot_freeze_error_code": 16,
             "frozen_error_code": 17,
+            "set_owner_locked_error_code": 47,
             "refusal_amount": 111111,
             "approved_amount": 50000,
             "src_amount_before": 0,
@@ -22043,6 +22053,7 @@ class TransactionShapeTest(unittest.TestCase):
                 ("authority_not_supported_error_code", 29),
                 ("mint_cannot_freeze_error_code", 29),
                 ("frozen_error_code", 42),
+                ("set_owner_locked_error_code", 42),
                 ("mint_len", 176),
                 ("account_len", 222),
                 ("required_account_len", 176),
@@ -22056,7 +22067,8 @@ class TransactionShapeTest(unittest.TestCase):
         leg = self._multisig_interest_cpi_guard_leg()
         for index in (1, 5, 6, 7, 9, 10, 11, 13, 14,
                       15, 16, 18, 25, 26, 27, 28, 30,
-                      32, 39, 41, 43, 45, 47, 51, 52):
+                      32, 39, 41, 43, 45, 46, 50, 54,
+                      55):
             self.assertFalse(gate(
                 {**leg, "cases": [
                     {**case, "actual_ok": True,
@@ -22067,8 +22079,8 @@ class TransactionShapeTest(unittest.TestCase):
             ), index)
         for index in (0, 2, 3, 4, 8, 12, 17, 19, 20,
                       21, 22, 23, 24, 29, 31, 33, 34,
-                      35, 36, 37, 38, 40, 42, 44, 46,
-                      48, 49, 50, 53):
+                      35, 36, 37, 38, 40, 42, 44, 47,
+                      48, 49, 51, 52, 53, 56):
             self.assertFalse(gate(
                 {**leg, "cases": [
                     {**case, "actual_ok": False,
@@ -22088,8 +22100,9 @@ class TransactionShapeTest(unittest.TestCase):
                 (11, "MissingRequiredSignature", None),
                 (13, "Custom", 42), (15, "Custom", 45),
                 (18, "Custom", 43), (32, "Custom", 42),
-                (25, "Custom", 4), (51, "Custom", 15),
-                (52, "Custom", 29), (1, "Custom", 51)):
+                (25, "Custom", 4), (54, "Custom", 15),
+                (55, "Custom", 29), (1, "Custom", 51),
+                (46, "Custom", 4)):
             self.assertFalse(gate(
                 {**leg, "cases": [
                     {**case, "error_kind": kind,
@@ -22150,6 +22163,8 @@ class TransactionShapeTest(unittest.TestCase):
         self.assertEqual(
             test_validator.ICG_MINT_CANNOT_FREEZE_CODE, 16)
         self.assertEqual(test_validator.ICG_FROZEN_CODE, 17)
+        self.assertEqual(
+            test_validator.ICG_SET_OWNER_LOCKED_CODE, 47)
         cases = self._multisig_interest_cpi_guard_cases()
         by_label = {case[0]: case for case in cases}
         # The lock refuses the owner through CPI ahead
@@ -22171,6 +22186,11 @@ class TransactionShapeTest(unittest.TestCase):
                       "-locked",
                       "disable-cpi-guard-src-while-dst"
                       "-frozen",
+                      "disable-cpi-guard-two-members"
+                      "-before-owner-rotate",
+                      "rotate-src-owner-two-members",
+                      "enable-cpi-guard-by-holder",
+                      "disable-cpi-guard-by-holder",
                       "cpi-transfer-by-holder-after-guard"
                       "-disable",
                       "amount-to-ui-amount-after-clear"):
@@ -22187,6 +22207,10 @@ class TransactionShapeTest(unittest.TestCase):
                       "cpi-transfer-owner-after-rate"
                       "-rotation",
                       "direct-transfer-into-frozen-dst",
+                      "rotate-src-owner-while-locked"
+                      "-two-members",
+                      "disable-cpi-guard-by-former"
+                      "-multisig",
                       "update-rate-after-clear"):
             self.assertFalse(by_label[label][2], label)
 
