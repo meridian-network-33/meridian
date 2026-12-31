@@ -4168,5 +4168,149 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_meteora_damm_v1_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-damm-v1-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #80. Fallback target: the first
+        # candidate, Lifinity AMM v2, passed the
+        # official-SDK ID check but its mainnet
+        # programdata account is gone, so there
+        # are no deployed bytes to pin. Meteora
+        # DAMM v1 is the legacy dynamic AMM,
+        # distinct from the already-receipted
+        # DAMM v2; distinct program, distinct ID.
+        # ID verified at issuance from the
+        # official MeteoraAg/damm-v1-sdk repo:
+        # programs/dynamic-amm/src/lib.rs declares
+        # this ID with declare_id! (non-staging),
+        # and ts-client/src/amm/constants.ts lists
+        # the same address as PROGRAM_ID. No ID
+        # was taken from memory or an aggregator.
+        # The deployed mainnet account lines up:
+        # executable, non-empty, upgradeable
+        # loader. Distinct from every earlier
+        # receipt: no earlier checked-in receipt
+        # pins this ID. This pins deployed bytes
+        # and authority only; behavior is
+        # unchecked and this is not an audit.
+        self.assertEqual(r["label"],
+                         "Meteora DAMM v1")
+        self.assertEqual(
+            r["program_id"],
+            "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5"
+            "EQVn5UaB")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         1270496)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "14f791cb90dfe1d1328fe645a8f0c2edd38a"
+            "bb70d2570635eadf1f0d0fc80ac0")
+        self.assertEqual(r["elf"]["text_len"], 1226792)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         485053726)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_meteora_damm_v1_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-damm-v1-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Upgrade authority is present and
+        # classified off-curve PDA: no private key
+        # can sign for it, only a CPI from the
+        # deriving program can; which program
+        # derives it, and any threshold, members
+        # or timelock behind it, are not read.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "JADaUV8kvDpDbJr55wxXJHVaBS3VCj8thZZH"
+            "jfeuCVLd")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        self.assertEqual(
+            [k["pubkey"] for k in r["inventory"]["keys"]],
+            ["JADaUV8kvDpDbJr55wxXJHVaBS3VCj8thZZH"
+             "jfeuCVLd"])
+        self.assertFalse(r["inventory"]["immutable"])
+        # No verified-build record under the
+        # current upgrade authority; absence is
+        # pinned, a record under a different
+        # signer is not read, and no rebuild is
+        # run, so source correspondence is
+        # unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "3SiebhNtAfpKwecZ1Ju34XMFCzK9SLRj8NG9"
+            "peDUYGzv")
+
+    def test_meteora_damm_v1_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-damm-v1-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Canonical IDL and security metadata both
+        # absent; absences pinned, so one
+        # appearing later stales this receipt.
+        # Contents are hashed, not parsed, and
+        # non-canonical metadata is not read.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["fJuFLrG9ucYr9usUqeosQHa3Hk93DUH3o6h"
+             "Xj1wtHTA",
+             "5vKpjPZ8FNyYhH8pmMoj3txcMk7A12V8DqS"
+             "tLbj7yc9Z"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_meteora_damm_v1_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-damm-v1-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Bytecode tie: pinned on first read,
+        # matched on second read. ELF census is a
+        # linear sweep (unreachable bytes
+        # counted); the zeroed-input run is the
+        # empty-input path only, not a validator
+        # run and not a real instruction.
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["tie"]["second_read"]["bytecode_sha256"],
+            r["program"]["bytecode_sha256"])
+        self.assertEqual(r["elf"]["sections"],
+                         ["?", ".rodata", ".text",
+                          ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         145816)
+        self.assertEqual(census["instruction_slots"],
+                         153349)
+        self.assertEqual(census["distinct_opcodes"], 60)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 9)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
 if __name__ == "__main__":
     unittest.main()
