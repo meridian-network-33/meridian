@@ -2976,6 +2976,8 @@ LEG_NAMES = (
     "token_2022_multisig_memo_interest",
     "token_2022_multisig_interest_cpi_guard",
     "token_2022_multisig_memo_pausable_nontransferable",
+    "token_2022_multisig_nontransferable_pausable"
+    "_cpi_guard",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3150,6 +3152,9 @@ LEG_RESULT_VARS = {
         "multisig_interest_cpi_guard",
     "token_2022_multisig_memo_pausable_nontransferable":
         "multisig_memo_pausable_nontransferable",
+    "token_2022_multisig_nontransferable_pausable"
+    "_cpi_guard":
+        "multisig_nontransferable_pausable_cpi_guard",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -57718,6 +57723,914 @@ def _multisig_memo_pausable_nontransferable_leg(url, payer):
     return leg
 
 
+
+# --- pinned Token-2022 non-transferable + pausable + CPI-guard leg --
+# Second triple: NonTransferable (type 9) and Pausable
+# (type 26) on 207-byte mints in both InitializeMint
+# orders, CpiGuard (type 11) on the 183-byte multisig-
+# owned source (178 required). Every transfer form
+# refuses Custom 37 ahead of paused Custom 67, guard
+# Custom 42, and plain-form Custom 31, before either
+# gate, while paused and locked, after resume, and
+# stranded paused; pause gates MintTo and burn at
+# Custom 67 ahead of guard burn Custom 43, guard gates
+# CPI approve 45 and close 44, owner immutable Custom
+# 34 ahead of guard clear-owner Custom 47, authorities
+# independent, clearing pause while paused strands
+# mint with guard still toggleable by its owner.
+# Modeled precedence, CI shard verifies.
+NTPG_MINT_LEN = 207
+NTPG_ACCOUNT_LEN = 183
+NTPG_REQUIRED_ACCOUNT_LEN = 178
+NTPG_SRC_AMOUNT = 1_000_000
+NTPG_DST_AMOUNT_BEFORE = 7
+NTPG_REFUSAL_AMOUNT = 111_111
+NTPG_APPROVED_AMOUNT = 50_000
+NTPG_REAPPROVED_AMOUNT = 60_000
+NTPG_APPROVE_CPI_AMOUNT = 70_000
+NTPG_NON_TRANSFERABLE_CODE = 37
+NTPG_PAUSED_CODE = 67
+NTPG_GUARD_LOCKED_CODE = 42
+NTPG_BURN_LOCKED_CODE = 43
+NTPG_CLOSE_LOCKED_CODE = 44
+NTPG_APPROVE_LOCKED_CODE = 45
+NTPG_CLEAR_OWNER_LOCKED_CODE = 47
+NTPG_MINT_REQUIRED_CODE = 31
+NTPG_OWNER_MISMATCH_CODE = 4
+NTPG_IMMUTABLE_OWNER_CODE = 34
+NTPG_AUTHORITY_NOT_SUPPORTED_CODE = 15
+
+
+def nontransferable_pausable_cpi_guard_mint_bytes(
+        model, pubkeys, reversed_order=False):
+    """Exact modeled bytes of the 207-byte mint. Pure.
+    Same layout as the memo triple mint: base mint
+    zero-padded to 165, account type 1, empty
+    NonTransferable TLV and Pausable TLV in the order
+    initialized; reversed_order is the second mint."""
+    return memo_pausable_nontransferable_mint_bytes(
+        model, pubkeys, reversed_order=reversed_order)
+
+
+def nontransferable_pausable_cpi_guard_mint_decode(
+        data, reversed_order=False):
+    """Decoded extension fields of a modeled triple
+    mint, or None. Pure."""
+    return memo_pausable_nontransferable_mint_decode(
+        data, reversed_order=reversed_order)
+
+
+def nontransferable_pausable_cpi_guard_account_bytes(
+        mint, owner, amount, state, guard,
+        delegate=None, delegated_amount=0):
+    """Exact modeled bytes of a 183-byte account.
+    Pure: base account, type 2, zero-length
+    NonTransferableAccount (13), ImmutableOwner (7),
+    and PausableAccount (27) TLVs, then the CpiGuard
+    TLV (11, flag) once first enabled, guard None
+    before that, zero-padded to 183."""
+    out = (behavior.encode_account({
+               "initialized": True, "mint": mint,
+               "owner": owner, "amount": amount,
+               "delegate": delegate, "state": state,
+               "is_native": None,
+               "delegated_amount": delegated_amount,
+               "close_authority": None})
+           + bytes([2])
+           + struct.pack("<HH", 13, 0)
+           + struct.pack("<HH", 7, 0)
+           + struct.pack("<HH", 27, 0))
+    if guard is not None:
+        out += (struct.pack("<HH", 11, 1)
+                + bytes([1 if guard else 0]))
+    return out + bytes(NTPG_ACCOUNT_LEN - len(out))
+
+
+def nontransferable_pausable_cpi_guard_account_decode(
+        data):
+    """Decoded guard flag of a modeled 183-byte
+    account, or None. Pure. A guard never enabled
+    decodes as guard None."""
+    if not data or len(data) != NTPG_ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 1:]
+    if struct.unpack_from("<HH", tail) != (13, 0):
+        return None
+    if struct.unpack_from("<HH", tail, 4) != (7, 0):
+        return None
+    if struct.unpack_from("<HH", tail, 8) != (27, 0):
+        return None
+    rest = tail[12:]
+    if rest == bytes(len(rest)):
+        return {"non_transferable_account": True,
+                "immutable_owner": True,
+                "pausable_account": True,
+                "guard": None}
+    kind, size = struct.unpack_from("<HH", rest)
+    if (kind, size) != (11, 1) or rest[4] not in (0, 1):
+        return None
+    if rest[5:] != bytes(len(rest) - 5):
+        return None
+    return {"non_transferable_account": True,
+            "immutable_owner": True,
+            "pausable_account": True,
+            "guard": bool(rest[4])}
+
+
+def multisig_nontransferable_pausable_cpi_guard_cases(
+        addresses):
+    """(label, instruction, expect_ok, reason, signers,
+    model, expected_return) rows. Pure. The multisig
+    is initialized 2-of-3, is pause authority of both
+    mints, and owns the source; holder owns dst and
+    spare. Model is exact state after the case.
+    Every transfer refuses non-transferable Custom 37
+    ahead of pause, guard, and plain-form refusals;
+    amounts never move."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    spare = addresses["spare"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    mint_key = addresses["mint_key"]
+    new_key = addresses["new_key"]
+    helper = addresses["helper"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    model = {
+        "supply": NTPG_SRC_AMOUNT + NTPG_DST_AMOUNT_BEFORE,
+        "src_amount": NTPG_SRC_AMOUNT,
+        "dst_amount": NTPG_DST_AMOUNT_BEFORE,
+        "paused": False,
+        "pause_authority": "multisig",
+        "freeze_authority": "freeze_key",
+        "src_owner": "multisig",
+        "guard_src": None, "guard_spare": None,
+        "dst_state": 1,
+        "delegate": None, "delegated_amount": 0,
+        "spare_closed": False}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason,
+            signers, expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok,
+                     reason, signers, model,
+                     expected_return))
+
+    def guard_src(enable, signer_accounts, **kwargs):
+        return cpi_guard_instruction(
+            src, multisig, signer_accounts, enable,
+            **kwargs)
+
+    def pause(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts, **kwargs)
+
+    def resume(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts, pause=False,
+            **kwargs)
+
+    def cpi_out(amount, signer_accounts, authority=None,
+                **kwargs):
+        return cpi_helper_transfer_instruction(
+            helper, src, mint, dst,
+            multisig if authority is None else authority,
+            signer_accounts, amount, **kwargs)
+
+    def direct_out(amount, signer_accounts, authority=None,
+                   **kwargs):
+        if authority is not None:
+            return extension_transfer_checked_instruction(
+                src, mint, dst, authority, signer_accounts,
+                amount, **kwargs)
+        return multisig_transfer_instruction(
+            src, mint, dst, multisig, signer_accounts,
+            amount, token_2022)
+
+    def plain_out(amount, signer_accounts):
+        return multisig_plain_transfer_instruction(
+            src, dst, multisig, signer_accounts, amount,
+            token_2022)
+
+    def approve_direct(amount, signer_accounts):
+        return multisig_approve_instruction(
+            src, delegate, multisig, amount, token_2022,
+            signer_accounts=signer_accounts,
+            owner_signer=False)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority,
+                      **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    nt = ("the mint is non-transferable; every transfer "
+          "form refuses Custom 37 ahead of the paused, "
+          "guard, and plain-form refusals")
+    paused_reason = ("the mint is paused; minting and "
+                     "burning are refused Custom 67")
+    refusal = NTPG_REFUSAL_AMOUNT
+    two = [(a, True), (b, True)]
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (), u64(NTPG_REQUIRED_ACCOUNT_LEN))
+    add("cpi-transfer-before-lock-or-pause",
+        cpi_out(refusal, two), False, nt,
+        ("member_a", "member_b"))
+    add("transfer-plain-before-lock-or-pause",
+        plain_out(refusal, two), False, nt,
+        ("member_a", "member_b"))
+    add("approve-delegate-direct-before-lock-or-pause",
+        approve_direct(NTPG_APPROVED_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        delegate="delegate",
+        delegated_amount=NTPG_APPROVED_AMOUNT)
+    add("enable-cpi-guard-src-one-member",
+        guard_src(True, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("enable-cpi-guard-src-duplicate-member",
+        guard_src(True, [(a, True), (a, True)]),
+        False, duplicate, ("member_a",))
+    add("enable-cpi-guard-src-member-and-nonmember",
+        guard_src(True, [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("enable-cpi-guard-src-unsigned-beside-one-member",
+        guard_src(True, [(multisig, False), (a, True)]),
+        False, unsigned, ("member_a",))
+    add("enable-cpi-guard-src-wrong-authority",
+        cpi_guard_instruction(
+            src, mallory, [], True,
+            authority_signer=True),
+        False, "the signer is not the account owner",
+        ("mallory",))
+    add("enable-cpi-guard-src-two-members",
+        guard_src(True, two),
+        True, None, ("member_a", "member_b"),
+        guard_src=True)
+    add("pause-one-member-while-locked",
+        pause(multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("pause-two-members-while-locked",
+        pause(multisig, two),
+        True, None, ("member_a", "member_b"),
+        paused=True)
+    add("cpi-transfer-owner-while-paused-and-locked",
+        cpi_out(refusal, two), False, nt,
+        ("member_a", "member_b"))
+    add("cpi-transfer-owner-while-paused-and-locked"
+        "-one-member",
+        cpi_out(refusal, [(a, True)]), False, nt,
+        ("member_a",))
+    add("direct-transfer-owner-while-paused-and-locked",
+        direct_out(refusal, two), False, nt,
+        ("member_a", "member_b"))
+    add("cpi-transfer-delegate-while-paused-and-locked",
+        cpi_out(refusal, [], authority=delegate,
+                authority_signer=True),
+        False, nt, ("delegate",))
+    add("transfer-plain-while-paused-and-locked",
+        plain_out(refusal, two), False, nt,
+        ("member_a", "member_b"))
+    add("mint-to-while-paused-and-locked",
+        multisig_mint_instruction(
+            mint, src, mint_key, [], refusal, token_2022,
+            authority_signer=True),
+        False, paused_reason, ("mint_key",))
+    add("burn-direct-while-paused-and-locked",
+        multisig_burn_instruction(
+            src, mint, multisig, two, refusal,
+            token_2022),
+        False, paused_reason,
+        ("member_a", "member_b"))
+    add("burn-cpi-owner-while-paused-and-locked",
+        cpi_helper_op_instruction(
+            helper, "burn", src, mint, None, multisig,
+            two, amount=refusal),
+        False, paused_reason + "; the paused refusal "
+               "precedes the guard burn refusal",
+        ("member_a", "member_b"))
+    add("burn-cpi-delegate-while-paused-and-locked",
+        cpi_helper_op_instruction(
+            helper, "burn", src, mint, None, delegate,
+            [], amount=refusal, authority_signer=True),
+        False, paused_reason, ("delegate",))
+    add("approve-cpi-while-paused-and-locked",
+        cpi_helper_op_instruction(
+            helper, "approve", src, mint, delegate,
+            multisig, two, amount=NTPG_APPROVE_CPI_AMOUNT),
+        False, "the source is CPI-guard locked; "
+               "granting a delegate through CPI by "
+               "the owner is refused",
+        ("member_a", "member_b"))
+    add("approve-direct-while-paused-and-locked",
+        approve_direct(NTPG_REAPPROVED_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        delegated_amount=NTPG_REAPPROVED_AMOUNT)
+    add("revoke-cpi-while-paused-and-locked",
+        cpi_helper_op_instruction(
+            helper, "revoke", src, mint, None, multisig,
+            two),
+        True, None, ("member_a", "member_b"),
+        delegate=None, delegated_amount=0)
+    add("freeze-dst-while-paused-and-locked",
+        multisig_freeze_instruction(
+            dst, mint, addresses["freeze_key"], [],
+            token_2022, authority_signer=True),
+        True, None, ("freeze_key",), dst_state=2)
+    add("thaw-dst-while-paused-and-locked",
+        multisig_freeze_instruction(
+            dst, mint, addresses["freeze_key"], [],
+            token_2022, thaw=True, authority_signer=True),
+        True, None, ("freeze_key",), dst_state=1)
+    add("enable-cpi-guard-spare-while-paused",
+        cpi_guard_instruction(
+            spare, holder, [], True,
+            authority_signer=True),
+        True, None, ("holder",), guard_spare=True)
+    add("close-spare-cpi-while-paused-and-locked",
+        cpi_helper_op_instruction(
+            helper, "close", spare, mint, mallory,
+            holder, [], authority_signer=True),
+        False, "the spare is CPI-guard locked; closing "
+               "through CPI with rent to a third "
+               "party is refused",
+        ("holder",))
+    add("close-spare-direct-while-paused-and-locked",
+        multisig_close_instruction(
+            spare, holder, holder, [], token_2022,
+            authority_signer=True),
+        True, None, ("holder",), spare_closed=True)
+    add("resume-two-members-while-locked",
+        resume(multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        paused=False)
+    add("cpi-transfer-owner-while-unpaused-and-locked",
+        cpi_out(refusal, two), False, nt,
+        ("member_a", "member_b"))
+    add("direct-transfer-owner-while-unpaused-and-locked",
+        direct_out(refusal, two), False, nt,
+        ("member_a", "member_b"))
+    add("approve-direct-while-unpaused-and-locked",
+        approve_direct(NTPG_APPROVED_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        delegate="delegate",
+        delegated_amount=NTPG_APPROVED_AMOUNT)
+    add("direct-transfer-delegate-while-unpaused"
+        "-and-locked",
+        direct_out(refusal, [], authority=delegate,
+                   authority_signer=True),
+        False, nt, ("delegate",))
+    add("cpi-transfer-delegate-while-unpaused-and-locked",
+        cpi_out(refusal, [], authority=delegate,
+                authority_signer=True),
+        False, nt, ("delegate",))
+    add("pause-again-two-members-while-locked",
+        pause(multisig, [(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        paused=True)
+    add("disable-cpi-guard-src-one-member-while-paused",
+        guard_src(False, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("disable-cpi-guard-src-two-members-while-paused",
+        guard_src(False, two),
+        True, None, ("member_a", "member_b"),
+        guard_src=False)
+    add("cpi-transfer-owner-while-paused-and-unlocked",
+        cpi_out(refusal, two), False, nt,
+        ("member_a", "member_b"))
+    add("enable-cpi-guard-src-again-while-paused",
+        guard_src(True, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        guard_src=True)
+    add("rotate-pause-authority-one-member-while-paused"
+        "-and-locked",
+        set_authority(mint, multisig, [(a, True)], 16,
+                      new_key),
+        False, threshold, ("member_a",))
+    add("rotate-pause-authority-two-members-while-paused"
+        "-and-locked",
+        set_authority(mint, multisig, two, 16, new_key),
+        True, None, ("member_a", "member_b"),
+        pause_authority="new_key")
+    add("resume-by-former-multisig-while-paused"
+        "-and-locked",
+        resume(multisig, [(a, True), (c, True)]),
+        False, "the multisig is no longer the pause "
+               "authority",
+        ("member_a", "member_c"))
+    add("clear-src-owner-while-paused-and-locked",
+        set_authority(src, multisig, two, 2, None),
+        False, "the source owner is immutable; "
+               "clearing it refuses Custom 34 ahead "
+               "of the guard clear-owner refusal",
+        ("member_a", "member_b"))
+    add("disable-cpi-guard-src-by-multisig-while-paused",
+        guard_src(False, [(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        guard_src=False)
+    add("rotate-src-owner-while-paused-and-unlocked",
+        set_authority(src, multisig, two, 2, holder),
+        False, "the source owner is immutable, so "
+               "rotating it refuses Custom 34",
+        ("member_a", "member_b"))
+    add("enable-cpi-guard-src-by-multisig-while-paused",
+        guard_src(True, two),
+        True, None, ("member_a", "member_b"),
+        guard_src=True)
+    add("enable-cpi-guard-src-by-holder-while-paused",
+        cpi_guard_instruction(
+            src, holder, [], True,
+            authority_signer=True),
+        False, "the holder is not the source owner, "
+               "so it cannot toggle the guard",
+        ("holder",))
+    add("clear-pause-authority-while-paused-and-locked",
+        set_authority(mint, new_key, [], 16, None,
+                      authority_signer=True),
+        True, None, ("new_key",), pause_authority=None)
+    add("resume-after-clear-while-locked",
+        resume(new_key, [], authority_signer=True),
+        False, "the pause authority was cleared; no "
+               "account can resume the mint",
+        ("new_key",))
+    add("cpi-transfer-owner-while-stranded-paused"
+        "-and-locked",
+        cpi_out(refusal, two), False, nt,
+        ("member_a", "member_b"))
+    add("direct-transfer-owner-while-stranded-paused"
+        "-and-locked",
+        direct_out(refusal, two), False, nt,
+        ("member_a", "member_b"))
+    add("disable-cpi-guard-src-by-multisig-after-clear",
+        guard_src(False, two),
+        True, None, ("member_a", "member_b"),
+        guard_src=False)
+    add("direct-transfer-owner-after-clear-while"
+        "-unlocked-and-paused",
+        direct_out(refusal, two), False, nt,
+        ("member_a", "member_b"))
+    return rows
+
+
+def _multisig_nontransferable_pausable_cpi_guard_leg(
+        url, payer):
+    """NonTransferable + Pausable + CpiGuard leg.
+    Setup deploys the checked-in CPI helper, creates
+    the multisig, 207-byte mints in both extension
+    orders, and 183-byte src/dst/spare funded or
+    empty, then runs the cases sequence with exact
+    byte/lamport readback after every case."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-nontransferable-"
+            f"pausable-cpi-guard-{name}".encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    new_key = throwaway("new-key")
+    helper_kp = throwaway("helper-program")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "alt_mint",
+                     "src", "dst", "spare")}
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    alt_mint = account_kps["alt_mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    spare = account_kps["spare"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    helper_elf = CGH_HELPER_FIXTURE.read_bytes()
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    for step in deploy_program(url, payer, helper_kp,
+                               helper_elf):
+        setup.append({"step": "deploy-helper-"
+                              + step["step"],
+                      "sig": step.get("sig"),
+                      "err": step.get("err")})
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": NTPG_MINT_LEN,
+              "alt_mint": NTPG_MINT_LEN,
+              "src": NTPG_ACCOUNT_LEN,
+              "dst": NTPG_ACCOUNT_LEN,
+              "spare": NTPG_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-non-transferable", [payer], [
+        initialize_non_transferable_instruction(mint)])
+    send_step("initialize-pausable", [payer], [
+        initialize_pausable_instruction(mint, multisig)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-alt-pausable", [payer], [
+        initialize_pausable_instruction(alt_mint, multisig)])
+    send_step("initialize-alt-non-transferable", [payer], [
+        initialize_non_transferable_instruction(alt_mint)])
+    send_step("initialize-alt-mint", [payer], [
+        initialize_mint2_instruction(
+            alt_mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account, owner in (
+            ("initialize-src", src, multisig),
+            ("initialize-dst", dst, holder.pubkey),
+            ("initialize-spare", spare, holder.pubkey)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, owner,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, NTPG_SRC_AMOUNT),
+            ("mint-dst-amount", dst,
+             NTPG_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+    pubkeys = {"multisig": multisig,
+               "holder": holder.pubkey,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey,
+               "new_key": new_key.pubkey}
+    alt_model = {"supply": 0, "paused": False,
+                 "pause_authority": "multisig",
+                 "freeze_authority": "freeze_key"}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint":
+                nontransferable_pausable_cpi_guard_mint_bytes(
+                    model, pubkeys),
+            "alt_mint":
+                nontransferable_pausable_cpi_guard_mint_bytes(
+                    alt_model, pubkeys,
+                    reversed_order=True),
+            "src":
+                nontransferable_pausable_cpi_guard_account_bytes(
+                    mint, multisig, model["src_amount"],
+                    ACCOUNT_STATE_INITIALIZED,
+                    model["guard_src"],
+                    delegate=(delegate.pubkey
+                              if model["delegated_amount"]
+                              else None),
+                    delegated_amount=
+                    model["delegated_amount"]),
+            "dst":
+                nontransferable_pausable_cpi_guard_account_bytes(
+                    mint, holder.pubkey,
+                    model["dst_amount"],
+                    model["dst_state"], None),
+            "spare": (None if model["spare_closed"] else
+                      nontransferable_pausable_cpi_guard_account_bytes(
+                          mint, holder.pubkey, 0,
+                          ACCOUNT_STATE_INITIALIZED,
+                          model["guard_spare"])),
+            "holder": b"" if model["spare_closed"] else None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "spare": 0 if model["spare_closed"]
+                         else rents["spare"],
+                "holder": rents["spare"]
+                          if model["spare_closed"] else 0,
+                "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "alt_mint": alt_mint, "src": src,
+               "dst": dst, "spare": spare,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "delegate": delegate.pubkey,
+        "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "helper": helper_kp.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key,
+                  "freeze_key": freeze_key,
+                  "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_nontransferable_pausable_cpi_guard_cases(
+        addresses)
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        clock_before = clock_unix_timestamp(url)
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "via_cpi": instruction[0] == helper_kp.pubkey,
+            "cpi_max_depth":
+                evidence["cpi"]["max_depth"],
+            "cpi_inner_program_ids":
+                evidence["cpi"]["inner_program_ids"],
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": None,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = nontransferable_pausable_cpi_guard_mint_decode(
+        final["mint"][1]) or {}
+    alt_decoded = \
+        nontransferable_pausable_cpi_guard_mint_decode(
+            final["alt_mint"][1], reversed_order=True) or {}
+    alt_mint_decoded = behavior.decode_mint(
+        final["alt_mint"][1]) or {}
+    decoded_src = \
+        nontransferable_pausable_cpi_guard_account_decode(
+            final["src"][1]) or {}
+    decoded_dst = \
+        nontransferable_pausable_cpi_guard_account_decode(
+            final["dst"][1]) or {}
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id; caller is the "
+                "checked-in CPI helper deployed "
+                "through the upgradeable loader "
+                "under a throwaway key on this "
+                "local validator only. One 2-of-3 "
+                "multisig is pause authority of "
+                "207-byte NonTransferable+Pausable "
+                "mints in both orders and owns the "
+                "183-byte source; holder owns dst "
+                "and spare; GetAccountDataSize "
+                "answers 178. Every transfer form "
+                "refuses Custom 37 ahead of paused "
+                "67, guard 42, and plain-form 31; "
+                "pause gates MintTo and burn at 67 "
+                "ahead of guard burn 43; guard "
+                "gates CPI approve 45 and close "
+                "44; owner immutable 34 ahead of "
+                "guard clear-owner 47; clearing "
+                "pause while paused strands the "
+                "mint paused (resume 15) with the "
+                "guard still toggleable by its "
+                "owner. Other extensions are not "
+                "exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "helper_program_id": helper_kp.address,
+        "helper_fixture":
+            "proof/cpi-helper-program/deploy/"
+            "meridian_cpi_helper.so",
+        "helper_elf_bytes": len(helper_elf),
+        "helper_elf_sha256":
+            hashlib.sha256(helper_elf).hexdigest(),
+        "helper_pin_sha256": CGH_HELPER_ELF_SHA256,
+        "helper_fixture_matches_pin":
+            hashlib.sha256(helper_elf).hexdigest()
+            == CGH_HELPER_ELF_SHA256,
+        "helper_sbpf_version":
+            helper_elf[0x30] if len(helper_elf) > 0x30
+            else None,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "alt_mint": chain.b58encode(alt_mint),
+        "mint_len": NTPG_MINT_LEN,
+        "alt_mint_len": NTPG_MINT_LEN,
+        "account_len": NTPG_ACCOUNT_LEN,
+        "required_account_len": NTPG_REQUIRED_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "spare": chain.b58encode(spare),
+        "src_owner_before": chain.b58encode(multisig),
+        "src_owner_after": chain.b58encode(multisig),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "freeze_authority_account":
+            chain.b58encode(freeze_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "pause_authority_before": chain.b58encode(multisig),
+        "pause_authority_rotated_to":
+            chain.b58encode(new_key.pubkey),
+        "pause_authority_after": None,
+        "pause_authority_decoded": b58_or_none(
+            decoded.get("pause_authority")),
+        "alt_pause_authority_decoded": b58_or_none(
+            alt_decoded.get("pause_authority")),
+        "alt_paused_decoded": alt_decoded.get("paused"),
+        "alt_supply_after": alt_mint_decoded.get("supply"),
+        "paused_after": final_model["paused"],
+        "paused_decoded": decoded.get("paused"),
+        "non_transferable_decoded":
+            decoded.get("non_transferable"),
+        "alt_non_transferable_decoded":
+            alt_decoded.get("non_transferable"),
+        "guard_src_after": final_model["guard_src"],
+        "guard_src_decoded": decoded_src.get("guard"),
+        "guard_dst_decoded": decoded_dst.get("guard"),
+        "guard_spare_after": final_model["guard_spare"],
+        "delegate_after": final_model["delegate"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": [],
+        "non_transferable_error_code":
+            NTPG_NON_TRANSFERABLE_CODE,
+        "mint_paused_error_code": NTPG_PAUSED_CODE,
+        "cpi_guard_locked_error_code":
+            NTPG_GUARD_LOCKED_CODE,
+        "burn_locked_error_code": NTPG_BURN_LOCKED_CODE,
+        "close_locked_error_code": NTPG_CLOSE_LOCKED_CODE,
+        "approve_locked_error_code":
+            NTPG_APPROVE_LOCKED_CODE,
+        "clear_owner_locked_error_code":
+            NTPG_CLEAR_OWNER_LOCKED_CODE,
+        "mint_required_error_code":
+            NTPG_MINT_REQUIRED_CODE,
+        "owner_mismatch_error_code":
+            NTPG_OWNER_MISMATCH_CODE,
+        "immutable_owner_error_code":
+            NTPG_IMMUTABLE_OWNER_CODE,
+        "authority_not_supported_error_code":
+            NTPG_AUTHORITY_NOT_SUPPORTED_CODE,
+        "refusal_amount": NTPG_REFUSAL_AMOUNT,
+        "approved_amount": NTPG_APPROVED_AMOUNT,
+        "reapproved_amount": NTPG_REAPPROVED_AMOUNT,
+        "approve_cpi_amount": NTPG_APPROVE_CPI_AMOUNT,
+        "src_amount_before": NTPG_SRC_AMOUNT,
+        "dst_amount_before": NTPG_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "dst_state_after": final_model["dst_state"],
+        "spare_closed": final["spare"] == (0, None),
+        "spare_lamports_before_close": rents["spare"],
+        "holder_lamports_before": 0,
+        "holder_lamports_after": final["holder"][0],
+        "holder_lamports_delta": final["holder"][0],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "alt_mint_tail_hex": (final["alt_mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and leg["helper_fixture_matches_pin"]
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["pause_authority"] is None
+        and final_model["paused"] is True
+        and final_model["src_owner"] == "multisig"
+        and final_model["guard_src"] is False
+        and final_model["guard_spare"] is True
+        and final_model["spare_closed"]
+        and final_model["delegated_amount"]
+            == NTPG_APPROVED_AMOUNT
+        and leg["holder_lamports_delta"]
+            == leg["spare_lamports_before_close"]
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer + CPI-guard leg -----------
 # The first memo/CPI-guard leg put both account
 # extensions on the destination and sampled the guard
@@ -65618,6 +66531,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_memo_pausable_nontransferable_leg(
                         url, payer)
                 multisig_memo_pausable_nontransferable[
+                    "preload"] = preload
+            if "token_2022_multisig_nontransferable" \
+                    "_pausable_cpi_guard" in selected:
+                multisig_nontransferable_pausable_cpi_guard = \
+                    _multisig_nontransferable_pausable_cpi_guard_leg(
+                        url, payer)
+                multisig_nontransferable_pausable_cpi_guard[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -82507,6 +83427,610 @@ def _multisig_memo_transfer_cpi_guard_leg_ok(leg):
             None, None, None, None, None, None, None, None])
 
 
+
+def _multisig_nontransferable_pausable_cpi_guard_leg_ok(leg):
+    """Main-gate shape for the triple leg. Pure.
+    Every transfer refuses Custom 37 ahead of paused
+    67, guard 42, and plain-form 31; pause gates
+    MintTo/burn 67 ahead of guard burn 43; guard
+    gates CPI approve 45 and close 44; owner
+    immutable 34 ahead of guard clear-owner 47;
+    clearing pause while paused strands mint paused
+    (resume 15), guard still toggleable by owner."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("helper_fixture")
+            == "proof/cpi-helper-program/deploy/"
+               "meridian_cpi_helper.so"
+        and leg.get("helper_elf_bytes") == 26016
+        and leg.get("helper_elf_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_pin_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_fixture_matches_pin") is True
+        and leg.get("helper_sbpf_version") == 3
+        and leg.get("helper_program_id")
+        and leg.get("helper_program_id") not in members
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == NTPG_MINT_LEN
+        and leg.get("alt_mint_len") == NTPG_MINT_LEN
+        and leg.get("account_len") == NTPG_ACCOUNT_LEN
+        and leg.get("required_account_len")
+            == NTPG_REQUIRED_ACCOUNT_LEN
+        and leg.get("src_owner_before")
+            == leg.get("multisig_account")
+        and leg.get("src_owner_after")
+            == leg.get("multisig_account")
+        and leg.get("dst_owner")
+            == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("delegate_account") not in members
+        and leg.get("mint_authority_account") not in members
+        and leg.get("freeze_authority_account") not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("pause_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("pause_authority_rotated_to")
+            == leg.get("new_key_account")
+        and leg.get("pause_authority_after") is None
+        and leg.get("pause_authority_decoded") is None
+        and leg.get("alt_pause_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_paused_decoded") is False
+        and leg.get("alt_supply_after") == 0
+        and leg.get("paused_after") is True
+        and leg.get("paused_decoded") is True
+        and leg.get("non_transferable_decoded") is True
+        and leg.get("alt_non_transferable_decoded") is True
+        and leg.get("guard_src_after") is False
+        and leg.get("guard_src_decoded") is False
+        and leg.get("guard_dst_decoded") is None
+        and leg.get("guard_spare_after") is True
+        and leg.get("delegate_after") == "delegate"
+        and leg.get("delegated_amount_after") == 50000
+        and leg.get("non_transferable_error_code")
+            == NTPG_NON_TRANSFERABLE_CODE
+        and leg.get("mint_paused_error_code")
+            == NTPG_PAUSED_CODE
+        and leg.get("cpi_guard_locked_error_code")
+            == NTPG_GUARD_LOCKED_CODE
+        and leg.get("burn_locked_error_code")
+            == NTPG_BURN_LOCKED_CODE
+        and leg.get("close_locked_error_code")
+            == NTPG_CLOSE_LOCKED_CODE
+        and leg.get("approve_locked_error_code")
+            == NTPG_APPROVE_LOCKED_CODE
+        and leg.get("clear_owner_locked_error_code")
+            == NTPG_CLEAR_OWNER_LOCKED_CODE
+        and leg.get("mint_required_error_code")
+            == NTPG_MINT_REQUIRED_CODE
+        and leg.get("owner_mismatch_error_code")
+            == NTPG_OWNER_MISMATCH_CODE
+        and leg.get("immutable_owner_error_code")
+            == NTPG_IMMUTABLE_OWNER_CODE
+        and leg.get("authority_not_supported_error_code")
+            == NTPG_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("refusal_amount") == NTPG_REFUSAL_AMOUNT
+        and leg.get("approved_amount") == NTPG_APPROVED_AMOUNT
+        and leg.get("reapproved_amount")
+            == NTPG_REAPPROVED_AMOUNT
+        and leg.get("approve_cpi_amount")
+            == NTPG_APPROVE_CPI_AMOUNT
+        and leg.get("src_amount_before") == NTPG_SRC_AMOUNT
+        and leg.get("dst_amount_before")
+            == NTPG_DST_AMOUNT_BEFORE
+        and leg.get("supply_after") == 1000007
+        and leg.get("src_amount_after") == 1000000
+        and leg.get("dst_amount_after") == 7
+        and leg.get("dst_state_after") == 1
+        and leg.get("spare_closed") is True
+        and leg.get("holder_lamports_before") == 0
+        and leg.get("holder_lamports_delta")
+            == leg.get("spare_lamports_before_close")
+        and leg.get("spare_lamports_before_close")
+        and leg.get("src_tail_hex")
+            == "020d000000070000001b0000000b00010000"
+        and leg.get("dst_tail_hex")
+            == "020d000000070000001b0000000000000000"
+        and leg.get("mint_tail_hex")
+            == "01" + "09000000" + "1a002100"
+            + "00" * 32 + "01"
+        and len(leg.get("alt_mint_tail_hex") or "") == 84
+        and (leg.get("alt_mint_tail_hex") or "")
+            .startswith("011a002100")
+        and (leg.get("alt_mint_tail_hex") or "")
+            .endswith("0009000000")
+        and [s.get("step") for s in leg.get("setup") or []
+             if not (s.get("step") or "").startswith(
+                 "deploy-helper-")]
+            == ['create-multisig',
+ 'create-mint',
+ 'create-alt_mint',
+ 'create-src',
+ 'create-dst',
+ 'create-spare',
+ 'initialize-multisig',
+ 'initialize-non-transferable',
+ 'initialize-pausable',
+ 'initialize-mint',
+ 'initialize-alt-pausable',
+ 'initialize-alt-non-transferable',
+ 'initialize-alt-mint',
+ 'initialize-src',
+ 'initialize-dst',
+ 'initialize-spare',
+ 'mint-src-amount',
+ 'mint-dst-amount']
+        and all(s.get("err") is None
+                for s in leg.get("setup") or [])
+        and final_model.get("paused") is True
+        and final_model.get("pause_authority") is None
+        and final_model.get("src_owner") == "multisig"
+        and final_model.get("guard_src") is False
+        and final_model.get("guard_spare") is True
+        and final_model.get("spare_closed") is True
+        and final_model.get("delegated_amount") == 50000
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(c.get("cpi_inner_program_ids")
+                == [behavior.TOKEN_2022_PROGRAM_ID]
+                for c in cases
+                if c.get("cpi_max_depth") == 2)
+        and [c.get("label") for c in cases]
+            == ['get-account-data-size',
+ 'cpi-transfer-before-lock-or-pause',
+ 'transfer-plain-before-lock-or-pause',
+ 'approve-delegate-direct-before-lock-or-pause',
+ 'enable-cpi-guard-src-one-member',
+ 'enable-cpi-guard-src-duplicate-member',
+ 'enable-cpi-guard-src-member-and-nonmember',
+ 'enable-cpi-guard-src-unsigned-beside-one-member',
+ 'enable-cpi-guard-src-wrong-authority',
+ 'enable-cpi-guard-src-two-members',
+ 'pause-one-member-while-locked',
+ 'pause-two-members-while-locked',
+ 'cpi-transfer-owner-while-paused-and-locked',
+ 'cpi-transfer-owner-while-paused-and-locked-one-member',
+ 'direct-transfer-owner-while-paused-and-locked',
+ 'cpi-transfer-delegate-while-paused-and-locked',
+ 'transfer-plain-while-paused-and-locked',
+ 'mint-to-while-paused-and-locked',
+ 'burn-direct-while-paused-and-locked',
+ 'burn-cpi-owner-while-paused-and-locked',
+ 'burn-cpi-delegate-while-paused-and-locked',
+ 'approve-cpi-while-paused-and-locked',
+ 'approve-direct-while-paused-and-locked',
+ 'revoke-cpi-while-paused-and-locked',
+ 'freeze-dst-while-paused-and-locked',
+ 'thaw-dst-while-paused-and-locked',
+ 'enable-cpi-guard-spare-while-paused',
+ 'close-spare-cpi-while-paused-and-locked',
+ 'close-spare-direct-while-paused-and-locked',
+ 'resume-two-members-while-locked',
+ 'cpi-transfer-owner-while-unpaused-and-locked',
+ 'direct-transfer-owner-while-unpaused-and-locked',
+ 'approve-direct-while-unpaused-and-locked',
+ 'direct-transfer-delegate-while-unpaused-and-locked',
+ 'cpi-transfer-delegate-while-unpaused-and-locked',
+ 'pause-again-two-members-while-locked',
+ 'disable-cpi-guard-src-one-member-while-paused',
+ 'disable-cpi-guard-src-two-members-while-paused',
+ 'cpi-transfer-owner-while-paused-and-unlocked',
+ 'enable-cpi-guard-src-again-while-paused',
+ 'rotate-pause-authority-one-member-while-paused-and-locked',
+ 'rotate-pause-authority-two-members-while-paused-and-locked',
+ 'resume-by-former-multisig-while-paused-and-locked',
+ 'clear-src-owner-while-paused-and-locked',
+ 'disable-cpi-guard-src-by-multisig-while-paused',
+ 'rotate-src-owner-while-paused-and-unlocked',
+ 'enable-cpi-guard-src-by-multisig-while-paused',
+ 'enable-cpi-guard-src-by-holder-while-paused',
+ 'clear-pause-authority-while-paused-and-locked',
+ 'resume-after-clear-while-locked',
+ 'cpi-transfer-owner-while-stranded-paused-and-locked',
+ 'direct-transfer-owner-while-stranded-paused-and-locked',
+ 'disable-cpi-guard-src-by-multisig-after-clear',
+ 'direct-transfer-owner-after-clear-while-unlocked-and-paused']
+        and [c.get("actual_ok") for c in cases]
+            == [True,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ False,
+ True,
+ False,
+ False,
+ True,
+ False,
+ True,
+ False,
+ True,
+ False,
+ True,
+ False,
+ False,
+ True,
+ False,
+ True,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False]
+        and [c.get("error_kind") for c in cases]
+            == [None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom']
+        and [c.get("error_code") for c in cases]
+            == [None,
+ 37,
+ 37,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ None,
+ None,
+ 37,
+ 37,
+ 37,
+ 37,
+ 37,
+ 67,
+ 67,
+ 67,
+ 67,
+ 45,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 44,
+ None,
+ None,
+ 37,
+ 37,
+ None,
+ 37,
+ 37,
+ None,
+ None,
+ None,
+ 37,
+ None,
+ None,
+ None,
+ 4,
+ 34,
+ None,
+ 34,
+ None,
+ 4,
+ None,
+ 15,
+ 37,
+ 37,
+ None,
+ 37]
+        and [c.get("signers") for c in cases]
+            == [[],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_a'],
+ ['mallory'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['delegate'],
+ ['member_a', 'member_b'],
+ ['mint_key'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['delegate'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['freeze_key'],
+ ['freeze_key'],
+ ['holder'],
+ ['holder'],
+ ['holder'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['delegate'],
+ ['delegate'],
+ ['member_a', 'member_c'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['holder'],
+ ['new_key'],
+ ['new_key'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b']]
+        and [c.get("via_cpi") for c in cases]
+            == [False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False]
+        and [c.get("cpi_max_depth") for c in cases]
+            == [1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 2,
+ 2,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 2,
+ 2,
+ 2,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 2,
+ 1,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1]
+        and [c.get("return_data_hex") for c in cases]
+            == ['b200000000000000',
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None])
+
 def _run_ok(out):
     """Gate for a run() result: every leg in legs_run
     must pass its leg gate; legs not run are not
@@ -82960,6 +84484,14 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig_memo_pausable"
                         "_nontransferable") or {}),
+        "token_2022_multisig_nontransferable_pausable"
+        "_cpi_guard":
+            lambda:
+                _multisig_nontransferable_pausable_cpi_guard_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_nontransferable_pausable"
+                        "_cpi_guard") or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:

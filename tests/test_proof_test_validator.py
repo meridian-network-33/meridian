@@ -22999,6 +22999,358 @@ class TransactionShapeTest(unittest.TestCase):
             self.assertFalse(by_label[label][2], label)
 
 
+
+    def _multisig_nontransferable_pausable_cpi_guard_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "freeze_key", "new_key",
+                 "payer", "multisig", "mint", "alt_mint",
+                 "src", "dst", "spare", "helper")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=200)}
+
+    def _multisig_nontransferable_pausable_cpi_guard_cases(self):
+        addresses = self \
+            ._multisig_nontransferable_pausable_cpi_guard_addresses()
+        return list(
+            test_validator
+            .multisig_nontransferable_pausable_cpi_guard_cases(
+                addresses))
+
+    def test_multisig_nontransferable_pausable_cpi_guard_shapes(self):
+        cases = self \
+            ._multisig_nontransferable_pausable_cpi_guard_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 20)
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+                self.assertIsNone(case[6])
+        self.assertEqual(
+            cases[0][6], struct.pack("<Q", 178))
+        self.assertEqual(
+            [cases[i][5]["guard_src"]
+             for i in (0, 9, 37, 39, 44, 46, 52, 53)],
+            [None, True, False, True, False, True,
+             False, False])
+        self.assertEqual(
+            [cases[i][5]["paused"]
+             for i in (11, 29, 35, 53)],
+            [True, False, True, True])
+        self.assertEqual(
+            [cases[i][5]["pause_authority"]
+             for i in (41, 48)],
+            ["new_key", None])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 1000007)
+        self.assertEqual(final["src_amount"], 1000000)
+        self.assertEqual(final["dst_amount"], 7)
+        self.assertEqual(final["src_owner"], "multisig")
+        self.assertEqual(final["delegated_amount"], 50000)
+        self.assertTrue(final["spare_closed"])
+
+    def test_multisig_nontransferable_pausable_cpi_guard_layout(self):
+        addresses = self \
+            ._multisig_nontransferable_pausable_cpi_guard_addresses()
+        cases = self \
+            ._multisig_nontransferable_pausable_cpi_guard_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "mint_key": addresses["mint_key"],
+                   "freeze_key": addresses["freeze_key"],
+                   "holder": addresses["holder"],
+                   "new_key": addresses["new_key"]}
+        mint = test_validator \
+            .nontransferable_pausable_cpi_guard_mint_bytes(
+                cases[-1][5], pubkeys)
+        self.assertEqual(len(mint), 207)
+        self.assertEqual(
+            mint[165:].hex(),
+            "01" + "09000000" + "1a002100"
+            + "00" * 32 + "01")
+        decoded = test_validator \
+            .nontransferable_pausable_cpi_guard_mint_decode(
+                mint)
+        self.assertTrue(decoded["non_transferable"])
+        self.assertIsNone(decoded["pause_authority"])
+        self.assertTrue(decoded["paused"])
+        alt = test_validator \
+            .nontransferable_pausable_cpi_guard_mint_bytes(
+                {"supply": 0, "paused": False,
+                 "pause_authority": "multisig",
+                 "freeze_authority": "freeze_key"},
+                pubkeys, reversed_order=True)
+        self.assertTrue(
+            alt[165:].hex().startswith("011a002100"))
+        self.assertTrue(
+            alt[165:].hex().endswith("0009000000"))
+        src = test_validator \
+            .nontransferable_pausable_cpi_guard_account_bytes(
+                addresses["mint"], addresses["multisig"],
+                1000000, 1, False,
+                delegate=addresses["delegate"],
+                delegated_amount=50000)
+        self.assertEqual(len(src), 183)
+        self.assertEqual(
+            src[165:].hex(),
+            "020d000000070000001b0000000b00010000")
+        decoded_src = test_validator \
+            .nontransferable_pausable_cpi_guard_account_decode(
+                src)
+        self.assertFalse(decoded_src["guard"])
+        self.assertTrue(
+            decoded_src["non_transferable_account"])
+        dst = test_validator \
+            .nontransferable_pausable_cpi_guard_account_bytes(
+                addresses["mint"], addresses["holder"],
+                7, 1, None)
+        self.assertEqual(
+            dst[165:].hex(),
+            "020d000000070000001b0000000000000000")
+        self.assertIsNone(test_validator
+            .nontransferable_pausable_cpi_guard_account_decode(
+                dst[:-1]))
+        self.assertIsNone(test_validator
+            .nontransferable_pausable_cpi_guard_mint_decode(
+                mint[:-1]))
+
+    def _multisig_nontransferable_pausable_cpi_guard_leg(self):
+        cases = self \
+            ._multisig_nontransferable_pausable_cpi_guard_cases()
+        codes = [None, 37, 37, None, None, None, None,
+                 None, 4, None, None, None, 37, 37, 37,
+                 37, 37, 67, 67, 67, 67, 45, None, None,
+                 None, None, None, 44, None, None, 37,
+                 37, None, 37, 37, None, None, None, 37,
+                 None, None, None, 4, 34, None, 34, None,
+                 4, None, 15, 37, 37, None, 37]
+        via = [i in (1, 12, 13, 15, 19, 20, 21, 23, 27,
+                     30, 34, 38, 50) for i in range(54)]
+        rows = []
+        for i, case in enumerate(cases):
+            rows.append({
+                "label": case[0],
+                "actual_ok": case[2],
+                "error_kind": (
+                    None if case[2] else
+                    "MissingRequiredSignature"
+                    if i in (4, 5, 6, 7, 10, 36, 40)
+                    else "Custom"),
+                "error_code": codes[i],
+                "signers": list(case[4]),
+                "via_cpi": via[i],
+                "cpi_max_depth": 2 if via[i] else 1,
+                "cpi_inner_program_ids": (
+                    [behavior.TOKEN_2022_PROGRAM_ID]
+                    if via[i] else []),
+                "return_data_hex": (
+                    "b200000000000000" if i == 0
+                    else None),
+                "state_match": True,
+                "lamports_match": True,
+                "return_match": True,
+                "unchanged": True,
+                "model": case[5],
+            })
+        setup_steps = [
+            'create-multisig', 'create-mint',
+            'create-alt_mint', 'create-src', 'create-dst',
+            'create-spare', 'initialize-multisig',
+            'initialize-non-transferable',
+            'initialize-pausable', 'initialize-mint',
+            'initialize-alt-pausable',
+            'initialize-alt-non-transferable',
+            'initialize-alt-mint', 'initialize-src',
+            'initialize-dst', 'initialize-spare',
+            'mint-src-amount', 'mint-dst-amount']
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "helper_fixture":
+                "proof/cpi-helper-program/deploy/"
+                "meridian_cpi_helper.so",
+            "helper_elf_bytes": 26016,
+            "helper_elf_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_pin_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_fixture_matches_pin": True,
+            "helper_sbpf_version": 3,
+            "helper_program_id": "helper",
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": test_validator.MULTISIG_M,
+            "multisig_n": 3,
+            "members": ["a", "b", "c"],
+            "multisig_account": "multisig",
+            "mint_len": 207, "alt_mint_len": 207,
+            "account_len": 183,
+            "required_account_len": 178,
+            "src_owner_before": "multisig",
+            "src_owner_after": "multisig",
+            "dst_owner": "holder",
+            "holder_account": "holder",
+            "delegate_account": "delegate",
+            "mint_authority_account": "mint_key",
+            "freeze_authority_account": "freeze_key",
+            "new_key_account": "new_key",
+            "pause_authority_before": "multisig",
+            "pause_authority_rotated_to": "new_key",
+            "pause_authority_after": None,
+            "pause_authority_decoded": None,
+            "alt_pause_authority_decoded": "multisig",
+            "alt_paused_decoded": False,
+            "alt_supply_after": 0,
+            "paused_after": True, "paused_decoded": True,
+            "non_transferable_decoded": True,
+            "alt_non_transferable_decoded": True,
+            "guard_src_after": False,
+            "guard_src_decoded": False,
+            "guard_dst_decoded": None,
+            "guard_spare_after": True,
+            "delegate_after": "delegate",
+            "delegated_amount_after": 50000,
+            "non_transferable_error_code": 37,
+            "mint_paused_error_code": 67,
+            "cpi_guard_locked_error_code": 42,
+            "burn_locked_error_code": 43,
+            "close_locked_error_code": 44,
+            "approve_locked_error_code": 45,
+            "clear_owner_locked_error_code": 47,
+            "mint_required_error_code": 31,
+            "owner_mismatch_error_code": 4,
+            "immutable_owner_error_code": 34,
+            "authority_not_supported_error_code": 15,
+            "refusal_amount": 111111,
+            "approved_amount": 50000,
+            "reapproved_amount": 60000,
+            "approve_cpi_amount": 70000,
+            "src_amount_before": 1000000,
+            "dst_amount_before": 7,
+            "supply_after": 1000007,
+            "src_amount_after": 1000000,
+            "dst_amount_after": 7,
+            "dst_state_after": 1,
+            "spare_closed": True,
+            "holder_lamports_before": 0,
+            "holder_lamports_delta": 123,
+            "spare_lamports_before_close": 123,
+            "src_tail_hex":
+                "020d000000070000001b0000000b00010000",
+            "dst_tail_hex":
+                "020d000000070000001b0000000000000000",
+            "mint_tail_hex":
+                "01" + "09000000" + "1a002100"
+                + "00" * 32 + "01",
+            "alt_mint_tail_hex":
+                "011a002100" + "00" * 32 + "00"
+                + "09000000",
+            "setup": [{"step": s, "err": None}
+                      for s in setup_steps],
+            "cases": rows,
+        }
+
+    def test_multisig_nontransferable_pausable_cpi_guard_gate(self):
+        leg = self \
+            ._multisig_nontransferable_pausable_cpi_guard_leg()
+        self.assertTrue(test_validator
+            ._multisig_nontransferable_pausable_cpi_guard_leg_ok(
+                leg))
+
+    def test_multisig_nontransferable_pausable_cpi_guard_mutations(self):
+        import copy
+        base = self \
+            ._multisig_nontransferable_pausable_cpi_guard_leg()
+        gate = test_validator \
+            ._multisig_nontransferable_pausable_cpi_guard_leg_ok
+        for mutate in (
+                lambda leg: leg.update(all_agree=False),
+                lambda leg: leg.update(mint_len=203),
+                lambda leg: leg.update(
+                    src_owner_after="holder"),
+                lambda leg: leg.update(
+                    guard_src_decoded=True),
+                lambda leg: leg["cases"][12].update(
+                    error_code=67),
+                lambda leg: leg["cases"][1].update(
+                    actual_ok=True),
+                lambda leg: leg.update(supply_after=1000000),
+        ):
+            leg = copy.deepcopy(base)
+            mutate(leg)
+            self.assertFalse(gate(leg))
+
+    def test_multisig_nontransferable_pausable_cpi_guard_precedence(self):
+        self.assertEqual(
+            test_validator.LEG_NAMES.count(
+                "token_2022_multisig_nontransferable"
+                "_pausable_cpi_guard"),
+            1)
+        self.assertEqual(
+            test_validator.LEG_RESULT_VARS[
+                "token_2022_multisig_nontransferable"
+                "_pausable_cpi_guard"],
+            "multisig_nontransferable_pausable_cpi_guard")
+        self.assertEqual(
+            test_validator.parse_leg_filter(
+                "token_2022_multisig_nontransferable"
+                "_pausable_cpi_guard"),
+            ("token_2022_multisig_nontransferable"
+             "_pausable_cpi_guard",))
+        self.assertEqual(
+            test_validator.NTPG_NON_TRANSFERABLE_CODE, 37)
+        self.assertEqual(test_validator.NTPG_PAUSED_CODE, 67)
+        self.assertEqual(
+            test_validator.NTPG_GUARD_LOCKED_CODE, 42)
+        self.assertEqual(
+            test_validator.NTPG_BURN_LOCKED_CODE, 43)
+        self.assertEqual(
+            test_validator.NTPG_CLOSE_LOCKED_CODE, 44)
+        self.assertEqual(
+            test_validator.NTPG_APPROVE_LOCKED_CODE, 45)
+        self.assertEqual(
+            test_validator.NTPG_CLEAR_OWNER_LOCKED_CODE, 47)
+        self.assertEqual(
+            test_validator.NTPG_MINT_REQUIRED_CODE, 31)
+        self.assertEqual(
+            test_validator.NTPG_OWNER_MISMATCH_CODE, 4)
+        self.assertEqual(
+            test_validator.NTPG_IMMUTABLE_OWNER_CODE, 34)
+        self.assertEqual(
+            test_validator
+            .NTPG_AUTHORITY_NOT_SUPPORTED_CODE, 15)
+        cases = self \
+            ._multisig_nontransferable_pausable_cpi_guard_cases()
+        by_label = {case[0]: case for case in cases}
+        for label in (
+                "cpi-transfer-before-lock-or-pause",
+                "transfer-plain-before-lock-or-pause",
+                "cpi-transfer-owner-while-paused-and-locked",
+                "transfer-plain-while-paused-and-locked",
+                "cpi-transfer-owner-while-unpaused-and-locked",
+                "direct-transfer-delegate-while-unpaused"
+                "-and-locked",
+                "cpi-transfer-owner-while-stranded-paused"
+                "-and-locked",
+                "mint-to-while-paused-and-locked",
+                "burn-cpi-owner-while-paused-and-locked",
+                "approve-cpi-while-paused-and-locked",
+                "close-spare-cpi-while-paused-and-locked",
+                "clear-src-owner-while-paused-and-locked",
+                "rotate-src-owner-while-paused-and-unlocked"):
+            self.assertFalse(by_label[label][2], label)
+        for label in (
+                "approve-direct-while-paused-and-locked",
+                "revoke-cpi-while-paused-and-locked",
+                "freeze-dst-while-paused-and-locked",
+                "close-spare-direct-while-paused-and-locked",
+                "enable-cpi-guard-src-by-multisig-while-paused",
+                "disable-cpi-guard-src-by-multisig-after-clear"):
+            self.assertTrue(by_label[label][2], label)
+
+
     def _multisig_memo_transfer_cpi_guard_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "delegate",

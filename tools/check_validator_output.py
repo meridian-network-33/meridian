@@ -15351,6 +15351,580 @@ def check_token_2022_multisig_memo_pausable_nontransferable(out):
     ), mpn
 
 
+
+def check_token_2022_multisig_nontransferable_pausable_cpi_guard(out):
+    ntpg = out[
+        "token_2022_multisig_nontransferable_pausable"
+        "_cpi_guard"]
+    assert (
+        ntpg["preload"] == "agave genesis --bpf-program"
+    ), ntpg
+    assert ntpg["all_agree"] and ntpg["pre_state_match"], ntpg
+    assert (
+        ntpg["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), ntpg
+    assert (
+        ntpg["helper_fixture"] ==
+        "proof/cpi-helper-program/deploy/"
+        "meridian_cpi_helper.so" and
+        ntpg["helper_elf_bytes"] == 26016 and
+        ntpg["helper_elf_sha256"] ==
+        "ec599eb1ff22a665e97356d339e8643ed2a5c6c377c041f8f"
+        "87b52288c9090be" and
+        ntpg["helper_pin_sha256"] == ntpg["helper_elf_sha256"] and
+        ntpg["helper_fixture_matches_pin"] is True and
+        ntpg["helper_sbpf_version"] == 3 and
+        ntpg["helper_program_id"] not in ntpg["members"]
+    ), ntpg
+    assert (
+        ntpg["multisig_len"] == 355 and
+        len(set(ntpg["members"])) == 3
+    ), ntpg
+    assert (
+        ntpg["mint_len"] == 207 and
+        ntpg["alt_mint_len"] == 207 and
+        ntpg["account_len"] == 183 and
+        ntpg["required_account_len"] == 178
+    ), ntpg
+    assert (
+        ntpg["src_owner_before"] == ntpg["multisig_account"] and
+        ntpg["src_owner_after"] == ntpg["multisig_account"] and
+        ntpg["dst_owner"] == ntpg["holder_account"] and
+        ntpg["pause_authority_before"] ==
+        ntpg["multisig_account"] and
+        ntpg["pause_authority_rotated_to"] ==
+        ntpg["new_key_account"] and
+        ntpg["pause_authority_after"] is None and
+        ntpg["pause_authority_decoded"] is None and
+        ntpg["alt_pause_authority_decoded"] ==
+        ntpg["multisig_account"] and
+        ntpg["alt_paused_decoded"] is False and
+        ntpg["alt_supply_after"] == 0 and
+        ntpg["paused_after"] is True and
+        ntpg["paused_decoded"] is True and
+        ntpg["non_transferable_decoded"] is True and
+        ntpg["alt_non_transferable_decoded"] is True and
+        ntpg["guard_src_after"] is False and
+        ntpg["guard_src_decoded"] is False and
+        ntpg["guard_dst_decoded"] is None and
+        ntpg["guard_spare_after"] is True and
+        ntpg["delegate_after"] == "delegate" and
+        ntpg["delegated_amount_after"] == 50000
+    ), ntpg
+    assert (
+        [st["step"] for st in ntpg["setup"]
+         if not st["step"].startswith("deploy-helper-")] ==
+        ['create-multisig',
+ 'create-mint',
+ 'create-alt_mint',
+ 'create-src',
+ 'create-dst',
+ 'create-spare',
+ 'initialize-multisig',
+ 'initialize-non-transferable',
+ 'initialize-pausable',
+ 'initialize-mint',
+ 'initialize-alt-pausable',
+ 'initialize-alt-non-transferable',
+ 'initialize-alt-mint',
+ 'initialize-src',
+ 'initialize-dst',
+ 'initialize-spare',
+ 'mint-src-amount',
+ 'mint-dst-amount']
+        and all(st["err"] is None for st in ntpg["setup"])
+    ), ntpg
+    assert (
+        ntpg["non_transferable_error_code"] == 37 and
+        ntpg["mint_paused_error_code"] == 67 and
+        ntpg["cpi_guard_locked_error_code"] == 42 and
+        ntpg["burn_locked_error_code"] == 43 and
+        ntpg["close_locked_error_code"] == 44 and
+        ntpg["approve_locked_error_code"] == 45 and
+        ntpg["clear_owner_locked_error_code"] == 47 and
+        ntpg["mint_required_error_code"] == 31 and
+        ntpg["owner_mismatch_error_code"] == 4 and
+        ntpg["immutable_owner_error_code"] == 34 and
+        ntpg["authority_not_supported_error_code"] == 15
+    ), ntpg
+    assert (
+        ntpg["supply_after"] == 1000007 and
+        ntpg["src_amount_after"] == 1000000 and
+        ntpg["dst_amount_after"] == 7 and
+        ntpg["dst_state_after"] == 1 and
+        ntpg["spare_closed"] is True and
+        ntpg["holder_lamports_before"] == 0 and
+        ntpg["holder_lamports_delta"] ==
+        ntpg["spare_lamports_before_close"] and
+        ntpg["spare_lamports_before_close"] and
+        ntpg["src_tail_hex"] ==
+        "020d000000070000001b0000000b00010000" and
+        ntpg["dst_tail_hex"] ==
+        "020d000000070000001b0000000000000000" and
+        ntpg["mint_tail_hex"] ==
+        "01" + "09000000" + "1a002100" + "00" * 32 + "01" and
+        len(ntpg["alt_mint_tail_hex"]) == 84 and
+        ntpg["alt_mint_tail_hex"].startswith("011a002100") and
+        ntpg["alt_mint_tail_hex"].endswith("0009000000")
+    ), ntpg
+    assert (
+        [c["label"] for c in ntpg["cases"]] ==
+        ['get-account-data-size',
+ 'cpi-transfer-before-lock-or-pause',
+ 'transfer-plain-before-lock-or-pause',
+ 'approve-delegate-direct-before-lock-or-pause',
+ 'enable-cpi-guard-src-one-member',
+ 'enable-cpi-guard-src-duplicate-member',
+ 'enable-cpi-guard-src-member-and-nonmember',
+ 'enable-cpi-guard-src-unsigned-beside-one-member',
+ 'enable-cpi-guard-src-wrong-authority',
+ 'enable-cpi-guard-src-two-members',
+ 'pause-one-member-while-locked',
+ 'pause-two-members-while-locked',
+ 'cpi-transfer-owner-while-paused-and-locked',
+ 'cpi-transfer-owner-while-paused-and-locked-one-member',
+ 'direct-transfer-owner-while-paused-and-locked',
+ 'cpi-transfer-delegate-while-paused-and-locked',
+ 'transfer-plain-while-paused-and-locked',
+ 'mint-to-while-paused-and-locked',
+ 'burn-direct-while-paused-and-locked',
+ 'burn-cpi-owner-while-paused-and-locked',
+ 'burn-cpi-delegate-while-paused-and-locked',
+ 'approve-cpi-while-paused-and-locked',
+ 'approve-direct-while-paused-and-locked',
+ 'revoke-cpi-while-paused-and-locked',
+ 'freeze-dst-while-paused-and-locked',
+ 'thaw-dst-while-paused-and-locked',
+ 'enable-cpi-guard-spare-while-paused',
+ 'close-spare-cpi-while-paused-and-locked',
+ 'close-spare-direct-while-paused-and-locked',
+ 'resume-two-members-while-locked',
+ 'cpi-transfer-owner-while-unpaused-and-locked',
+ 'direct-transfer-owner-while-unpaused-and-locked',
+ 'approve-direct-while-unpaused-and-locked',
+ 'direct-transfer-delegate-while-unpaused-and-locked',
+ 'cpi-transfer-delegate-while-unpaused-and-locked',
+ 'pause-again-two-members-while-locked',
+ 'disable-cpi-guard-src-one-member-while-paused',
+ 'disable-cpi-guard-src-two-members-while-paused',
+ 'cpi-transfer-owner-while-paused-and-unlocked',
+ 'enable-cpi-guard-src-again-while-paused',
+ 'rotate-pause-authority-one-member-while-paused-and-locked',
+ 'rotate-pause-authority-two-members-while-paused-and-locked',
+ 'resume-by-former-multisig-while-paused-and-locked',
+ 'clear-src-owner-while-paused-and-locked',
+ 'disable-cpi-guard-src-by-multisig-while-paused',
+ 'rotate-src-owner-while-paused-and-unlocked',
+ 'enable-cpi-guard-src-by-multisig-while-paused',
+ 'enable-cpi-guard-src-by-holder-while-paused',
+ 'clear-pause-authority-while-paused-and-locked',
+ 'resume-after-clear-while-locked',
+ 'cpi-transfer-owner-while-stranded-paused-and-locked',
+ 'direct-transfer-owner-while-stranded-paused-and-locked',
+ 'disable-cpi-guard-src-by-multisig-after-clear',
+ 'direct-transfer-owner-after-clear-while-unlocked-and-paused']
+    ), ntpg
+    assert (
+        [c["actual_ok"] for c in ntpg["cases"]] ==
+        [True,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ False,
+ True,
+ False,
+ False,
+ True,
+ False,
+ True,
+ False,
+ True,
+ False,
+ True,
+ False,
+ False,
+ True,
+ False,
+ True,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False]
+    ), ntpg
+    assert (
+        [c["error_kind"] for c in ntpg["cases"]] ==
+        [None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom']
+    ), ntpg
+    assert (
+        [c["error_code"] for c in ntpg["cases"]] ==
+        [None,
+ 37,
+ 37,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ None,
+ None,
+ 37,
+ 37,
+ 37,
+ 37,
+ 37,
+ 67,
+ 67,
+ 67,
+ 67,
+ 45,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 44,
+ None,
+ None,
+ 37,
+ 37,
+ None,
+ 37,
+ 37,
+ None,
+ None,
+ None,
+ 37,
+ None,
+ None,
+ None,
+ 4,
+ 34,
+ None,
+ 34,
+ None,
+ 4,
+ None,
+ 15,
+ 37,
+ 37,
+ None,
+ 37]
+    ), ntpg
+    assert (
+        [c["signers"] for c in ntpg["cases"]] ==
+        [[],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_a'],
+ ['mallory'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['delegate'],
+ ['member_a', 'member_b'],
+ ['mint_key'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['delegate'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['freeze_key'],
+ ['freeze_key'],
+ ['holder'],
+ ['holder'],
+ ['holder'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['delegate'],
+ ['delegate'],
+ ['member_a', 'member_c'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['holder'],
+ ['new_key'],
+ ['new_key'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b']]
+    ), ntpg
+    assert (
+        [c["via_cpi"] for c in ntpg["cases"]] ==
+        [False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False]
+    ), ntpg
+    assert (
+        [c["cpi_max_depth"] for c in ntpg["cases"]] ==
+        [1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 2,
+ 2,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 2,
+ 2,
+ 2,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 2,
+ 1,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 1,
+ 2,
+ 1,
+ 1,
+ 1]
+    ), ntpg
+    assert (
+        [c["return_data_hex"] for c in ntpg["cases"]] ==
+        ['b200000000000000',
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None]
+    ), ntpg
+
 def check_token_2022_multisig_memo_transfer_cpi_guard(out):
     cp = out[
         "token_2022_multisig_memo_transfer_cpi_guard"]
@@ -15711,6 +16285,9 @@ SECTION_CHECKS = {
         check_token_2022_multisig_interest_cpi_guard,
     "token_2022_multisig_memo_pausable_nontransferable":
         check_token_2022_multisig_memo_pausable_nontransferable,
+    "token_2022_multisig_nontransferable_pausable"
+    "_cpi_guard":
+        check_token_2022_multisig_nontransferable_pausable_cpi_guard,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,
