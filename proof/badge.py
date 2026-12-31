@@ -223,6 +223,9 @@ RECEIPTS = {
     "meteora-dynamic-bonding-curve":
         "proof/receipts/"
         "meteora-dynamic-bonding-curve-2026-12-31.json",
+    "squads-v3":
+        "proof/receipts/"
+        "squads-v3-2026-12-31.json",
 }
 
 COLORS = {

@@ -4093,5 +4093,80 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_squads_v3_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "squads-v3-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #79. Legacy program: Squads v3,
+        # superseded by the already-receipted
+        # Squads v4; distinct program, distinct ID.
+        # ID verified at issuance from the official
+        # Squads-Protocol/squads-mpl repo:
+        # programs/squads-mpl/src/lib.rs declares
+        # this ID with declare_id!, and the repo
+        # README lists the same address as the
+        # Squads V3 on-chain program. No ID was
+        # taken from memory or an aggregator. The
+        # deployed mainnet account lines up:
+        # executable, non-empty, upgradeable
+        # loader. Distinct from every earlier
+        # receipt: no earlier checked-in receipt
+        # pins this ID. This pins deployed bytes
+        # and authority only; behavior is
+        # unchecked and this is not an audit.
+        self.assertEqual(r["label"],
+                         "Squads v3 (legacy)")
+        self.assertEqual(
+            r["program_id"],
+            "SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e"
+            "8ZekMu")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         794016)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "757fb8ad1ebce912970d59c2022f1fd0711aa"
+            "46280e59c37ca8ad56a91e685a2")
+        self.assertEqual(r["elf"]["text_len"], 346048)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         178977035)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        # No upgrade authority: the loader cannot
+        # replace these bytes.
+        self.assertIsNone(
+            r["program"]["upgrade_authority"])
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"], "none")
+        self.assertIsNone(cls["on_curve"])
+        # Verified-build leg is not-derivable with
+        # no upgrade authority; absence is not
+        # claimed, a whitelisted signer may exist
+        # and is not read, and no rebuild is run,
+        # so source correspondence is unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "not-derivable")
+        # Canonical IDL and security metadata both
+        # absent; absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["HNS86LBrvjM3Jdg1EKm82KwXU2CEhtahLmki"
+             "2U2S6EQ",
+             "HmMKkPeEQk4umz6hCuTADTo9xDJxihvyRsKT"
+             "bfT4Ltte"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
