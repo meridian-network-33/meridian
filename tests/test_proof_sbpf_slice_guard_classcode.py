@@ -107,6 +107,7 @@ import sbpf_site_census as sc  # noqa: E402
 import sbpf_slice  # noqa: E402
 import sbpf_slice_guard as sg  # noqa: E402
 import sbpf_slice_guard_bound as gb  # noqa: E402
+import sbpf_slice_guard_classcode as gent  # noqa: E402
 import sbpf_slice_guard_compose as gcomp  # noqa: E402
 import sbpf_slice_guard_edge as gedge  # noqa: E402
 import sbpf_slice_guard_extremal as gext  # noqa: E402
@@ -117,9 +118,8 @@ import sbpf_slice_guard_minimal as gmin  # noqa: E402
 import sbpf_slice_guard_shape as gs  # noqa: E402
 import sbpf_slice_guard_span as gsp  # noqa: E402
 import sbpf_slice_guard_span_condition as gsc  # noqa: E402
-import sbpf_slice_guard_witness as gwit  # noqa: E402
-import sbpf_slice_guard_classcode as gent  # noqa: E402
 import sbpf_slice_guard_succeeding as gsucceeding  # noqa: E402
+import sbpf_slice_guard_witness as gwit  # noqa: E402
 import sbpf_slice_guard_witness_residual as gresidual  # noqa: E402
 import sbpf_slice_guard_witness_unique as gunique  # noqa: E402
 import sbpf_static_antecedent as sa  # noqa: E402
