@@ -13920,6 +13920,205 @@ def check_token_2022_multisig_nontransferable_default_state(out):
     ), nd
 
 
+def check_token_2022_multisig_memo_pausable(out):
+    mp = out["token_2022_multisig_memo_pausable"]
+    assert (
+        mp["preload"] == "agave genesis --bpf-program"
+    ), mp
+    assert mp["all_agree"] and mp["pre_state_match"], mp
+    assert (
+        mp["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), mp
+    assert (
+        mp["multisig_len"] == 355 and
+        len(set(mp["members"])) == 3
+    ), mp
+    assert (
+        mp["mint_len"] == 203 and
+        mp["account_len"] == 175 and
+        mp["required_account_len"] == 170
+    ), mp
+    assert (
+        mp["src_owner"] == mp["holder_account"] and
+        mp["dst_owner_before"] == mp["multisig_account"] and
+        mp["dst_owner_after"] == mp["holder_account"] and
+        mp["pause_authority_before"] ==
+        mp["multisig_account"] and
+        mp["pause_authority_rotated_to"] ==
+        mp["new_key_account"] and
+        mp["pause_authority_after"] is None and
+        mp["pause_authority_decoded"] is None and
+        mp["paused_after"] is True and
+        mp["paused_decoded"] is True and
+        mp["freeze_authority_rotated_to"] ==
+        mp["holder_account"] and
+        mp["freeze_authority_after"] is None and
+        mp["memo_dst_after"] is False and
+        mp["memo_dst_decoded"] is False and
+        mp["dst_state_after"] == 1 and
+        mp["delegate_after"] == "delegate" and
+        mp["delegated_amount_after"] == 50000
+    ), mp
+    assert (
+        [st["step"] for st in mp["setup"]] ==
+        ['create-multisig', 'create-mint', 'create-src',
+        'create-dst', 'create-spare', 'initialize-multisig',
+        'initialize-pausable', 'initialize-mint',
+        'initialize-src', 'initialize-dst',
+        'initialize-spare']
+        and all(st["err"] is None for st in mp["setup"])
+    ), mp
+    assert (
+        mp["memo_error_code"] == 36 and
+        mp["mint_paused_error_code"] == 67 and
+        mp["mint_required_error_code"] == 31 and
+        mp["already_in_use_error_code"] == 6 and
+        mp["owner_mismatch_error_code"] == 4 and
+        mp["authority_not_supported_error_code"] == 15 and
+        mp["mint_cannot_freeze_error_code"] == 16 and
+        mp["frozen_error_code"] == 17
+    ), mp
+    assert (
+        mp["supply_after"] == 999543 and
+        mp["src_amount_after"] == 856539 and
+        mp["dst_amount_after"] == 143004 and
+        mp["spare_closed"] is True and
+        mp["holder_lamports_before"] == 0 and
+        mp["holder_lamports_delta"] ==
+        mp["spare_lamports_before_close"] and
+        mp["spare_lamports_before_close"] and
+        mp["src_tail_hex"] == "021b0000000000000000" and
+        mp["dst_tail_hex"] == "021b0000000800010000" and
+        mp["mint_tail_hex"] ==
+        "011a002100" + "00" * 32 + "01"
+    ), mp
+    assert (
+        [c["label"] for c in mp["cases"]] ==
+        ['get-account-data-size', 'reinitialize-pausable',
+        'mint-to-src', 'enable-memo-dst-one-member',
+        'enable-memo-dst-member-and-nonmember',
+        'enable-memo-dst-unsigned-multisig-beside-one-member',
+        'enable-memo-dst-wrong-authority',
+        'enable-memo-dst-two-members',
+        'transfer-checked-no-memo',
+        'transfer-checked-memo-separated',
+        'transfer-checked-with-memo',
+        'transfer-plain-with-memo',
+        'mint-to-gated-dst-no-memo',
+        'burn-gated-dst-no-memo', 'approve-delegate',
+        'delegate-transfer-no-memo',
+        'delegate-transfer-with-memo', 'pause-one-member',
+        'pause-wrong-authority', 'pause-two-members',
+        'transfer-checked-no-memo-while-paused',
+        'transfer-checked-with-memo-while-paused',
+        'transfer-plain-no-memo-while-paused',
+        'delegate-transfer-no-memo-while-paused',
+        'mint-to-gated-dst-while-paused',
+        'burn-src-while-paused',
+        'approve-delegate-while-paused',
+        'revoke-delegate-while-paused',
+        'disable-memo-dst-two-members-while-paused',
+        'transfer-no-memo-while-paused-after-disable',
+        'enable-memo-dst-two-members-while-paused',
+        'freeze-dst-while-paused',
+        'transfer-with-memo-into-frozen-while-paused',
+        'thaw-dst-while-paused', 'close-spare-while-paused',
+        'resume-one-member', 'resume-two-members',
+        'transfer-empty-memo-after-resume',
+        'rotate-pause-authority-two-members',
+        'pause-by-former-multisig',
+        'pause-by-new-authority',
+        'rotate-freeze-authority-while-paused',
+        'freeze-dst-by-former-freeze-key',
+        'clear-freeze-authority-while-paused',
+        'freeze-dst-after-freeze-clear',
+        'clear-pause-authority-while-paused',
+        'resume-after-pause-clear',
+        'transfer-no-memo-stranded-paused',
+        'transfer-with-memo-stranded-paused',
+        'rotate-dst-owner-two-members',
+        'disable-memo-by-former-multisig',
+        'disable-memo-by-holder',
+        'transfer-no-memo-after-disable-stranded',
+        'approve-delegate-stranded']
+    ), mp
+    assert (
+        [c["actual_ok"] for c in mp["cases"]] ==
+        [True, False, True, False, False, False, False,
+        True, False, False, True, False, True, True, True,
+        False, True, False, False, True, False, False,
+        False, False, False, False, True, True, True, False,
+        True, True, False, True, True, False, True, True,
+        True, False, True, True, False, True, False, True,
+        False, False, False, True, False, True, False, True]
+    ), mp
+    assert (
+        [c["error_kind"] for c in mp["cases"]] ==
+        [None, 'Custom', None, 'MissingRequiredSignature',
+        'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None,
+        'Custom', 'Custom', None, 'Custom', None, None,
+        None, 'Custom', None, 'MissingRequiredSignature',
+        'Custom', None, 'Custom', 'Custom', 'Custom',
+        'Custom', 'Custom', 'Custom', None, None, None,
+        'Custom', None, None, 'Custom', None, None,
+        'MissingRequiredSignature', None, None, None,
+        'Custom', None, None, 'Custom', None, 'Custom',
+        None, 'Custom', 'Custom', 'Custom', None, 'Custom',
+        None, 'Custom', None]
+    ), mp
+    assert (
+        [c["error_code"] for c in mp["cases"]] ==
+        [None, 6, None, None, None, None, 4, None, 36, 36,
+        None, 31, None, None, None, 36, None, None, 4, None,
+        67, 67, 31, 67, 67, 67, None, None, None, 67, None,
+        None, 67, None, None, None, None, None, None, 4,
+        None, None, 4, None, 16, None, 15, 67, 67, None, 4,
+        None, 67, None]
+    ), mp
+    assert (
+        [c["signers"] for c in mp["cases"]] ==
+        [[], [], ['mint_key'], ['member_a'], ['member_a',
+        'mallory'], ['member_a'], ['mallory'], ['member_a',
+        'member_b'], ['holder'], ['holder'], ['holder'],
+        ['holder'], ['mint_key'], ['member_a', 'member_b'],
+        ['holder'], ['delegate'], ['delegate'],
+        ['member_a'], ['member_a', 'member_b'], ['member_a',
+        'member_b'], ['holder'], ['holder'], ['holder'],
+        ['delegate'], ['mint_key'], ['holder'], ['holder'],
+        ['holder'], ['member_b', 'member_c'], ['holder'],
+        ['member_a', 'member_c'], ['freeze_key'],
+        ['holder'], ['freeze_key'], ['holder'],
+        ['member_b'], ['member_b', 'member_c'], ['holder'],
+        ['member_a', 'member_b'], ['member_a', 'member_c'],
+        ['new_key'], ['freeze_key'], ['freeze_key'],
+        ['holder'], ['holder'], ['new_key'], ['new_key'],
+        ['holder'], ['holder'], ['member_a', 'member_b'],
+        ['member_a', 'member_c'], ['holder'], ['holder'],
+        ['holder']]
+    ), mp
+    assert (
+        [c["return_data_hex"] for c in mp["cases"]] ==
+        ['aa00000000000000', None, None, None, None, None,
+        None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None]
+    ), mp
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["return_match"]
+        for c in mp["cases"]
+    ), mp
+    assert all(
+        c["unchanged"] for c in mp["cases"]
+        if not c["actual_ok"]
+    ), mp
+
+
 def check_token_2022_multisig_memo_transfer_cpi_guard(out):
     cp = out[
         "token_2022_multisig_memo_transfer_cpi_guard"]
@@ -14270,6 +14469,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_memo_transfer_cpi_guard,
     "token_2022_multisig_nontransferable_default_state":
         check_token_2022_multisig_nontransferable_default_state,
+    "token_2022_multisig_memo_pausable":
+        check_token_2022_multisig_memo_pausable,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,
