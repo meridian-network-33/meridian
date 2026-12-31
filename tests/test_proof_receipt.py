@@ -3690,5 +3690,88 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_mpl_system_extras_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "mpl-system-extras-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #74, fallback. The MPL-Distro
+        # candidate on the official Metaplex links
+        # page lists D1STRoZTUiEa6r8TLg2aAbG4nSRT5
+        # cDBmgG7jDqCZvU8 with no GitHub source, so
+        # docs alone did not pass the official-
+        # source gate. No ID was taken from memory
+        # or an aggregator.
+        # Fallback ID verified at issuance from the
+        # official metaplex-foundation/mpl-toolbox
+        # repo at
+        # 8853c6ce5b35919442bc70c06853f4ab8f1cc053:
+        # programs/system-extras/src/lib.rs
+        # declares this ID with declare_id!, the
+        # same address is in
+        # idls/mpl_system_extras.json and the repo
+        # README, and the official Metaplex links
+        # page lists it for MPL System Extras. The
+        # deployed mainnet account lines up:
+        # executable, non-empty, upgradeable
+        # loader. Distinct from every earlier
+        # receipt: no earlier checked-in receipt
+        # pins this ID. Not a legacy program. This
+        # pins deployed bytes and authority only;
+        # behavior is unchecked and this is not an
+        # audit.
+        self.assertEqual(r["label"],
+                         "MPL System Extras")
+        self.assertEqual(
+            r["program_id"],
+            "SysExL2WDyJi9aRZrXorrjHJut3JwHQ7R9bTyct"
+            "bNNG")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         150768)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "56a039d503d3578077fcc9bcba72543495d9c3"
+            "c5a2ff9f8b540eb4e43538e369")
+        self.assertEqual(r["elf"]["text_len"], 61968)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         182249941)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        # No upgrade authority: the loader cannot
+        # replace these bytes.
+        self.assertIsNone(
+            r["program"]["upgrade_authority"])
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"], "none")
+        self.assertIsNone(cls["on_curve"])
+        # Verified-build leg is not-derivable with
+        # no upgrade authority; absence is not
+        # claimed, a whitelisted signer may exist
+        # and is not read, and no rebuild is run,
+        # so source correspondence is unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "not-derivable")
+        # Canonical IDL and security metadata both
+        # absent; absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["EKHGeR1CMTFyt4y421HeDiFcDXcbruG5Zpe2uk"
+             "Vw55pQ",
+             "8iKcYsqV63j58cRhwX39vonrYp1fjP3qnF7zFQd"
+             "GL6P7"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()

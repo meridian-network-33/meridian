@@ -208,6 +208,9 @@ RECEIPTS = {
     "mpl-agent-tools":
         "proof/receipts/"
         "mpl-agent-tools-2026-12-30.json",
+    "mpl-system-extras":
+        "proof/receipts/"
+        "mpl-system-extras-2026-12-31.json",
 }
 
 COLORS = {
