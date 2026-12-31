@@ -18771,6 +18771,600 @@ class TransactionShapeTest(unittest.TestCase):
                 for i, case in enumerate(leg["cases"])]}
         ))
 
+    def _multisig_cpi_guard_default_state_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "new_key", "payer",
+                 "multisig", "mint", "src", "dst",
+                 "spare", "helper")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=224)}
+
+    def _multisig_cpi_guard_default_state_cases(self):
+        addresses = \
+            self._multisig_cpi_guard_default_state_addresses()
+        return list(test_validator
+                    .multisig_cpi_guard_default_state_cases(
+                        addresses))
+
+    def test_multisig_cpi_guard_default_state_shapes(self):
+        addresses = \
+            self._multisig_cpi_guard_default_state_addresses()
+        cases = self._multisig_cpi_guard_default_state_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 24)
+        # Every instruction targets Token-2022 or the
+        # CPI helper (the CPI rows, where the helper
+        # forwards into Token-2022).
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        helper = addresses["helper"]
+        self.assertTrue(all(
+            case[1][0] in (token_2022, helper)
+            for case in cases))
+        self.assertEqual(
+            [i for i, case in enumerate(cases)
+             if case[1][0] == helper],
+            [8, 10, 19, 20, 21, 23, 24, 25, 29, 35,
+             38, 50])
+        # Refusals leave the model untouched and answer
+        # no return data.
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+                self.assertIsNone(case[6])
+        # Every account starts frozen by default; the
+        # source thaws at 6, re-freezes under the lock
+        # at 18, thaws under the lock at 34, and is
+        # stranded frozen from 46. The default moves to
+        # initialized at 32 without thawing it. The
+        # source guard enables at 17, disables and
+        # re-enables while frozen at 26 and 27, and the
+        # holder disables it at 52 after the clear. The
+        # freeze authority rotates at 39 and clears at
+        # 47, the source owner rotates at 43, and the
+        # delegate approved at 11, re-approved at 37,
+        # and partly consumed at 38 is cleared by the
+        # owner rotation.
+        self.assertEqual(
+            [cases[i][5]["src_state"]
+             for i in (0, 5, 6, 17, 18, 32, 33, 34,
+                       45, 46, 53)],
+            [2, 2, 1, 1, 2, 2, 2, 1, 1, 2, 2])
+        self.assertEqual(
+            [cases[i][5]["dst_state"] for i in (0, 8, 9)],
+            [2, 2, 1])
+        self.assertEqual(
+            [cases[i][5]["default_state"]
+             for i in (0, 31, 32, 53)],
+            [2, 2, 1, 1])
+        self.assertEqual(
+            [cases[i][5]["guard_src"]
+             for i in (0, 16, 17, 25, 26, 27, 42, 45,
+                       52, 53)],
+            [None, None, True, True, False, True,
+             False, True, False, False])
+        self.assertEqual(
+            [cases[i][5]["guard_spare"]
+             for i in (0, 27, 28, 53)],
+            [None, None, True, True])
+        self.assertEqual(
+            [cases[i][5]["freeze_authority"]
+             for i in (38, 39, 46, 47)],
+            ["multisig", "new_key", "new_key", None])
+        self.assertEqual(
+            [cases[i][5]["src_owner"]
+             for i in (42, 43)],
+            ["multisig", "holder"])
+        self.assertEqual(
+            [cases[i][5]["delegated_amount"]
+             for i in (10, 11, 25, 37, 38, 43, 53)],
+            [0, 50000, 50000, 60000, 48889, 0, 0])
+        self.assertEqual(
+            [cases[i][5]["spare_closed"]
+             for i in (29, 30)],
+            [False, True])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 1000000)
+        self.assertEqual(final["src_amount"], 948888)
+        self.assertEqual(final["dst_amount"], 51112)
+        # Thawing is [11] and freezing [10] on the
+        # account writable, the mint, the freeze
+        # authority unsigned, then the member signer
+        # accounts. Updating the default is [28, 1,
+        # state] on the mint writable, the freeze
+        # authority, then the members. Enabling the
+        # guard is [34, 0] and disabling [34, 1] on the
+        # source writable, the multisig owner unsigned,
+        # then the members; the unsigned form lists the
+        # multisig itself unsigned beside one member.
+        self.assertEqual(cases[6][1][2], bytes([11]))
+        self.assertEqual(
+            cases[6][1][1],
+            [(addresses["src"], False, True),
+             (addresses["mint"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(cases[18][1][2], bytes([10]))
+        self.assertEqual(cases[32][1][2], bytes([28, 1, 1]))
+        self.assertEqual(
+            cases[32][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(cases[49][1][2], bytes([28, 1, 2]))
+        self.assertEqual(cases[17][1][2], bytes([34, 0]))
+        self.assertEqual(
+            cases[15][1][1],
+            [(addresses["src"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False)])
+        self.assertEqual(cases[26][1][2], bytes([34, 1]))
+        # The helper transfer rows carry [0, amount,
+        # decimals], accounts the token program,
+        # source, mint, destination, and authority,
+        # then the members; the delegate's row at 21
+        # lists the delegate signing. The helper op
+        # rows are tags 4 burn, 2 approve, 8 revoke,
+        # and 6 close.
+        self.assertEqual(
+            cases[10][1][2],
+            bytes([0]) + struct.pack("<Q", 10001)
+            + bytes([behavior.DECIMALS]))
+        self.assertEqual(
+            cases[10][1][1],
+            [(token_2022, False, False),
+             (addresses["src"], False, True),
+             (addresses["mint"], False, False),
+             (addresses["dst"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[21][1][1][4],
+            (addresses["delegate"], True, False))
+        self.assertEqual(cases[23][1][2][0], 4)
+        self.assertEqual(cases[24][1][2][0], 2)
+        self.assertEqual(cases[25][1][2], bytes([8]))
+        self.assertEqual(cases[29][1][2], bytes([6]))
+        self.assertEqual(
+            cases[29][1][1],
+            [(token_2022, False, False),
+             (addresses["spare"], False, True),
+             (addresses["mallory"], False, True),
+             (addresses["holder"], True, False)])
+        # Rotating and clearing the freeze authority
+        # is SetAuthority type 1, clearing and rotating
+        # the source owner type 2.
+        self.assertEqual(cases[39][1][2][:3],
+                         bytes([6, 1, 1]))
+        self.assertEqual(cases[47][1][2], bytes([6, 1, 0]))
+        self.assertEqual(cases[41][1][2], bytes([6, 2, 0]))
+        self.assertEqual(cases[43][1][2][:3],
+                         bytes([6, 2, 1]))
+        # The account-size query answers the plain
+        # 165, not the 176 the accounts carry.
+        self.assertEqual(
+            cases[0][6], struct.pack("<Q", 165))
+
+    def test_multisig_cpi_guard_default_state_layout(self):
+        addresses = \
+            self._multisig_cpi_guard_default_state_addresses()
+        cases = self._multisig_cpi_guard_default_state_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "holder": addresses["holder"],
+                   "mint_key": addresses["mint_key"],
+                   "new_key": addresses["new_key"]}
+
+        # Mint before the first case and final: 171
+        # bytes, zero padding to the account-type byte
+        # at 165, then the DefaultAccountState TLV
+        # (type 6, length 1) alone, the default state
+        # byte after it; the base mint carries the
+        # freeze authority slot, the multisig before
+        # the rotation and none after the clear.
+        def mint_bytes(index):
+            return test_validator \
+                .cpi_guard_default_state_mint_bytes(
+                    cases[index][5], pubkeys)
+
+        for index in (0, 53):
+            data = mint_bytes(index)
+            self.assertEqual(len(data), 171)
+            self.assertEqual(data[82:165], bytes(83))
+            self.assertEqual(data[165], 1)
+            self.assertEqual(
+                data[166:170], struct.pack("<HH", 6, 1))
+        self.assertEqual(mint_bytes(0)[170], 2)
+        self.assertEqual(mint_bytes(53)[170], 1)
+        self.assertEqual(
+            test_validator
+            .cpi_guard_default_state_mint_decode(
+                mint_bytes(0)),
+            {"default_state": 2})
+        self.assertEqual(
+            test_validator
+            .cpi_guard_default_state_mint_decode(
+                mint_bytes(53)),
+            {"default_state": 1})
+        # A swapped TLV type, a state byte outside
+        # (1, 2), or a truncated mint does not decode.
+        data = bytearray(mint_bytes(53))
+        data[166:168] = struct.pack("<H", 11)
+        self.assertIsNone(
+            test_validator
+            .cpi_guard_default_state_mint_decode(
+                bytes(data)))
+        data = bytearray(mint_bytes(53))
+        data[170] = 3
+        self.assertIsNone(
+            test_validator
+            .cpi_guard_default_state_mint_decode(
+                bytes(data)))
+        self.assertIsNone(
+            test_validator
+            .cpi_guard_default_state_mint_decode(
+                mint_bytes(53)[:170]))
+        decoded_before = behavior.decode_mint(mint_bytes(0))
+        self.assertEqual(
+            decoded_before["mint_authority"],
+            chain.b58encode(addresses["mint_key"]))
+        self.assertEqual(
+            decoded_before["freeze_authority"],
+            chain.b58encode(addresses["multisig"]))
+        decoded_final = behavior.decode_mint(mint_bytes(53))
+        self.assertEqual(decoded_final["supply"], 1000000)
+        self.assertIsNone(decoded_final["freeze_authority"])
+        # Accounts are 176 bytes: the base account,
+        # account type 2, then zero padding before the
+        # guard is first enabled and the CpiGuard TLV
+        # (type 11, length 1) after.
+        def account_bytes(amount, guard, owner=None,
+                          state=2, delegate=None,
+                          delegated=0):
+            return test_validator \
+                .cpi_guard_default_state_account_bytes(
+                    addresses["mint"],
+                    owner or addresses["multisig"],
+                    amount, state, delegate, delegated,
+                    guard)
+
+        frozen = account_bytes(0, None)
+        self.assertEqual(len(frozen), 176)
+        self.assertEqual(frozen[165], 2)
+        self.assertEqual(frozen[166:], bytes(10))
+        self.assertEqual(
+            test_validator
+            .cpi_guard_default_state_account_decode(frozen),
+            {"guard": None})
+        locked = account_bytes(948888, True,
+                               owner=addresses["holder"])
+        self.assertEqual(
+            locked[166:],
+            struct.pack("<HH", 11, 1) + b"\x01" + bytes(5))
+        self.assertEqual(
+            test_validator
+            .cpi_guard_default_state_account_decode(locked),
+            {"guard": True})
+        disabled = account_bytes(948888, False,
+                                 owner=addresses["holder"])
+        self.assertEqual(
+            test_validator
+            .cpi_guard_default_state_account_decode(
+                disabled),
+            {"guard": False})
+        # A memo TLV in the guard's place, a flag byte
+        # outside (0, 1), nonzero padding, or a
+        # truncated account does not decode.
+        data = bytearray(locked)
+        data[166:168] = struct.pack("<H", 8)
+        self.assertIsNone(
+            test_validator
+            .cpi_guard_default_state_account_decode(
+                bytes(data)))
+        data = bytearray(locked)
+        data[170] = 2
+        self.assertIsNone(
+            test_validator
+            .cpi_guard_default_state_account_decode(
+                bytes(data)))
+        data = bytearray(locked)
+        data[175] = 1
+        self.assertIsNone(
+            test_validator
+            .cpi_guard_default_state_account_decode(
+                bytes(data)))
+        self.assertIsNone(
+            test_validator
+            .cpi_guard_default_state_account_decode(
+                locked[:175]))
+        decoded_account = behavior.decode_account(locked)
+        self.assertEqual(decoded_account["amount"], 948888)
+        self.assertEqual(
+            decoded_account["owner"],
+            chain.b58encode(addresses["holder"]))
+        # The delegate pubkey and allowance ride the
+        # base account while an allowance stands.
+        delegated = account_bytes(
+            948888, True, delegate=addresses["delegate"],
+            delegated=48889)
+        decoded_delegated = behavior.decode_account(
+            delegated)
+        self.assertEqual(
+            decoded_delegated["delegate"],
+            chain.b58encode(addresses["delegate"]))
+        self.assertEqual(
+            decoded_delegated["delegated_amount"], 48889)
+
+    def _multisig_cpi_guard_default_state_leg(self):
+        cases = self._multisig_cpi_guard_default_state_cases()
+        missing = "MissingRequiredSignature"
+        kinds = [None] * 54
+        codes = [None] * 54
+        for i in (2, 3, 4, 12, 13, 14, 15):
+            kinds[i] = missing
+        for i, code in ((1, 17), (5, 4), (8, 17),
+                        (16, 4), (19, 17), (20, 17),
+                        (21, 17), (22, 17), (23, 17),
+                        (24, 17), (25, 17), (29, 44),
+                        (31, 4), (33, 17), (35, 42),
+                        (40, 4), (41, 47), (44, 4),
+                        (48, 16), (49, 29), (50, 17),
+                        (51, 17), (53, 17)):
+            kinds[i] = "Custom"
+            codes[i] = code
+        members = ["member-a", "member-b", "member-c"]
+        via = [i in (8, 10, 19, 20, 21, 23, 24, 25,
+                     29, 35, 38, 50)
+               for i in range(54)]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "helper_fixture":
+                "proof/cpi-helper-program/deploy/"
+                "meridian_cpi_helper.so",
+            "helper_elf_bytes": 26016,
+            "helper_elf_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_pin_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_fixture_matches_pin": True,
+            "helper_sbpf_version": 3,
+            "helper_program_id": "helper",
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "src": "src", "dst": "dst",
+            "spare": "spare",
+            "mint_len": 171, "account_len": 176,
+            "required_account_len": 165,
+            "src_owner_before": "multisig",
+            "src_owner_after": "holder",
+            "dst_owner": "holder",
+            "holder_account": "holder",
+            "delegate_account": "delegate",
+            "mint_authority_account": "mint-key",
+            "new_key_account": "new-key",
+            "freeze_authority_before": "multisig",
+            "freeze_authority_rotated_to": "new-key",
+            "freeze_authority_after": None,
+            "default_state_after": 1,
+            "default_state_decoded": 1,
+            "guard_src_after": False,
+            "guard_src_decoded": False,
+            "guard_dst_decoded": None,
+            "guard_spare_after": True,
+            "delegated_amount_after": 0,
+            "frozen_error_code": 17,
+            "cpi_guard_locked_error_code": 42,
+            "burn_locked_error_code": 43,
+            "close_locked_error_code": 44,
+            "approve_locked_error_code": 45,
+            "clear_owner_locked_error_code": 47,
+            "owner_mismatch_error_code": 4,
+            "mint_cannot_freeze_error_code": 16,
+            "no_authority_error_code": 29,
+            "refusal_amount": 111111,
+            "before_lock_amount": 10001,
+            "direct_amount": 30000,
+            "approved_amount": 50000,
+            "reapproved_amount": 60000,
+            "approve_cpi_amount": 70000,
+            "delegate_cpi_amount": 11111,
+            "src_amount_before": 0,
+            "dst_amount_before": 0,
+            "supply_after": 1000000,
+            "src_amount_after": 948888,
+            "dst_amount_after": 51112,
+            "src_state_after": 2,
+            "dst_state_after": 1,
+            "spare_closed": True,
+            "spare_lamports_before_close": 780225,
+            "holder_lamports_before": 0,
+            "holder_lamports_delta": 780225,
+            "src_tail_hex": "020b000100000000000000",
+            "dst_tail_hex": "0200000000000000000000",
+            "mint_tail_hex": "010600010001",
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "via_cpi": via_cpi,
+                 "cpi_max_depth": 2 if via_cpi else 1,
+                 "cpi_inner_program_ids": (
+                     [behavior.TOKEN_2022_PROGRAM_ID]
+                     if via_cpi else []),
+                 "return_data_hex": (
+                     ret.hex() if ret is not None
+                     else None),
+                 "return_match": True,
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model,
+                     ret), kind, code, via_cpi
+                in zip(cases, kinds, codes, via,
+                       strict=True)]}
+
+    def test_multisig_cpi_guard_default_state_gate(self):
+        gate = test_validator \
+            ._multisig_cpi_guard_default_state_leg_ok
+        leg = self._multisig_cpi_guard_default_state_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "guard_src_after": True}))
+        self.assertFalse(gate(
+            {**leg, "guard_dst_decoded": False}))
+        self.assertFalse(gate(
+            {**leg, "freeze_authority_after": "new-key"}))
+        self.assertFalse(gate(
+            {**leg, "default_state_after": 2}))
+        self.assertFalse(gate(
+            {**leg, "src_owner_after": "multisig"}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1000001}))
+        self.assertFalse(gate(
+            {**leg, "spare_closed": False}))
+        self.assertFalse(gate(
+            {**leg, "frozen_error_code": 42}))
+        self.assertFalse(gate(
+            {**leg, "cpi_guard_locked_error_code": 17}))
+        self.assertFalse(gate(
+            {**leg, "burn_locked_error_code": 42}))
+        self.assertFalse(gate(
+            {**leg, "close_locked_error_code": 45}))
+        self.assertFalse(gate(
+            {**leg, "approve_locked_error_code": 44}))
+        self.assertFalse(gate(
+            {**leg, "clear_owner_locked_error_code": 12}))
+        self.assertFalse(gate(
+            {**leg, "owner_mismatch_error_code": 15}))
+        self.assertFalse(gate(
+            {**leg, "mint_cannot_freeze_error_code": 29}))
+        self.assertFalse(gate(
+            {**leg, "no_authority_error_code": 16}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 203}))
+        self.assertFalse(gate(
+            {**leg, "account_len": 175}))
+        self.assertFalse(gate(
+            {**leg, "required_account_len": 176}))
+        self.assertFalse(gate(
+            {**leg, "helper_elf_bytes": 25576}))
+
+    def test_multisig_cpi_guard_default_state_mutations(self):
+        gate = test_validator \
+            ._multisig_cpi_guard_default_state_leg_ok
+        leg = self._multisig_cpi_guard_default_state_leg()
+        # Minting into or transferring into a frozen
+        # account, thawing or enabling below threshold
+        # or by the wrong authority, any movement, mint,
+        # burn, approve, or revoke while frozen and
+        # locked, closing the spare through CPI while
+        # locked, updating the default by the wrong
+        # authority, the owner's CPI transfer while
+        # thawed and locked, freezing by the former
+        # authority, clearing the owner while locked,
+        # enabling by the former owner, thawing or
+        # updating the default after the clear, or
+        # moving out of the stranded frozen source
+        # succeeding each fails.
+        for index in (1, 2, 3, 4, 5, 8, 12, 13, 14,
+                      15, 16, 19, 20, 21, 22, 23, 24,
+                      25, 29, 31, 33, 35, 40, 41, 44,
+                      48, 49, 50, 51, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The account-size query, thawing, minting,
+        # the CPI transfer before the lock, a direct
+        # approve, enabling or disabling the guard
+        # (including while frozen), freezing or thawing
+        # under the lock, closing the spare directly,
+        # updating the default, a direct or delegate
+        # transfer under the lock alone, rotating
+        # either authority, or clearing the freeze
+        # authority failing each fails.
+        for index in (0, 6, 7, 9, 10, 11, 17, 18, 26,
+                      27, 28, 30, 32, 34, 36, 37, 38,
+                      39, 42, 43, 45, 46, 47, 52):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 17}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The precedence reading the other way -- the
+        # owner's CPI transfer, burn, or approve while
+        # frozen and locked as the guard refusal
+        # (Custom 42, 43, or 45) instead of the freeze,
+        # the below-threshold row as the threshold
+        # refusal instead of the freeze, the CPI close
+        # as the freeze instead of the guard, clearing
+        # the owner as the plain-pubkey clear refusal
+        # (Custom 12) instead of the guard, thawing
+        # after the clear as the owner mismatch or
+        # updating the default after it as the
+        # cannot-freeze refusal -- a CPI row reading as
+        # direct or at depth 1, the account-size query
+        # answering 176, or a refusal that moved state
+        # each fail.
+        for index, kind, code in (
+                (19, "Custom", 42), (23, "Custom", 43),
+                (24, "Custom", 45),
+                (20, "MissingRequiredSignature", None),
+                (29, "Custom", 17), (41, "Custom", 12),
+                (35, "Custom", 17), (48, "Custom", 4),
+                (49, "Custom", 16), (50, "Custom", 42)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "via_cpi": False}
+                if i == 19 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "cpi_max_depth": 1}
+                if i == 19 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case,
+                 "return_data_hex": "b000000000000000"}
+                if i == 0 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 19 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
     def _multisig_interest_transfer_fee_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "mint_key",
