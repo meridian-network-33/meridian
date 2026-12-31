@@ -31023,6 +31023,781 @@ theorem serEntry_bridge_distance_failing_edge
     · exact Or.inr hbefore
 
 
+/- The failing witness is unique, composed
+   into `BridgeDistance`. Iteration 70
+   extracted the first occurrence of the
+   pc 46 to pc 0 edge and recounted the
+   decided traces: 161 failing, each with
+   checker true and a computed witness, and
+   24 succeeding, checker false and
+   first-edge `none`. This leg names the
+   witness index itself as a predicate and
+   proves it is the unique such index.
+   `FailingWitnessIndex pcs k` says entry
+   pc 46 at `k`, entry pc 0 at `k + 1` and
+   no entry pc 0 at any earlier index, so
+   `k + 1` is the first entry into pc 0 and
+   it is entered via the 46 to 0 edge; no
+   earlier edge occurrence exists either
+   (`failingWitnessIndex_no_earlier_edge`),
+   and two such indices are equal
+   (`failingWitnessIndex_unique`), even when
+   the edge occurs again later: on
+   `[282, 46, 0, 46, 0]` index 1 is the
+   witness index and the second edge
+   occurrence at index 3 is not
+   (`failingWitnessIndex_second_edge`).
+   The boolean candidate checker
+   `failingWitnessIndexOk` decides the
+   predicate at a named index
+   (`failingWitnessIndexOk_eq_true_iff`,
+   `failingWitnessIndex_decidable`), and the
+   computed witness of iteration 70 is
+   `some k` exactly at the predicate indices
+   (`failingEdge46To0Witness_eq_some_iff`),
+   so the checker is true exactly when a
+   unique witness index exists
+   (`failingEdge46To0Ok_eq_true_iff_existsUnique`),
+   that existence is decidable by evaluating
+   the checker
+   (`failingWitness_existsUnique_decidable`),
+   and the witness is `none` exactly when
+   no witness index exists
+   (`failingEdge46To0Witness_eq_none_iff`).
+   Any first-entry candidate is that index:
+   a first hitting index `j + 1` with entry
+   pc 46 at `j` gives the predicate at `j`
+   and the computed witness `some j`
+   (`failingWitnessIndex_of_firstZero`,
+   `failingEdge46To0Witness_eq_some_of_firstZero`),
+   with no first-edge hypothesis needed. A
+   succeeding list has no witness at all:
+   witness `none`, checker false, first-zero
+   `none` and no predicate index
+   (`spanStartSucceedingOk_true_imp_no_witness`).
+   The near miss is exact: `[282, 0, 46, 0]`
+   carries the edge but no witness index,
+   since pc 0 is entered before the edge
+   (`failingWitnessIndex_near_miss`), and
+   `[282, 7, 0]` is still failing with no
+   edge and no witness index
+   (`failing_without_edge_counterexample`),
+   so the boundary hypothesis of iteration
+   70 still cannot be dropped: that an
+   unrun failing Memo trace first enters
+   pc 0 from pc 46 is not claimed, and
+   which class an input not run falls in
+   is not claimed. Under a span containing
+   282 and that boundary hypothesis, failing
+   is exactly the checker value
+   (`serEntry_spanStartFailing_iff_checker_of_boundary_of_span`),
+   hence decidable by evaluating the
+   checker
+   (`serEntry_spanStartFailing_decidable_of_boundary_of_span`),
+   and every failing trace then has a
+   unique first index entering pc 0 via
+   46 to 0, with a running step from pc 46
+   to pc 0 at that index strictly before
+   the terminal step when the execution
+   halts or faults within the fuel, while
+   a succeeding trace has no witness, all
+   composed into `BridgeDistance` as the
+   exactly stated remainder
+   (`serEntry_bridge_distance_witness_unique`).
+   Over the decided set (recounted in
+   Python, re-derived in tests, not one
+   Lean theorem over the traces) the
+   boundary hypothesis holds for every
+   trace, so every decided failing trace
+   has that unique witness index and no
+   decided succeeding trace has one. The
+   callx register check is still discharged
+   only over the decided executions, opcode
+   0xaf at 2985 / 2992 and 65 of 67 abort
+   sites stay unvisited, unvisited does not
+   mean unreachable, and whole-program
+   equivalence is not proved. This is the
+   model against itself; it does not prove
+   the model matches the ELF, the
+   interpreter or Agave on any input.
+   proof/sbpf_slice_guard_witness_unique.py
+   kernel-decides the census over the
+   decided executions, the checker and
+   candidate values and the remainder
+   counts. -/
+
+/-- The failing witness index on a pc list:
+    entry pc 46 at `k`, entry pc 0 at
+    `k + 1`, and no entry pc 0 at any index
+    below `k + 1`, so `k + 1` is the first
+    entry into pc 0 and it is entered via
+    the pc 46 to pc 0 edge at `k`. -/
+def FailingWitnessIndex (pcs : List Nat)
+    (k : Nat) : Prop :=
+  pcs[k]? = some 46
+    ∧ pcs[k + 1]? = some 0
+    ∧ ∀ j < k + 1, pcs[j]? ≠ some 0
+
+/-- A unique witness index exists: some
+    index is a witness index and every
+    witness index is that index. Stated
+    directly, since the unique-existence
+    notation is not in this file's Lean
+    core. -/
+def FailingWitnessExistsUnique
+    (pcs : List Nat) : Prop :=
+  ∃ k, FailingWitnessIndex pcs k
+    ∧ ∀ j, FailingWitnessIndex pcs j
+        → j = k
+
+/-- The boolean candidate checker for a
+    named witness index: the two entries
+    and the absence of pc 0 at every
+    earlier index, decided by evaluating
+    it on the list and the index. -/
+def failingWitnessIndexOk (pcs : List Nat)
+    (k : Nat) : Bool :=
+  decide (pcs[k]? = some 46)
+    && decide (pcs[k + 1]? = some 0)
+    && (List.range (k + 1)).all
+        (fun j => decide (pcs[j]? ≠ some 0))
+
+/-- The candidate checker is true exactly
+    at the witness indices: nothing weaker
+    or stronger is hidden in the boolean. -/
+theorem failingWitnessIndexOk_eq_true_iff
+    {pcs : List Nat} {k : Nat} :
+    failingWitnessIndexOk pcs k = true
+      ↔ FailingWitnessIndex pcs k := by
+  simp only [failingWitnessIndexOk,
+    FailingWitnessIndex, Bool.and_eq_true,
+    decide_eq_true_eq, List.all_eq_true,
+    List.mem_range]
+  constructor
+  · rintro ⟨⟨h46, h0⟩, hfirst⟩
+    exact ⟨h46, h0, hfirst⟩
+  · rintro ⟨h46, h0, hfirst⟩
+    exact ⟨⟨h46, h0⟩, hfirst⟩
+
+/-- The witness index is unique: two
+    indices each first entering pc 0 via
+    the 46 to 0 edge are the same index,
+    however often the edge occurs later. -/
+theorem failingWitnessIndex_unique
+    {pcs : List Nat} {k j : Nat}
+    (hk : FailingWitnessIndex pcs k)
+    (hj : FailingWitnessIndex pcs j) :
+    k = j := by
+  obtain ⟨-, hk0, hkfirst⟩ := hk
+  obtain ⟨-, hj0, hjfirst⟩ := hj
+  rcases Nat.lt_trichotomy k j with h | h | h
+  · exact absurd hk0
+      (hjfirst (k + 1) (by omega))
+  · exact h
+  · exact absurd hj0
+      (hkfirst (j + 1) (by omega))
+
+/-- No edge occurrence sits before the
+    witness index: an earlier adjacent
+    46, 0 pair would put pc 0 before the
+    first entry index. -/
+theorem failingWitnessIndex_no_earlier_edge
+    {pcs : List Nat} {k : Nat}
+    (hk : FailingWitnessIndex pcs k) :
+    ∀ j < k, ¬ (pcs[j]? = some 46
+        ∧ pcs[j + 1]? = some 0) := by
+  intro j hj hedge
+  exact hk.2.2 (j + 1) (by omega) hedge.2
+
+/-- The computed witness of iteration 70
+    is `some k` exactly at the witness
+    indices: the first hitting index of
+    pc 0 is `k + 1`, the first edge
+    occurrence is at `k`, and those two
+    computations agree exactly there. -/
+theorem failingEdge46To0Witness_eq_some_iff
+    {pcs : List Nat} {k : Nat} :
+    failingEdge46To0Witness pcs = some k
+      ↔ FailingWitnessIndex pcs k := by
+  constructor
+  · intro h
+    have hcheck : failingEdge46To0Ok pcs
+        = true := by
+      simp [failingEdge46To0Ok, h]
+    obtain ⟨i, hi, -, -, h46, h0, hfirst,
+      -, -⟩ :=
+      failingEdge46To0Ok_eq_true_iff.mp hcheck
+    rw [h] at hi
+    simp at hi
+    subst hi
+    exact ⟨h46, h0, hfirst⟩
+  · intro hk
+    obtain ⟨h46, h0, hfirst⟩ := hk
+    have hlen : k + 1 < pcs.length := by
+      by_cases hle : k + 1 < pcs.length
+      · exact hle
+      · rw [List.getElem?_eq_none_iff.mpr
+          (Nat.le_of_not_lt hle)] at h0
+        simp at h0
+    have hzero : spanStartFirstZero pcs
+        = some (k + 1) :=
+      spanStartFirstZero_eq_some_iff.mpr
+        ⟨hlen, h0, hfirst⟩
+    have hedge : firstEdge46To0 pcs
+        = some k :=
+      firstEdge46To0_eq_some_iff.mpr
+        ⟨h46, h0,
+          failingWitnessIndex_no_earlier_edge
+            ⟨h46, h0, hfirst⟩⟩
+    unfold failingEdge46To0Witness
+    rw [hzero, hedge]
+    simp
+
+/-- The checker is true exactly when a
+    unique witness index exists: existence
+    and uniqueness in one statement, with
+    no second candidate left over. -/
+theorem failingEdge46To0Ok_eq_true_iff_existsUnique
+    {pcs : List Nat} :
+    failingEdge46To0Ok pcs = true
+      ↔ FailingWitnessExistsUnique pcs := by
+  constructor
+  · intro h
+    have hwit : ∃ k, failingEdge46To0Witness
+        pcs = some k := by
+      unfold failingEdge46To0Ok at h
+      cases hw : failingEdge46To0Witness pcs
+          with
+      | none => simp [hw] at h
+      | some k => exact ⟨k, rfl⟩
+    obtain ⟨k, hk⟩ := hwit
+    have hpred : FailingWitnessIndex pcs k :=
+      failingEdge46To0Witness_eq_some_iff.mp
+        hk
+    exact ⟨k, hpred,
+      fun j hj =>
+        failingWitnessIndex_unique hj hpred⟩
+  · rintro ⟨k, hk, -⟩
+    have hwit : failingEdge46To0Witness pcs
+        = some k :=
+      failingEdge46To0Witness_eq_some_iff.mpr
+        hk
+    simp [failingEdge46To0Ok, hwit]
+
+/-- The computed witness is `none` exactly
+    when no witness index exists. -/
+theorem failingEdge46To0Witness_eq_none_iff
+    {pcs : List Nat} :
+    failingEdge46To0Witness pcs = none
+      ↔ ¬ ∃ k, FailingWitnessIndex pcs k := by
+  constructor
+  · intro h hex
+    obtain ⟨k, hk⟩ := hex
+    rw [failingEdge46To0Witness_eq_some_iff.mpr
+      hk] at h
+    simp at h
+  · intro h
+    cases hw : failingEdge46To0Witness pcs
+        with
+    | none => rfl
+    | some k =>
+      exact absurd
+        ⟨k, failingEdge46To0Witness_eq_some_iff.mp
+          hw⟩ h
+
+/-- The checker is false exactly when no
+    witness index exists, the exact
+    opposite of the unique-existence
+    characterization. -/
+theorem failingEdge46To0Ok_eq_false_iff_no_witness
+    {pcs : List Nat} :
+    failingEdge46To0Ok pcs = false
+      ↔ ¬ ∃ k, FailingWitnessIndex pcs k := by
+  constructor
+  · intro h
+    cases hw : failingEdge46To0Witness pcs
+        with
+    | none =>
+      exact failingEdge46To0Witness_eq_none_iff.mp
+        hw
+    | some k =>
+      simp [failingEdge46To0Ok, hw] at h
+  · intro h
+    have hw : failingEdge46To0Witness pcs
+        = none :=
+      failingEdge46To0Witness_eq_none_iff.mpr h
+    simp [failingEdge46To0Ok, hw]
+
+/-- Any first-entry candidate is a witness
+    index: a first hitting index `j + 1`
+    whose predecessor entry is pc 46 needs
+    no first-edge hypothesis, since an
+    earlier edge would enter pc 0 earlier. -/
+theorem failingWitnessIndex_of_firstZero
+    {pcs : List Nat} {j : Nat}
+    (hzero : spanStartFirstZero pcs
+      = some (j + 1))
+    (h46 : pcs[j]? = some 46) :
+    FailingWitnessIndex pcs j := by
+  obtain ⟨-, h0, hfirst⟩ :=
+    spanStartFirstZero_eq_some_iff.mp hzero
+  exact ⟨h46, h0, hfirst⟩
+
+/-- Any first-entry candidate is the
+    computed witness: the same index, not
+    merely an index with the same shape. -/
+theorem failingEdge46To0Witness_eq_some_of_firstZero
+    {pcs : List Nat} {j : Nat}
+    (hzero : spanStartFirstZero pcs
+      = some (j + 1))
+    (h46 : pcs[j]? = some 46) :
+    failingEdge46To0Witness pcs = some j :=
+  failingEdge46To0Witness_eq_some_iff.mpr
+    (failingWitnessIndex_of_firstZero
+      hzero h46)
+
+/-- A succeeding pc list has no witness at
+    all: witness `none`, checker false,
+    first-zero `none`, and no witness
+    index exists. -/
+theorem spanStartSucceedingOk_true_imp_no_witness
+    {pcs : List Nat}
+    (h : spanStartSucceedingOk pcs = true) :
+    failingEdge46To0Witness pcs = none
+      ∧ failingEdge46To0Ok pcs = false
+      ∧ spanStartFirstZero pcs = none
+      ∧ ¬ ∃ k, FailingWitnessIndex pcs k := by
+  obtain ⟨hcheck, -⟩ :=
+    spanStartSucceedingOk_true_imp_failingEdge_false
+      h
+  have hnone :
+      ¬ ∃ k, FailingWitnessIndex pcs k :=
+    failingEdge46To0Ok_eq_false_iff_no_witness.mp
+      hcheck
+  have hzero : spanStartFirstZero pcs
+      = none := by
+    apply spanStartFirstZero_eq_none_iff.mpr
+    unfold spanStartSucceedingOk
+      spanStartProperOk at h
+    exact of_decide_eq_true h
+  exact ⟨failingEdge46To0Witness_eq_none_iff.mpr
+      hnone, hcheck, hzero, hnone⟩
+
+/-- A second edge occurrence is not a
+    second witness: on `[282, 46, 0, 46, 0]`
+    index 1 is the witness index, the
+    later edge occurrence at index 3 is
+    not, and the computed witness is
+    `some 1`. Uniqueness is about the
+    first entry, not about the edge
+    occurring once. -/
+theorem failingWitnessIndex_second_edge :
+    FailingWitnessIndex [282, 46, 0, 46, 0] 1
+      ∧ ¬ FailingWitnessIndex
+          [282, 46, 0, 46, 0] 3
+      ∧ failingEdge46To0Witness
+          [282, 46, 0, 46, 0] = some 1
+      ∧ failingWitnessIndexOk
+          [282, 46, 0, 46, 0] 1 = true
+      ∧ failingWitnessIndexOk
+          [282, 46, 0, 46, 0] 3 = false := by
+  refine ⟨failingWitnessIndexOk_eq_true_iff.mp
+      (by decide), ?_, by decide, by decide,
+    by decide⟩
+  intro h
+  have hok := failingWitnessIndexOk_eq_true_iff.mpr
+    h
+  rw [show failingWitnessIndexOk
+      [282, 46, 0, 46, 0] 3 = false from
+    by decide] at hok
+  exact Bool.noConfusion hok
+
+/-- The near miss is exact: `[282, 0, 46, 0]`
+    carries the 46 to 0 edge, but pc 0 is
+    entered before it, so no witness index
+    exists and the computed witness is
+    `none`. The edge alone is not the
+    witness; first entry via the edge is. -/
+theorem failingWitnessIndex_near_miss :
+    edge46To0Ok [282, 0, 46, 0] = true
+      ∧ firstEdge46To0 [282, 0, 46, 0]
+          = some 2
+      ∧ failingEdge46To0Witness [282, 0, 46, 0]
+          = none
+      ∧ failingEdge46To0Ok [282, 0, 46, 0]
+          = false
+      ∧ ¬ ∃ k, FailingWitnessIndex
+          [282, 0, 46, 0] k := by
+  refine ⟨by decide, by decide, by decide,
+    by decide, ?_⟩
+  exact failingEdge46To0Witness_eq_none_iff.mp
+    (by decide)
+
+/-- The witness predicate at a named index
+    is decidable, by evaluating the boolean
+    candidate checker at that index. -/
+def failingWitnessIndex_decidable
+    (pcs : List Nat) (k : Nat) :
+    Decidable (FailingWitnessIndex pcs k) :=
+  decidable_of_decidable_of_iff
+    failingWitnessIndexOk_eq_true_iff
+
+/-- Unique existence of a witness index is
+    decidable, by evaluating the checker
+    on the list: the decision is the
+    checker value, not a search over
+    indices. -/
+def failingWitness_existsUnique_decidable
+    (pcs : List Nat) :
+    Decidable (FailingWitnessExistsUnique
+      pcs) :=
+  decidable_of_decidable_of_iff
+    failingEdge46To0Ok_eq_true_iff_existsUnique
+
+/-- Under a span containing 282 and the
+    exact boundary hypothesis (succeeding,
+    or first entry into pc 0 from pc 46),
+    the failing class is exactly the
+    checker value on the trace. The
+    boundary hypothesis cannot be dropped
+    (`failing_without_edge_counterexample`);
+    which class an unrun input falls in,
+    and whether an unrun failing trace
+    enters pc 0 from pc 46, are not
+    claimed. -/
+theorem serEntry_spanStartFailing_iff_checker_of_boundary_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount)
+    (hboundary : SpanStartSucceeding fp
+        imageLen n lo hi entries ix prog
+      ∨ firstZeroFrom46Ok
+          (traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+          = true) :
+    SpanStartFailing fp imageLen n lo hi
+        entries ix prog
+      ↔ failingEdge46To0Ok
+          (traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+          = true := by
+  constructor
+  · intro hfailing
+    rcases hboundary with hsucceeding | hfirst
+    · rcases serEntry_spanStart_classify_of_span
+          hspan hlo hhi hslot with
+        ⟨-, hnot⟩ | ⟨-, hnot⟩
+      · exact absurd hfailing hnot
+      · exact absurd hsucceeding hnot
+    · exact firstZeroFrom46Ok_iff_failingEdge46To0Ok.mp
+        hfirst
+  · intro hcheck
+    exact ((serEntry_spanStartFailingFrom46_iff_checker_of_span
+        hspan hlo hhi hslot).mpr hcheck).1
+
+/-- The failing class is decidable under
+    the span and boundary hypotheses, by
+    transport along its checker
+    characterization: evaluating the
+    checker on the trace is the decision. -/
+def serEntry_spanStartFailing_decidable_of_boundary_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen 282
+      n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount)
+    (hboundary : SpanStartSucceeding fp
+        imageLen n lo hi entries ix prog
+      ∨ firstZeroFrom46Ok
+          (traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+          = true) :
+    Decidable (SpanStartFailing fp imageLen
+      n lo hi entries ix prog) :=
+  decidable_of_decidable_of_iff
+    (serEntry_spanStartFailing_iff_checker_of_boundary_of_span
+      hspan hlo hhi hslot hboundary).symm
+
+/-- `BridgeDistance` at the concrete Memo
+    entry pc 282 with witness uniqueness
+    composed against the failing class:
+    under only the standing destination
+    bound and well-formedness, for every
+    slice the bridge distance statement
+    holds at entry 282, and for every trace
+    span containing 282 the computed
+    witness is `some k` exactly at the
+    witness indices, the checker is true
+    exactly when a unique witness index
+    exists (hence that existence is
+    decidable by evaluating the checker,
+    `failingWitness_existsUnique_decidable`),
+    a succeeding trace has no witness at
+    all (witness `none`, checker false,
+    first-zero `none`, no witness index),
+    under the exact boundary hypothesis
+    failing holds exactly when the checker
+    is true (hence decidable by evaluating
+    it,
+    `serEntry_spanStartFailing_decidable_of_boundary_of_span`),
+    every failing trace under that
+    hypothesis has a unique first index
+    entering pc 0 via the 46 to 0 edge,
+    with the computed witness, first-zero
+    and first-edge all naming that index
+    and a running step from pc 46 to pc 0
+    there strictly before the terminal
+    step when the execution halts or
+    faults within the fuel, and any two
+    witness indices on the trace are equal,
+    all as the exactly stated remainder.
+    The boundary hypothesis cannot be
+    dropped at the pc-list level
+    (`failing_without_edge_counterexample`,
+    `failingWitnessIndex_near_miss`); which
+    class an unrun input falls in, and
+    whether an unrun failing trace enters
+    pc 0 from pc 46, are not claimed. -/
+theorem serEntry_bridge_distance_witness_unique
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry} {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N n
+        entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen 282 n
+              entries ix prog lo hi
+            → lo ≤ 282 → 282 ≤ hi
+            → 0 < fp.slotCount
+            → (∀ k,
+                failingEdge46To0Witness
+                    (traceFuel (absProg fp) n
+                      (serAbsEntry imageLen 282
+                        entries ix prog))
+                    = some k
+                  ↔ FailingWitnessIndex
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog)) k)
+              ∧ (failingEdge46To0Ok
+                    (traceFuel (absProg fp) n
+                      (serAbsEntry imageLen 282
+                        entries ix prog))
+                    = true
+                  ↔ FailingWitnessExistsUnique
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog)))
+              ∧ (SpanStartSucceeding fp imageLen
+                    n lo hi entries ix prog
+                  → failingEdge46To0Witness
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog))
+                      = none
+                    ∧ failingEdge46To0Ok
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen 282
+                            entries ix prog))
+                        = false
+                    ∧ spanStartFirstZero
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen 282
+                            entries ix prog))
+                        = none
+                    ∧ ¬ ∃ k, FailingWitnessIndex
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen 282
+                            entries ix prog)) k)
+              ∧ ((SpanStartSucceeding fp
+                      imageLen n lo hi entries
+                      ix prog
+                    ∨ firstZeroFrom46Ok
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen 282
+                            entries ix prog))
+                        = true)
+                  → (SpanStartFailing fp
+                        imageLen n lo hi entries
+                        ix prog
+                      ↔ failingEdge46To0Ok
+                          (traceFuel (absProg fp)
+                            n (serAbsEntry
+                              imageLen 282 entries
+                              ix prog))
+                          = true))
+              ∧ ((SpanStartSucceeding fp
+                      imageLen n lo hi entries
+                      ix prog
+                    ∨ firstZeroFrom46Ok
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen 282
+                            entries ix prog))
+                        = true)
+                  → SpanStartFailing fp
+                      imageLen n lo hi entries
+                      ix prog
+                  → ∃ k,
+                      (FailingWitnessIndex
+                          (traceFuel (absProg fp) n
+                            (serAbsEntry imageLen
+                              282 entries ix prog))
+                          k
+                        ∧ failingEdge46To0Witness
+                            (traceFuel (absProg fp)
+                              n (serAbsEntry
+                                imageLen 282
+                                entries ix prog))
+                            = some k
+                        ∧ spanStartFirstZero
+                            (traceFuel
+                              (absProg fp) n
+                              (serAbsEntry
+                                imageLen 282
+                                entries ix prog))
+                            = some (k + 1)
+                        ∧ firstEdge46To0
+                            (traceFuel
+                              (absProg fp) n
+                              (serAbsEntry
+                                imageLen 282
+                                entries ix prog))
+                            = some k
+                        ∧ ∃ t t',
+                            runFuel (absProg fp) k
+                                (serAbsEntry
+                                  imageLen 282
+                                  entries ix prog)
+                                = .running t
+                              ∧ t.pc = 46
+                              ∧ step (absProg fp) t
+                                  = .running t'
+                              ∧ t'.pc = 0
+                              ∧ k + 1
+                                  < (traceFuel
+                                      (absProg fp) n
+                                      (serAbsEntry
+                                        imageLen 282
+                                        entries ix
+                                        prog)).length
+                              ∧ (outcomeClass
+                                    (runFuel
+                                      (absProg fp) n
+                                      (serAbsEntry
+                                        imageLen 282
+                                        entries ix
+                                        prog))
+                                    = .running
+                                  ∨ k
+                                    < (traceFuel
+                                        (absProg fp)
+                                        n (serAbsEntry
+                                          imageLen 282
+                                          entries ix
+                                          prog)).length
+                                      - 1))
+                        ∧ ∀ j,
+                            (FailingWitnessIndex
+                                (traceFuel
+                                  (absProg fp) n
+                                  (serAbsEntry
+                                    imageLen 282
+                                    entries ix
+                                    prog)) j
+                              ∧ failingEdge46To0Witness
+                                  (traceFuel
+                                    (absProg fp) n
+                                    (serAbsEntry
+                                      imageLen 282
+                                      entries ix
+                                      prog))
+                                  = some j
+                              ∧ spanStartFirstZero
+                                  (traceFuel
+                                    (absProg fp) n
+                                    (serAbsEntry
+                                      imageLen 282
+                                      entries ix
+                                      prog))
+                                  = some (j + 1)
+                              ∧ firstEdge46To0
+                                  (traceFuel
+                                    (absProg fp) n
+                                    (serAbsEntry
+                                      imageLen 282
+                                      entries ix
+                                      prog))
+                                  = some j)
+                            → j = k)
+              ∧ ∀ k j,
+                  FailingWitnessIndex
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen 282
+                          entries ix prog)) k
+                    → FailingWitnessIndex
+                        (traceFuel (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog))
+                        j
+                    → k = j := by
+  refine ⟨serEntry_bridge_distance hbound hWF
+      hcount hix hprog,
+    fun lo hi hspan hlo hhi hslot => ?_⟩
+  refine ⟨fun k =>
+      failingEdge46To0Witness_eq_some_iff,
+    failingEdge46To0Ok_eq_true_iff_existsUnique,
+    fun hsucceeding =>
+      spanStartSucceedingOk_true_imp_no_witness
+        hsucceeding.1,
+    fun hboundary =>
+      serEntry_spanStartFailing_iff_checker_of_boundary_of_span
+        hspan hlo hhi hslot hboundary,
+    ?_,
+    fun k j hk hj =>
+      failingWitnessIndex_unique hk hj⟩
+  intro hboundary hfailing
+  have hcheck : failingEdge46To0Ok
+      (traceFuel (absProg fp) n
+        (serAbsEntry imageLen 282 entries ix
+          prog))
+      = true :=
+    (serEntry_spanStartFailing_iff_checker_of_boundary_of_span
+      hspan hlo hhi hslot hboundary).mp
+      hfailing
+  obtain ⟨k, t, t', hwit, hzero, hedge, -,
+    -, -, -, hrun, hpc, hstep, hpc', hlen,
+    hterm⟩ :=
+    failingEdge46To0Ok_traceFuel_before_terminal
+      hcheck
+  have hpred : FailingWitnessIndex
+      (traceFuel (absProg fp) n
+        (serAbsEntry imageLen 282 entries ix
+          prog)) k :=
+    failingEdge46To0Witness_eq_some_iff.mp
+      hwit
+  refine ⟨k, ⟨hpred, hwit, hzero, hedge,
+    t, t', hrun, hpc, hstep, hpc', hlen,
+    ?_⟩, fun j hj =>
+      failingWitnessIndex_unique hj.1 hpred⟩
+  rcases hterm with hrunning
+    | ⟨hbefore, -⟩
+  · exact Or.inl hrunning
+  · exact Or.inr hbefore
+
 
 
 -- Kernel-checked step examples over the executed subset. Each
