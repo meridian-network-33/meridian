@@ -21695,6 +21695,502 @@ class TransactionShapeTest(unittest.TestCase):
             self.assertFalse(by_label[label][2], label)
 
 
+
+    def _multisig_interest_cpi_guard_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "freeze_key", "new_key",
+                 "payer", "multisig", "mint", "src",
+                 "dst", "spare", "helper")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=200)}
+
+    def _multisig_interest_cpi_guard_cases(self):
+        addresses = \
+            self._multisig_interest_cpi_guard_addresses()
+        return list(
+            test_validator
+            .multisig_interest_cpi_guard_cases(
+                addresses))
+
+    def test_multisig_interest_cpi_guard_shapes(self):
+        addresses = \
+            self._multisig_interest_cpi_guard_addresses()
+        cases = self._multisig_interest_cpi_guard_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 29)
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        helper = addresses["helper"]
+        self.assertTrue(all(
+            ix[0] in (token_2022, helper)
+            for case in cases for ix in case[1]))
+        self.assertEqual(
+            [i for i, case in enumerate(cases)
+             if any(ix[0] == helper for ix in case[1])],
+            [3, 9, 10, 11, 13, 14, 15, 16, 18, 22, 30,
+             41, 49])
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+                self.assertIsNone(case[6])
+        # The guard flag is unwritten before the enable
+        # at 8, off at 34 while the destination is
+        # frozen, back on at 35, and off for good at 48
+        # under the holder. The rate updates at 29, 33,
+        # and 40, the rate authority rotates at 38 and
+        # clears at 50, the freeze authority rotates at
+        # 42 and clears at 44, the destination freezes
+        # at 31 and thaws at 36, the spare closes at
+        # 19, and the delegate approved at 4 is
+        # re-approved at 20 and revoked at 37.
+        self.assertEqual(
+            [cases[i][5]["guard_src"]
+             for i in (0, 7, 8, 33, 34, 35, 47, 48, 53)],
+            [None, None, True, True, False, True, True,
+             False, False])
+        self.assertEqual(
+            [cases[i][5]["current_rate"]
+             for i in (28, 29, 32, 33, 39, 40, 53)],
+            [500, 1000, 1000, 250, 250, 750, 750])
+        self.assertEqual(
+            [cases[i][5]["rate_authority"]
+             for i in (37, 38, 49, 50)],
+            ["multisig", "new_key", "new_key", None])
+        self.assertEqual(
+            [cases[i][5]["freeze_authority"]
+             for i in (41, 42, 43, 44)],
+            ["freeze_key", "holder", "holder", None])
+        self.assertEqual(
+            [cases[i][5]["dst_state"]
+             for i in (30, 31, 35, 36, 53)],
+            [1, 2, 2, 1, 1])
+        self.assertEqual(
+            [cases[i][5]["src_owner"] for i in (0, 45, 46)],
+            ["multisig", "multisig", "holder"])
+        self.assertEqual(
+            [cases[i][5]["spare_closed"]
+             for i in (18, 19)],
+            [False, True])
+        self.assertEqual(
+            [cases[i][5]["delegated_amount"]
+             for i in (3, 4, 19, 20, 22, 36, 37)],
+            [0, 50000, 50000, 60000, 48889, 48889, 0])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 999889)
+        self.assertEqual(final["src_amount"], 951000)
+        self.assertEqual(final["dst_amount"], 48889)
+        # Re-initializing interest is [33, 0] plus the
+        # rate authority and rate, the mint alone
+        # writable. Updating is [33, 1] plus the rate.
+        # Locking is [34, 0] and unlocking [34, 1].
+        self.assertEqual(
+            cases[1][1][0][2],
+            bytes([33, 0]) + addresses["multisig"]
+            + struct.pack("<h", 500))
+        self.assertEqual(
+            cases[1][1][0][1],
+            [(addresses["mint"], False, True)])
+        self.assertEqual(
+            cases[29][1][0][2],
+            bytes([33, 1]) + struct.pack("<h", 1000))
+        self.assertEqual(cases[8][1][0][2], bytes([34, 0]))
+        self.assertEqual(cases[34][1][0][2], bytes([34, 1]))
+        self.assertEqual(
+            cases[0][6], struct.pack("<Q", 165))
+        self.assertEqual(cases[23][6], b"1")
+        self.assertEqual(
+            cases[24][6], struct.pack("<Q", 1000000))
+        # Rotating the rate authority is SetAuthority
+        # type 7, the freeze authority type 1, and the
+        # source owner type 2.
+        self.assertEqual(
+            cases[38][1][0][2],
+            bytes([6, 7, 1]) + addresses["new_key"])
+        self.assertEqual(cases[50][1][0][2],
+                         bytes([6, 7, 0]))
+        self.assertEqual(
+            cases[42][1][0][2],
+            bytes([6, 1, 1]) + addresses["holder"])
+        self.assertEqual(
+            cases[46][1][0][2],
+            bytes([6, 2, 1]) + addresses["holder"])
+
+    def test_multisig_interest_cpi_guard_layout(self):
+        addresses = \
+            self._multisig_interest_cpi_guard_addresses()
+        cases = self._multisig_interest_cpi_guard_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "mint_key": addresses["mint_key"],
+                   "freeze_key": addresses["freeze_key"],
+                   "holder": addresses["holder"],
+                   "new_key": addresses["new_key"]}
+        interest = {
+            "initialization_timestamp": 1700000000,
+            "pre_update_average_rate": 500,
+            "last_update_timestamp": 1700000000,
+            "current_rate": 500}
+
+        def mint_bytes(index, fields=None):
+            return test_validator \
+                .memo_interest_mint_bytes(
+                    cases[index][5], pubkeys,
+                    fields or interest)
+
+        data = mint_bytes(0)
+        self.assertEqual(len(data), 222)
+        self.assertEqual(data[82:165], bytes(83))
+        self.assertEqual(data[165], 1)
+        self.assertEqual(
+            data[166:170], struct.pack("<HH", 10, 52))
+        self.assertEqual(
+            test_validator.memo_interest_mint_decode(data),
+            {"rate_authority": addresses["multisig"],
+             **interest})
+        final_interest = {
+            "initialization_timestamp": 1700000000,
+            "pre_update_average_rate": 625,
+            "last_update_timestamp": 1700000100,
+            "current_rate": 750}
+        final_data = mint_bytes(53, final_interest)
+        self.assertEqual(
+            test_validator
+            .memo_interest_mint_decode(final_data),
+            {"rate_authority": None, **final_interest})
+        decoded_final = behavior.decode_mint(final_data)
+        self.assertEqual(decoded_final["supply"], 999889)
+        self.assertIsNone(decoded_final["freeze_authority"])
+
+        def account_bytes(amount, owner=None, state=1,
+                          guard=None, delegate=None,
+                          delegated=0):
+            return test_validator \
+                .interest_cpi_guard_account_bytes(
+                    addresses["mint"],
+                    owner or addresses["multisig"],
+                    amount, state, guard, delegate,
+                    delegated)
+
+        unlocked = account_bytes(0)
+        self.assertEqual(len(unlocked), 176)
+        self.assertEqual(unlocked[165], 2)
+        self.assertEqual(unlocked[166:], bytes(10))
+        self.assertEqual(
+            test_validator
+            .interest_cpi_guard_account_decode(unlocked),
+            {"guard": None})
+        locked = account_bytes(951000, guard=False)
+        self.assertEqual(
+            locked[166:],
+            struct.pack("<HH", 11, 1) + bytes([0])
+            + bytes(5))
+        self.assertEqual(
+            test_validator
+            .interest_cpi_guard_account_decode(locked),
+            {"guard": False})
+        bad = bytearray(locked)
+        bad[170] = 2
+        self.assertIsNone(
+            test_validator
+            .interest_cpi_guard_account_decode(bytes(bad)))
+        self.assertIsNone(
+            test_validator
+            .interest_cpi_guard_account_decode(
+                locked[:175]))
+        delegated = account_bytes(
+            958777, delegate=addresses["delegate"],
+            delegated=48889)
+        decoded_delegated = behavior.decode_account(
+            delegated)
+        self.assertEqual(
+            decoded_delegated["delegate"],
+            chain.b58encode(addresses["delegate"]))
+        self.assertEqual(
+            decoded_delegated["delegated_amount"], 48889)
+
+    def _multisig_interest_cpi_guard_leg(self):
+        cases = self._multisig_interest_cpi_guard_cases()
+        missing = "MissingRequiredSignature"
+        kinds = [None] * 54
+        codes = [None] * 54
+        for i in (5, 6, 25, 26, 27):
+            kinds[i] = missing
+        for i, code in ((1, 6), (7, 4), (9, 42),
+                        (10, 42), (11, 42), (13, 45),
+                        (14, 45), (15, 43), (16, 43),
+                        (18, 44), (28, 4), (30, 42),
+                        (32, 17), (39, 4), (41, 42),
+                        (43, 4), (45, 16), (47, 4),
+                        (51, 29), (52, 15)):
+            kinds[i] = "Custom"
+            codes[i] = code
+        members = ["member-a", "member-b", "member-c"]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "helper_elf_sha256": "pin",
+            "helper_pin_sha256": "pin",
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "src": "src", "dst": "dst",
+            "spare": "spare",
+            "mint_len": 222, "account_len": 176,
+            "required_account_len": 165,
+            "src_owner_before": "multisig",
+            "src_owner_after": "holder",
+            "dst_owner": "holder",
+            "holder_account": "holder",
+            "delegate_account": "delegate",
+            "freeze_authority_before": "freeze-key",
+            "freeze_authority_rotated_to": "holder",
+            "freeze_authority_after": None,
+            "new_key_account": "new-key",
+            "rate_authority_before": "multisig",
+            "rate_authority_rotated_to": "new-key",
+            "rate_authority_after": None,
+            "rate_authority_decoded": None,
+            "initial_rate": 500,
+            "current_rate_after": 750,
+            "current_rate_decoded": 750,
+            "guard_src_after": False,
+            "guard_src_decoded": False,
+            "guard_dst_decoded": None,
+            "dst_state_after": 1,
+            "guard_locked_error_code": 42,
+            "burn_locked_error_code": 43,
+            "close_locked_error_code": 44,
+            "approve_locked_error_code": 45,
+            "already_in_use_error_code": 6,
+            "owner_mismatch_error_code": 4,
+            "no_authority_error_code": 29,
+            "authority_not_supported_error_code": 15,
+            "mint_cannot_freeze_error_code": 16,
+            "frozen_error_code": 17,
+            "refusal_amount": 111111,
+            "approved_amount": 50000,
+            "src_amount_before": 0,
+            "dst_amount_before": 0,
+            "supply_after": 999889,
+            "src_amount_after": 951000,
+            "dst_amount_after": 48889,
+            "delegate_after": None,
+            "delegated_amount_after": 0,
+            "spare_closed": True,
+            "spare_lamports_before_close": 786960,
+            "holder_lamports_before": 0,
+            "holder_lamports_delta": 786960,
+            "src_tail_hex": "020b000100" + "00" * 5,
+            "dst_tail_hex": "02" + "00" * 10,
+            "mint_tail_hex": "010a003400" + "00" * 48,
+            "setup": [
+                {"step": step, "err": None}
+                for step in (
+                    "deploy-helper-write-buffer",
+                    "create-multisig", "create-mint",
+                    "create-src", "create-dst",
+                    "create-spare",
+                    "initialize-multisig",
+                    "initialize-interest-bearing",
+                    "initialize-mint", "initialize-src",
+                    "initialize-dst", "initialize-spare")],
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "return_data_hex": (
+                     ret.hex() if ret is not None
+                     else None),
+                 "return_match": True,
+                 "interest_match": True,
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model,
+                     ret), kind, code
+                in zip(cases, kinds, codes,
+                       strict=True)]}
+
+    def test_multisig_interest_cpi_guard_gate(self):
+        gate = test_validator \
+            ._multisig_interest_cpi_guard_leg_ok
+        leg = self._multisig_interest_cpi_guard_leg()
+        self.assertTrue(gate(leg))
+        for field, value in (
+                ("rate_authority_decoded", "new-key"),
+                ("current_rate_decoded", 500),
+                ("guard_src_decoded", True),
+                ("guard_dst_decoded", False),
+                ("src_owner_after", "multisig"),
+                ("rate_authority_after", "new-key"),
+                ("freeze_authority_after", "holder"),
+                ("dst_state_after", 2),
+                ("supply_after", 999890),
+                ("spare_closed", False),
+                ("guard_locked_error_code", 43),
+                ("burn_locked_error_code", 42),
+                ("close_locked_error_code", 45),
+                ("approve_locked_error_code", 44),
+                ("already_in_use_error_code", 51),
+                ("owner_mismatch_error_code", 15),
+                ("no_authority_error_code", 15),
+                ("authority_not_supported_error_code", 29),
+                ("mint_cannot_freeze_error_code", 29),
+                ("frozen_error_code", 42),
+                ("mint_len", 176),
+                ("account_len", 222),
+                ("required_account_len", 176),
+                ("helper_elf_sha256", "other")):
+            self.assertFalse(
+                gate({**leg, field: value}), field)
+
+    def test_multisig_interest_cpi_guard_mutations(self):
+        gate = test_validator \
+            ._multisig_interest_cpi_guard_leg_ok
+        leg = self._multisig_interest_cpi_guard_leg()
+        for index in (1, 5, 6, 7, 9, 10, 11, 13, 14,
+                      15, 16, 18, 25, 26, 27, 28, 30,
+                      32, 39, 41, 43, 45, 47, 51, 52):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ), index)
+        for index in (0, 2, 3, 4, 8, 12, 17, 19, 20,
+                      21, 22, 23, 24, 29, 31, 33, 34,
+                      35, 36, 37, 38, 40, 42, 44, 46,
+                      48, 49, 50, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 42}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ), index)
+        # Precedence the other way: a locked CPI
+        # transfer below threshold as a threshold
+        # refusal, a locked approve as the transfer
+        # code, a frozen-destination transfer as the
+        # guard code, a rate update below threshold as
+        # a Custom refusal, or updating after clear as
+        # authority-not-supported each fails.
+        for index, kind, code in (
+                (11, "MissingRequiredSignature", None),
+                (13, "Custom", 42), (15, "Custom", 45),
+                (18, "Custom", 43), (32, "Custom", 42),
+                (25, "Custom", 4), (51, "Custom", 15),
+                (52, "Custom", 29), (1, "Custom", 51)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ), index)
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case,
+                 "return_data_hex": "b300000000000000"}
+                if i == 0 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 9 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "interest_match": False}
+                if i == 29 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
+    def test_multisig_interest_cpi_guard_precedence(self):
+        self.assertEqual(
+            test_validator.LEG_NAMES.count(
+                "token_2022_multisig_interest_cpi_guard"),
+            1)
+        self.assertEqual(
+            test_validator.LEG_RESULT_VARS[
+                "token_2022_multisig_interest_cpi_guard"],
+            "multisig_interest_cpi_guard")
+        self.assertEqual(
+            test_validator.parse_leg_filter(
+                "token_2022_multisig_interest_cpi_guard"),
+            ("token_2022_multisig_interest_cpi_guard",))
+        self.assertEqual(
+            test_validator.ICG_GUARD_LOCKED_CODE, 42)
+        self.assertEqual(
+            test_validator.ICG_BURN_LOCKED_CODE, 43)
+        self.assertEqual(
+            test_validator.ICG_CLOSE_LOCKED_CODE, 44)
+        self.assertEqual(
+            test_validator.ICG_APPROVE_LOCKED_CODE, 45)
+        self.assertEqual(
+            test_validator.ICG_ALREADY_IN_USE_CODE, 6)
+        self.assertEqual(
+            test_validator.ICG_OWNER_MISMATCH_CODE, 4)
+        self.assertEqual(
+            test_validator.ICG_NO_AUTHORITY_CODE, 29)
+        self.assertEqual(
+            test_validator
+            .ICG_AUTHORITY_NOT_SUPPORTED_CODE, 15)
+        self.assertEqual(
+            test_validator.ICG_MINT_CANNOT_FREEZE_CODE, 16)
+        self.assertEqual(test_validator.ICG_FROZEN_CODE, 17)
+        cases = self._multisig_interest_cpi_guard_cases()
+        by_label = {case[0]: case for case in cases}
+        # The lock refuses the owner through CPI ahead
+        # of the threshold, while direct forms, the
+        # delegate's CPI transfer, conversions, and
+        # rate updates land or answer while locked, and
+        # neither a rate update nor rotating the rate
+        # authority lifts it.
+        for label in ("cpi-transfer-before-lock",
+                      "direct-transfer-owner-while-locked",
+                      "approve-direct-while-locked",
+                      "burn-direct-while-locked",
+                      "close-spare-direct-while-locked",
+                      "delegate-cpi-transfer-while-locked",
+                      "amount-to-ui-amount-while-locked",
+                      "ui-amount-to-amount-while-locked",
+                      "update-rate-two-members-while-locked",
+                      "update-rate-while-dst-frozen-and"
+                      "-locked",
+                      "disable-cpi-guard-src-while-dst"
+                      "-frozen",
+                      "cpi-transfer-by-holder-after-guard"
+                      "-disable",
+                      "amount-to-ui-amount-after-clear"):
+            self.assertTrue(by_label[label][2], label)
+        for label in ("cpi-transfer-owner-while-locked",
+                      "cpi-transfer-owner-plain-while"
+                      "-locked",
+                      "cpi-transfer-owner-while-locked"
+                      "-one-member",
+                      "approve-cpi-while-locked",
+                      "burn-cpi-while-locked",
+                      "close-spare-cpi-while-locked",
+                      "cpi-transfer-owner-after-rate-update",
+                      "cpi-transfer-owner-after-rate"
+                      "-rotation",
+                      "direct-transfer-into-frozen-dst",
+                      "update-rate-after-clear"):
+            self.assertFalse(by_label[label][2], label)
+
+
     def _multisig_memo_transfer_cpi_guard_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "delegate",
