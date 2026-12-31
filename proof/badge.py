@@ -238,6 +238,9 @@ RECEIPTS = {
     "kamino-scope":
         "proof/receipts/"
         "kamino-scope-2026-12-31.json",
+    "jupiter-limit-order-v2":
+        "proof/receipts/"
+        "jupiter-limit-order-v2-2026-12-31.json",
 }
 
 COLORS = {

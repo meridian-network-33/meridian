@@ -66,7 +66,7 @@ class GenerateTest(unittest.TestCase):
             self.assertEqual(payload["message"], "unknown")
 
     def test_checked_in_receipts_exist(self):
-        self.assertEqual(len(badge.RECEIPTS), 83)
+        self.assertEqual(len(badge.RECEIPTS), 84)
         self.assertIn("tensor-marketplace", badge.RECEIPTS)
         self.assertIn("sanctum-infinity", badge.RECEIPTS)
         self.assertIn("metaplex-bubblegum", badge.RECEIPTS)
@@ -166,6 +166,8 @@ class GenerateTest(unittest.TestCase):
                       badge.RECEIPTS)
         self.assertIn("kamino-scope",
                       badge.RECEIPTS)
+        self.assertIn("jupiter-limit-order-v2",
+                      badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
 
@@ -240,6 +242,26 @@ class GenerateTest(unittest.TestCase):
         payload = json.loads(
             (ROOT / "badges"
              / "kamino-scope.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
+
+
+    def test_jupiter_limit_order_v2_badge_registered(self):
+        # Receipt #84 slug points at the checked-in
+        # receipt, and the checked-in badge payload
+        # is the fresh/green shields endpoint shape
+        # generated from live verification at issue.
+        self.assertEqual(
+            badge.RECEIPTS["jupiter-limit-order-v2"],
+            "proof/receipts/"
+            "jupiter-limit-order-v2-2026-12-31.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "jupiter-limit-order-v2.json").read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")
