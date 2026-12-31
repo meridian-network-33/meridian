@@ -3924,5 +3924,94 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+
+    def test_manifest_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "manifest-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #77. ID verified at issuance from
+        # the official Manifest repository README
+        # (github.com/Bonasa-Tech/manifest), whose
+        # Program IDs table lists this ID for
+        # Manifest (core) on mainnet. No ID was
+        # taken from memory or an aggregator. The
+        # deployed mainnet account lines up:
+        # executable, non-empty, upgradeable
+        # loader. Distinct from every earlier
+        # receipt: no earlier checked-in receipt
+        # pins this ID. Not a legacy program. This
+        # pins deployed bytes and authority only;
+        # behavior is unchecked and this is not
+        # an audit.
+        self.assertEqual(r["label"], "Manifest")
+        self.assertEqual(
+            r["program_id"],
+            "MNFSTqtC93rEfYHB6hF82sKdZpUDFWkViLBy"
+            "Ld1k1Ms")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         486624)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "65bc022e4e5e1a609dd37e915aa25212bdca"
+            "7bc9075379b9f93fbb62bd3e10dd")
+        self.assertEqual(r["elf"]["text_len"], 338744)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         479472220)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e1111111111111111"
+            "1111111")
+        self.assertTrue(r["program"]["executable"])
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "CDFU8tEWsVU2ZMiek57Sgk3Huha2yBNcSHLA"
+            "ts3V3Cbf")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        # Verified-build record present under the
+        # current upgrade authority, naming this
+        # program and the live deployed slot. No
+        # rebuild is run, so source correspondence
+        # is unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["address"],
+            "CpeLNfqcoS7vxuj2hZZ447aEjEgUd9wSmu2L"
+            "B4Y11Kxg")
+        self.assertTrue(vb["address_matches_program"])
+        self.assertTrue(vb["signer_matches_authority"])
+        self.assertEqual(vb["deploy_slot_relation"],
+                         "equal")
+        self.assertEqual(
+            vb["record"]["git_url"],
+            "https://github.com/Bonasa-Tech/manifest")
+        self.assertEqual(
+            vb["record"]["commit"],
+            "c4082019dffba34e30ae4da75f9927bc8056"
+            "855c")
+        # Canonical IDL and security metadata
+        # both absent; absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["3QWmvCZzG3fa3CQE52rXEMzyvLt4QTfccnNm"
+             "axSnvauR",
+             "BSAoH5rxyEDzddBfWMsiaBVNFd4PBTTUYNNE"
+             "FCWQ5ipC"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
