@@ -1942,3 +1942,22 @@ behavior unchecked, verified fresh, not an audit. Outreach
 402 account disabled, no purchase, code committed, site counts
 updated in repo pending deploy.
 1326 tests.
+
+## 2026-12-30 iteration 71
+Validator: CpiGuard + Pausable combo multisig leg 54 cases
+exact bytes refusals unchanged. Pause precedes guard: owner
+CPI paused+locked Custom 67 not 42, burn 67 not 43, plain
+31 first, CPI approve 45 close 44 administration not pause
+gated, clear owner paused+locked 47, unpause while locked
+guard still refuses, disable guard while paused pause still
+gates, authorities independent, clearing pause while paused
+strands mint. Bridge: witness index unique in Lean composed
+into BridgeDistance, decidable checker, 25 succeeding 163
+failing, 3 new kernel inputs, census 3358/7024 47.8% over
+188 executions jumps165/629 opcode 0xaf and 65/67 abort
+sites unvisited equivalence not proved. Receipt MPL System
+Extras seventy-fourth, ID verified official mpl-toolbox
+declare_id, no upgrade authority, verified build not
+derivable, IDL/security absent, behavior unchecked, verified
+fresh, not an audit. Vercel blocked 402 wait, git only.
+1341 tests.
