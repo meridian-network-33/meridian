@@ -4013,5 +4013,85 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+    def test_meteora_dynamic_bonding_curve_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-dynamic-bonding-curve"
+                  "-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #78. ID verified at issuance from
+        # the official Meteora Dynamic Bonding Curve
+        # SDK repository README
+        # (github.com/MeteoraAg/
+        # dynamic-bonding-curve-sdk), whose Program
+        # Address section lists this ID for
+        # mainnet-beta. No ID was taken from memory
+        # or an aggregator. The deployed mainnet
+        # account lines up: executable, non-empty,
+        # upgradeable loader. Distinct from every
+        # earlier receipt: no earlier checked-in
+        # receipt pins this ID. Not a legacy
+        # program. This pins deployed bytes and
+        # authority only; behavior is unchecked and
+        # this is not an audit.
+        self.assertEqual(
+            r["label"],
+            "Meteora Dynamic Bonding Curve")
+        self.assertEqual(
+            r["program_id"],
+            "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4"
+            "DuSMaqN")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         2326577)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "e2bfc853c1a1778dd8ee40ea9a0f3edf5587"
+            "442360c57c685e7e3024ad0cad47")
+        self.assertEqual(r["elf"]["text_len"], 1550296)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         457502600)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e1111111111111111"
+            "1111111")
+        self.assertTrue(r["program"]["executable"])
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "JADaUV8kvDpDbJr55wxXJHVaBS3VCj8thZZH"
+            "jfeuCVLd")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        # No verified-build record under the
+        # current upgrade authority; absence
+        # pinned, no rebuild run, source
+        # correspondence unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "CcsjN1c47SSn1vSbBWDvJw3FrbWv3gkRARzK"
+            "rS76bXAZ")
+        # Canonical IDL and security metadata
+        # both absent; absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["GjDv9cL7q4cRCNhLe9WbVnAcHqCoa4x1XDp"
+             "hiFsQu6TC",
+             "CKAvZAE5Ze1eJaYRgUsPh5N7SbKWPpd3yCR"
+             "vWJK9C7z7"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
