@@ -17673,6 +17673,544 @@ class TransactionShapeTest(unittest.TestCase):
                 for i, case in enumerate(leg["cases"])]}
         ))
 
+    def _multisig_nontransferable_pausable_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "mint_key",
+                 "freeze_key", "new_key", "payer",
+                 "ata_owner", "multisig", "mint",
+                 "alt_mint", "src", "dst", "spare",
+                 "ata")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles,
+                                         start=216)}
+
+    def _multisig_nontransferable_pausable_cases(self):
+        addresses = \
+            self._multisig_nontransferable_pausable_addresses()
+        return test_validator \
+            .multisig_nontransferable_pausable_cases(
+                addresses)
+
+    def test_multisig_nontransferable_pausable_shapes(self):
+        addresses = \
+            self._multisig_nontransferable_pausable_addresses()
+        cases = \
+            self._multisig_nontransferable_pausable_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 24)
+        # Every instruction targets Token-2022 except
+        # the two ATA creates, which target the
+        # Associated Token program.
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        ata_program = chain.b58decode(
+            test_validator.ATA_PROGRAM_ID)
+        self.assertTrue(all(
+            case[1][0] in (token_2022, ata_program)
+            for case in cases))
+        self.assertEqual(
+            [i for i, case in enumerate(cases)
+             if case[1][0] == ata_program],
+            [12, 15])
+        # Refusals leave the model untouched and answer
+        # no return data.
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+                self.assertIsNone(case[6])
+        # The mint pauses at 21, resumes at 38, pauses
+        # again by the plain key at 44, and ends stranded
+        # paused; the pause authority rotates at 42 and
+        # clears while paused at 45.
+        self.assertEqual(
+            [cases[i][5]["paused"]
+             for i in (20, 21, 37, 38, 43, 44, 53)],
+            [False, True, True, False, False, True, True])
+        self.assertEqual(
+            [cases[i][5]["pause_authority"]
+             for i in (41, 42, 44, 45)],
+            ["multisig", "new_key", "new_key", None])
+        # The delegate is approved at 5, survives its
+        # refused transfers at 6 and while paused at
+        # 26, and is revoked at 7, 27, and stranded at
+        # 53; the destination freezes and thaws while
+        # paused at 31 and 32, the spare closes while
+        # paused at 33, and the ATA exists from 12.
+        self.assertEqual(
+            [cases[i][5]["delegate"]
+             for i in (4, 5, 6, 7, 25, 26, 27, 52, 53)],
+            [None, "mallory", "mallory", None, "mallory",
+             "mallory", None, "mallory", None])
+        self.assertEqual(
+            cases[5][5]["delegated_amount"], 50000)
+        self.assertEqual(
+            [cases[i][5]["dst_state"]
+             for i in (30, 31, 32)],
+            [1, 2, 1])
+        self.assertEqual(
+            [cases[i][5]["spare_closed"]
+             for i in (32, 33)],
+            [False, True])
+        self.assertEqual(
+            [cases[i][5]["ata_exists"]
+             for i in (11, 12, 53)],
+            [False, True, True])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 1133000)
+        self.assertEqual(final["src_amount"], 993000)
+        self.assertEqual(final["dst_amount"], 100000)
+        self.assertEqual(final["ata_amount"], 40000)
+        # Re-initializing is [32] on the mint alone for
+        # NonTransferable and [44, 0] plus the pause
+        # authority for Pausable.
+        self.assertEqual(cases[1][1][2], bytes([32]))
+        self.assertEqual(
+            cases[1][1][1],
+            [(addresses["mint"], False, True)])
+        self.assertEqual(
+            cases[2][1][2],
+            bytes([44, 0]) + addresses["multisig"])
+        self.assertEqual(
+            cases[2][1][1],
+            [(addresses["mint"], False, True)])
+        # The plain transfer (3, and again while paused
+        # at 24 and stranded at 49) carries no mint
+        # account; the checked form (4, 23, 48) names it
+        # with the decimals byte, all stating the same
+        # raw refusal amount.
+        for index in (3, 24, 49):
+            self.assertEqual(
+                cases[index][1][2],
+                bytes([3]) + struct.pack("<Q", 111111))
+            self.assertEqual(
+                [account for account, _s, _w
+                 in cases[index][1][1]],
+                [addresses["src"], addresses["dst"],
+                 addresses["holder"], addresses["holder"]])
+        for index in (4, 23, 48):
+            self.assertEqual(
+                cases[index][1][2],
+                bytes([12]) + struct.pack("<Q", 111111)
+                + bytes([behavior.DECIMALS]))
+        # Pause is [44, 1] and resume [44, 2] on the
+        # mint writable, the pause authority unsigned,
+        # then the member signer accounts; the unsigned
+        # form lists the multisig itself unsigned beside
+        # one member. Rotating the pause authority is
+        # SetAuthority type 16, clearing it to none, and
+        # reassigning the account owner is type 2.
+        self.assertEqual(cases[21][1][2], bytes([44, 1]))
+        self.assertEqual(
+            cases[21][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[19][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False)])
+        self.assertEqual(cases[38][1][2], bytes([44, 2]))
+        self.assertEqual(cases[42][1][2][:3],
+                         bytes([6, 16, 1]))
+        self.assertEqual(cases[45][1][2],
+                         bytes([6, 16, 0]))
+        self.assertEqual(cases[8][1][2][:3],
+                         bytes([6, 2, 1]))
+        # MintTo while paused is [7], the plain burn
+        # [8], the stranded checked burn [15] with the
+        # decimals byte, approve-checked [13] with the
+        # amount and decimals byte, revoke [5], freeze
+        # [10], thaw [11], and close [9].
+        self.assertEqual(
+            cases[28][1][2],
+            bytes([7]) + struct.pack("<Q", 111111))
+        self.assertEqual(
+            cases[29][1][2],
+            bytes([8]) + struct.pack("<Q", 111111))
+        self.assertEqual(
+            cases[51][1][2],
+            bytes([15]) + struct.pack("<Q", 111111)
+            + bytes([behavior.DECIMALS]))
+        self.assertEqual(
+            cases[5][1][2],
+            bytes([13]) + struct.pack("<Q", 50000)
+            + bytes([behavior.DECIMALS]))
+        self.assertEqual(cases[27][1][2], bytes([5]))
+        self.assertEqual(cases[31][1][2], bytes([10]))
+        self.assertEqual(cases[32][1][2], bytes([11]))
+        self.assertEqual(cases[33][1][2], bytes([9]))
+        # The account size answers the combo pair's
+        # 178 before and while paused, and the ATA
+        # create answers the same 178.
+        for index in (0, 12, 34):
+            self.assertEqual(
+                cases[index][6],
+                struct.pack("<Q", 178))
+
+    def test_multisig_nontransferable_pausable_layout(self):
+        addresses = \
+            self._multisig_nontransferable_pausable_addresses()
+        cases = \
+            self._multisig_nontransferable_pausable_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "mint_key": addresses["mint_key"],
+                   "freeze_key": addresses["freeze_key"],
+                   "new_key": addresses["new_key"]}
+        alt_model = {
+            "supply": 0, "paused": False,
+            "pause_authority": "multisig"}
+
+        # Mint before the first case and final: 207
+        # bytes, zero padding to the account-type byte
+        # at 165, then the empty NonTransferable TLV
+        # (type 9) and the Pausable TLV (type 26,
+        # length 33) in initialization order; the
+        # reverse-order mint carries the same pair
+        # pausable first at the same length.
+        def mint_bytes(index):
+            return test_validator \
+                .nontransferable_pausable_mint_bytes(
+                    cases[index][5], pubkeys)
+
+        for index in (0, 53):
+            data = mint_bytes(index)
+            self.assertEqual(len(data), 207)
+            self.assertEqual(data[82:165], bytes(83))
+            self.assertEqual(data[165], 1)
+            self.assertEqual(
+                data[166:170], struct.pack("<HH", 9, 0))
+            self.assertEqual(
+                data[170:174], struct.pack("<HH", 26, 33))
+        self.assertEqual(
+            mint_bytes(0)[174:206],
+            addresses["multisig"])
+        self.assertEqual(mint_bytes(0)[206], 0)
+        self.assertEqual(
+            mint_bytes(53)[174:206], bytes(32))
+        self.assertEqual(mint_bytes(53)[206], 1)
+        alt_data = test_validator \
+            .nontransferable_pausable_mint_bytes(
+                alt_model, pubkeys, reversed_order=True)
+        self.assertEqual(len(alt_data), 207)
+        self.assertEqual(
+            alt_data[166:170], struct.pack("<HH", 26, 33))
+        self.assertEqual(
+            alt_data[203:207], struct.pack("<HH", 9, 0))
+        self.assertEqual(
+            test_validator
+            .nontransferable_pausable_mint_decode(
+                mint_bytes(0)),
+            {"pause_authority": addresses["multisig"],
+             "paused": 0})
+        self.assertEqual(
+            test_validator
+            .nontransferable_pausable_mint_decode(
+                mint_bytes(53)),
+            {"pause_authority": None, "paused": 1})
+        self.assertEqual(
+            test_validator
+            .nontransferable_pausable_mint_decode(
+                alt_data, reversed_order=True),
+            {"pause_authority": addresses["multisig"],
+             "paused": 0})
+        # The wrong order, a swapped TLV type, or a
+        # truncated mint does not decode.
+        self.assertIsNone(test_validator
+                          .nontransferable_pausable_mint_decode(
+                              alt_data))
+        self.assertIsNone(test_validator
+                          .nontransferable_pausable_mint_decode(
+                              mint_bytes(0),
+                              reversed_order=True))
+        data = bytearray(mint_bytes(53))
+        data[166:168] = struct.pack("<H", 26)
+        self.assertIsNone(test_validator
+                          .nontransferable_pausable_mint_decode(
+                              bytes(data)))
+        self.assertIsNone(test_validator
+                          .nontransferable_pausable_mint_decode(
+                              mint_bytes(53)[:206]))
+        decoded_before = behavior.decode_mint(
+            mint_bytes(0))
+        self.assertEqual(
+            decoded_before["mint_authority"],
+            chain.b58encode(addresses["mint_key"]))
+        self.assertEqual(
+            decoded_before["freeze_authority"],
+            chain.b58encode(addresses["freeze_key"]))
+        decoded_final = behavior.decode_mint(
+            mint_bytes(53))
+        self.assertEqual(decoded_final["supply"], 1133000)
+        # Plain accounts are 178 bytes with the
+        # NonTransferableAccount, ImmutableOwner, and
+        # PausableAccount tails; the ATA carries the
+        # same three with ImmutableOwner first.
+        account = test_validator \
+            .nontransferable_pausable_account_bytes(
+                addresses["mint"], addresses["holder"],
+                100000, 1)
+        self.assertEqual(len(account), 178)
+        self.assertEqual(
+            account[165:],
+            bytes([2]) + struct.pack("<HH", 13, 0)
+            + struct.pack("<HH", 7, 0)
+            + struct.pack("<HH", 27, 0))
+        ata_account = test_validator \
+            .nontransferable_pausable_account_bytes(
+                addresses["mint"], addresses["ata_owner"],
+                40000, 1, ata=True)
+        self.assertEqual(len(ata_account), 178)
+        self.assertEqual(
+            ata_account[165:],
+            bytes([2]) + struct.pack("<HH", 7, 0)
+            + struct.pack("<HH", 13, 0)
+            + struct.pack("<HH", 27, 0))
+        decoded_account = behavior.decode_account(account)
+        self.assertEqual(decoded_account["amount"], 100000)
+        self.assertEqual(decoded_account["state"], 1)
+
+    def _multisig_nontransferable_pausable_leg(self):
+        cases = \
+            self._multisig_nontransferable_pausable_cases()
+        missing = "MissingRequiredSignature"
+        kinds = [None] * 54
+        codes = [None] * 54
+        for i in (16, 17, 18, 19, 35, 36):
+            kinds[i] = missing
+        kinds[15] = "IllegalOwner"
+        for i, code in ((1, 6), (2, 6), (3, 37),
+                        (4, 37), (6, 37), (8, 34),
+                        (14, 37), (20, 4), (23, 37),
+                        (24, 37), (26, 37), (28, 67),
+                        (29, 67), (30, 67), (37, 4),
+                        (40, 37), (43, 4), (46, 15),
+                        (47, 15), (48, 37), (49, 37),
+                        (50, 67), (51, 67)):
+            kinds[i] = "Custom"
+            codes[i] = code
+        members = ["member-a", "member-b", "member-c"]
+        steps = ['create-multisig', 'create-mint',
+                 'create-alt_mint', 'create-src',
+                 'create-dst', 'create-spare',
+                 'initialize-multisig',
+                 'initialize-non-transferable',
+                 'initialize-pausable', 'initialize-mint',
+                 'initialize-alt-pausable',
+                 'initialize-alt-non-transferable',
+                 'initialize-alt-mint', 'initialize-src',
+                 'initialize-dst', 'initialize-spare',
+                 'mint-src-amount', 'mint-dst-amount']
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "alt_mint": "alt-mint",
+            "src": "src", "dst": "dst", "spare": "spare",
+            "ata": "ata",
+            "mint_len": 207, "alt_mint_len": 207,
+            "account_len": 178, "ata_len": 178,
+            "src_owner": "holder", "dst_owner": "holder",
+            "holder_account": "holder",
+            "ata_owner_account": "ata-owner",
+            "mint_authority_account": "mint-key",
+            "freeze_authority_account": "freeze-key",
+            "new_key_account": "new-key",
+            "pause_authority_before": "multisig",
+            "pause_authority_after": None,
+            "pause_authority_decoded": None,
+            "alt_pause_authority_decoded": "multisig",
+            "alt_paused_decoded": 0,
+            "alt_supply_after": 0,
+            "paused_after": True, "paused_decoded": 1,
+            "dst_state_after": 1,
+            "spare_closed": True,
+            "spare_lamports_before_close": 777350,
+            "holder_lamports_before": 0,
+            "holder_lamports_after": 777350,
+            "holder_lamports_delta": 777350,
+            "non_transferable_error_code": 37,
+            "mint_paused_error_code": 67,
+            "immutable_owner_error_code": 34,
+            "already_in_use_error_code": 6,
+            "owner_mismatch_error_code": 4,
+            "authority_not_supported_error_code": 15,
+            "supply_after": 1133000,
+            "src_amount_after": 993000,
+            "dst_amount_after": 100000,
+            "ata_amount_after": 40000,
+            "delegate_after": None,
+            "delegated_amount_after": 0,
+            "src_tail_hex": "020d000000070000001b000000",
+            "dst_tail_hex": "020d000000070000001b000000",
+            "ata_tail_hex": "02070000000d0000001b000000",
+            "mint_tail_hex":
+                "01" + "09000000" + "1a002100"
+                + "00" * 32 + "01",
+            "alt_mint_tail_hex":
+                "01" + "1a002100" + "11" * 32 + "00"
+                + "09000000",
+            "setup": [{"step": step, "err": None}
+                      for step in steps],
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "return_data_hex": (
+                     ret.hex() if ret is not None
+                     else None),
+                 "return_match": True,
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model,
+                     ret), kind, code in zip(
+                    cases, kinds, codes, strict=True)]}
+
+    def test_multisig_nontransferable_pausable_gate(self):
+        gate = test_validator \
+            ._multisig_nontransferable_pausable_leg_ok
+        leg = self._multisig_nontransferable_pausable_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "paused_after": False}))
+        self.assertFalse(gate(
+            {**leg, "paused_decoded": 0}))
+        self.assertFalse(gate(
+            {**leg, "alt_paused_decoded": 1}))
+        self.assertFalse(gate(
+            {**leg, "alt_supply_after": 7}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1133001}))
+        self.assertFalse(gate(
+            {**leg, "ata_amount_after": 0}))
+        self.assertFalse(gate(
+            {**leg, "spare_closed": False}))
+        self.assertFalse(gate(
+            {**leg, "holder_lamports_delta": 0}))
+        self.assertFalse(gate(
+            {**leg, "non_transferable_error_code": 67}))
+        self.assertFalse(gate(
+            {**leg, "mint_paused_error_code": 37}))
+        self.assertFalse(gate(
+            {**leg, "immutable_owner_error_code": 37}))
+        self.assertFalse(gate(
+            {**leg, "already_in_use_error_code": 4}))
+        self.assertFalse(gate(
+            {**leg, "owner_mismatch_error_code": 6}))
+        self.assertFalse(gate(
+            {**leg,
+             "authority_not_supported_error_code": 29}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 208}))
+        self.assertFalse(gate(
+            {**leg, "alt_mint_len": 206}))
+        self.assertFalse(gate(
+            {**leg, "account_len": 170}))
+        self.assertFalse(gate(
+            {**leg, "ata_len": 170}))
+        self.assertFalse(gate(
+            {**leg, "pause_authority_decoded": "new-key"}))
+        self.assertFalse(gate(
+            {**leg,
+             "alt_pause_authority_decoded": "new-key"}))
+        self.assertFalse(gate(
+            {**leg,
+             "src_tail_hex": "020d0000001b00000007000000"}))
+        self.assertFalse(gate(
+            {**leg,
+             "ata_tail_hex": "020d000000070000001b000000"}))
+
+    def test_multisig_nontransferable_pausable_mutations(self):
+        gate = test_validator \
+            ._multisig_nontransferable_pausable_leg_ok
+        leg = self._multisig_nontransferable_pausable_leg()
+        # Re-initializing, a transfer in any form
+        # before, during, or after the pause, pausing
+        # or resuming below threshold or by the wrong
+        # or former authority, minting or burning while
+        # paused or stranded, reassigning the owner, a
+        # second ATA create, or an act after the clear
+        # succeeding each fails.
+        for index in (1, 2, 3, 4, 6, 8, 14, 15, 16,
+                      17, 18, 19, 20, 23, 24, 26, 28,
+                      29, 30, 35, 36, 37, 40, 43, 46,
+                      47, 48, 49, 50, 51):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The size query, approve, revoke, minting,
+        # burning, the ATA create and funding, a
+        # threshold pause or resume, freeze, thaw, or
+        # close while paused, a rotation, or a clear
+        # failing each fails.
+        for index in (0, 5, 7, 9, 10, 11, 12, 13, 21,
+                      22, 25, 27, 31, 32, 33, 34, 38,
+                      39, 41, 42, 44, 45, 52, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 37}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The precedence reading the other way -- a
+        # transfer as paused (67) or mint-required (31)
+        # instead of non-transferable (37) before,
+        # during, or after the pause, minting or
+        # burning while paused as non-transferable, a
+        # wrong pause authority as paused, resuming
+        # after the clear as NoAuthorityExists (29) or
+        # rotating back as NoAuthorityExists -- a size
+        # answer of the wrong length, or a refusal that
+        # moved state each fail.
+        for index, code in ((3, 31), (4, 67), (23, 67),
+                            (24, 31), (26, 67), (28, 37),
+                            (29, 37), (40, 67), (48, 67),
+                            (49, 31), (50, 37), (51, 37),
+                            (20, 67), (46, 29), (47, 29)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "error_kind": "Custom",
+                 "error_code": 4}
+                if i == 16 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "return_data_hex": "aa00000000000000"}
+                if i == 0 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 23 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
     def _multisig_interest_transfer_fee_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "mint_key",

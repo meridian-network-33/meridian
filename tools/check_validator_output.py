@@ -13136,6 +13136,179 @@ def check_token_2022_multisig_cpi_guard_pausable(out):
     ), cp
 
 
+def check_token_2022_multisig_nontransferable_pausable(out):
+    ntp = out["token_2022_multisig_nontransferable_pausable"]
+    assert (
+        ntp["preload"] == "agave genesis --bpf-program"
+    ), ntp
+    assert ntp["all_agree"] and ntp["pre_state_match"], ntp
+    assert (
+        ntp["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), ntp
+    assert (
+        ntp["multisig_len"] == 355 and
+        len(set(ntp["members"])) == 3
+    ), ntp
+    assert (
+        ntp["mint_len"] == 207 and
+        ntp["alt_mint_len"] == 207 and
+        ntp["account_len"] == 178 and
+        ntp["ata_len"] == 178
+    ), ntp
+    assert (
+        ntp["pause_authority_before"] ==
+        ntp["multisig_account"] and
+        ntp["pause_authority_after"] is None and
+        ntp["pause_authority_decoded"] is None and
+        ntp["alt_pause_authority_decoded"] ==
+        ntp["multisig_account"] and
+        ntp["alt_paused_decoded"] == 0 and
+        ntp["alt_supply_after"] == 0 and
+        ntp["paused_after"] is True and
+        ntp["paused_decoded"] == 1 and
+        ntp["dst_state_after"] == 1 and
+        ntp["spare_closed"] is True and
+        ntp["holder_lamports_before"] == 0 and
+        ntp["holder_lamports_delta"] ==
+        ntp["spare_lamports_before_close"] and
+        ntp["holder_lamports_after"] ==
+        ntp["spare_lamports_before_close"]
+    ), ntp
+    assert (
+        [s["step"] for s in ntp["setup"]] ==
+        ['create-multisig', 'create-mint', 'create-alt_mint', 'create-src',
+        'create-dst', 'create-spare', 'initialize-multisig',
+        'initialize-non-transferable', 'initialize-pausable',
+        'initialize-mint', 'initialize-alt-pausable',
+        'initialize-alt-non-transferable', 'initialize-alt-mint',
+        'initialize-src', 'initialize-dst', 'initialize-spare',
+        'mint-src-amount', 'mint-dst-amount']
+        and all(s["err"] is None for s in ntp["setup"])
+    ), ntp
+    assert (
+        ntp["non_transferable_error_code"] == 37 and
+        ntp["mint_paused_error_code"] == 67 and
+        ntp["immutable_owner_error_code"] == 34 and
+        ntp["already_in_use_error_code"] == 6 and
+        ntp["owner_mismatch_error_code"] == 4 and
+        ntp["authority_not_supported_error_code"] == 15
+    ), ntp
+    assert (
+        ntp["supply_after"] == 1133000 and
+        ntp["src_amount_after"] == 993000 and
+        ntp["dst_amount_after"] == 100000 and
+        ntp["ata_amount_after"] == 40000 and
+        ntp["delegate_after"] is None and
+        ntp["delegated_amount_after"] == 0 and
+        ntp["src_tail_hex"] == "020d000000070000001b000000" and
+        ntp["dst_tail_hex"] == "020d000000070000001b000000" and
+        ntp["ata_tail_hex"] == "02070000000d0000001b000000" and
+        ntp["mint_tail_hex"] ==
+        "01" + "09000000" + "1a002100" + "00" * 32 + "01"
+        and len(ntp["alt_mint_tail_hex"]) == 84
+        and ntp["alt_mint_tail_hex"].startswith("011a002100")
+        and ntp["alt_mint_tail_hex"].endswith("0009000000")
+    ), ntp
+    assert (
+        [c["label"] for c in ntp["cases"]] ==
+        ['get-account-data-size', 'reinitialize-non-transferable',
+        'reinitialize-pausable', 'transfer-plain-before-pause',
+        'transfer-checked-before-pause', 'approve-checked-delegate',
+        'delegate-transfer-checked-before-pause', 'revoke-delegate',
+        'set-authority-account-owner-immutable', 'mint-to-dst', 'burn-src',
+        'burn-checked-dst', 'create-ata-non-transferable-pausable',
+        'mint-to-ata', 'transfer-checked-to-ata',
+        'create-ata-non-transferable-pausable-again', 'pause-one-member',
+        'pause-duplicate-member', 'pause-member-and-nonmember',
+        'pause-unsigned-beside-one-member', 'pause-wrong-authority',
+        'pause-two-members', 'pause-again-three-members',
+        'transfer-checked-while-paused', 'transfer-plain-while-paused',
+        'approve-delegate-while-paused', 'delegate-transfer-while-paused',
+        'revoke-delegate-while-paused', 'mint-to-while-paused',
+        'burn-while-paused', 'burn-checked-while-paused',
+        'freeze-dst-while-paused', 'thaw-dst-while-paused',
+        'close-spare-while-paused', 'get-account-data-size-while-paused',
+        'resume-one-member', 'resume-duplicate-member',
+        'resume-wrong-authority', 'resume-two-members',
+        'resume-again-three-members', 'transfer-checked-after-resume',
+        'mint-to-src-after-resume', 'rotate-pause-authority-two-members',
+        'pause-by-former-multisig', 'pause-by-new-authority',
+        'clear-pause-authority-while-paused', 'resume-after-clear',
+        'rotate-pause-authority-after-clear',
+        'transfer-checked-after-clear-while-paused',
+        'transfer-plain-after-clear-while-paused',
+        'mint-to-while-stranded-paused',
+        'burn-checked-while-stranded-paused',
+        'approve-delegate-while-stranded-paused',
+        'revoke-delegate-while-stranded-paused']
+    ), ntp
+    assert (
+        [c["actual_ok"] for c in ntp["cases"]] ==
+        [True, False, False, False, False, True, False, True, False, True,
+        True, True, True, True, False, False, False, False, False, False,
+        False, True, True, False, False, True, False, True, False, False,
+        False, True, True, True, True, False, False, False, True, True,
+        False, True, True, False, True, True, False, False, False, False,
+        False, False, True, True]
+    ), ntp
+    assert (
+        [c["error_kind"] for c in ntp["cases"]] ==
+        [None, 'Custom', 'Custom', 'Custom', 'Custom', None, 'Custom', None,
+        'Custom', None, None, None, None, None, 'Custom', 'IllegalOwner',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'MissingRequiredSignature', 'Custom',
+        None, None, 'Custom', 'Custom', None, 'Custom', None, 'Custom',
+        'Custom', 'Custom', None, None, None, None,
+        'MissingRequiredSignature', 'MissingRequiredSignature', 'Custom',
+        None, None, 'Custom', None, None, 'Custom', None, None, 'Custom',
+        'Custom', 'Custom', 'Custom', 'Custom', 'Custom', None, None]
+    ), ntp
+    assert (
+        [c["error_code"] for c in ntp["cases"]] ==
+        [None, 6, 6, 37, 37, None, 37, None, 34, None, None, None, None,
+        None, 37, None, None, None, None, None, 4, None, None, 37, 37, None,
+        37, None, 67, 67, 67, None, None, None, None, None, None, 4, None,
+        None, 37, None, None, 4, None, None, 15, 15, 37, 37, 67, 67, None,
+        None]
+    ), ntp
+    assert (
+        [c["signers"] for c in ntp["cases"]] ==
+        [[], [], [], ['holder'], ['holder'], ['holder'], ['mallory'],
+        ['holder'], ['holder'], ['mint_key'], ['holder'], ['holder'], [],
+        ['mint_key'], ['holder'], [], ['member_a'], ['member_a'],
+        ['member_a', 'mallory'], ['member_a'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['member_a', 'member_b', 'member_c'],
+        ['holder'], ['holder'], ['holder'], ['mallory'], ['holder'],
+        ['mint_key'], ['holder'], ['holder'], ['freeze_key'],
+        ['freeze_key'], ['holder'], [], ['member_b'], ['member_b'],
+        ['member_b', 'member_c'], ['member_b', 'member_c'], ['member_a',
+        'member_b', 'member_c'], ['holder'], ['mint_key'], ['member_a',
+        'member_c'], ['member_a', 'member_c'], ['new_key'], ['new_key'],
+        ['new_key'], ['new_key'], ['holder'], ['holder'], ['mint_key'],
+        ['holder'], ['holder'], ['holder']]
+    ), ntp
+    assert (
+        [c["return_data_hex"] for c in ntp["cases"]]
+        ==
+        ['b200000000000000', None, None, None, None, None, None, None, None,
+        None, None, None, 'b200000000000000', None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, 'b200000000000000', None, None, None,
+        None, None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None]
+    ), ntp
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["return_match"]
+        for c in ntp["cases"]
+    ), ntp
+    assert all(
+        c["unchanged"] for c in ntp["cases"]
+        if not c["actual_ok"]
+    ), ntp
+
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -13254,6 +13427,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_cpi_guard_transfer_fee,
     "token_2022_multisig_cpi_guard_pausable":
         check_token_2022_multisig_cpi_guard_pausable,
+    "token_2022_multisig_nontransferable_pausable":
+        check_token_2022_multisig_nontransferable_pausable,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,
