@@ -13735,6 +13735,228 @@ def check_token_2022_multisig_cpi_guard_default_state(out):
     ), cp
 
 
+def check_token_2022_multisig_memo_transfer_cpi_guard(out):
+    cp = out[
+        "token_2022_multisig_memo_transfer_cpi_guard"]
+    assert (
+        cp["preload"] == "agave genesis --bpf-program"
+    ), cp
+    assert cp["all_agree"] and cp["pre_state_match"], cp
+    assert (
+        cp["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" and
+        cp["memo_program_id"] ==
+        "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
+    ), cp
+    assert (
+        cp["helper_fixture"] ==
+        "proof/cpi-helper-program/deploy/"
+        "meridian_cpi_helper.so" and
+        cp["helper_elf_bytes"] == 26016 and
+        cp["helper_elf_sha256"] ==
+        "ec599eb1ff22a665e97356d339e8643ed2a5c6c377c041f8f"
+        "87b52288c9090be" and
+        cp["helper_pin_sha256"] == cp["helper_elf_sha256"] and
+        cp["helper_fixture_matches_pin"] is True and
+        cp["helper_sbpf_version"] == 3 and
+        cp["helper_program_id"] not in cp["members"]
+    ), cp
+    assert (
+        cp["multisig_len"] == 355 and
+        len(set(cp["members"])) == 3
+    ), cp
+    assert (
+        cp["mint_len"] == 82 and
+        cp["account_len"] == 176 and
+        cp["required_account_len"] == 165
+    ), cp
+    assert (
+        cp["src_owner_before"] == cp["multisig_account"] and
+        cp["src_owner_after"] == cp["holder_account"] and
+        cp["dst_owner_before"] == cp["multisig_account"] and
+        cp["dst_owner_after"] == cp["new_key_account"] and
+        cp["memo_dst_after"] is False and
+        cp["memo_dst_decoded"] is False and
+        cp["memo_dst_type_decoded"] == 8 and
+        cp["guard_src_after"] is True and
+        cp["guard_src_decoded"] is True and
+        cp["guard_src_type_decoded"] == 11 and
+        cp["guard_spare_after"] is True and
+        cp["delegated_amount_after"] == 0
+    ), cp
+    assert (
+        [st["step"] for st in cp["setup"]
+         if not st["step"].startswith("deploy-helper-")] ==
+        ['create-multisig', 'create-mint', 'create-src',
+        'create-dst', 'create-spare',
+        'initialize-multisig', 'initialize-mint',
+        'initialize-src', 'initialize-dst',
+        'initialize-spare']
+        and all(st["err"] is None for st in cp["setup"])
+    ), cp
+    assert (
+        cp["memo_error_code"] == 36 and
+        cp["cpi_guard_locked_error_code"] == 42 and
+        cp["burn_locked_error_code"] == 43 and
+        cp["close_locked_error_code"] == 44 and
+        cp["approve_locked_error_code"] == 45 and
+        cp["owner_mismatch_error_code"] == 4 and
+        cp["clear_owner_error_code"] == 12
+    ), cp
+    assert (
+        cp["supply_after"] == 1000389 and
+        cp["src_amount_after"] == 910997 and
+        cp["dst_amount_after"] == 89392 and
+        cp["spare_closed"] is True and
+        cp["holder_lamports_before"] == 0 and
+        cp["holder_lamports_delta"] ==
+        cp["spare_lamports_before_close"] and
+        cp["spare_lamports_before_close"] and
+        cp["src_tail_hex"] == "020b000100010000000000" and
+        cp["dst_tail_hex"] == "0208000100000000000000"
+    ), cp
+    assert (
+        [c["label"] for c in cp["cases"]] ==
+        ['get-account-data-size', 'mint-to-src',
+        'cpi-transfer-before-gates', 'approve-direct-before-gates',
+        'enable-memo-one-member', 'enable-memo-duplicate-member',
+        'enable-memo-member-and-nonmember',
+        'enable-memo-unsigned-beside-one-member',
+        'enable-memo-wrong-authority', 'enable-memo-two-members',
+        'direct-transfer-no-memo', 'direct-transfer-no-memo-one-member',
+        'direct-transfer-with-memo', 'cpi-transfer-owner-no-memo',
+        'cpi-transfer-owner-top-level-memo',
+        'cpi-transfer-delegate-top-level-memo',
+        'direct-transfer-delegate-with-memo',
+        'mint-to-gated-dst-no-memo', 'enable-cpi-guard-src-one-member',
+        'enable-cpi-guard-src-member-and-nonmember',
+        'enable-cpi-guard-src-wrong-authority',
+        'enable-cpi-guard-src-two-members',
+        'cpi-transfer-owner-while-gated-and-locked',
+        'cpi-transfer-owner-top-level-memo-while-gated-and-locked',
+        'cpi-transfer-owner-plain-while-gated-and-locked',
+        'cpi-transfer-owner-while-gated-and-locked-one-member',
+        'direct-transfer-owner-no-memo-while-gated-and-locked',
+        'direct-transfer-owner-with-memo-while-gated-and-locked',
+        'cpi-transfer-delegate-no-memo-while-gated-and-locked',
+        'cpi-transfer-delegate-top-level-memo-while-gated-and-locked',
+        'approve-cpi-while-gated-and-locked',
+        'burn-cpi-while-gated-and-locked',
+        'enable-cpi-guard-spare-by-holder',
+        'close-spare-cpi-while-gated-and-locked',
+        'close-spare-direct-while-gated-and-locked',
+        'approve-direct-while-gated-and-locked',
+        'burn-direct-while-gated-and-locked', 'disable-memo-one-member',
+        'disable-memo-two-members-while-locked',
+        'cpi-transfer-owner-after-memo-disable',
+        'direct-transfer-owner-no-memo-after-memo-disable',
+        'enable-memo-again-two-members-while-locked',
+        'disable-cpi-guard-src-one-member',
+        'disable-cpi-guard-src-two-members-while-gated',
+        'cpi-transfer-owner-top-level-memo-after-guard-disable',
+        'rotate-src-owner-two-members-while-gated',
+        'enable-cpi-guard-src-by-former-multisig',
+        'enable-cpi-guard-src-by-holder',
+        'cpi-transfer-by-holder-while-gated-and-relocked',
+        'rotate-dst-owner-two-members-while-locked',
+        'disable-memo-by-former-multisig',
+        'clear-dst-owner-by-new-authority',
+        'disable-memo-by-new-authority-while-locked',
+        'direct-transfer-by-holder-no-memo-after-memo-disable']
+    ), cp
+    assert (
+        [c["actual_ok"] for c in cp["cases"]] ==
+        [True, True, True, True, False, False, False, False, False,
+        True, False, False, True, False, False, False, True, True,
+        False, False, False, True, False, False, False, False, False,
+        True, False, False, False, False, True, False, True, True, True,
+        False, True, False, True, True, False, True, False, True, False,
+        True, False, True, False, False, True, True]
+    ), cp
+    assert (
+        [c["error_kind"] for c in cp["cases"]] ==
+        [None, None, None, None, 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, 'Custom',
+        'MissingRequiredSignature', None, 'Custom', 'Custom', 'Custom',
+        None, None, 'MissingRequiredSignature',
+        'MissingRequiredSignature', 'Custom', None, 'Custom', 'Custom',
+        'Custom', 'Custom', 'Custom', None, 'Custom', 'Custom',
+        'Custom', 'Custom', None, 'Custom', None, None, None,
+        'MissingRequiredSignature', None, 'Custom', None, None,
+        'MissingRequiredSignature', None, 'Custom', None, 'Custom',
+        None, 'Custom', None, 'Custom', 'Custom', None, None]
+    ), cp
+    assert (
+        [c["error_code"] for c in cp["cases"]] ==
+        [None, None, None, None, None, None, None, None, 4, None, 36,
+        None, None, 36, 36, 36, None, None, None, None, 4, None, 42, 42,
+        42, 42, 36, None, 36, 36, 45, 43, None, 44, None, None, None,
+        None, None, 42, None, None, None, None, 36, None, 4, None, 42,
+        None, 4, 12, None, None]
+    ), cp
+    assert (
+        [c["signers"] for c in cp["cases"]] ==
+        [[], ['mint_key'], ['member_a', 'member_b'], ['member_a',
+        'member_b'], ['member_a'], ['member_a'], ['member_a',
+        'mallory'], ['member_a'], ['mallory'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['member_a'], ['member_a',
+        'member_b'], ['member_a', 'member_b'], ['member_a', 'member_b'],
+        ['delegate'], ['delegate'], ['mint_key'], ['member_a'],
+        ['member_a', 'mallory'], ['mallory'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'], ['member_a',
+        'member_b'], ['member_a'], ['member_a', 'member_b'],
+        ['member_a', 'member_b'], ['delegate'], ['delegate'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'], ['holder'],
+        ['holder'], ['holder'], ['member_a', 'member_b'], ['member_a',
+        'member_b'], ['member_c'], ['member_a', 'member_c'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'], ['member_b',
+        'member_c'], ['member_b'], ['member_a', 'member_c'],
+        ['member_a', 'member_b'], ['member_a', 'member_b'], ['member_a',
+        'member_b'], ['holder'], ['holder'], ['member_a', 'member_c'],
+        ['member_a', 'member_b'], ['new_key'], ['new_key'], ['holder']]
+    ), cp
+    assert (
+        [c["via_cpi"] for c in cp["cases"]] ==
+        [False, False, True, False, False, False, False, False, False,
+        False, False, False, False, True, True, True, False, False,
+        False, False, False, False, True, True, True, True, False,
+        False, True, True, True, True, False, True, False, False, False,
+        False, False, True, False, False, False, False, True, False,
+        False, False, True, False, False, False, False, False]
+    ), cp
+    assert (
+        [c["cpi_max_depth"] for c in cp["cases"]] ==
+        [1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1,
+        1, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 1, 2, 1, 1, 1, 1, 1, 2, 1, 1,
+        1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1]
+    ), cp
+    assert (
+        [c["instruction_count"] for c in cp["cases"]] ==
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 2, 2, 2, 1, 1, 1, 1,
+        1, 1, 2, 1, 1, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ), cp
+    assert (
+        [c["return_data_hex"] for c in cp["cases"]] ==
+        ['a500000000000000', None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None, None, None, None, None,
+        None, None, None, None, None, None]
+    ), cp
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["return_match"]
+        for c in cp["cases"]
+    ), cp
+    assert all(
+        c["unchanged"] for c in cp["cases"]
+        if not c["actual_ok"]
+    ), cp
+
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -13859,6 +14081,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_nontransferable_cpi_guard,
     "token_2022_multisig_cpi_guard_default_state":
         check_token_2022_multisig_cpi_guard_default_state,
+    "token_2022_multisig_memo_transfer_cpi_guard":
+        check_token_2022_multisig_memo_transfer_cpi_guard,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,
