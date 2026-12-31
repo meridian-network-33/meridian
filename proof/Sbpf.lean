@@ -32919,6 +32919,535 @@ theorem serEntry_bridge_distance_succeeding_no_edge_halt
     · exact Or.inl hsucceeding.1
     · exact Or.inr hfirst
 
+/- The trichotomy as one computed class
+   code, composed into `BridgeDistance`.
+   Iteration 72 split every pc list into
+   succeeding, unique-witness or residual,
+   and iteration 73 characterized the
+   succeeding side by no pc 46 to pc 0
+   edge and the halt condition. This leg
+   computes the class itself:
+   `trichotomyClassOk` is 0 on the
+   succeeding class, 1 on the
+   unique-witness class and 2 on the
+   residual class, each value exact
+   (`trichotomyClassOk_eq_zero_iff`,
+   `trichotomyClassOk_eq_one_iff`,
+   `trichotomyClassOk_eq_two_iff`), and
+   no fourth value occurs
+   (`trichotomyClassOk_lt_three`), so
+   evaluating one Nat decides which of
+   the three classes a pc list is in,
+   with no search over slices or indices
+   and no hypothesis: the residual list
+   `[282, 7, 0]` codes 2 even though it
+   carries no edge, and `[282, 0, 46, 0]`
+   codes 2 even though it carries the
+   edge, because the edge there is not
+   the first entry into pc 0
+   (`trichotomyClass_examples`). With
+   the halt value folded in,
+   `trichotomyClassHaltOk` is that code
+   when halted and 3 when not, each of
+   the four values exact
+   (`trichotomyClassHaltOk_eq_zero_iff`,
+   `trichotomyClassHaltOk_eq_one_iff`,
+   `trichotomyClassHaltOk_eq_two_iff`,
+   `trichotomyClassHaltOk_eq_three_iff`,
+   `trichotomyClassHaltOk_lt_four`): in
+   particular code 0 with the halt value
+   is succeeding and halted together,
+   which the iteration 73 checker alone
+   does not give on a residual list.
+   Once the halt condition holds, extra
+   fuel appends no trace pcs, so the
+   class code is stable under every
+   larger fuel
+   (`trichotomyClass_halt_stable`).
+   Under a span containing 282 and the
+   exact boundary hypothesis, the code
+   is never 2, code 0 is exactly
+   `SpanStartSucceeding` and code 1 is
+   exactly `SpanStartFailing` with a
+   unique witness
+   (`serEntry_trichotomyClass_of_
+   boundary_of_span`); a residual trace
+   codes 2, is failing, is not
+   succeeding and violates that
+   hypothesis. All composed into
+   `BridgeDistance` as the exactly
+   stated remainder
+   (`serEntry_bridge_distance_
+   trichotomy_class`). Which class an
+   unrun input falls in, and whether an
+   unrun execution reaches the halt
+   condition within a given fuel, are
+   not claimed. The callx register check
+   is still discharged only over the
+   decided executions, opcode 0xaf at
+   2985 / 2992 and 65 of 67 abort sites
+   stay unvisited, unvisited does not
+   mean unreachable, and whole-program
+   equivalence is not proved. This is
+   the model against itself; it does not
+   prove the model matches the ELF, the
+   interpreter or Agave on any input.
+   proof/sbpf_slice_guard_classcode.py
+   kernel-decides the census over the
+   decided executions, the class code
+   values and the remainder counts. -/
+
+/-- The trichotomy class code of a pc
+    list: 0 succeeding, 1 unique-witness
+    failing, 2 residual failing. -/
+def trichotomyClassOk (pcs : List Nat) :
+    Nat :=
+  if spanStartSucceedingOk pcs then 0
+  else if failingEdge46To0Ok pcs then 1
+  else 2
+
+/-- Code 0 is exactly the succeeding
+    class. -/
+theorem trichotomyClassOk_eq_zero_iff
+    {pcs : List Nat} :
+    trichotomyClassOk pcs = 0
+      ↔ spanStartSucceedingOk pcs = true := by
+  unfold trichotomyClassOk
+  cases hs : spanStartSucceedingOk pcs with
+  | true => simp
+  | false =>
+    cases hf : failingEdge46To0Ok pcs <;> simp
+
+/-- Code 1 is exactly the unique-witness
+    class: a unique witness index exists. -/
+theorem trichotomyClassOk_eq_one_iff
+    {pcs : List Nat} :
+    trichotomyClassOk pcs = 1
+      ↔ FailingWitnessExistsUnique pcs := by
+  constructor
+  · intro hcode
+    unfold trichotomyClassOk at hcode
+    cases hs : spanStartSucceedingOk pcs with
+    | true => simp [hs] at hcode
+    | false =>
+      cases hf : failingEdge46To0Ok pcs with
+      | true =>
+        exact
+          failingEdge46To0Ok_eq_true_iff_existsUnique.mp
+            hf
+      | false => simp [hs, hf] at hcode
+  · intro hunique
+    have hf : failingEdge46To0Ok pcs
+        = true :=
+      failingEdge46To0Ok_eq_true_iff_existsUnique.mpr
+        hunique
+    have hs : spanStartSucceedingOk pcs
+        = false := by
+      rcases witness_trichotomy pcs with
+        ⟨-, hnot, -⟩ | ⟨-, hs, -⟩
+        | ⟨-, hs, hf', -⟩
+      · exact absurd hunique hnot
+      · exact hs
+      · rw [hf] at hf'
+        exact Bool.noConfusion hf'
+    unfold trichotomyClassOk
+    simp [hs, hf]
+
+/-- Code 2 is exactly the residual class:
+    pc 0 present with no witness index. -/
+theorem trichotomyClassOk_eq_two_iff
+    {pcs : List Nat} :
+    trichotomyClassOk pcs = 2
+      ↔ FailingWithoutWitness pcs := by
+  constructor
+  · intro hcode
+    unfold trichotomyClassOk at hcode
+    cases hs : spanStartSucceedingOk pcs with
+    | true => simp [hs] at hcode
+    | false =>
+      cases hf : failingEdge46To0Ok pcs with
+      | true => simp [hs, hf] at hcode
+      | false =>
+        apply failingWithoutWitnessOk_eq_true_iff.mp
+        unfold failingWithoutWitnessOk
+          spanStartFailingOk spanStartSucceedingOk
+          at *
+        simp [hs, hf]
+  · intro hres
+    have hs : spanStartSucceedingOk pcs
+        = false := by
+      cases h : spanStartSucceedingOk pcs with
+      | false => rfl
+      | true =>
+        exact absurd hres.1
+          (spanStartSucceedingOk_eq_true_iff.mp
+            h)
+    have hf : failingEdge46To0Ok pcs
+        = false :=
+      failingEdge46To0Ok_eq_false_iff_no_witness.mpr
+        hres.2
+    unfold trichotomyClassOk
+    simp [hs, hf]
+
+/-- No fourth class code occurs. -/
+theorem trichotomyClassOk_lt_three
+    (pcs : List Nat) :
+    trichotomyClassOk pcs < 3 := by
+  unfold trichotomyClassOk
+  cases spanStartSucceedingOk pcs <;>
+    cases failingEdge46To0Ok pcs <;> simp
+
+/-- The class code with the halt value
+    folded in: the trichotomy code when
+    halted, 3 when not halted. -/
+def trichotomyClassHaltOk (pcs : List Nat)
+    (halted : Bool) : Nat :=
+  if halted then trichotomyClassOk pcs
+  else 3
+
+/-- Halt code 0 is exactly succeeding and
+    halted together. -/
+theorem trichotomyClassHaltOk_eq_zero_iff
+    {pcs : List Nat} {halted : Bool} :
+    trichotomyClassHaltOk pcs halted = 0
+      ↔ spanStartSucceedingOk pcs = true
+        ∧ halted = true := by
+  unfold trichotomyClassHaltOk
+  cases halted with
+  | false => simp
+  | true =>
+    simp only [ite_true, and_true]
+    exact trichotomyClassOk_eq_zero_iff
+
+/-- Halt code 1 is exactly unique-witness
+    and halted together. -/
+theorem trichotomyClassHaltOk_eq_one_iff
+    {pcs : List Nat} {halted : Bool} :
+    trichotomyClassHaltOk pcs halted = 1
+      ↔ FailingWitnessExistsUnique pcs
+        ∧ halted = true := by
+  unfold trichotomyClassHaltOk
+  cases halted with
+  | false => simp
+  | true =>
+    simp only [ite_true, and_true]
+    exact trichotomyClassOk_eq_one_iff
+
+/-- Halt code 2 is exactly residual and
+    halted together. -/
+theorem trichotomyClassHaltOk_eq_two_iff
+    {pcs : List Nat} {halted : Bool} :
+    trichotomyClassHaltOk pcs halted = 2
+      ↔ FailingWithoutWitness pcs
+        ∧ halted = true := by
+  unfold trichotomyClassHaltOk
+  cases halted with
+  | false => simp
+  | true =>
+    simp only [ite_true, and_true]
+    exact trichotomyClassOk_eq_two_iff
+
+/-- Halt code 3 is exactly not halted,
+    whatever the class. -/
+theorem trichotomyClassHaltOk_eq_three_iff
+    {pcs : List Nat} {halted : Bool} :
+    trichotomyClassHaltOk pcs halted = 3
+      ↔ halted = false := by
+  unfold trichotomyClassHaltOk
+  cases halted with
+  | false => simp
+  | true =>
+    have hlt := trichotomyClassOk_lt_three pcs
+    simp only [ite_true]
+    constructor
+    · intro h
+      omega
+    · intro h
+      simp at h
+
+/-- No fifth halt code occurs. -/
+theorem trichotomyClassHaltOk_lt_four
+    (pcs : List Nat) (halted : Bool) :
+    trichotomyClassHaltOk pcs halted < 4 := by
+  unfold trichotomyClassHaltOk
+  cases halted with
+  | false => simp
+  | true =>
+    simp only [ite_true]
+    have hlt := trichotomyClassOk_lt_three pcs
+    omega
+
+/-- The class code examples are exact:
+    succeeding codes 0, unique-witness
+    codes 1 however often the edge occurs
+    later, residual codes 2 with no edge
+    (`[282, 7, 0]`, `[0]`) and with a
+    late edge (`[282, 0, 46, 0]`), and
+    the halt code is 3 exactly when not
+    halted, even on a succeeding list. -/
+theorem trichotomyClass_examples :
+    trichotomyClassOk [282, 803, 7232] = 0
+      ∧ trichotomyClassOk [282, 46, 0] = 1
+      ∧ trichotomyClassOk [282, 46, 0, 46, 0]
+          = 1
+      ∧ trichotomyClassOk [282, 7, 0] = 2
+      ∧ trichotomyClassOk [282, 0, 46, 0] = 2
+      ∧ trichotomyClassOk [0] = 2
+      ∧ trichotomyClassHaltOk [282, 803, 7232]
+          true = 0
+      ∧ trichotomyClassHaltOk [282, 46, 0]
+          true = 1
+      ∧ trichotomyClassHaltOk [282, 7, 0]
+          true = 2
+      ∧ trichotomyClassHaltOk [282] false = 3
+      ∧ trichotomyClassHaltOk [282, 46, 0]
+          false = 3 := by
+  decide
+
+/-- The halt condition pins the class
+    code: once terminal within the fuel,
+    extra fuel appends no trace pcs, so
+    the code is the same at every larger
+    fuel. -/
+theorem trichotomyClass_halt_stable
+    {prog : Prog} {n : Nat} {s : State}
+    (hhalt : HaltCondition prog n s)
+    (k : Nat) :
+    trichotomyClassOk
+        (traceFuel prog (n + k) s)
+      = trichotomyClassOk
+          (traceFuel prog n s) := by
+  obtain ⟨htrace, -, -, -⟩ :=
+    succeeding_halt_stable hhalt k
+  rw [htrace]
+
+/-- Under a span containing 282 and the
+    exact boundary hypothesis, the class
+    code of the trace is never 2, code 0
+    is exactly `SpanStartSucceeding`, and
+    code 1 is exactly `SpanStartFailing`
+    with a unique witness index. Which
+    class an unrun input falls in is not
+    claimed. -/
+theorem serEntry_trichotomyClass_of_boundary_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      282 n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount)
+    (hboundary : SpanStartSucceeding fp
+        imageLen n lo hi entries ix prog
+      ∨ firstZeroFrom46Ok
+          (traceFuel (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+          = true) :
+    trichotomyClassOk
+        (traceFuel (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog)) ≠ 2
+      ∧ (trichotomyClassOk
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog)) = 0
+          ↔ SpanStartSucceeding fp imageLen
+              n lo hi entries ix prog)
+      ∧ (trichotomyClassOk
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog)) = 1
+          ↔ SpanStartFailing fp imageLen n
+              lo hi entries ix prog
+            ∧ FailingWitnessExistsUnique
+                (traceFuel (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog))) := by
+  have hnot :
+      ¬ FailingWithoutWitness
+        (traceFuel (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog)) := by
+    apply boundary_iff_not_failingWithoutWitness.mp
+    rcases hboundary with hsucceeding
+      | hfirst
+    · exact Or.inl hsucceeding.1
+    · exact Or.inr hfirst
+  refine ⟨fun hcode => hnot
+      (trichotomyClassOk_eq_two_iff.mp hcode),
+    ?_, ?_⟩
+  · rw [trichotomyClassOk_eq_zero_iff]
+    exact (serEntry_spanStartSucceeding_iff_checker_true_of_span
+      hspan hlo hhi hslot).symm
+  · rw [trichotomyClassOk_eq_one_iff]
+    constructor
+    · intro hunique
+      refine ⟨?_, hunique⟩
+      exact (serEntry_spanStartFailing_iff_existsUnique_of_boundary_of_span
+        hspan hlo hhi hslot hboundary).mpr
+        hunique
+    · rintro ⟨-, hunique⟩
+      exact hunique
+
+/-- `BridgeDistance` at the concrete
+    Memo entry pc 282 with the trichotomy
+    class code: under only the standing
+    destination bound and
+    well-formedness, for every slice the
+    bridge distance statement holds at
+    entry 282, and for every trace span
+    containing 282, under the exact
+    boundary hypothesis the code is never
+    2, code 0 is exactly succeeding, code
+    1 is exactly failing with a unique
+    witness, and the code is stable under
+    every larger fuel once the halt
+    condition holds; a residual trace
+    codes 2, is not succeeding, is
+    failing, and violates that boundary
+    hypothesis, all as the exactly stated
+    remainder. That an unrun trace is not
+    residual, and which class an unrun
+    input falls in, are not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_class
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen 282
+              n entries ix prog lo hi
+            → lo ≤ 282 → 282 ≤ hi
+            → 0 < fp.slotCount
+            → ((SpanStartSucceeding fp
+                    imageLen n lo hi entries
+                    ix prog
+                  ∨ firstZeroFrom46Ok
+                      (traceFuel (absProg fp)
+                        n (serAbsEntry
+                          imageLen 282 entries
+                          ix prog))
+                      = true)
+                → trichotomyClassOk
+                      (traceFuel (absProg fp)
+                        n (serAbsEntry
+                          imageLen 282 entries
+                          ix prog)) ≠ 2
+                  ∧ (trichotomyClassOk
+                        (traceFuel
+                          (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog))
+                        = 0
+                      ↔ SpanStartSucceeding
+                          fp imageLen n lo
+                          hi entries ix prog)
+                  ∧ (trichotomyClassOk
+                        (traceFuel
+                          (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog))
+                        = 1
+                      ↔ SpanStartFailing fp
+                            imageLen n lo hi
+                            entries ix prog
+                          ∧ FailingWitnessExistsUnique
+                              (traceFuel
+                                (absProg fp) n
+                                (serAbsEntry
+                                  imageLen 282
+                                  entries ix
+                                  prog)))
+                  ∧ (HaltCondition
+                        (absProg fp) n
+                        (serAbsEntry
+                          imageLen 282
+                          entries ix prog)
+                      → ∀ k,
+                        trichotomyClassOk
+                            (traceFuel
+                              (absProg fp)
+                              (n + k)
+                              (serAbsEntry
+                                imageLen 282
+                                entries ix
+                                prog))
+                          = trichotomyClassOk
+                              (traceFuel
+                                (absProg fp) n
+                                (serAbsEntry
+                                  imageLen 282
+                                  entries ix
+                                  prog))))
+              ∧ (FailingWithoutWitness
+                    (traceFuel (absProg fp) n
+                      (serAbsEntry imageLen
+                        282 entries ix prog))
+                  → trichotomyClassOk
+                        (traceFuel
+                          (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog))
+                      = 2
+                    ∧ ¬ SpanStartSucceeding fp
+                        imageLen n lo hi
+                        entries ix prog
+                    ∧ SpanStartFailing fp
+                        imageLen n lo hi
+                        entries ix prog
+                    ∧ ¬ (SpanStartSucceeding
+                            fp imageLen n lo
+                            hi entries ix prog
+                          ∨ firstZeroFrom46Ok
+                              (traceFuel
+                                (absProg fp) n
+                                (serAbsEntry
+                                  imageLen 282
+                                  entries ix
+                                  prog))
+                              = true)) := by
+  refine ⟨serEntry_bridge_distance hbound
+      hWF hcount hix hprog,
+    fun lo hi hspan hlo hhi hslot => ?_⟩
+  refine ⟨fun hboundary => ?_,
+    fun hres => ⟨?_, ?_, ?_, ?_⟩⟩
+  · obtain ⟨hne, hzero, hone⟩ :=
+      serEntry_trichotomyClass_of_boundary_of_span
+        hspan hlo hhi hslot hboundary
+    exact ⟨hne, hzero, hone,
+      fun hhalt k =>
+        trichotomyClass_halt_stable hhalt k⟩
+  · exact trichotomyClassOk_eq_two_iff.mpr
+      hres
+  · intro hsucceeding
+    exact absurd hres.1
+      (spanStartSucceedingOk_eq_true_iff.mp
+        hsucceeding.1)
+  · apply (serEntry_spanStartFailing_iff_checker_false_of_span
+      hspan hlo hhi hslot).mpr
+    exact spanStartProperOk_eq_false_iff.mpr
+      hres.1
+  · intro hboundary
+    apply boundary_iff_not_failingWithoutWitness.mp
+      _ hres
+    rcases hboundary with hsucceeding
+      | hfirst
+    · exact Or.inl hsucceeding.1
+    · exact Or.inr hfirst
+
+
 
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can

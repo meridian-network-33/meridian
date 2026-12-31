@@ -2012,7 +2012,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
     bridge receipts except this leg's own, each
     trace tied to its decided chunks."""
     return sc.prior_cases(receipts_dir,
-                          exclude={OWN_RECEIPT})
+                          exclude={OWN_RECEIPT,
+                 "memo-slice-guard-"
+                 "classcode-2026-12-30.json"})
 
 
 def census_data(elf, cases):
