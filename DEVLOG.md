@@ -2080,3 +2080,29 @@ Meteora docs ID, off-curve PDA authority, no
 verified build, IDL/security absent, behavior
 unchecked, fresh, not audit. Vercel wait git only.
 1447 tests.
+
+## 2026-12-31 iteration 79
+Validator: MemoTransfer + InterestBearing multisig
+54 cases. Memo-required Custom 36 before and after
+a rate update, frozen destination Custom 17 ahead
+of the gate, conversions answer while gated, rate
+freeze and owner authorities independent, clearing
+rate authority locks it. Modeled precedence, CI
+shard verifies. Remaining pair Interest+CpiGuard.
+Bridge: correspondence in exact code terms in
+BridgeDistance, code equality or residual-or-running
+rejection, failure exactly differing codes outside
+that cell. Holds 90 fails 122 over 212 executions,
+code equality coincides only because no residual
+or running code decided, census 47.8% equivalence
+not proved.
+Iter78 tests CI red: spelled-out page count stale
+at iteration 77, synced to 1462 here. Validator
+CI green.
+Receipt Kamino Farms eighty-second, official
+Kamino-Finance kfarms declare_id, off-curve PDA
+authority, verified-build record predates current
+deployment so does not cover current bytes,
+IDL/security absent, behavior unchecked, fresh,
+not audit. Vercel wait git only.
+1462 tests.
