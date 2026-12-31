@@ -2159,3 +2159,32 @@ authority, no verified build record, IDL/security
 absent, behavior unchecked, fresh, not audit.
 Vercel wait git only.
 1493 tests.
+
+## 2026-12-31 iteration 82
+Validator: NonTransferable + Pausable + CpiGuard
+multisig 54 cases, the second triple. Every
+transfer form refuses non-transferable Custom 37
+ahead of paused 67, guard 42 and plain-form 31,
+pause gates MintTo and burn at 67 ahead of guard
+burn 43, guard gates CPI approve 45 and close 44,
+owner immutable 34 ahead of guard clear-owner 47,
+authorities independent, clearing pause while
+paused strands mint. Modeled precedence, CI shard
+verifies.
+Bridge: residual cell closed in BridgeDistance,
+sixteen code-by-cause cells exhaustive, code 2
+and code 3 correspondence exactly model rejection
+by either cause, correspondence holds 96 fails
+125 over 221 executions, census 47.8%
+equivalence not proved. Closing the residual
+cell classifies it, no execution claimed in it.
+Iter81 CI: tests green, validator red multisig-b
+on memo-pausable-nontransferable burn-while-
+paused code (insufficient funds Custom 1 ahead
+of paused 67); fixed here.
+Receipt Circle CCTP TokenMessengerMinter V1
+eighty-fifth, legacy deprecated, official Circle
+docs ID, on-curve keypair authority, no verified
+build record, IDL/security absent, behavior
+unchecked, fresh, not audit. Vercel wait git only.
+1509 tests.
