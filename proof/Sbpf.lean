@@ -37237,6 +37237,260 @@ theorem serEntry_bridge_distance_trichotomy_cause
       (serAbsEntry imageLen 282 entries ix prog)⟩
 
 
+/-- The execution code is below four:
+    exactly one of succeeding, unique
+    witness, residual, or still running. -/
+theorem memoResidual_code_lt_four
+    (prog : Prog) (n : Nat) (s : State) :
+    trichotomyExecCode prog n s < 4 := by
+  unfold trichotomyExecCode
+  exact trichotomyClassHaltOk_lt_four _ _
+
+/-- Residual cell, correspondence side:
+    at code 2 the correspondence holds
+    exactly when the model rejects, by
+    either cause. -/
+theorem memoResidual_code_two_corresponds
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State)
+    (hcode : trichotomyExecCode prog n s = 2) :
+    (memoExecCorresponds signers data prog n s
+      ↔ (false ∈ signers)
+        ∨ memoValidUtf8 data = false)
+    ∧ (¬ memoExecCorresponds signers data
+          prog n s
+        ↔ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true) := by
+  constructor
+  · have h := (memoCause_corresponds signers
+      data prog n s)
+    rw [h] 
+    constructor
+    · intro hc
+      cases hc with
+      | inl hc => omega
+      | inr hc => exact hc.2
+    · intro hc
+      right
+      exact ⟨by omega, hc⟩
+  · have h := (memoCause_fails signers
+      data prog n s)
+    rw [h]
+    constructor
+    · intro hc
+      cases hc with
+      | inl hc => omega
+      | inr hc => exact ⟨hc.2.1, hc.2.2⟩
+    · intro hc
+      right
+      exact ⟨by omega, hc.1, hc.2⟩
+
+/-- Running cell, correspondence side:
+    at code 3 the correspondence holds
+    exactly when the model rejects, by
+    either cause. -/
+theorem memoResidual_code_three_corresponds
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State)
+    (hcode : trichotomyExecCode prog n s = 3) :
+    (memoExecCorresponds signers data prog n s
+      ↔ (false ∈ signers)
+        ∨ memoValidUtf8 data = false)
+    ∧ (¬ memoExecCorresponds signers data
+          prog n s
+        ↔ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true) := by
+  constructor
+  · have h := (memoCause_corresponds signers
+      data prog n s)
+    rw [h]
+    constructor
+    · intro hc
+      cases hc with
+      | inl hc => omega
+      | inr hc => exact hc.2
+    · intro hc
+      right
+      exact ⟨by omega, hc⟩
+  · have h := (memoCause_fails signers
+      data prog n s)
+    rw [h]
+    constructor
+    · intro hc
+      cases hc with
+      | inl hc => omega
+      | inr hc => exact ⟨hc.2.1, hc.2.2⟩
+    · intro hc
+      right
+      exact ⟨by omega, hc.1, hc.2⟩
+
+/-- Every cell classified: the execution
+    code is one of 0, 1, 2, or 3 and the
+    cause is one of the four cause cells,
+    so the sixteen code-by-cause cells are
+    exhaustive with no residual cell left
+    unclassified. -/
+theorem memoResidual_cells_exhaustive
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    (trichotomyExecCode prog n s = 0
+      ∨ trichotomyExecCode prog n s = 1
+      ∨ trichotomyExecCode prog n s = 2
+      ∨ trichotomyExecCode prog n s = 3)
+    ∧ (((∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)
+        ∨ ((false ∈ signers)
+          ∧ memoValidUtf8 data = true)
+        ∨ ((∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = false)
+        ∨ ((false ∈ signers)
+          ∧ memoValidUtf8 data = false)) := by
+  have hlt := memoResidual_code_lt_four
+    prog n s
+  refine ⟨by omega,
+    memoCause_cells_exhaustive signers data⟩
+
+/-- Correspondence by exact code, residual
+    and running cells included: exactly
+    code 0 with all signers and valid
+    data, or code 1, 2, or 3 with an
+    unsigned account or invalid data. No
+    code-by-cause cell is left open. -/
+theorem memoResidual_correspondence_by_code
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    memoExecCorresponds signers data prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)
+        ∨ (trichotomyExecCode prog n s = 1
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false))
+        ∨ (trichotomyExecCode prog n s = 2
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false))
+        ∨ (trichotomyExecCode prog n s = 3
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false)) := by
+  have hlt := memoResidual_code_lt_four
+    prog n s
+  have h := memoCause_corresponds signers
+    data prog n s
+  rw [h]
+  constructor
+  · intro hc
+    cases hc with
+    | inl hc =>
+      exact Or.inl hc
+    | inr hc =>
+      have hne := hc.1
+      by_cases h1 :
+          trichotomyExecCode prog n s = 1
+      · exact Or.inr (Or.inl ⟨h1, hc.2⟩)
+      · by_cases h2 :
+            trichotomyExecCode prog n s = 2
+        · exact Or.inr (Or.inr
+            (Or.inl ⟨h2, hc.2⟩))
+        · exact Or.inr (Or.inr (Or.inr
+            ⟨by omega, hc.2⟩))
+  · intro hc
+    cases hc with
+    | inl hc => exact Or.inl hc
+    | inr hc =>
+      right
+      cases hc with
+      | inl hc => exact ⟨by omega, hc.2⟩
+      | inr hc =>
+        cases hc with
+        | inl hc => exact ⟨by omega, hc.2⟩
+        | inr hc => exact ⟨by omega, hc.2⟩
+
+/-- The residual and running boundary
+    examples, kernel decided: a residual
+    trace codes 2 and a running outcome
+    codes 3, against accepting and
+    rejecting model causes. -/
+theorem memoResidual_examples :
+    trichotomyOutcomeOk [282, 7, 0]
+        .halted = 2
+    ∧ memoModelCode [true] [0x68, 0x69] = 0
+    ∧ trichotomyOutcomeOk [282, 7, 0]
+        .halted = 2
+    ∧ memoModelCode [false] [0x68, 0x69] = 1
+    ∧ trichotomyOutcomeOk [282]
+        .running = 3
+    ∧ memoModelCode [true] [0xC0, 0x80] = 1
+    ∧ trichotomyOutcomeOk [282]
+        .running = 3
+    ∧ memoModelCode [true, true]
+        [0x68, 0x69] = 0 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with the
+    residual cell closed: the iteration 81
+    remainder plus the code below four,
+    the sixteen code-by-cause cells
+    exhaustive, correspondence by exact
+    code with the residual and running
+    cells included, and the code 2 and
+    code 3 correspondence readings. That
+    any decided or unrun execution falls
+    in the residual or running cell, or
+    that the correspondence holds on an
+    unrun input, is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_residual
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers : List Bool) (data : List Nat)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ (memoExecCorresponds signers data
+          (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog)
+        ↔ (trichotomyExecCode (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog) = 0
+            ∧ (∀ t ∈ signers, t = true)
+            ∧ memoValidUtf8 data = true)
+          ∨ (trichotomyExecCode (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog) = 1
+            ∧ ((false ∈ signers)
+              ∨ memoValidUtf8 data = false))
+          ∨ (trichotomyExecCode (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog) = 2
+            ∧ ((false ∈ signers)
+              ∨ memoValidUtf8 data = false))
+          ∨ (trichotomyExecCode (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog) = 3
+            ∧ ((false ∈ signers)
+              ∨ memoValidUtf8 data = false))) := by
+  obtain ⟨hbd, _hspan⟩ :=
+    serEntry_bridge_distance_trichotomy_cause
+      signers data hbound hWF hcount hix hprog
+  exact ⟨hbd,
+    memoResidual_code_lt_four (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog),
+    memoResidual_correspondence_by_code
+      signers data (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog)⟩
+
+
 
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
