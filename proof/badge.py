@@ -217,6 +217,9 @@ RECEIPTS = {
     "mpl-distro":
         "proof/receipts/"
         "mpl-distro-2026-12-31.json",
+    "manifest":
+        "proof/receipts/"
+        "manifest-2026-12-31.json",
 }
 
 COLORS = {
