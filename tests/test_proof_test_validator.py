@@ -19625,6 +19625,589 @@ class TransactionShapeTest(unittest.TestCase):
                 for i, case in enumerate(leg["cases"])]}
         ))
 
+    def _multisig_cpi_guard_pausable_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "freeze_key", "new_key",
+                 "payer", "multisig", "mint", "src",
+                 "dst", "spare", "helper")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=224)}
+
+    def _multisig_cpi_guard_pausable_cases(self):
+        addresses = \
+            self._multisig_cpi_guard_pausable_addresses()
+        return list(test_validator
+                    .multisig_cpi_guard_pausable_cases(
+                        addresses))
+
+    def test_multisig_cpi_guard_pausable_shapes(self):
+        addresses = \
+            self._multisig_cpi_guard_pausable_addresses()
+        cases = self._multisig_cpi_guard_pausable_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 25)
+        # Every instruction targets Token-2022 or the
+        # CPI helper (the CPI rows, where the helper
+        # forwards into Token-2022).
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        helper = addresses["helper"]
+        self.assertTrue(all(
+            case[1][0] in (token_2022, helper)
+            for case in cases))
+        self.assertEqual(
+            [i for i, case in enumerate(cases)
+             if case[1][0] == helper],
+            [1, 12, 13, 15, 19, 20, 21, 23, 27, 30,
+             34, 38, 50])
+        # Refusals leave the model untouched and answer
+        # no return data.
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+                self.assertIsNone(case[6])
+        # The source guard enables at 9 before the
+        # pause at 11, the spare's guard first enables
+        # at 26 while paused, the source guard disables
+        # at 37 while paused and re-enables at 39, and
+        # the holder disables it at 52 after the clear.
+        # The pause authority rotates at 41 and clears
+        # at 48, the source owner rotates at 45, and
+        # the delegate approved at 3, re-approved at
+        # 22, revoked at 23, approved again at 32 and
+        # partly consumed at 33 and 34 is cleared by
+        # the owner rotation.
+        self.assertEqual(
+            [cases[i][5]["guard_src"]
+             for i in (0, 8, 9, 36, 37, 39, 44, 47,
+                       52, 53)],
+            [None, None, True, True, False, True,
+             False, True, False, False])
+        self.assertEqual(
+            [cases[i][5]["guard_spare"]
+             for i in (0, 25, 26, 53)],
+            [None, None, True, True])
+        self.assertEqual(
+            [cases[i][5]["paused"]
+             for i in (0, 9, 11, 28, 29, 35, 53)],
+            [False, False, True, True, False, True,
+             True])
+        self.assertEqual(
+            [cases[i][5]["pause_authority"]
+             for i in (40, 41, 47, 48)],
+            ["multisig", "new_key", "new_key", None])
+        self.assertEqual(
+            [cases[i][5]["src_owner"]
+             for i in (44, 45)],
+            ["multisig", "holder"])
+        self.assertEqual(
+            [cases[i][5]["delegated_amount"]
+             for i in (2, 3, 22, 23, 32, 33, 34, 45,
+                       53)],
+            [0, 50000, 60000, 0, 50000, 44997, 33886,
+             0, 0])
+        self.assertEqual(
+            [cases[i][5]["spare_closed"]
+             for i in (27, 28)],
+            [False, True])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 1000007)
+        self.assertEqual(final["src_amount"], 943885)
+        self.assertEqual(final["dst_amount"], 56122)
+        # Enabling is [34, 0] on the source writable,
+        # the multisig owner unsigned, then the member
+        # signer accounts; disabling is [34, 1], and
+        # the unsigned form lists the multisig itself
+        # unsigned beside one member. Pausing is
+        # [44, 1] and resuming [44, 2] on the mint
+        # writable, the pause authority, then the
+        # members.
+        self.assertEqual(cases[9][1][2], bytes([34, 0]))
+        self.assertEqual(
+            cases[9][1][1],
+            [(addresses["src"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[7][1][1],
+            [(addresses["src"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False)])
+        self.assertEqual(cases[37][1][2], bytes([34, 1]))
+        self.assertEqual(cases[11][1][2], bytes([44, 1]))
+        self.assertEqual(
+            cases[11][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(cases[29][1][2], bytes([44, 2]))
+        # The helper transfer rows carry [0, amount,
+        # decimals], accounts the token program,
+        # source, mint, destination, and authority,
+        # then the members; the delegate's row at 15
+        # lists the delegate signing. The helper op
+        # rows are tags 4 burn, 2 approve, 8 revoke,
+        # and 6 close, and the direct plain row at 16
+        # is [3] with the multisig authority unsigned.
+        self.assertEqual(
+            cases[1][1][2],
+            bytes([0]) + struct.pack("<Q", 10001)
+            + bytes([behavior.DECIMALS]))
+        self.assertEqual(
+            cases[1][1][1],
+            [(token_2022, False, False),
+             (addresses["src"], False, True),
+             (addresses["mint"], False, False),
+             (addresses["dst"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[15][1][1][4],
+            (addresses["delegate"], True, False))
+        self.assertEqual(cases[19][1][2][0], 4)
+        self.assertEqual(cases[21][1][2][0], 2)
+        self.assertEqual(cases[23][1][2], bytes([8]))
+        self.assertEqual(cases[27][1][2], bytes([6]))
+        self.assertEqual(
+            cases[27][1][1],
+            [(token_2022, False, False),
+             (addresses["spare"], False, True),
+             (addresses["mallory"], False, True),
+             (addresses["holder"], True, False)])
+        self.assertEqual(
+            cases[16][1][2],
+            bytes([3]) + struct.pack("<Q", 111111))
+        self.assertEqual(
+            cases[16][1][1][2],
+            (addresses["multisig"], False, False))
+        # Rotating and clearing the pause authority is
+        # SetAuthority type 16, clearing and rotating
+        # the source owner type 2.
+        self.assertEqual(cases[41][1][2][:3],
+                         bytes([6, 16, 1]))
+        self.assertEqual(cases[48][1][2], bytes([6, 16, 0]))
+        self.assertEqual(cases[43][1][2], bytes([6, 2, 0]))
+        self.assertEqual(cases[45][1][2][:3],
+                         bytes([6, 2, 1]))
+        # The account-size query answers the
+        # PausableAccount tail's 170, not the 175 the
+        # accounts carry.
+        self.assertEqual(
+            cases[0][6], struct.pack("<Q", 170))
+
+    def test_multisig_cpi_guard_pausable_layout(self):
+        addresses = \
+            self._multisig_cpi_guard_pausable_addresses()
+        cases = self._multisig_cpi_guard_pausable_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "holder": addresses["holder"],
+                   "mint_key": addresses["mint_key"],
+                   "freeze_key": addresses["freeze_key"],
+                   "new_key": addresses["new_key"]}
+
+        # Mint before the first case and final: 203
+        # bytes, zero padding to the account-type byte
+        # at 165, then the Pausable TLV (type 26,
+        # length 33) alone, the authority slot and the
+        # paused flag after it.
+        def mint_bytes(index):
+            return test_validator.pausable_mint_bytes(
+                cases[index][5], pubkeys)
+
+        for index in (0, 53):
+            data = mint_bytes(index)
+            self.assertEqual(len(data), 203)
+            self.assertEqual(data[82:165], bytes(83))
+            self.assertEqual(data[165], 1)
+            self.assertEqual(
+                data[166:170], struct.pack("<HH", 26, 33))
+        self.assertEqual(
+            mint_bytes(0)[170:202], addresses["multisig"])
+        self.assertEqual(mint_bytes(0)[202], 0)
+        self.assertEqual(mint_bytes(53)[170:202], bytes(32))
+        self.assertEqual(mint_bytes(53)[202], 1)
+        self.assertEqual(
+            test_validator
+            .cpi_guard_pausable_mint_decode(
+                mint_bytes(0)),
+            {"pause_authority": addresses["multisig"],
+             "paused": False})
+        self.assertEqual(
+            test_validator
+            .cpi_guard_pausable_mint_decode(
+                mint_bytes(53)),
+            {"pause_authority": None, "paused": True})
+        # A swapped TLV type, a flag byte outside
+        # (0, 1), or a truncated mint does not decode.
+        data = bytearray(mint_bytes(53))
+        data[166:168] = struct.pack("<H", 11)
+        self.assertIsNone(test_validator
+                          .cpi_guard_pausable_mint_decode(
+                              bytes(data)))
+        data = bytearray(mint_bytes(53))
+        data[202] = 2
+        self.assertIsNone(test_validator
+                          .cpi_guard_pausable_mint_decode(
+                              bytes(data)))
+        self.assertIsNone(test_validator
+                          .cpi_guard_pausable_mint_decode(
+                              mint_bytes(53)[:202]))
+        decoded_before = behavior.decode_mint(mint_bytes(0))
+        self.assertEqual(
+            decoded_before["mint_authority"],
+            chain.b58encode(addresses["mint_key"]))
+        self.assertEqual(
+            decoded_before["freeze_authority"],
+            chain.b58encode(addresses["freeze_key"]))
+        decoded_final = behavior.decode_mint(mint_bytes(53))
+        self.assertEqual(decoded_final["supply"], 1000007)
+        # Accounts are 175 bytes: the base account,
+        # account type 2, the zero-length
+        # PausableAccount TLV (type 27), then zero
+        # padding before the guard is first enabled
+        # and the CpiGuard TLV (type 11, length 1)
+        # after.
+        def account_bytes(amount, guard, owner=None,
+                          state=1, delegate=None,
+                          delegated=0):
+            return test_validator \
+                .cpi_guard_pausable_account_bytes(
+                    addresses["mint"],
+                    owner or addresses["multisig"],
+                    amount, state, delegate, delegated,
+                    guard)
+
+        unlocked = account_bytes(989999, None)
+        self.assertEqual(len(unlocked), 175)
+        self.assertEqual(unlocked[165], 2)
+        self.assertEqual(
+            unlocked[166:],
+            struct.pack("<HH", 27, 0) + bytes(5))
+        self.assertEqual(
+            test_validator
+            .cpi_guard_pausable_account_decode(unlocked),
+            {"guard": None})
+        locked = account_bytes(943885, True,
+                               owner=addresses["holder"])
+        self.assertEqual(
+            locked[166:],
+            struct.pack("<HH", 27, 0)
+            + struct.pack("<HH", 11, 1) + b"\x01")
+        self.assertEqual(
+            test_validator
+            .cpi_guard_pausable_account_decode(locked),
+            {"guard": True})
+        disabled = account_bytes(943885, False,
+                                 owner=addresses["holder"])
+        self.assertEqual(
+            test_validator
+            .cpi_guard_pausable_account_decode(disabled),
+            {"guard": False})
+        # A memo TLV in the guard's place, a guard TLV
+        # in the PausableAccount tail's place, a flag
+        # byte outside (0, 1), or a truncated account
+        # does not decode.
+        data = bytearray(locked)
+        data[170:172] = struct.pack("<H", 8)
+        self.assertIsNone(test_validator
+                          .cpi_guard_pausable_account_decode(
+                              bytes(data)))
+        data = bytearray(locked)
+        data[166:168] = struct.pack("<H", 11)
+        self.assertIsNone(test_validator
+                          .cpi_guard_pausable_account_decode(
+                              bytes(data)))
+        data = bytearray(locked)
+        data[174] = 2
+        self.assertIsNone(test_validator
+                          .cpi_guard_pausable_account_decode(
+                              bytes(data)))
+        self.assertIsNone(test_validator
+                          .cpi_guard_pausable_account_decode(
+                              locked[:174]))
+        decoded_account = behavior.decode_account(locked)
+        self.assertEqual(decoded_account["amount"], 943885)
+        self.assertEqual(
+            decoded_account["owner"],
+            chain.b58encode(addresses["holder"]))
+        # The delegate pubkey and allowance ride the
+        # base account while an allowance stands.
+        delegated = account_bytes(
+            943885, True, delegate=addresses["delegate"],
+            delegated=33886)
+        decoded_delegated = behavior.decode_account(
+            delegated)
+        self.assertEqual(
+            decoded_delegated["delegate"],
+            chain.b58encode(addresses["delegate"]))
+        self.assertEqual(
+            decoded_delegated["delegated_amount"], 33886)
+
+    def _multisig_cpi_guard_pausable_leg(self):
+        cases = self._multisig_cpi_guard_pausable_cases()
+        missing = "MissingRequiredSignature"
+        kinds = [None] * 54
+        codes = [None] * 54
+        for i in (4, 5, 6, 7, 10, 36, 40):
+            kinds[i] = missing
+        for i, code in ((2, 31), (8, 4), (12, 67),
+                        (13, 67), (14, 67), (15, 67),
+                        (16, 31), (17, 67), (18, 67),
+                        (19, 67), (20, 67), (21, 45),
+                        (27, 44), (30, 42), (38, 67),
+                        (42, 4), (43, 47), (46, 4),
+                        (49, 15), (50, 67), (51, 67),
+                        (53, 67)):
+            kinds[i] = "Custom"
+            codes[i] = code
+        members = ["member-a", "member-b", "member-c"]
+        via = [i in (1, 12, 13, 15, 19, 20, 21, 23,
+                     27, 30, 34, 38, 50)
+               for i in range(54)]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "helper_fixture":
+                "proof/cpi-helper-program/deploy/"
+                "meridian_cpi_helper.so",
+            "helper_elf_bytes": 26016,
+            "helper_elf_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_pin_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_fixture_matches_pin": True,
+            "helper_sbpf_version": 3,
+            "helper_program_id": "helper",
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "src": "src", "dst": "dst",
+            "spare": "spare",
+            "mint_len": 203, "account_len": 175,
+            "required_account_len": 170,
+            "src_owner_before": "multisig",
+            "src_owner_after": "holder",
+            "dst_owner": "holder",
+            "holder_account": "holder",
+            "delegate_account": "delegate",
+            "mint_authority_account": "mint-key",
+            "freeze_authority_account": "freeze-key",
+            "new_key_account": "new-key",
+            "pause_authority_before": "multisig",
+            "pause_authority_rotated_to": "new-key",
+            "pause_authority_after": None,
+            "pause_authority_decoded": None,
+            "paused_after": True,
+            "paused_decoded": True,
+            "guard_src_after": False,
+            "guard_src_decoded": False,
+            "guard_dst_decoded": None,
+            "guard_spare_after": True,
+            "delegated_amount_after": 0,
+            "cpi_guard_locked_error_code": 42,
+            "burn_locked_error_code": 43,
+            "close_locked_error_code": 44,
+            "approve_locked_error_code": 45,
+            "clear_owner_locked_error_code": 47,
+            "mint_paused_error_code": 67,
+            "mint_required_error_code": 31,
+            "owner_mismatch_error_code": 4,
+            "authority_not_supported_error_code": 15,
+            "refusal_amount": 111111,
+            "before_lock_amount": 10001,
+            "direct_amount": 30000,
+            "approved_amount": 50000,
+            "reapproved_amount": 60000,
+            "approve_cpi_amount": 70000,
+            "delegate_direct_amount": 5003,
+            "delegate_cpi_amount": 11111,
+            "src_amount_before": 1000000,
+            "dst_amount_before": 7,
+            "supply_after": 1000007,
+            "src_amount_after": 943885,
+            "dst_amount_after": 56122,
+            "dst_state_after": 1,
+            "spare_closed": True,
+            "spare_lamports_before_close": 780225,
+            "holder_lamports_before": 0,
+            "holder_lamports_delta": 780225,
+            "src_tail_hex": "021b0000000b00010000",
+            "dst_tail_hex": "021b0000000000000000",
+            "mint_tail_hex":
+                "01" + "1a002100" + "00" * 32 + "01",
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "via_cpi": via_cpi,
+                 "cpi_max_depth": 2 if via_cpi else 1,
+                 "cpi_inner_program_ids": (
+                     [behavior.TOKEN_2022_PROGRAM_ID]
+                     if via_cpi else []),
+                 "return_data_hex": (
+                     ret.hex() if ret is not None
+                     else None),
+                 "return_match": True,
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model,
+                     ret), kind, code, via_cpi
+                in zip(cases, kinds, codes, via,
+                       strict=True)]}
+
+    def test_multisig_cpi_guard_pausable_gate(self):
+        gate = test_validator \
+            ._multisig_cpi_guard_pausable_leg_ok
+        leg = self._multisig_cpi_guard_pausable_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "guard_src_after": True}))
+        self.assertFalse(gate(
+            {**leg, "guard_dst_decoded": False}))
+        self.assertFalse(gate(
+            {**leg, "pause_authority_decoded": "new-key"}))
+        self.assertFalse(gate(
+            {**leg, "paused_after": False}))
+        self.assertFalse(gate(
+            {**leg, "src_owner_after": "multisig"}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1000008}))
+        self.assertFalse(gate(
+            {**leg, "spare_closed": False}))
+        self.assertFalse(gate(
+            {**leg, "cpi_guard_locked_error_code": 67}))
+        self.assertFalse(gate(
+            {**leg, "burn_locked_error_code": 42}))
+        self.assertFalse(gate(
+            {**leg, "close_locked_error_code": 45}))
+        self.assertFalse(gate(
+            {**leg, "approve_locked_error_code": 44}))
+        self.assertFalse(gate(
+            {**leg, "clear_owner_locked_error_code": 12}))
+        self.assertFalse(gate(
+            {**leg, "mint_paused_error_code": 42}))
+        self.assertFalse(gate(
+            {**leg, "mint_required_error_code": 67}))
+        self.assertFalse(gate(
+            {**leg, "owner_mismatch_error_code": 15}))
+        self.assertFalse(gate(
+            {**leg, "authority_not_supported_error_code": 4}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 278}))
+        self.assertFalse(gate(
+            {**leg, "account_len": 170}))
+        self.assertFalse(gate(
+            {**leg, "required_account_len": 175}))
+        self.assertFalse(gate(
+            {**leg, "helper_elf_bytes": 25576}))
+
+    def test_multisig_cpi_guard_pausable_mutations(self):
+        gate = test_validator \
+            ._multisig_cpi_guard_pausable_leg_ok
+        leg = self._multisig_cpi_guard_pausable_leg()
+        # Enabling, pausing, disabling, or rotating
+        # below threshold or by the wrong or former
+        # authority, any movement, mint, or burn while
+        # paused, the plain form, a CPI approve or
+        # close while locked, clearing the owner while
+        # paused and locked, resuming after the clear,
+        # or the owner's CPI transfer while unpaused
+        # and locked succeeding each fails.
+        for index in (2, 4, 5, 6, 7, 8, 10, 12, 13,
+                      14, 15, 16, 17, 18, 19, 20, 21,
+                      27, 30, 36, 38, 40, 42, 43, 46,
+                      49, 50, 51, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The account-size query, the CPI transfer
+        # before either gate, a direct approve, a
+        # guard enable or disable, pausing, resuming,
+        # a direct approve or CPI revoke, freeze,
+        # thaw, closing the spare directly, a direct
+        # or delegate transfer under the lock alone,
+        # rotating either authority, or clearing the
+        # pause authority failing each fails.
+        for index in (0, 1, 3, 9, 11, 22, 23, 24, 25,
+                      26, 28, 29, 31, 32, 33, 34, 35,
+                      37, 39, 41, 44, 45, 47, 48, 52):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 67}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The precedence reading the other way -- the
+        # owner's CPI transfer or burn while paused
+        # and locked as the guard refusal (Custom 42
+        # or 43) instead of the pause, the
+        # below-threshold row as the threshold refusal
+        # instead of the pause, the plain form as the
+        # pause instead of the missing mint, the CPI
+        # approve as the pause instead of the guard,
+        # clearing the owner as the plain-pubkey clear
+        # refusal (Custom 12) instead of the guard --
+        # a CPI row reading as direct or at depth 1,
+        # the account-size query answering 175, or a
+        # refusal that moved state each fail.
+        for index, kind, code in (
+                (12, "Custom", 42), (19, "Custom", 43),
+                (13, "MissingRequiredSignature", None),
+                (16, "Custom", 67), (21, "Custom", 67),
+                (27, "Custom", 67), (43, "Custom", 12),
+                (30, "Custom", 67), (38, "Custom", 42)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "via_cpi": False}
+                if i == 12 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "cpi_max_depth": 1}
+                if i == 12 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case,
+                 "return_data_hex": "af00000000000000"}
+                if i == 0 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 12 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
     def _multisig_cpi_guard_helper_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "delegate",
