@@ -1977,6 +1977,43 @@ watched account's bytes and lamports unchanged,
 exact modeled bytes after every case. Other
 extensions are not exercised.
 
+Then the Token-2022 non-transferable + pausable
+combo leg: the non-transferable legs ran
+NonTransferable beside interest, scaled-ui, and
+transfer-fee extensions with no pause gate, and the
+pausable legs a Pausable mint whose balances move
+once resumed, so this leg combines NonTransferable
+(type 9) with Pausable (type 26) on one 207-byte
+mint, non-transferable first, with a second 207-byte
+mint initialized in the reverse order also
+initializing, so the pair coexists in both orders.
+One 2-of-3 multisig is the pause authority of both
+mints and the 178-byte accounts carry the
+NonTransferableAccount, ImmutableOwner, and
+PausableAccount tails, so GetAccountDataSize answers
+178; re-initializing either extension refuses
+Custom 6. Every transfer form refuses Custom 37
+non-transferable before the pause, while paused,
+after resume, and stranded paused after the pause
+authority clears, so the pausable legs' Custom 67
+and Custom 31 never surface on a transfer; the pause
+still gates MintTo and plain and checked burns
+(Custom 67 while paused, landing unpaused).
+Approving, revoking, freeze, thaw, closing the
+empty spare, and the size query land while paused;
+the owner cannot be reassigned instead of
+transferring (Custom 34). Pausing and resuming
+refuse the threshold shapes and a wrong authority
+(Custom 4), land at threshold, and are idempotent.
+Rotating the pause authority strands the former
+multisig, and clearing it while paused strands the
+mint paused (resume and rotate back Custom 15) with
+minting and burning still gated and account
+administration still landing. Every refusal leaves
+every watched account's bytes and lamports
+unchanged, exact modeled bytes after every case.
+Other extensions are not exercised.
+
 Then the lookup-table close/cap leg, against the same
 pinned Address Lookup Table bytes: a second table is
 extended in 30-address batches (the largest batch a
@@ -2929,6 +2966,7 @@ LEG_NAMES = (
     "token_2022_multisig_cpi_guard_scaled_ui_amount",
     "token_2022_multisig_cpi_guard_transfer_fee",
     "token_2022_multisig_cpi_guard_pausable",
+    "token_2022_multisig_nontransferable_pausable",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3083,6 +3121,8 @@ LEG_RESULT_VARS = {
         "multisig_cpi_guard_transfer_fee",
     "token_2022_multisig_cpi_guard_pausable":
         "multisig_cpi_guard_pausable",
+    "token_2022_multisig_nontransferable_pausable":
+        "multisig_nontransferable_pausable",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -48281,6 +48321,999 @@ def _multisig_cpi_guard_pausable_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 non-transferable + pausable leg ----------
+# The non-transferable legs ran NonTransferable beside
+# interest, scaled-ui, and transfer-fee extensions with
+# no pause gate, and the pausable legs a Pausable mint
+# whose balances move once resumed, so this leg
+# combines NonTransferable (type 9, empty value) with
+# Pausable (type 26, 33-byte value) alone on one mint,
+# non-transferable first before InitializeMint, so the
+# mint is 165 + 1 + 4 + 37 = 207 bytes; a second
+# 207-byte mint initialized in the reverse order,
+# pausable first, also initializes, so the pair
+# coexists in both orders with the tail in
+# initialization order. One 2-of-3 multisig is the
+# pause authority of both mints; plain keys are mint
+# and freeze authorities. Accounts are 178 bytes
+# carrying the NonTransferableAccount, PausableAccount,
+# and ImmutableOwner zero-length tails (the ATA
+# ImmutableOwner first, then the other two), so
+# GetAccountDataSize answers 178, and re-initializing
+# either extension refuses Custom 6. The interaction
+# pinned is precedence between the two gates: every
+# transfer form refuses Custom 37 non-transferable
+# before the pause, while paused, after resume, and
+# stranded paused after the pause authority clears, so
+# the pausable legs' Custom 67 and Custom 31 never
+# surface on a transfer; the pause still gates what
+# non-transferable does not -- MintTo and plain and
+# checked burns refuse Custom 67 while paused and
+# land unpaused. Approving, revoking, freeze, thaw,
+# closing the empty spare, and the account-size query
+# land while paused; the owner cannot be reassigned
+# instead of transferring (Custom 34). Pausing and
+# resuming refuse the threshold shapes and a wrong
+# authority (Custom 4), land at threshold, and are
+# idempotent. Rotating the pause authority to a plain
+# key strands the former multisig (Custom 4), and
+# clearing it while paused strands the mint paused
+# (resume and rotate back Custom 15) with minting and
+# burning still gated and account administration
+# still landing. Every refusal leaves every watched
+# account's bytes and lamports unchanged, exact
+# modeled bytes after every case. Other extensions
+# are not exercised.
+NTP_MINT_LEN = 207
+NTP_ACCOUNT_LEN = 178
+NTP_ATA_LEN = 178
+NTP_SRC_AMOUNT = 1_000_000
+NTP_DST_AMOUNT_BEFORE = 7
+NTP_REFUSAL_AMOUNT = 111_111
+NTP_APPROVED_AMOUNT = 50_000
+NTP_DELEGATE_TRANSFER = 1_000
+NTP_MINT_TO_DST = 100_000
+NTP_BURN_SRC = 10_000
+NTP_BURN_DST = 7
+NTP_MINT_TO_ATA = 40_000
+NTP_MINT_AFTER_RESUME = 3_000
+NTP_NON_TRANSFERABLE_CODE = 37
+NTP_MINT_PAUSED_CODE = 67
+NTP_IMMUTABLE_OWNER_CODE = 34
+NTP_ALREADY_IN_USE_CODE = 6
+NTP_OWNER_MISMATCH_CODE = 4
+NTP_AUTHORITY_NOT_SUPPORTED_CODE = 15
+
+
+def nontransferable_pausable_mint_bytes(
+        model, pubkeys, reversed_order=False):
+    """Exact modeled bytes of the 207-byte mint. Pure.
+    The 82-byte base mint (plain mint and freeze
+    authorities) zero-padded to 165 bytes, account
+    type 1, then the empty NonTransferable TLV and the
+    Pausable TLV (the modeled pause authority role and
+    paused flag), in the order the leg initializes
+    them; reversed_order is the second mint's
+    pausable-first tail. Authority roles resolve
+    through pubkeys, None is the zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    non_transferable_tlv = struct.pack("<HH", 9, 0)
+    pausable_tlv = (struct.pack("<HH", 26, 33)
+                    + slot(model["pause_authority"])
+                    + bytes([1 if model["paused"] else 0]))
+    tail = (pausable_tlv + non_transferable_tlv
+            if reversed_order
+            else non_transferable_tlv + pausable_tlv)
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": pubkeys["freeze_key"]})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1]) + tail)
+
+
+def nontransferable_pausable_mint_decode(
+        data, reversed_order=False):
+    """Decoded extension fields of a modeled combo
+    mint, or None if the tail is not account type 1
+    with the empty type-9 TLV and the 33-byte type-26
+    TLV in the named order. Pure. The pause authority
+    decodes as a raw pubkey, None for the all-zero
+    OptionalNonZeroPubkey."""
+    if not data or len(data) != NTP_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    pos = behavior.ACCOUNT_LEN + 1
+
+    def pausable_at(offset):
+        if struct.unpack_from("<HH", data, offset) \
+                != (26, 33):
+            return None
+        authority = data[offset + 4:offset + 36]
+        return {
+            "pause_authority": (
+                None if authority == bytes(32)
+                else authority),
+            "paused": data[offset + 36],
+        }
+
+    if reversed_order:
+        pausable = pausable_at(pos)
+        if struct.unpack_from("<HH", data, pos + 37) \
+                != (9, 0):
+            return None
+    else:
+        if struct.unpack_from("<HH", data, pos) != (9, 0):
+            return None
+        pausable = pausable_at(pos + 4)
+    return pausable
+
+
+def nontransferable_pausable_account_bytes(
+        mint, owner, amount, state, delegate=None,
+        delegated_amount=0, ata=False):
+    """Exact modeled bytes of a 178-byte token account
+    for the combo mint. Pure: the 165-byte base
+    account, account type 2, and the
+    NonTransferableAccount, ImmutableOwner, and
+    PausableAccount zero-length TLVs. Plain accounts
+    get that order from InitializeAccount; the ATA
+    gets ImmutableOwner from the Associated Token
+    program first, so its order is ImmutableOwner,
+    NonTransferableAccount, PausableAccount."""
+    tail = (struct.pack("<HH", 7, 0)
+            + struct.pack("<HH", 13, 0)
+            + struct.pack("<HH", 27, 0) if ata else
+            struct.pack("<HH", 13, 0)
+            + struct.pack("<HH", 7, 0)
+            + struct.pack("<HH", 27, 0))
+    return (behavior.encode_account({
+                "initialized": True, "mint": mint,
+                "owner": owner, "amount": amount,
+                "delegate": delegate, "state": state,
+                "is_native": None,
+                "delegated_amount": delegated_amount,
+                "close_authority": None})
+            + bytes([2]) + tail)
+
+
+def multisig_nontransferable_pausable_cases(addresses):
+    """(label, instruction, expect_ok, reason, signers,
+    model, expected_return) rows. Pure. addresses
+    carries member_a..c, mallory, holder, mint_key,
+    freeze_key, new_key, payer, ata_owner, multisig,
+    mint, alt_mint, src, dst, spare, and ata. The
+    multisig is already initialized 2-of-3 and is the
+    pause authority of both mints; mint_key and
+    freeze_key are the plain mint and freeze
+    authorities; the holder owns the funded source,
+    the destination with a pre-existing balance, and
+    the empty spare, none with a delegate, and the ATA
+    does not exist yet. Model is the exact state after
+    the case: supply, source, destination, and ATA
+    amounts, whether the ATA exists, the destination
+    base state, the source delegate role and delegated
+    amount, whether the spare is closed, the paused
+    flag, and which role holds the pause authority
+    (None once cleared). expected_return is the exact
+    return-data bytes the account-size and ATA-create
+    cases answer, or None where nothing is answered.
+    Each refusal differs from a succeeding instruction
+    in one respect -- threshold, repetition, signer
+    set, authority account, instruction form, the
+    mint being non-transferable, the mint being
+    paused, the owner being immutable, or an authority
+    being cleared."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    spare, ata = addresses["spare"], addresses["ata"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    mint_key = addresses["mint_key"]
+    freeze_key = addresses["freeze_key"]
+    new_key = addresses["new_key"]
+    payer, ata_owner = addresses["payer"], addresses["ata_owner"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    token_key = chain.b58decode(token_2022)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+    model = {
+        "supply": NTP_SRC_AMOUNT + NTP_DST_AMOUNT_BEFORE,
+        "src_amount": NTP_SRC_AMOUNT,
+        "dst_amount": NTP_DST_AMOUNT_BEFORE,
+        "ata_exists": False, "ata_amount": 0,
+        "dst_state": ACCOUNT_STATE_INITIALIZED,
+        "delegate": None, "delegated_amount": 0,
+        "spare_closed": False,
+        "paused": False,
+        "pause_authority": "multisig"}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok, reason,
+                     signers, model, expected_return))
+
+    def pause(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts, **kwargs)
+
+    def resume(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts, pause=False,
+            **kwargs)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority, **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def checked(dest, authority, amount):
+        return extension_transfer_checked_instruction(
+            src, mint, dest, authority, [], amount,
+            authority_signer=True)
+
+    def plain(amount):
+        return multisig_plain_transfer_instruction(
+            src, dst, holder, [(holder, True)], amount,
+            token_2022)
+
+    def approve():
+        return (token_key,
+                [(src, False, True), (mint, False, False),
+                 (mallory, False, False),
+                 (holder, True, False)],
+                bytes([13])
+                + struct.pack("<Q", NTP_APPROVED_AMOUNT)
+                + bytes([behavior.DECIMALS]))
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def create_ata():
+        return (chain.b58decode(ATA_PROGRAM_ID),
+                [(payer, True, True), (ata, False, True),
+                 (ata_owner, False, False),
+                 (mint, False, False),
+                 (system_key, False, False),
+                 (token_key, False, False)],
+                b"\x00")
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    non_transferable = ("the mint is non-transferable, so "
+                        "the balance cannot move")
+    paused_reason = ("the mint is paused; minting and "
+                     "burning are refused")
+    refusal = NTP_REFUSAL_AMOUNT
+    # The account size is the combo pair's 178, and
+    # re-initializing either extension on the live
+    # mint refuses.
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (), u64(NTP_ACCOUNT_LEN))
+    add("reinitialize-non-transferable",
+        initialize_non_transferable_instruction(mint),
+        False, "the non-transferable extension cannot "
+               "be initialized after the mint", ())
+    add("reinitialize-pausable",
+        initialize_pausable_instruction(mint, multisig),
+        False, "the pausable extension is already "
+               "initialized on the mint", ())
+    # Movement refuses in every form on the
+    # non-transferable check before the pause: the
+    # plain form does not refuse for naming no mint.
+    add("transfer-plain-before-pause", plain(refusal),
+        False, "the plain form names no mint, but the "
+               "mint is non-transferable and that "
+               "refusal wins",
+        ("holder",))
+    add("transfer-checked-before-pause",
+        checked(dst, holder, refusal),
+        False, non_transferable, ("holder",))
+    # Approving a delegate lands but the delegate
+    # still cannot move the balance, revoking lands,
+    # and the owner cannot be reassigned instead of
+    # transferring.
+    add("approve-checked-delegate", approve(),
+        True, None, ("holder",),
+        delegate="mallory",
+        delegated_amount=NTP_APPROVED_AMOUNT)
+    add("delegate-transfer-checked-before-pause",
+        checked(dst, mallory, NTP_DELEGATE_TRANSFER),
+        False, "an approved delegate still cannot move "
+               "non-transferable tokens",
+        ("mallory",))
+    add("revoke-delegate",
+        multisig_revoke_instruction(src, holder, token_2022),
+        True, None, ("holder",),
+        delegate=None, delegated_amount=0)
+    add("set-authority-account-owner-immutable",
+        set_authority(src, holder, [], 2, mallory,
+                      authority_signer=True),
+        False, "the account owner is immutable, so the "
+               "account cannot be reassigned instead "
+               "of transferring",
+        ("holder",))
+    # Minting and burning move the raw units named;
+    # the ATA is created at the same 178 bytes and
+    # funded raw, and a transfer into it still
+    # refuses.
+    add("mint-to-dst", mint_to(dst, NTP_MINT_TO_DST),
+        True, None, ("mint_key",),
+        supply=model["supply"] + NTP_MINT_TO_DST,
+        dst_amount=(NTP_DST_AMOUNT_BEFORE
+                    + NTP_MINT_TO_DST))
+    add("burn-src",
+        multisig_burn_instruction(
+            src, mint, holder, [], NTP_BURN_SRC,
+            token_2022, authority_signer=True),
+        True, None, ("holder",),
+        supply=model["supply"] - NTP_BURN_SRC,
+        src_amount=NTP_SRC_AMOUNT - NTP_BURN_SRC)
+    add("burn-checked-dst",
+        multisig_burn_instruction(
+            dst, mint, holder, [], NTP_BURN_DST,
+            token_2022, authority_signer=True,
+            checked=True),
+        True, None, ("holder",),
+        supply=model["supply"] - NTP_BURN_DST,
+        dst_amount=(NTP_DST_AMOUNT_BEFORE
+                    + NTP_MINT_TO_DST - NTP_BURN_DST))
+    add("create-ata-non-transferable-pausable",
+        create_ata(),
+        True, None, (), u64(NTP_ATA_LEN),
+        ata_exists=True)
+    add("mint-to-ata", mint_to(ata, NTP_MINT_TO_ATA),
+        True, None, ("mint_key",),
+        supply=model["supply"] + NTP_MINT_TO_ATA,
+        ata_amount=NTP_MINT_TO_ATA)
+    add("transfer-checked-to-ata",
+        checked(ata, holder, refusal),
+        False, non_transferable, ("holder",))
+    add("create-ata-non-transferable-pausable-again",
+        create_ata(),
+        False, "the ATA already exists", ())
+    # Pausing takes the threshold and the right
+    # authority account, then lands and idempotently
+    # again.
+    add("pause-one-member",
+        pause(multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("pause-duplicate-member",
+        pause(multisig, [(a, True), (a, True)]),
+        False, duplicate, ("member_a",))
+    add("pause-member-and-nonmember",
+        pause(multisig, [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("pause-unsigned-beside-one-member",
+        pause(multisig, [(multisig, False), (a, True)]),
+        False, unsigned, ("member_a",))
+    add("pause-wrong-authority",
+        pause(holder, [(a, True), (b, True)]),
+        False, "the authority account is not the "
+               "mint's pause authority",
+        ("member_a", "member_b"))
+    add("pause-two-members",
+        pause(multisig, [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        paused=True)
+    add("pause-again-three-members",
+        pause(multisig, [(a, True), (b, True), (c, True)]),
+        True, None,
+        ("member_a", "member_b", "member_c"))
+    # While paused, transfers still refuse
+    # non-transferable first -- neither the paused
+    # refusal nor the plain form's mint-required
+    # refusal surfaces -- while minting and burning
+    # refuse paused.
+    add("transfer-checked-while-paused",
+        checked(dst, holder, refusal),
+        False, "the mint is paused as well, but the "
+               "non-transferable refusal wins",
+        ("holder",))
+    add("transfer-plain-while-paused", plain(refusal),
+        False, "the plain form names no mint and the "
+               "mint is paused, but the "
+               "non-transferable refusal wins",
+        ("holder",))
+    # Account administration is not gated by either
+    # extension: approve and revoke land, a delegate
+    # transfer does not, and freeze, thaw, closing
+    # the empty spare, and the size query land, all
+    # while paused.
+    add("approve-delegate-while-paused", approve(),
+        True, None, ("holder",),
+        delegate="mallory",
+        delegated_amount=NTP_APPROVED_AMOUNT)
+    add("delegate-transfer-while-paused",
+        checked(dst, mallory, NTP_DELEGATE_TRANSFER),
+        False, "the mint is paused as well, but the "
+               "non-transferable refusal wins for "
+               "the delegate too",
+        ("mallory",))
+    add("revoke-delegate-while-paused",
+        multisig_revoke_instruction(src, holder, token_2022),
+        True, None, ("holder",),
+        delegate=None, delegated_amount=0)
+    add("mint-to-while-paused", mint_to(src, refusal),
+        False, paused_reason, ("mint_key",))
+    add("burn-while-paused",
+        multisig_burn_instruction(
+            src, mint, holder, [], refusal, token_2022,
+            authority_signer=True),
+        False, paused_reason, ("holder",))
+    add("burn-checked-while-paused",
+        multisig_burn_instruction(
+            src, mint, holder, [], refusal, token_2022,
+            authority_signer=True, checked=True),
+        False, paused_reason, ("holder",))
+    add("freeze-dst-while-paused",
+        multisig_freeze_instruction(
+            dst, mint, freeze_key, [], token_2022,
+            authority_signer=True),
+        True, None, ("freeze_key",),
+        dst_state=ACCOUNT_STATE_FROZEN)
+    add("thaw-dst-while-paused",
+        multisig_freeze_instruction(
+            dst, mint, freeze_key, [], token_2022,
+            thaw=True, authority_signer=True),
+        True, None, ("freeze_key",),
+        dst_state=ACCOUNT_STATE_INITIALIZED)
+    add("close-spare-while-paused",
+        multisig_close_instruction(
+            spare, holder, holder, [], token_2022,
+            authority_signer=True),
+        True, None, ("holder",), spare_closed=True)
+    add("get-account-data-size-while-paused",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (), u64(NTP_ACCOUNT_LEN))
+    # Resuming takes the same threshold and
+    # authority and is idempotent; movement still
+    # refuses non-transferable, minting lands again.
+    add("resume-one-member",
+        resume(multisig, [(b, True)]),
+        False, threshold, ("member_b",))
+    add("resume-duplicate-member",
+        resume(multisig, [(b, True), (b, True)]),
+        False, duplicate, ("member_b",))
+    add("resume-wrong-authority",
+        resume(holder, [(b, True), (c, True)]),
+        False, "the authority account is not the "
+               "mint's pause authority",
+        ("member_b", "member_c"))
+    add("resume-two-members",
+        resume(multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        paused=False)
+    add("resume-again-three-members",
+        resume(multisig, [(a, True), (b, True), (c, True)]),
+        True, None,
+        ("member_a", "member_b", "member_c"))
+    add("transfer-checked-after-resume",
+        checked(dst, holder, refusal),
+        False, non_transferable, ("holder",))
+    add("mint-to-src-after-resume",
+        mint_to(src, NTP_MINT_AFTER_RESUME),
+        True, None, ("mint_key",),
+        supply=model["supply"] + NTP_MINT_AFTER_RESUME,
+        src_amount=model["src_amount"]
+        + NTP_MINT_AFTER_RESUME)
+    # Rotating the pause authority to the plain key
+    # strands the former multisig; the plain key
+    # pauses alone and clears the authority while
+    # paused, stranding the mint paused.
+    add("rotate-pause-authority-two-members",
+        set_authority(mint, multisig, [(a, True), (c, True)],
+                      16, new_key),
+        True, None, ("member_a", "member_c"),
+        pause_authority="new_key")
+    add("pause-by-former-multisig",
+        pause(multisig, [(a, True), (c, True)]),
+        False, "the multisig is no longer the pause "
+               "authority",
+        ("member_a", "member_c"))
+    add("pause-by-new-authority",
+        pause(new_key, [], authority_signer=True),
+        True, None, ("new_key",), paused=True)
+    add("clear-pause-authority-while-paused",
+        set_authority(mint, new_key, [], 16, None,
+                      authority_signer=True),
+        True, None, ("new_key",),
+        pause_authority=None)
+    add("resume-after-clear",
+        resume(new_key, [], authority_signer=True),
+        False, "the pause authority was cleared; no "
+               "account can resume the mint",
+        ("new_key",))
+    add("rotate-pause-authority-after-clear",
+        set_authority(mint, new_key, [], 16, multisig,
+                      authority_signer=True),
+        False, "a cleared pause authority cannot be "
+               "set again",
+        ("new_key",))
+    # Stranded paused, both transfer forms still
+    # refuse non-transferable first, minting and
+    # burning still refuse paused, and account
+    # administration still lands.
+    add("transfer-checked-after-clear-while-paused",
+        checked(dst, holder, refusal),
+        False, "the mint is stranded paused as well, "
+               "but the non-transferable refusal wins",
+        ("holder",))
+    add("transfer-plain-after-clear-while-paused",
+        plain(refusal),
+        False, "the plain form names no mint and the "
+               "mint is stranded paused, but the "
+               "non-transferable refusal wins",
+        ("holder",))
+    add("mint-to-while-stranded-paused",
+        mint_to(src, refusal),
+        False, paused_reason, ("mint_key",))
+    add("burn-checked-while-stranded-paused",
+        multisig_burn_instruction(
+            src, mint, holder, [], refusal, token_2022,
+            authority_signer=True, checked=True),
+        False, paused_reason, ("holder",))
+    add("approve-delegate-while-stranded-paused",
+        approve(),
+        True, None, ("holder",),
+        delegate="mallory",
+        delegated_amount=NTP_APPROVED_AMOUNT)
+    add("revoke-delegate-while-stranded-paused",
+        multisig_revoke_instruction(src, holder, token_2022),
+        True, None, ("holder",),
+        delegate=None, delegated_amount=0)
+    return rows
+
+
+def _multisig_nontransferable_pausable_leg(url, payer):
+    """Non-transferable + pausable combo leg.
+
+    Setup creates the 355-byte multisig, a 207-byte
+    mint whose NonTransferable and Pausable extensions
+    are initialized in that order before
+    InitializeMint, which names plain mint and freeze
+    authorities (the multisig is the pause authority),
+    a second 207-byte mint initialized in the reverse
+    order, and 178-byte source, destination, and spare
+    accounts owned by a separate holder; the mint key
+    mints the modeled balances in setup and the ATA is
+    created inside the cases. The
+    multisig_nontransferable_pausable_cases sequence
+    then runs as signed transactions with the
+    validator payer as fee payer only; bytes and
+    lamports of the multisig, both mints, source,
+    destination, spare, ATA, holder, and mallory are
+    read back after every case and compared to the
+    exact modeled state, refusals included, the
+    spare's rent landing in the holder account when
+    it closes while paused, and the return data
+    parsed from getTransaction is compared byte for
+    byte. Other extensions are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-nontransferable-"
+            f"pausable-{name}".encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    new_key = throwaway("new-key")
+    ata_owner = throwaway("ata-owner")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "alt_mint",
+                     "src", "dst", "spare")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": NTP_MINT_LEN,
+              "alt_mint": NTP_MINT_LEN,
+              "src": NTP_ACCOUNT_LEN,
+              "dst": NTP_ACCOUNT_LEN,
+              "spare": NTP_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    alt_mint = account_kps["alt_mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    spare = account_kps["spare"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-non-transferable", [payer], [
+        initialize_non_transferable_instruction(mint)])
+    send_step("initialize-pausable", [payer], [
+        initialize_pausable_instruction(mint, multisig)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-alt-pausable", [payer], [
+        initialize_pausable_instruction(alt_mint, multisig)])
+    send_step("initialize-alt-non-transferable", [payer], [
+        initialize_non_transferable_instruction(alt_mint)])
+    send_step("initialize-alt-mint", [payer], [
+        initialize_mint2_instruction(
+            alt_mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst),
+                          ("initialize-spare", spare)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, NTP_SRC_AMOUNT),
+            ("mint-dst-amount", dst,
+             NTP_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+    ata, _ata_bump = ata_address(
+        ata_owner.pubkey, mint, behavior.TOKEN_2022_PROGRAM_ID)
+    ata_rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [NTP_ATA_LEN])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey,
+               "new_key": new_key.pubkey}
+    alt_model = {
+        "supply": 0, "paused": False,
+        "pause_authority": "multisig"}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": nontransferable_pausable_mint_bytes(
+                model, pubkeys),
+            "alt_mint":
+                nontransferable_pausable_mint_bytes(
+                    alt_model, pubkeys,
+                    reversed_order=True),
+            "src": nontransferable_pausable_account_bytes(
+                mint, holder.pubkey, model["src_amount"], 1,
+                delegate=(mallory.pubkey
+                          if model["delegate"] else None),
+                delegated_amount=model["delegated_amount"]),
+            "dst": nontransferable_pausable_account_bytes(
+                mint, holder.pubkey, model["dst_amount"],
+                model["dst_state"]),
+            "spare": (None if model["spare_closed"] else
+                      nontransferable_pausable_account_bytes(
+                          mint, holder.pubkey, 0, 1)),
+            "ata": (nontransferable_pausable_account_bytes(
+                        mint, ata_owner.pubkey,
+                        model["ata_amount"], 1, ata=True)
+                    if model["ata_exists"] else None),
+            "holder": b"" if model["spare_closed"] else None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "spare": 0 if model["spare_closed"]
+                         else rents["spare"],
+                "ata": ata_rent if model["ata_exists"] else 0,
+                "holder": rents["spare"]
+                          if model["spare_closed"] else 0,
+                "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "alt_mint": alt_mint, "src": src, "dst": dst,
+               "spare": spare, "ata": ata,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "ata_owner": ata_owner.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "freeze_key": freeze_key,
+                  "new_key": new_key, "ata_owner": ata_owner}
+    cases = multisig_nontransferable_pausable_cases(
+        addresses)
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = nontransferable_pausable_mint_decode(
+        final["mint"][1]) or {}
+    alt_decoded = nontransferable_pausable_mint_decode(
+        final["alt_mint"][1], reversed_order=True) or {}
+    alt_mint_decoded = behavior.decode_mint(
+        final["alt_mint"][1]) or {}
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is the "
+                "pause authority of a 207-byte mint "
+                "carrying NonTransferable (type 9) "
+                "then Pausable (type 26), and of a "
+                "second 207-byte mint carrying the "
+                "pair in the reverse order, both "
+                "initialized before InitializeMint "
+                "with plain mint and freeze "
+                "authorities, so the pair coexists "
+                "in both orders. The holder owns "
+                "178-byte source, destination, and "
+                "spare accounts carrying the "
+                "NonTransferableAccount, "
+                "ImmutableOwner, and PausableAccount "
+                "tails, the ATA the same three with "
+                "ImmutableOwner first. "
+                "Re-initializing either extension "
+                "refuses Custom 6. Every transfer "
+                "form refuses Custom 37 "
+                "non-transferable before the pause, "
+                "while paused, after resume, and "
+                "stranded paused after the pause "
+                "authority clears, so the pausable "
+                "legs' Custom 67 and Custom 31 "
+                "never surface on a transfer; the "
+                "pause still gates MintTo and plain "
+                "and checked burns (Custom 67 while "
+                "paused, landing unpaused). "
+                "Approving, revoking, freeze, thaw, "
+                "closing the empty spare, and the "
+                "account-size query land while "
+                "paused; the owner cannot be "
+                "reassigned instead of transferring "
+                "(Custom 34). Pausing and resuming "
+                "refuse the threshold shapes and a "
+                "wrong authority (Custom 4), land "
+                "at threshold, and are idempotent. "
+                "Rotating the pause authority to a "
+                "plain key strands the former "
+                "multisig, and clearing it while "
+                "paused strands the mint paused "
+                "(resume and rotate back Custom 15) "
+                "with minting and burning still "
+                "gated and account administration "
+                "still landing. The fee payer is a "
+                "separate key and signs no case as "
+                "a member. Other extensions are not "
+                "exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "alt_mint": chain.b58encode(alt_mint),
+        "mint_len": NTP_MINT_LEN,
+        "alt_mint_len": NTP_MINT_LEN,
+        "account_len": NTP_ACCOUNT_LEN,
+        "ata_len": NTP_ATA_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "spare": chain.b58encode(spare),
+        "ata": chain.b58encode(ata),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "ata_owner_account": chain.b58encode(ata_owner.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "freeze_authority_account":
+            chain.b58encode(freeze_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "pause_authority_before": chain.b58encode(multisig),
+        "pause_authority_after": None,
+        "pause_authority_decoded": b58_or_none(
+            decoded.get("pause_authority")),
+        "alt_pause_authority_decoded": b58_or_none(
+            alt_decoded.get("pause_authority")),
+        "alt_paused_decoded": alt_decoded.get("paused"),
+        "alt_supply_after": alt_mint_decoded.get("supply"),
+        "paused_after": final_model["paused"],
+        "paused_decoded": decoded.get("paused"),
+        "dst_state_after": final_model["dst_state"],
+        "spare_closed": final["spare"] == (0, None),
+        "spare_lamports_before_close": rents["spare"],
+        "holder_lamports_before": 0,
+        "holder_lamports_after": final["holder"][0],
+        "holder_lamports_delta": final["holder"][0],
+        "non_transferable_error_code":
+            NTP_NON_TRANSFERABLE_CODE,
+        "mint_paused_error_code": NTP_MINT_PAUSED_CODE,
+        "immutable_owner_error_code":
+            NTP_IMMUTABLE_OWNER_CODE,
+        "already_in_use_error_code": NTP_ALREADY_IN_USE_CODE,
+        "owner_mismatch_error_code": NTP_OWNER_MISMATCH_CODE,
+        "authority_not_supported_error_code":
+            NTP_AUTHORITY_NOT_SUPPORTED_CODE,
+        "refusal_amount": NTP_REFUSAL_AMOUNT,
+        "approved_amount": NTP_APPROVED_AMOUNT,
+        "src_amount_before": NTP_SRC_AMOUNT,
+        "dst_amount_before": NTP_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "ata_amount_after": final_model["ata_amount"],
+        "delegate_after": final_model["delegate"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "ata_tail_hex": (final["ata"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "alt_mint_tail_hex": (final["alt_mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "alt_mint_decoded": alt_mint_decoded,
+        "extension_decoded": {
+            **decoded,
+            "pause_authority": b58_or_none(
+                decoded.get("pause_authority"))},
+        "alt_extension_decoded": {
+            **alt_decoded,
+            "pause_authority": b58_or_none(
+                alt_decoded.get("pause_authority"))},
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+        "ata_decoded": behavior.decode_account(
+            final["ata"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and alt_decoded.get("pause_authority") == multisig
+        and alt_decoded.get("paused") == 0
+        and alt_mint_decoded.get("supply") == 0
+        and final_model["pause_authority"] is None
+        and final_model["paused"] is True
+        and final_model["spare_closed"]
+        and leg["holder_lamports_delta"]
+            == leg["spare_lamports_before_close"]
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["ata_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -55065,6 +56098,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_cpi_guard_pausable_leg(
                         url, payer)
                 multisig_cpi_guard_pausable[
+                    "preload"] = preload
+            if "token_2022_multisig_nontransferable" \
+                    "_pausable" in selected:
+                multisig_nontransferable_pausable = \
+                    _multisig_nontransferable_pausable_leg(
+                        url, payer)
+                multisig_nontransferable_pausable[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -66170,6 +67210,215 @@ def _multisig_cpi_guard_pausable_leg_ok(leg):
             None, None, None, None, None])
 
 
+def _multisig_nontransferable_pausable_leg_ok(leg):
+    """Main-gate shape for the non-transferable +
+    pausable combo multisig leg. Pure. One 2-of-3
+    multisig is the pause authority of a 207-byte
+    mint carrying NonTransferable type 9 then
+    Pausable type 26, and of a second 207-byte mint
+    carrying the pair in the reverse order, both
+    initialized before InitializeMint, so the pair
+    coexists in both orders; the holder owns 178-byte
+    accounts carrying the NonTransferableAccount,
+    ImmutableOwner, and PausableAccount tails, the
+    ATA the same three with ImmutableOwner first.
+    Re-initializing either extension refuses Custom
+    6. Every transfer form refuses Custom 37
+    non-transferable before the pause, while paused,
+    after resume, and stranded paused after the pause
+    authority clears, so Custom 67 and Custom 31
+    never surface on a transfer; the pause still
+    gates MintTo and plain and checked burns (Custom
+    67 while paused, landing unpaused). Approving,
+    revoking, freeze, thaw, closing the empty spare,
+    and the account-size query land while paused;
+    the owner cannot be reassigned instead of
+    transferring (Custom 34). Pausing and resuming
+    refuse the threshold shapes and a wrong authority
+    (Custom 4), land at threshold, and are
+    idempotent. Rotating the pause authority strands
+    the former multisig, and clearing it while paused
+    strands the mint paused (resume and rotate back
+    Custom 15)."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == NTP_MINT_LEN
+        and leg.get("alt_mint_len") == NTP_MINT_LEN
+        and leg.get("account_len") == NTP_ACCOUNT_LEN
+        and leg.get("ata_len") == NTP_ATA_LEN
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("ata_owner_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("freeze_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("pause_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("pause_authority_after") is None
+        and leg.get("pause_authority_decoded") is None
+        and leg.get("alt_pause_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_paused_decoded") == 0
+        and leg.get("alt_supply_after") == 0
+        and leg.get("paused_after") is True
+        and leg.get("paused_decoded") == 1
+        and leg.get("dst_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("spare_closed") is True
+        and leg.get("holder_lamports_before") == 0
+        and leg.get("holder_lamports_delta")
+            == leg.get("spare_lamports_before_close")
+        and leg.get("holder_lamports_after")
+            == leg.get("spare_lamports_before_close")
+        and leg.get("non_transferable_error_code")
+            == NTP_NON_TRANSFERABLE_CODE
+        and leg.get("mint_paused_error_code")
+            == NTP_MINT_PAUSED_CODE
+        and leg.get("immutable_owner_error_code")
+            == NTP_IMMUTABLE_OWNER_CODE
+        and leg.get("already_in_use_error_code")
+            == NTP_ALREADY_IN_USE_CODE
+        and leg.get("owner_mismatch_error_code")
+            == NTP_OWNER_MISMATCH_CODE
+        and leg.get("authority_not_supported_error_code")
+            == NTP_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("supply_after") == 1133000
+        and leg.get("src_amount_after") == 993000
+        and leg.get("dst_amount_after") == 100000
+        and leg.get("ata_amount_after") == 40000
+        and leg.get("delegate_after") is None
+        and leg.get("delegated_amount_after") == 0
+        and leg.get("src_tail_hex")
+            == "020d000000070000001b000000"
+        and leg.get("dst_tail_hex")
+            == "020d000000070000001b000000"
+        and leg.get("ata_tail_hex")
+            == "02070000000d0000001b000000"
+        and leg.get("mint_tail_hex")
+            == "01" + "09000000" + "1a002100"
+            + "00" * 32 + "01"
+        and len(leg.get("alt_mint_tail_hex") or "") == 84
+        and (leg.get("alt_mint_tail_hex") or "")
+            .startswith("011a002100")
+        and (leg.get("alt_mint_tail_hex") or "")
+            .endswith("0009000000")
+        and [s.get("step") for s in leg.get("setup") or []]
+            == ['create-multisig', 'create-mint', 'create-alt_mint',
+            'create-src', 'create-dst', 'create-spare',
+            'initialize-multisig', 'initialize-non-transferable',
+            'initialize-pausable', 'initialize-mint',
+            'initialize-alt-pausable', 'initialize-alt-non-transferable',
+            'initialize-alt-mint', 'initialize-src', 'initialize-dst',
+            'initialize-spare', 'mint-src-amount', 'mint-dst-amount']
+        and all(s.get("err") is None
+                for s in leg.get("setup") or [])
+        and final_model.get("pause_authority") is None
+        and final_model.get("paused") is True
+        and final_model.get("spare_closed") is True
+        and final_model.get("ata_exists") is True
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] ==
+            ['get-account-data-size', 'reinitialize-non-transferable',
+            'reinitialize-pausable', 'transfer-plain-before-pause',
+            'transfer-checked-before-pause', 'approve-checked-delegate',
+            'delegate-transfer-checked-before-pause', 'revoke-delegate',
+            'set-authority-account-owner-immutable', 'mint-to-dst',
+            'burn-src', 'burn-checked-dst',
+            'create-ata-non-transferable-pausable', 'mint-to-ata',
+            'transfer-checked-to-ata',
+            'create-ata-non-transferable-pausable-again',
+            'pause-one-member', 'pause-duplicate-member',
+            'pause-member-and-nonmember',
+            'pause-unsigned-beside-one-member', 'pause-wrong-authority',
+            'pause-two-members', 'pause-again-three-members',
+            'transfer-checked-while-paused', 'transfer-plain-while-paused',
+            'approve-delegate-while-paused',
+            'delegate-transfer-while-paused',
+            'revoke-delegate-while-paused', 'mint-to-while-paused',
+            'burn-while-paused', 'burn-checked-while-paused',
+            'freeze-dst-while-paused', 'thaw-dst-while-paused',
+            'close-spare-while-paused',
+            'get-account-data-size-while-paused', 'resume-one-member',
+            'resume-duplicate-member', 'resume-wrong-authority',
+            'resume-two-members', 'resume-again-three-members',
+            'transfer-checked-after-resume', 'mint-to-src-after-resume',
+            'rotate-pause-authority-two-members',
+            'pause-by-former-multisig', 'pause-by-new-authority',
+            'clear-pause-authority-while-paused', 'resume-after-clear',
+            'rotate-pause-authority-after-clear',
+            'transfer-checked-after-clear-while-paused',
+            'transfer-plain-after-clear-while-paused',
+            'mint-to-while-stranded-paused',
+            'burn-checked-while-stranded-paused',
+            'approve-delegate-while-stranded-paused',
+            'revoke-delegate-while-stranded-paused']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, False, False, False, False, True, False, True, False,
+            True, True, True, True, True, False, False, False, False, False,
+            False, False, True, True, False, False, True, False, True,
+            False, False, False, True, True, True, True, False, False,
+            False, True, True, False, True, True, False, True, True, False,
+            False, False, False, False, False, True, True]
+        and [c.get("error_kind") for c in cases] ==
+            [None, 'Custom', 'Custom', 'Custom', 'Custom', None, 'Custom',
+            None, 'Custom', None, None, None, None, None, 'Custom',
+            'IllegalOwner', missing, missing, missing, missing, 'Custom',
+            None, None, 'Custom', 'Custom', None, 'Custom', None, 'Custom',
+            'Custom', 'Custom', None, None, None, None, missing, missing,
+            'Custom', None, None, 'Custom', None, None, 'Custom', None,
+            None, 'Custom', 'Custom', 'Custom', 'Custom', 'Custom',
+            'Custom', None, None]
+        and [c.get("error_code") for c in cases] ==
+            [None, 6, 6, 37, 37, None, 37, None, 34, None, None, None, None,
+            None, 37, None, None, None, None, None, 4, None, None, 37, 37,
+            None, 37, None, 67, 67, 67, None, None, None, None, None, None,
+            4, None, None, 37, None, None, 4, None, None, 15, 15, 37, 37,
+            67, 67, None, None]
+        and [c.get("signers") for c in cases] ==
+            [[], [], [], ['holder'], ['holder'], ['holder'], ['mallory'],
+            ['holder'], ['holder'], ['mint_key'], ['holder'], ['holder'],
+            [], ['mint_key'], ['holder'], [], ['member_a'], ['member_a'],
+            ['member_a', 'mallory'], ['member_a'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a', 'member_b', 'member_c'],
+            ['holder'], ['holder'], ['holder'], ['mallory'], ['holder'],
+            ['mint_key'], ['holder'], ['holder'], ['freeze_key'],
+            ['freeze_key'], ['holder'], [], ['member_b'], ['member_b'],
+            ['member_b', 'member_c'], ['member_b', 'member_c'], ['member_a',
+            'member_b', 'member_c'], ['holder'], ['mint_key'], ['member_a',
+            'member_c'], ['member_a', 'member_c'], ['new_key'], ['new_key'],
+            ['new_key'], ['new_key'], ['holder'], ['holder'], ['mint_key'],
+            ['holder'], ['holder'], ['holder']]
+        and [c.get("return_data_hex") for c in cases]
+            ==
+            ['b200000000000000', None, None, None, None, None, None, None,
+            None, None, None, None, 'b200000000000000', None, None, None,
+            None, None, None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            'b200000000000000', None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None, None, None,
+            None, None])
+
+
 def _multisig_pausable_leg_ok(leg):
     """Main-gate shape for the Pausable multisig leg.
     Pure. One 2-of-3 multisig is the 203-byte mint's
@@ -69360,6 +70609,13 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig_cpi_guard"
                         "_pausable") or {}),
+        "token_2022_multisig_nontransferable_pausable":
+            lambda:
+                _multisig_nontransferable_pausable_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_nontransferable_pausable")
+                    or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
