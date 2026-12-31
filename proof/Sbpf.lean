@@ -36087,6 +36087,522 @@ theorem serEntry_bridge_distance_trichotomy_correspond
       signers data (absProg fp) n
       (serAbsEntry imageLen 282 entries ix prog)⟩
 
+/-- The joint cells are exhaustive: every
+    execution is in exactly one of the
+    eight cells, class code 0 to 3 by
+    model acceptance or rejection, with
+    no fifth code and no third verdict. -/
+theorem memoJoint_cells_exhaustive
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    ((trichotomyExecCode prog n s = 0
+        ∧ memoAcceptsOk signers data = true)
+      ∨ (trichotomyExecCode prog n s = 0
+        ∧ memoAcceptsOk signers data = false)
+      ∨ (trichotomyExecCode prog n s = 1
+        ∧ memoAcceptsOk signers data = true)
+      ∨ (trichotomyExecCode prog n s = 1
+        ∧ memoAcceptsOk signers data = false)
+      ∨ (trichotomyExecCode prog n s = 2
+        ∧ memoAcceptsOk signers data = true)
+      ∨ (trichotomyExecCode prog n s = 2
+        ∧ memoAcceptsOk signers data = false)
+      ∨ (trichotomyExecCode prog n s = 3
+        ∧ memoAcceptsOk signers data = true)
+      ∨ (trichotomyExecCode prog n s = 3
+        ∧ memoAcceptsOk signers data = false))
+    ∧ trichotomyExecCode prog n s < 4 := by
+  have hlt :=
+    (trichotomyExecCode_sound_complete
+      prog n s).2.2.2.2
+  refine ⟨?_, hlt⟩
+  by_cases ha :
+      memoAcceptsOk signers data = true <;>
+    by_cases h0 : trichotomyExecCode prog n s = 0 <;>
+    by_cases h1 : trichotomyExecCode prog n s = 1 <;>
+    by_cases h2 : trichotomyExecCode prog n s = 2 <;>
+    by_cases h3 : trichotomyExecCode prog n s = 3 <;>
+    simp [ha, h0, h1, h2, h3] <;> omega
+
+/-- Correspondence in joint-cell terms:
+    exactly the succeeding-accept,
+    unique-witness-reject,
+    residual-reject and running-reject
+    cells. -/
+theorem memoJoint_corresponds_cells
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    memoExecCorresponds signers data prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ∧ memoAcceptsOk signers data = true)
+        ∨ (trichotomyExecCode prog n s = 1
+          ∧ memoAcceptsOk signers data = false)
+        ∨ (trichotomyExecCode prog n s = 2
+          ∧ memoAcceptsOk signers data = false)
+        ∨ (trichotomyExecCode prog n s = 3
+          ∧ memoAcceptsOk signers data = false) := by
+  have hlt :=
+    (trichotomyExecCode_sound_complete
+      prog n s).2.2.2.2
+  by_cases ha :
+      memoAcceptsOk signers data = true <;>
+    by_cases h0 : trichotomyExecCode prog n s = 0 <;>
+    by_cases h1 : trichotomyExecCode prog n s = 1 <;>
+    by_cases h2 : trichotomyExecCode prog n s = 2 <;>
+    by_cases h3 : trichotomyExecCode prog n s = 3 <;>
+    simp [memoExecCorresponds, ha, h0, h1, h2, h3] <;>
+    omega
+
+/-- Failure in joint-cell terms: exactly
+    the succeeding-reject,
+    unique-witness-accept,
+    residual-accept and running-accept
+    cells. -/
+theorem memoJoint_fails_cells
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    ¬ memoExecCorresponds signers data prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ∧ memoAcceptsOk signers data = false)
+        ∨ (trichotomyExecCode prog n s = 1
+          ∧ memoAcceptsOk signers data = true)
+        ∨ (trichotomyExecCode prog n s = 2
+          ∧ memoAcceptsOk signers data = true)
+        ∨ (trichotomyExecCode prog n s = 3
+          ∧ memoAcceptsOk signers data = true) := by
+  have hlt :=
+    (trichotomyExecCode_sound_complete
+      prog n s).2.2.2.2
+  by_cases ha :
+      memoAcceptsOk signers data = true <;>
+    by_cases h0 : trichotomyExecCode prog n s = 0 <;>
+    by_cases h1 : trichotomyExecCode prog n s = 1 <;>
+    by_cases h2 : trichotomyExecCode prog n s = 2 <;>
+    by_cases h3 : trichotomyExecCode prog n s = 3 <;>
+    simp [memoExecCorresponds, ha, h0, h1, h2, h3] <;>
+    omega
+
+/-- Each joint code cell tied to its
+    execution outcome class: code 0
+    terminal succeeding, code 1 terminal
+    unique-witness, code 2 terminal
+    residual, code 3 still running,
+    whatever the model verdict. -/
+theorem memoJoint_outcome_cells
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    ((trichotomyExecCode prog n s = 0
+        ↔ edge46To0Ok
+              (traceFuel prog n s) = false
+          ∧ ¬ FailingWithoutWitness
+              (traceFuel prog n s)
+          ∧ outcomeClass (runFuel prog n s)
+              ≠ .running)
+      ∧ (trichotomyExecCode prog n s = 1
+        ↔ spanStartFailingOk
+              (traceFuel prog n s) = true
+          ∧ FailingWitnessExistsUnique
+              (traceFuel prog n s)
+          ∧ firstZeroFrom46Ok
+              (traceFuel prog n s) = true
+          ∧ outcomeClass (runFuel prog n s)
+              ≠ .running)
+      ∧ (trichotomyExecCode prog n s = 2
+        ↔ FailingWithoutWitness
+              (traceFuel prog n s)
+          ∧ outcomeClass (runFuel prog n s)
+              ≠ .running)
+      ∧ (trichotomyExecCode prog n s = 3
+        ↔ outcomeClass (runFuel prog n s)
+            = .running))
+    ∧ (memoAcceptsOk signers data = true
+        ∨ memoAcceptsOk signers data = false) := by
+  have hsc :=
+    trichotomyExecCode_sound_complete prog n s
+  refine ⟨⟨hsc.1, hsc.2.1, hsc.2.2.1,
+    hsc.2.2.2.1⟩, ?_⟩
+  cases h : memoAcceptsOk signers data with
+  | true => exact Or.inl rfl
+  | false => exact Or.inr rfl
+
+/-- The joint-cell boundary examples,
+    kernel decided on concrete pc lists:
+    succeeding with acceptance,
+    succeeding with rejection,
+    unique-witness with acceptance,
+    unique-witness with rejection,
+    residual with rejection, and running
+    with rejection, stated through the
+    outcome and model codes. -/
+theorem memoJoint_examples :
+    trichotomyOutcomeOk [282, 803, 7232]
+        .fault = 0
+    ∧ memoModelCode [true] [0x68, 0x69] = 0
+    ∧ trichotomyOutcomeOk [282, 803, 7232]
+        .fault = 0
+    ∧ memoModelCode [false] [0x68, 0x69] = 1
+    ∧ trichotomyOutcomeOk [282, 46, 0]
+        .halted = 1
+    ∧ memoModelCode [true] [0x68, 0x69] = 0
+    ∧ trichotomyOutcomeOk [282, 46, 0]
+        .halted = 1
+    ∧ memoModelCode [true, false]
+        [0x68, 0x69] = 1
+    ∧ trichotomyOutcomeOk [282, 7, 0]
+        .fault = 2
+    ∧ memoModelCode [false] [0x68, 0x69] = 1
+    ∧ trichotomyOutcomeOk [282] .running
+        = 3
+    ∧ memoModelCode [false] [0x68, 0x69]
+        = 1 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with the
+    three-way joint characterization:
+    the iteration 79 remainder plus the
+    joint cells exhaustive over class
+    code by model verdict, correspondence
+    and failure exactly their four cells
+    each, and each code cell tied to its
+    execution outcome class. That the
+    correspondence holds for this or any
+    unrun input, or which joint cell an
+    unrun input falls in, is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_joint
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers : List Bool) (data : List Nat)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen 282
+              n entries ix prog lo hi
+            → lo ≤ 282 → 282 ≤ hi
+            → 0 < fp.slotCount
+            → ((trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 0
+                ↔ SpanStartSucceeding fp
+                    imageLen n lo hi entries
+                    ix prog
+                  ∧ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog)
+                  ∧ edge46To0Ok
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog)) = false
+                  ∧ ¬ FailingWithoutWitness
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog)))
+              ∧ (trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 1
+                ↔ SpanStartFailing fp
+                    imageLen n lo hi entries
+                    ix prog
+                  ∧ FailingWitnessExistsUnique
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog))
+                  ∧ firstZeroFrom46Ok
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog)) = true
+                  ∧ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog))
+              ∧ (trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 2
+                ↔ SpanStartFailing fp
+                    imageLen n lo hi entries
+                    ix prog
+                  ∧ FailingWithoutWitness
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog))
+                  ∧ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog))
+              ∧ (trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 3
+                ↔ ¬ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog))
+              ∧ trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  = trichotomyOutcomeOk
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog))
+                      (outcomeClass
+                        (runFuel (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog)))
+              ∧ (HaltCondition (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  → ∀ k,
+                    trichotomyClassOk
+                        (traceFuel (absProg fp)
+                          (n + k)
+                          (serAbsEntry imageLen
+                            282 entries ix
+                            prog))
+                      = trichotomyClassOk
+                          (traceFuel (absProg fp)
+                            n (serAbsEntry
+                              imageLen 282
+                              entries ix
+                              prog)))
+              ∧ (memoModelCode signers data = 0
+                  ↔ memoAcceptsOk signers data
+                    = true)
+              ∧ (memoModelCode signers data = 1
+                  ↔ memoAcceptsOk signers data
+                    = false)
+              ∧ (memoExecCorresponds signers
+                    data (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  ↔ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 0
+                      ∧ memoAcceptsOk signers
+                          data = true)
+                    ∨ (trichotomyExecCode
+                          (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog)
+                        ≠ 0
+                        ∧ memoAcceptsOk signers
+                            data = false))
+              ∧ (¬ memoExecCorresponds signers
+                    data (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  ↔ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 0
+                      ∧ memoAcceptsOk signers
+                          data = false)
+                    ∨ (trichotomyExecCode
+                          (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog)
+                        ≠ 0
+                        ∧ memoAcceptsOk signers
+                            data = true))
+              ∧ (memoExecCorresponds signers
+                    data (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  ↔ trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = memoModelCode signers data
+                    ∨ (2 ≤ trichotomyExecCode
+                          (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog)
+                      ∧ memoModelCode signers
+                          data = 1))
+              ∧ (¬ memoExecCorresponds signers
+                    data (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  ↔ trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      ≠ memoModelCode signers data
+                    ∧ ¬ (2 ≤ trichotomyExecCode
+                          (absProg fp) n
+                          (serAbsEntry imageLen
+                            282 entries ix prog)
+                      ∧ memoModelCode signers
+                          data = 1))
+              ∧ (trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  = memoModelCode signers data
+                ↔ memoExecCorresponds signers
+                    data (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  ∧ trichotomyExecCode
+                      (absProg fp) n
+                      (serAbsEntry imageLen
+                        282 entries ix prog)
+                    < 2)
+              ∧ ((trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog) = 0
+                  ∧ memoAcceptsOk signers
+                      data = true)
+                ∨ (trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog) = 0
+                  ∧ memoAcceptsOk signers
+                      data = false)
+                ∨ (trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog) = 1
+                  ∧ memoAcceptsOk signers
+                      data = true)
+                ∨ (trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog) = 1
+                  ∧ memoAcceptsOk signers
+                      data = false)
+                ∨ (trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog) = 2
+                  ∧ memoAcceptsOk signers
+                      data = true)
+                ∨ (trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog) = 2
+                  ∧ memoAcceptsOk signers
+                      data = false)
+                ∨ (trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog) = 3
+                  ∧ memoAcceptsOk signers
+                      data = true)
+                ∨ (trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog) = 3
+                  ∧ memoAcceptsOk signers
+                      data = false))
+              ∧ trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) < 4
+              ∧ (memoExecCorresponds signers
+                    data (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  ↔ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 0
+                    ∧ memoAcceptsOk signers
+                        data = true)
+                    ∨ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 1
+                    ∧ memoAcceptsOk signers
+                        data = false)
+                    ∨ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 2
+                    ∧ memoAcceptsOk signers
+                        data = false)
+                    ∨ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 3
+                    ∧ memoAcceptsOk signers
+                        data = false))
+              ∧ (¬ memoExecCorresponds signers
+                    data (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  ↔ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 0
+                    ∧ memoAcceptsOk signers
+                        data = false)
+                    ∨ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 1
+                    ∧ memoAcceptsOk signers
+                        data = true)
+                    ∨ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 2
+                    ∧ memoAcceptsOk signers
+                        data = true)
+                    ∨ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 3
+                    ∧ memoAcceptsOk signers
+                        data = true)))
+:= by
+  obtain ⟨hbd, hspan⟩ :=
+    serEntry_bridge_distance_trichotomy_correspond
+      signers data hbound hWF hcount hix hprog
+  refine ⟨hbd, fun lo hi hs hlo hhi hslot => ?_⟩
+  obtain ⟨he0, he1, he2, he3, heq, hstab,
+    hm0, hm1, hc, hnc, hce, hnce, hlt2⟩ :=
+    hspan lo hi hs hlo hhi hslot
+  have hex := memoJoint_cells_exhaustive
+    signers data (absProg fp) n
+    (serAbsEntry imageLen 282 entries ix prog)
+  exact ⟨he0, he1, he2, he3, heq, hstab,
+    hm0, hm1, hc, hnc, hce, hnce, hlt2,
+    hex.1, hex.2,
+    memoJoint_corresponds_cells signers data
+      (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix prog),
+    memoJoint_fails_cells signers data
+      (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix prog)⟩
+
+
 
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can

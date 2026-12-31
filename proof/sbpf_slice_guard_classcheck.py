@@ -2364,7 +2364,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
                  "memo-slice-guard-"
                  "classmodel-2026-12-31.json",
                  "memo-slice-guard-"
-                 "correspond-2026-12-31.json"})
+                 "correspond-2026-12-31.json",
+               "memo-slice-guard-"
+               "joint-2026-12-31.json"})
 
 
 def census_data(elf, cases):
