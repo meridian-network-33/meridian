@@ -2106,3 +2106,30 @@ deployment so does not cover current bytes,
 IDL/security absent, behavior unchecked, fresh,
 not audit. Vercel wait git only.
 1462 tests.
+
+## 2026-12-31 iteration 80
+Validator: InterestBearing + CpiGuard multisig
+54 cases, the last InterestBearing pair. Guard
+Custom 42/43/44/45 precede the threshold check,
+conversions answer while locked, rate update and
+rotation do not lift the lock, authorities
+independent, clearing rate authority locks it.
+Modeled precedence, CI shard verifies.
+Bridge: three-way joint characterization in
+BridgeDistance, checker class code by model
+verdict by execution outcome, eight cells
+exhaustive, correspondence and failure exactly
+four cells each. Holds 91 fails 124 over 215
+executions, census 47.8% equivalence not proved.
+Iter79 CI red both workflows: tests on the badge
+count left stale at 81, validator multisig-c on
+the memo-interest dst tail hex one byte short;
+both fixed here.
+Receipt Kamino Scope eighty-third, official
+Kamino-Finance scope mainnet pubkey and
+declare_id, off-curve PDA authority, verified-
+build record predates current deployment so does
+not cover current bytes, IDL present hashed not
+parsed, security absent, behavior unchecked,
+fresh, not audit. Vercel wait git only.
+1477 tests.
