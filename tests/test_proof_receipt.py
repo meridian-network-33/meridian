@@ -4766,5 +4766,147 @@ class CheckedInReceipt(unittest.TestCase):
 
 
 
+    def test_jupiter_limit_order_v2_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-limit-order-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #84. Jupiter Limit Order v2 is
+        # the on-chain limit-order program,
+        # distinct from the already-receipted
+        # Jupiter v6, Perps, and DCA programs.
+        # ID verified at issuance from Jupiter's
+        # Limit Order v2 program-address docs
+        # (space-station docs/3-limit-order/
+        # 1-limit-order.md: "LO v2 Program
+        # (mainnet-beta)"). No earlier checked-in
+        # receipt pins this ID. No ID was taken
+        # from memory or an aggregator. The
+        # deployed mainnet account lines up:
+        # executable, non-empty, upgradeable
+        # loader. This pins deployed bytes and
+        # authority only; behavior is unchecked
+        # and this is not an audit.
+        self.assertEqual(r["label"],
+                         "Jupiter Limit Order v2")
+        self.assertEqual(
+            r["program_id"],
+            "j1o2qRpjcyUwEvwtcfhEQefh773Zgjxc"
+            "VRry7LDqg5X")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         522160)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "f7b83fcd33041ffaea5efb4d7be93e4cf"
+            "d436cf94c17ea48319c343c3371490b")
+        self.assertEqual(r["elf"]["text_len"], 419808)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         359276352)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_jupiter_limit_order_v2_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-limit-order-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Upgrade authority is present and
+        # classified off-curve PDA: no private
+        # key can sign for it, only a CPI from
+        # the deriving program can; which
+        # program derives it, and any
+        # threshold, members or timelock
+        # behind it, are not read. No
+        # verified-build record exists under
+        # the current upgrade authority;
+        # absence is pinned, and a record
+        # under a different signer is not read.
+        # No rebuild was run.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "CvQZZ23qYDWF2RUpxYJ8y9K4skmuvYEEj"
+            "H7fK58jtipQ")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        self.assertEqual(
+            [k["pubkey"] for k in r["inventory"]["keys"]],
+            ["CvQZZ23qYDWF2RUpxYJ8y9K4skmuvYEEj"
+             "H7fK58jtipQ"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "G4NAoSsG5N41TdQuhY76vZGEuGoN11GxL"
+            "2N2qFTcZNQ9")
+        self.assertEqual(vb["deployed_slot"], 359276352)
+
+    def test_jupiter_limit_order_v2_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-limit-order-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Canonical IDL and security metadata
+        # are both absent; absence is pinned,
+        # so either appearing stales this
+        # receipt. Non-canonical metadata is
+        # not read.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["CU8rU5FngENKpn37BJ9BxCUTBLuqMz4D"
+             "auxsj7coTtjG",
+             "76UAe2Z44ZoohWKAp1jUwC5zXsFHHHvV"
+             "xTSeHbER3vYR"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_jupiter_limit_order_v2_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-limit-order-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Bytecode tie: pinned on first read,
+        # matched on second read. ELF census is
+        # a linear sweep (unreachable bytes
+        # counted); the zeroed-input run is the
+        # empty-input path only, not a
+        # validator run and not a real
+        # instruction.
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["tie"]["second_read"]["bytecode_sha256"],
+            r["program"]["bytecode_sha256"])
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         50205)
+        self.assertEqual(census["instruction_slots"],
+                         52476)
+        self.assertEqual(census["distinct_opcodes"], 54)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 14)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
