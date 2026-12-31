@@ -34662,6 +34662,569 @@ theorem serEntry_bridge_distance_trichotomy_class_check
     fun hhalt k =>
       trichotomyClass_halt_stable hhalt k⟩
 
+/- The checker verdict against the actual
+   execution outcome, composed into
+   `BridgeDistance`. Iteration 76 proved
+   the class-code checker sound and
+   complete against semantic conditions
+   on a pc list and an abstract halt
+   value. This leg replaces that abstract
+   value with the outcome of the
+   execution itself: the execution code
+   is the checker run on the trace the
+   fuel-bounded execution generates and
+   the halt checker value of that same
+   execution (`trichotomyExecCode`), and
+   it equals the outcome code of the
+   trace against the outcome class of
+   the fuel-bounded run
+   (`trichotomyExecCode_eq_outcome`).
+   Code 0 is exactly succeeding (no pc 46
+   to pc 0 edge, not residual) and
+   terminal, code 1 exactly failing with
+   a unique witness first entering pc 0
+   from pc 46 and terminal, code 2
+   exactly residual and terminal, and
+   code 3 exactly still running within
+   the fuel, whatever the class
+   (`trichotomyOutcomeOk_eq_zero_iff`,
+   `trichotomyOutcomeOk_eq_one_iff`,
+   `trichotomyOutcomeOk_eq_two_iff`,
+   `trichotomyOutcomeOk_eq_three_iff`,
+   all four in
+   `trichotomyOutcomeOk_sound_complete`
+   and on the execution in
+   `trichotomyExecCode_sound_complete`).
+   Terminal here is halted or faulted
+   together: the code does not
+   distinguish a halt by exit from a
+   fault, abort included
+   (`trichotomyOutcomeOk_halted_eq_fault`,
+   `trichotomyOutcomeOk_examples`), and
+   over the decided executions both
+   observed codes occur with every halt
+   kind, so no finer outcome claim is
+   made. Under a span containing 282
+   with no boundary hypothesis the
+   execution code reads 0 / 1 / 2 / 3
+   exactly as succeeding-and-terminal,
+   failing unique-witness-and-terminal,
+   residual failing-and-terminal, and
+   still running
+   (`serEntry_trichotomyExecCode_of_span`),
+   composed into `BridgeDistance` as the
+   exactly stated remainder
+   (`serEntry_bridge_distance_
+   trichotomy_class_exec`), the code
+   stable under every larger fuel once
+   terminal. Which class or outcome an
+   unrun input falls in, whether an
+   unrun execution is terminal within a
+   given fuel, and which terminal kind
+   a decided code came from, are not
+   claimed; over the decided executions
+   no residual trace and no still
+   running execution has occurred, so
+   codes 2 and 3 are proved as classes,
+   not observed on a decided Memo trace.
+   The callx register check is still
+   discharged only over the decided
+   executions, opcode 0xaf at 2985 /
+   2992 and 65 of 67 abort sites stay
+   unvisited, unvisited does not mean
+   unreachable, and whole-program
+   equivalence is not proved. This is
+   the model against itself; it does not
+   prove the model matches the ELF, the
+   interpreter or Agave on any input.
+   proof/sbpf_slice_guard_classexec.py
+   kernel-decides the census over the
+   decided executions, the outcome code
+   values and the remainder counts. -/
+
+/-- The class code against an actual
+    outcome class: the trichotomy code
+    when the outcome is terminal
+    (halted or fault), 3 when still
+    running. The two terminal classes
+    are not distinguished. -/
+def trichotomyOutcomeOk (pcs : List Nat)
+    (oc : OutcomeClass) : Nat :=
+  match oc with
+  | .running => 3
+  | _ => trichotomyClassOk pcs
+
+/-- Outcome code 0, sound and complete:
+    exactly no pc 46 to pc 0 edge, not
+    residual, and terminal. -/
+theorem trichotomyOutcomeOk_eq_zero_iff
+    {pcs : List Nat} {oc : OutcomeClass} :
+    trichotomyOutcomeOk pcs oc = 0
+      ↔ edge46To0Ok pcs = false
+        ∧ ¬ FailingWithoutWitness pcs
+        ∧ oc ≠ .running := by
+  cases oc with
+  | running => simp [trichotomyOutcomeOk]
+  | halted =>
+    simp [trichotomyOutcomeOk,
+      trichotomyClassOk_eq_zero_iff_noEdge_not_residual]
+  | fault =>
+    simp [trichotomyOutcomeOk,
+      trichotomyClassOk_eq_zero_iff_noEdge_not_residual]
+
+/-- Outcome code 1, sound and complete:
+    exactly failing with a unique
+    witness first entering pc 0 from
+    pc 46, and terminal. -/
+theorem trichotomyOutcomeOk_eq_one_iff
+    {pcs : List Nat} {oc : OutcomeClass} :
+    trichotomyOutcomeOk pcs oc = 1
+      ↔ spanStartFailingOk pcs = true
+        ∧ FailingWitnessExistsUnique pcs
+        ∧ firstZeroFrom46Ok pcs = true
+        ∧ oc ≠ .running := by
+  cases oc with
+  | running => simp [trichotomyOutcomeOk]
+  | halted =>
+    simp [trichotomyOutcomeOk,
+      trichotomyClassOk_eq_one_iff_failing_unique_firstZero]
+  | fault =>
+    simp [trichotomyOutcomeOk,
+      trichotomyClassOk_eq_one_iff_failing_unique_firstZero]
+
+/-- Outcome code 2, sound and complete:
+    exactly residual and terminal. -/
+theorem trichotomyOutcomeOk_eq_two_iff
+    {pcs : List Nat} {oc : OutcomeClass} :
+    trichotomyOutcomeOk pcs oc = 2
+      ↔ FailingWithoutWitness pcs
+        ∧ oc ≠ .running := by
+  cases oc with
+  | running => simp [trichotomyOutcomeOk]
+  | halted =>
+    simp [trichotomyOutcomeOk,
+      trichotomyClassOk_eq_two_iff]
+  | fault =>
+    simp [trichotomyOutcomeOk,
+      trichotomyClassOk_eq_two_iff]
+
+/-- Outcome code 3 is exactly still
+    running, whatever the class. -/
+theorem trichotomyOutcomeOk_eq_three_iff
+    {pcs : List Nat} {oc : OutcomeClass} :
+    trichotomyOutcomeOk pcs oc = 3
+      ↔ oc = .running := by
+  cases oc with
+  | running => simp [trichotomyOutcomeOk]
+  | halted =>
+    have hlt := trichotomyClassOk_lt_three pcs
+    simp only [trichotomyOutcomeOk]
+    constructor
+    · intro h
+      omega
+    · intro h
+      cases h
+  | fault =>
+    have hlt := trichotomyClassOk_lt_three pcs
+    simp only [trichotomyOutcomeOk]
+    constructor
+    · intro h
+      omega
+    · intro h
+      cases h
+
+/-- The terminal kind is not determined
+    by the outcome code: halted and
+    fault give the same code on every
+    pc list. -/
+theorem trichotomyOutcomeOk_halted_eq_fault
+    (pcs : List Nat) :
+    trichotomyOutcomeOk pcs .halted
+      = trichotomyOutcomeOk pcs .fault :=
+  rfl
+
+/-- The outcome code is sound and
+    complete: each value holds exactly
+    under its semantic condition, both
+    directions, and no fourth value
+    occurs. -/
+theorem trichotomyOutcomeOk_sound_complete
+    (pcs : List Nat) (oc : OutcomeClass) :
+    (trichotomyOutcomeOk pcs oc = 0
+      ↔ edge46To0Ok pcs = false
+        ∧ ¬ FailingWithoutWitness pcs
+        ∧ oc ≠ .running)
+    ∧ (trichotomyOutcomeOk pcs oc = 1
+      ↔ spanStartFailingOk pcs = true
+        ∧ FailingWitnessExistsUnique pcs
+        ∧ firstZeroFrom46Ok pcs = true
+        ∧ oc ≠ .running)
+    ∧ (trichotomyOutcomeOk pcs oc = 2
+      ↔ FailingWithoutWitness pcs
+        ∧ oc ≠ .running)
+    ∧ (trichotomyOutcomeOk pcs oc = 3
+      ↔ oc = .running)
+    ∧ trichotomyOutcomeOk pcs oc < 4 := by
+  refine ⟨trichotomyOutcomeOk_eq_zero_iff,
+    trichotomyOutcomeOk_eq_one_iff,
+    trichotomyOutcomeOk_eq_two_iff,
+    trichotomyOutcomeOk_eq_three_iff, ?_⟩
+  cases oc with
+  | running => simp [trichotomyOutcomeOk]
+  | halted =>
+    have hlt := trichotomyClassOk_lt_three pcs
+    simp only [trichotomyOutcomeOk]
+    omega
+  | fault =>
+    have hlt := trichotomyClassOk_lt_three pcs
+    simp only [trichotomyOutcomeOk]
+    omega
+
+/-- The outcome boundary examples are
+    exact, and the terminal kind is not
+    separated: succeeding codes 0
+    halted and faulted, unique-witness
+    codes 1 halted and faulted however
+    often the edge occurs later,
+    residual codes 2 halted and faulted
+    with no edge and with a late edge,
+    and every class codes 3 running. -/
+theorem trichotomyOutcomeOk_examples :
+    trichotomyOutcomeOk [282, 803, 7232]
+        .halted = 0
+      ∧ trichotomyOutcomeOk [282, 803, 7232]
+          .fault = 0
+      ∧ trichotomyOutcomeOk [282, 46, 0]
+          .halted = 1
+      ∧ trichotomyOutcomeOk
+          [282, 46, 0, 46, 0] .fault = 1
+      ∧ trichotomyOutcomeOk [282, 7, 0]
+          .halted = 2
+      ∧ trichotomyOutcomeOk [282, 7, 0]
+          .fault = 2
+      ∧ trichotomyOutcomeOk [282, 0, 46, 0]
+          .fault = 2
+      ∧ trichotomyOutcomeOk [282] .running
+          = 3
+      ∧ trichotomyOutcomeOk [282, 46, 0]
+          .running = 3
+      ∧ trichotomyOutcomeOk [282, 7, 0]
+          .running = 3 := by
+  decide
+
+/-- The execution code: the class-code
+    checker run on the trace the
+    fuel-bounded execution generates,
+    against the halt checker value of
+    that same execution. -/
+def trichotomyExecCode (prog : Prog)
+    (n : Nat) (s : State) : Nat :=
+  trichotomyClassHaltOk
+    (traceFuel prog n s)
+    (haltConditionOk prog n s)
+
+/-- The execution code is the outcome
+    code of the generated trace against
+    the outcome class of the actual
+    fuel-bounded run: the abstract halt
+    value of iteration 76 is the
+    execution outcome itself. -/
+theorem trichotomyExecCode_eq_outcome
+    (prog : Prog) (n : Nat) (s : State) :
+    trichotomyExecCode prog n s
+      = trichotomyOutcomeOk
+          (traceFuel prog n s)
+          (outcomeClass
+            (runFuel prog n s)) := by
+  unfold trichotomyExecCode
+    trichotomyClassHaltOk
+    trichotomyOutcomeOk haltConditionOk
+  cases hoc : outcomeClass
+      (runFuel prog n s) with
+  | running => simp
+  | halted => simp
+  | fault => simp
+
+/-- The execution code is sound and
+    complete against the execution
+    outcome: code 0 exactly succeeding
+    and terminal, code 1 exactly
+    failing unique-witness first entry
+    from pc 46 and terminal, code 2
+    exactly residual and terminal, code
+    3 exactly still running within the
+    fuel, no fourth value. Terminal
+    does not say halted or faulted. -/
+theorem trichotomyExecCode_sound_complete
+    (prog : Prog) (n : Nat) (s : State) :
+    (trichotomyExecCode prog n s = 0
+      ↔ edge46To0Ok
+            (traceFuel prog n s) = false
+        ∧ ¬ FailingWithoutWitness
+            (traceFuel prog n s)
+        ∧ outcomeClass (runFuel prog n s)
+            ≠ .running)
+    ∧ (trichotomyExecCode prog n s = 1
+      ↔ spanStartFailingOk
+            (traceFuel prog n s) = true
+        ∧ FailingWitnessExistsUnique
+            (traceFuel prog n s)
+        ∧ firstZeroFrom46Ok
+            (traceFuel prog n s) = true
+        ∧ outcomeClass (runFuel prog n s)
+            ≠ .running)
+    ∧ (trichotomyExecCode prog n s = 2
+      ↔ FailingWithoutWitness
+            (traceFuel prog n s)
+        ∧ outcomeClass (runFuel prog n s)
+            ≠ .running)
+    ∧ (trichotomyExecCode prog n s = 3
+      ↔ outcomeClass (runFuel prog n s)
+          = .running)
+    ∧ trichotomyExecCode prog n s < 4 := by
+  rw [trichotomyExecCode_eq_outcome]
+  exact trichotomyOutcomeOk_sound_complete
+    (traceFuel prog n s)
+    (outcomeClass (runFuel prog n s))
+
+/-- Under a span containing 282, with no
+    boundary hypothesis, the execution
+    code is sound and complete against
+    the span classes and the actual
+    outcome: code 0 exactly succeeding
+    and terminal with no edge and not
+    residual, code 1 exactly failing
+    unique-witness first entry from
+    pc 46 and terminal, code 2 exactly
+    failing residual and terminal, code
+    3 exactly still running, and the
+    code is the outcome code of the
+    trace against the run outcome
+    class. Which class or outcome an
+    unrun input falls in is not
+    claimed. -/
+theorem serEntry_trichotomyExecCode_of_span
+    {fp : FProg}
+    {imageLen n lo hi : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (hspan : SerEntryTraceSpan fp imageLen
+      282 n entries ix prog lo hi)
+    (hlo : lo ≤ 282) (hhi : 282 ≤ hi)
+    (hslot : 0 < fp.slotCount) :
+    (trichotomyExecCode (absProg fp) n
+        (serAbsEntry imageLen 282 entries
+          ix prog) = 0
+      ↔ SpanStartSucceeding fp imageLen n
+          lo hi entries ix prog
+        ∧ HaltCondition (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)
+        ∧ edge46To0Ok
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog)) = false
+        ∧ ¬ FailingWithoutWitness
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog)))
+    ∧ (trichotomyExecCode (absProg fp) n
+        (serAbsEntry imageLen 282 entries
+          ix prog) = 1
+      ↔ SpanStartFailing fp imageLen n lo
+          hi entries ix prog
+        ∧ FailingWitnessExistsUnique
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog))
+        ∧ firstZeroFrom46Ok
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog)) = true
+        ∧ HaltCondition (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+    ∧ (trichotomyExecCode (absProg fp) n
+        (serAbsEntry imageLen 282 entries
+          ix prog) = 2
+      ↔ SpanStartFailing fp imageLen n lo
+          hi entries ix prog
+        ∧ FailingWithoutWitness
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog))
+        ∧ HaltCondition (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+    ∧ (trichotomyExecCode (absProg fp) n
+        (serAbsEntry imageLen 282 entries
+          ix prog) = 3
+      ↔ ¬ HaltCondition (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+    ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog)
+        = trichotomyOutcomeOk
+            (traceFuel (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog))
+            (outcomeClass
+              (runFuel (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog))) := by
+  obtain ⟨-, -, -, hh0, hh1, hh2, hh3⟩ :=
+    serEntry_trichotomyClassCheck_of_span
+      hspan hlo hhi hslot
+  exact ⟨hh0, hh1, hh2, hh3,
+    trichotomyExecCode_eq_outcome
+      (absProg fp) n
+      (serAbsEntry imageLen 282 entries
+        ix prog)⟩
+
+/-- `BridgeDistance` at the concrete
+    Memo entry pc 282 with the checker
+    verdict against the execution
+    outcome: under only the standing
+    destination bound and
+    well-formedness, for every slice the
+    bridge distance statement holds at
+    entry 282, and for every trace span
+    containing 282, with no boundary
+    hypothesis, execution code 0 is
+    exactly succeeding and terminal,
+    code 1 exactly failing
+    unique-witness and terminal, code 2
+    exactly failing residual and
+    terminal, code 3 exactly still
+    running, the code is the outcome
+    code of the trace against the run
+    outcome class, and the class code
+    is stable under every larger fuel
+    once terminal, all as the exactly
+    stated remainder. That an unrun
+    trace is not residual, which class
+    or outcome an unrun input falls in,
+    and which terminal kind a code came
+    from, are not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_class_exec
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen 282
+              n entries ix prog lo hi
+            → lo ≤ 282 → 282 ≤ hi
+            → 0 < fp.slotCount
+            → ((trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 0
+                ↔ SpanStartSucceeding fp
+                    imageLen n lo hi entries
+                    ix prog
+                  ∧ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog)
+                  ∧ edge46To0Ok
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog)) = false
+                  ∧ ¬ FailingWithoutWitness
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog)))
+              ∧ (trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 1
+                ↔ SpanStartFailing fp
+                    imageLen n lo hi entries
+                    ix prog
+                  ∧ FailingWitnessExistsUnique
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog))
+                  ∧ firstZeroFrom46Ok
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog)) = true
+                  ∧ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog))
+              ∧ (trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 2
+                ↔ SpanStartFailing fp
+                    imageLen n lo hi entries
+                    ix prog
+                  ∧ FailingWithoutWitness
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog))
+                  ∧ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog))
+              ∧ (trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 3
+                ↔ ¬ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog))
+              ∧ trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  = trichotomyOutcomeOk
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog))
+                      (outcomeClass
+                        (runFuel (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog)))
+              ∧ (HaltCondition (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  → ∀ k,
+                    trichotomyClassOk
+                        (traceFuel (absProg fp)
+                          (n + k)
+                          (serAbsEntry imageLen
+                            282 entries ix
+                            prog))
+                      = trichotomyClassOk
+                          (traceFuel (absProg fp)
+                            n (serAbsEntry
+                              imageLen 282
+                              entries ix
+                              prog)))) := by
+  refine ⟨serEntry_bridge_distance hbound
+      hWF hcount hix hprog,
+    fun lo hi hspan hlo hhi hslot => ?_⟩
+  obtain ⟨he0, he1, he2, he3, heq⟩ :=
+    serEntry_trichotomyExecCode_of_span
+      hspan hlo hhi hslot
+  exact ⟨he0, he1, he2, he3, heq,
+    fun hhalt k =>
+      trichotomyClass_halt_stable hhalt k⟩
+
 
 
 -- Kernel-checked step examples over the executed subset. Each
