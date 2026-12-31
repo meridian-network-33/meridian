@@ -80199,7 +80199,7 @@ def _multisig_memo_interest_leg_ok(leg):
         and leg.get("spare_lamports_before_close")
         and leg.get("src_tail_hex") == "02" + "00" * 5
         and leg.get("dst_tail_hex")
-            == "0208000100" + "00" * 0
+            == "020800010000"
         and (leg.get("mint_tail_hex") or "").startswith(
             "010a003400" + "00" * 32)
         and [s.get("step") for s in leg.get("setup") or []]

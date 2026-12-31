@@ -21506,7 +21506,7 @@ class TransactionShapeTest(unittest.TestCase):
             "holder_lamports_before": 0,
             "holder_lamports_delta": 780225,
             "src_tail_hex": "02" + "00" * 5,
-            "dst_tail_hex": "0208000100",
+            "dst_tail_hex": "020800010000",
             "mint_tail_hex": "010a003400" + "00" * 48,
             "setup": [
                 {"step": step, "err": None}

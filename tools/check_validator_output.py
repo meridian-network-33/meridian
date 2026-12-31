@@ -14611,7 +14611,7 @@ def check_token_2022_multisig_memo_interest(out):
         mi["spare_lamports_before_close"] and
         mi["spare_lamports_before_close"] and
         mi["src_tail_hex"] == "02" + "00" * 5 and
-        mi["dst_tail_hex"] == "0208000100" and
+        mi["dst_tail_hex"] == "020800010000" and
         mi["mint_tail_hex"].startswith(
             "010a003400" + "00" * 32)
     ), mi
