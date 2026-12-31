@@ -2969,6 +2969,7 @@ LEG_NAMES = (
     "token_2022_multisig_nontransferable_pausable",
     "token_2022_multisig_nontransferable_cpi_guard",
     "token_2022_multisig_cpi_guard_default_state",
+    "token_2022_multisig_memo_transfer_cpi_guard",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3129,6 +3130,8 @@ LEG_RESULT_VARS = {
         "multisig_nontransferable_cpi_guard",
     "token_2022_multisig_cpi_guard_default_state":
         "multisig_cpi_guard_default_state",
+    "token_2022_multisig_memo_transfer_cpi_guard":
+        "multisig_memo_transfer_cpi_guard",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -51443,6 +51446,1054 @@ def _multisig_cpi_guard_default_state_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 memo-transfer + CPI-guard leg -----------
+# The first memo/CPI-guard leg put both account
+# extensions on the destination and sampled the guard
+# direct only, because no pinned program then CPId a
+# transfer out of a guard-enabled account; the guard
+# legs since built the checked-in CPI helper, and the
+# memo legs since ran MemoTransfer beside fee,
+# default-state, and scaled-ui extensions with no CPI
+# lock on the source. This leg crosses the two gates on
+# one transfer: MemoTransfer (type 8, one-byte flag) on
+# the 176-byte destination and CpiGuard (type 11,
+# one-byte flag) on the 176-byte source and spare, all
+# on an extension-free 82-byte mint, so
+# GetAccountDataSize answers the plain 165, neither
+# account extension being one the mint requires. One
+# 2-of-3 multisig owns both source and destination at
+# the start, so each toggle validates against the same
+# threshold, and a holder owns the empty spare and
+# later the source. The caller is the checked-in CPI
+# helper, forwarding one Token-2022 transfer, approve,
+# burn, or close per instruction, so the destination
+# memo gate and the source lock are read at CPI depth
+# together. The interaction pinned is precedence
+# across the gated/locked matrix: with the memo gate
+# alone, direct and CPI transfers in refuse Custom 36
+# without an immediately preceding memo at threshold
+# (below it the threshold refusal precedes the memo
+# gate on the direct form), and a top-level
+# memo immediately before the helper does not reach
+# the CPI transfer for the owner or the delegate,
+# while a direct transfer with a memo and MintTo in
+# land. With both gates standing, the owner's CPI
+# transfer out refuses on the guard (Custom 42)
+# checked and plain, with and without a top-level
+# memo, and below threshold, ahead of the memo gate
+# and the threshold check; a direct transfer out
+# refuses Custom 36 without a memo and lands with
+# one, the delegate's CPI transfer refuses Custom 36
+# with and without a top-level memo (the lock refuses
+# the owner through CPI, not a delegate), and the
+# owner's CPI approve and burn and the spare's CPI
+# close refuse on the guard alone (Custom 45, 43, and
+# 44) while the direct forms land. Disabling either
+# gate leaves the other standing alone -- the owner's
+# CPI transfer Custom 42 with the memo off, Custom 36
+# with the guard off -- and each re-enables while the
+# other stands. The source and destination owners
+# rotate independently: rotating the source owner to
+# the holder while the destination is gated strands
+# the former multisig for the guard alone, the holder
+# re-locks, rotating the destination owner to a plain
+# key while the source is locked strands the former
+# multisig for the memo gate alone, clearing that
+# owner refuses Custom 12, and the new owner disables
+# the gate so a direct transfer in needs no memo
+# under the re-locked guard. Every refusal leaves
+# every watched account's bytes and lamports
+# unchanged, exact modeled bytes after every case.
+# Other extensions are not exercised.
+MTCG_ACCOUNT_LEN = 176
+MTCG_REQUIRED_ACCOUNT_LEN = 165
+MTCG_SRC_AMOUNT = 1_000_000
+MTCG_REFUSAL_AMOUNT = 111_111
+MTCG_BEFORE_GATES_AMOUNT = 10_001
+MTCG_APPROVED_AMOUNT = 50_000
+MTCG_DIRECT_WITH_MEMO_AMOUNT = 30_000
+MTCG_DELEGATE_AMOUNT = 11_111
+MTCG_DELEGATE_REFUSAL_AMOUNT = 22_222
+MTCG_MINT_TO_AMOUNT = 500
+MTCG_BOTH_GATES_DIRECT_AMOUNT = 20_000
+MTCG_REAPPROVED_AMOUNT = 60_000
+MTCG_APPROVE_CPI_AMOUNT = 70_000
+MTCG_BURN_AMOUNT = 111
+MTCG_GUARD_ALONE_DIRECT_AMOUNT = 10_003
+MTCG_FINAL_AMOUNT = 7_777
+MTCG_MEMO_CODE = 36
+MTCG_GUARD_LOCKED_CODE = 42
+MTCG_BURN_LOCKED_CODE = 43
+MTCG_CLOSE_LOCKED_CODE = 44
+MTCG_APPROVE_LOCKED_CODE = 45
+MTCG_OWNER_MISMATCH_CODE = 4
+MTCG_CLEAR_OWNER_CODE = 12
+
+
+def memo_transfer_cpi_guard_account_bytes(
+        mint, owner, amount, delegate, delegated_amount,
+        extension):
+    """Exact modeled bytes of a 176-byte account. Pure.
+    The 165-byte base account (the delegate pubkey
+    listed only while an allowance stands), account
+    type 2, then the one account-extension TLV once it
+    has first been enabled -- extension is (type, flag)
+    with type 8 MemoTransfer or 11 CpiGuard, or None
+    before that -- zero-padded to 176 bytes."""
+    out = (behavior.encode_account({
+               "initialized": True, "mint": mint,
+               "owner": owner, "amount": amount,
+               "delegate": delegate,
+               "state": ACCOUNT_STATE_INITIALIZED,
+               "is_native": None,
+               "delegated_amount": delegated_amount,
+               "close_authority": None})
+           + bytes([2]))
+    if extension is not None:
+        kind, flag = extension
+        out += (struct.pack("<HH", kind, 1)
+                + bytes([1 if flag else 0]))
+    return out + bytes(MTCG_ACCOUNT_LEN - len(out))
+
+
+def memo_transfer_cpi_guard_account_decode(data):
+    """Decoded extension flag of a modeled combo
+    account, or None if the tail is not account type 2
+    followed by zero padding or a one-byte type-8 or
+    type-11 TLV. Pure. An extension never enabled
+    decodes as type and flag None."""
+    if not data or len(data) != MTCG_ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 1:]
+    if tail == bytes(len(tail)):
+        return {"extension_type": None, "flag": None}
+    kind, size = struct.unpack_from("<HH", tail)
+    if (size != 1 or kind not in (8, 11)
+            or tail[4] not in (0, 1)):
+        return None
+    if tail[5:] != bytes(len(tail) - 5):
+        return None
+    return {"extension_type": kind,
+            "flag": bool(tail[4])}
+
+
+def multisig_memo_transfer_cpi_guard_cases(addresses):
+    """(label, instruction, expect_ok, reason, signers,
+    model, expected_return) rows. Pure. instruction is
+    one instruction tuple, or a tuple of them sent as
+    one signed transaction for the memo cases, because
+    the gate is about what precedes the transfer inside
+    the transaction. addresses carries member_a..c,
+    mallory, holder, delegate, mint_key, new_key,
+    multisig, mint, src, dst, spare, and helper. The
+    multisig is already initialized 2-of-3 and owns
+    src and dst; mint_key is the plain mint authority
+    with no freeze authority, and the holder owns the
+    empty spare, all three accounts starting empty and
+    ungated, with no delegate. Model is the exact state
+    after the case: supply, source and destination
+    amounts, the destination memo flag and the source
+    and spare guard flags (None before the first enable
+    writes the TLV), which role owns the source and the
+    destination, the source delegate role and delegated
+    amount, and whether the spare is closed.
+    expected_return is the exact return-data bytes the
+    account-size query answers, or None where nothing
+    is answered. Each refusal differs from a succeeding
+    instruction in one respect -- threshold, repetition,
+    signer set, authority account, memo placement, call
+    depth, or which gate stands."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    spare = addresses["spare"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    helper = addresses["helper"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    model = {
+        "supply": 0,
+        "src_amount": 0, "dst_amount": 0,
+        "memo_dst": None,
+        "guard_src": None, "guard_spare": None,
+        "src_owner": "multisig", "dst_owner": "multisig",
+        "delegate": None, "delegated_amount": 0,
+        "spare_closed": False}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok, reason,
+                     signers, model, expected_return))
+
+    def moved(amount):
+        return {
+            "src_amount": model["src_amount"] - amount,
+            "dst_amount": model["dst_amount"] + amount}
+
+    def memo_dst(enable, signer_accounts, **kwargs):
+        return memo_transfer_instruction(
+            dst, multisig, signer_accounts, enable,
+            **kwargs)
+
+    def guard_src(enable, signer_accounts, **kwargs):
+        return cpi_guard_instruction(
+            src, multisig, signer_accounts, enable,
+            **kwargs)
+
+    def cpi_out(amount, signer_accounts, authority=None,
+                **kwargs):
+        return cpi_helper_transfer_instruction(
+            helper, src, mint, dst,
+            multisig if authority is None else authority,
+            signer_accounts, amount, **kwargs)
+
+    def direct_out(amount, signer_accounts, authority=None,
+                   **kwargs):
+        return extension_transfer_checked_instruction(
+            src, mint, dst,
+            multisig if authority is None else authority,
+            signer_accounts, amount, **kwargs)
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def approve_direct(amount, signer_accounts):
+        return multisig_approve_instruction(
+            src, delegate, multisig, amount, token_2022,
+            signer_accounts=signer_accounts,
+            owner_signer=False)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority,
+                      **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    no_memo = ("the destination requires an immediately "
+               "preceding memo instruction")
+    locked = ("the source is CPI-guard locked; a "
+              "transfer out through CPI by the owner is "
+              "refused")
+    refusal = MTCG_REFUSAL_AMOUNT
+    two = [(a, True), (b, True)]
+    # The account size is the plain 165, neither
+    # account extension being one the mint requires.
+    # Funding the source, a CPI transfer out before
+    # either gate stands lands, and a direct approve
+    # lands.
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (), u64(MTCG_REQUIRED_ACCOUNT_LEN))
+    add("mint-to-src", mint_to(src, MTCG_SRC_AMOUNT),
+        True, None, ("mint_key",),
+        supply=MTCG_SRC_AMOUNT, src_amount=MTCG_SRC_AMOUNT)
+    add("cpi-transfer-before-gates",
+        cpi_out(MTCG_BEFORE_GATES_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        **moved(MTCG_BEFORE_GATES_AMOUNT))
+    add("approve-direct-before-gates",
+        approve_direct(MTCG_APPROVED_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        delegate="delegate",
+        delegated_amount=MTCG_APPROVED_AMOUNT)
+    # Enabling the memo gate on the destination takes
+    # the threshold shapes and the right authority
+    # account, then lands at threshold.
+    add("enable-memo-one-member",
+        memo_dst(True, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("enable-memo-duplicate-member",
+        memo_dst(True, [(a, True), (a, True)]),
+        False, duplicate, ("member_a",))
+    add("enable-memo-member-and-nonmember",
+        memo_dst(True, [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("enable-memo-unsigned-beside-one-member",
+        memo_dst(True, [(multisig, False), (a, True)]),
+        False, unsigned, ("member_a",))
+    add("enable-memo-wrong-authority",
+        memo_transfer_instruction(
+            dst, mallory, [], True,
+            authority_signer=True),
+        False, "the signer is not the account owner",
+        ("mallory",))
+    add("enable-memo-two-members",
+        memo_dst(True, two),
+        True, None, ("member_a", "member_b"),
+        memo_dst=True)
+    # The memo gate alone: a direct transfer in
+    # refuses without a memo at threshold, refuses on
+    # the threshold below it, and lands with an empty
+    # memo immediately
+    # before it. A CPI transfer in refuses without a
+    # memo and with a top-level memo immediately
+    # before the helper -- the memo does not reach the
+    # CPI transfer -- for the owner and for the
+    # approved delegate, whose direct transfer with a
+    # memo lands. MintTo in is not gated.
+    add("direct-transfer-no-memo",
+        direct_out(refusal, two),
+        False, no_memo, ("member_a", "member_b"))
+    add("direct-transfer-no-memo-one-member",
+        direct_out(refusal, [(a, True)]),
+        False, threshold + "; the threshold refusal "
+               "precedes the memo gate, so no memo "
+               "refusal surfaces below threshold",
+        ("member_a",))
+    add("direct-transfer-with-memo",
+        (memo_instruction(b"", [(a, True)]),
+         direct_out(MTCG_DIRECT_WITH_MEMO_AMOUNT, two)),
+        True, None, ("member_a", "member_b"),
+        **moved(MTCG_DIRECT_WITH_MEMO_AMOUNT))
+    add("cpi-transfer-owner-no-memo",
+        cpi_out(refusal, two),
+        False, no_memo, ("member_a", "member_b"))
+    add("cpi-transfer-owner-top-level-memo",
+        (memo_instruction(b"top level"),
+         cpi_out(refusal, two)),
+        False, no_memo + "; a top-level memo "
+               "immediately before the helper does not "
+               "reach the CPI transfer",
+        ("member_a", "member_b"))
+    add("cpi-transfer-delegate-top-level-memo",
+        (memo_instruction(b"delegated"),
+         cpi_out(MTCG_DELEGATE_REFUSAL_AMOUNT, [],
+                 authority=delegate,
+                 authority_signer=True)),
+        False, no_memo + "; a top-level memo "
+               "immediately before the helper does not "
+               "reach the delegate's CPI transfer",
+        ("delegate",))
+    add("direct-transfer-delegate-with-memo",
+        (memo_instruction(b"delegated"),
+         direct_out(MTCG_DELEGATE_AMOUNT, [],
+                    authority=delegate,
+                    authority_signer=True)),
+        True, None, ("delegate",),
+        delegated_amount=(MTCG_APPROVED_AMOUNT
+                          - MTCG_DELEGATE_AMOUNT),
+        **moved(MTCG_DELEGATE_AMOUNT))
+    add("mint-to-gated-dst-no-memo",
+        mint_to(dst, MTCG_MINT_TO_AMOUNT),
+        True, None, ("mint_key",),
+        supply=model["supply"] + MTCG_MINT_TO_AMOUNT,
+        dst_amount=model["dst_amount"]
+        + MTCG_MINT_TO_AMOUNT)
+    # Enabling the source guard takes the threshold
+    # and the right authority account, then lands
+    # while the destination is gated.
+    add("enable-cpi-guard-src-one-member",
+        guard_src(True, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("enable-cpi-guard-src-member-and-nonmember",
+        guard_src(True, [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("enable-cpi-guard-src-wrong-authority",
+        cpi_guard_instruction(
+            src, mallory, [], True,
+            authority_signer=True),
+        False, "the signer is not the account owner",
+        ("mallory",))
+    add("enable-cpi-guard-src-two-members",
+        guard_src(True, two),
+        True, None, ("member_a", "member_b"),
+        guard_src=True)
+    # Both gates standing: the owner's CPI transfer
+    # out refuses on the guard checked and plain, with
+    # and without a top-level memo, and below
+    # threshold; a direct transfer out refuses on the
+    # memo gate without a memo and lands with one; the
+    # delegate's CPI transfer refuses on the memo gate
+    # with and without a top-level memo.
+    add("cpi-transfer-owner-while-gated-and-locked",
+        cpi_out(refusal, two),
+        False, locked + "; the guard refusal precedes "
+               "the memo gate",
+        ("member_a", "member_b"))
+    add("cpi-transfer-owner-top-level-memo-while-gated"
+        "-and-locked",
+        (memo_instruction(b"top level"),
+         cpi_out(refusal, two)),
+        False, locked + "; the guard refusal precedes "
+               "the memo gate, and the top-level memo "
+               "does not reach the CPI transfer",
+        ("member_a", "member_b"))
+    add("cpi-transfer-owner-plain-while-gated-and-locked",
+        cpi_out(refusal, two, checked=False),
+        False, locked + "; the plain form refuses on "
+               "the guard ahead of the memo gate",
+        ("member_a", "member_b"))
+    add("cpi-transfer-owner-while-gated-and-locked"
+        "-one-member",
+        cpi_out(refusal, [(a, True)]),
+        False, locked + "; the guard refusal precedes "
+               "the memo gate and the threshold check, "
+               "one member being below it",
+        ("member_a",))
+    add("direct-transfer-owner-no-memo-while-gated"
+        "-and-locked",
+        direct_out(refusal, two),
+        False, no_memo + "; the lock does not block a "
+               "direct transfer, so the memo gate is "
+               "the refusal",
+        ("member_a", "member_b"))
+    add("direct-transfer-owner-with-memo-while-gated"
+        "-and-locked",
+        (memo_instruction(b"direct"),
+         direct_out(MTCG_BOTH_GATES_DIRECT_AMOUNT, two)),
+        True, None, ("member_a", "member_b"),
+        **moved(MTCG_BOTH_GATES_DIRECT_AMOUNT))
+    add("cpi-transfer-delegate-no-memo-while-gated"
+        "-and-locked",
+        cpi_out(MTCG_DELEGATE_REFUSAL_AMOUNT, [],
+                 authority=delegate,
+                authority_signer=True),
+        False, no_memo + "; the lock refuses the owner "
+               "through CPI, not a delegate, so the "
+               "memo gate is the refusal",
+        ("delegate",))
+    add("cpi-transfer-delegate-top-level-memo-while"
+        "-gated-and-locked",
+        (memo_instruction(b"delegated"),
+         cpi_out(MTCG_DELEGATE_REFUSAL_AMOUNT, [],
+                 authority=delegate,
+                 authority_signer=True)),
+        False, no_memo + "; the top-level memo does "
+               "not reach the delegate's CPI transfer",
+        ("delegate",))
+    # The owner's CPI approve and burn and the spare's
+    # CPI close refuse on the guard alone while the
+    # destination is gated; the direct forms land,
+    # the spare closing with rent to the holder.
+    add("approve-cpi-while-gated-and-locked",
+        cpi_helper_op_instruction(
+            helper, "approve", src, mint, delegate,
+            multisig, two, amount=MTCG_APPROVE_CPI_AMOUNT),
+        False, "the source is CPI-guard locked; "
+               "approving through CPI by the owner is "
+               "refused",
+        ("member_a", "member_b"))
+    add("burn-cpi-while-gated-and-locked",
+        cpi_helper_op_instruction(
+            helper, "burn", src, mint, None, multisig,
+            two, amount=refusal),
+        False, "the source is CPI-guard locked; "
+               "burning through CPI by the owner is "
+               "refused",
+        ("member_a", "member_b"))
+    add("enable-cpi-guard-spare-by-holder",
+        cpi_guard_instruction(
+            spare, holder, [], True,
+            authority_signer=True),
+        True, None, ("holder",), guard_spare=True)
+    add("close-spare-cpi-while-gated-and-locked",
+        cpi_helper_op_instruction(
+            helper, "close", spare, mint, mallory,
+            holder, [], authority_signer=True),
+        False, "the spare is CPI-guard locked; closing "
+               "through CPI with rent to a third "
+               "party is refused",
+        ("holder",))
+    add("close-spare-direct-while-gated-and-locked",
+        multisig_close_instruction(
+            spare, holder, holder, [], token_2022,
+            authority_signer=True),
+        True, None, ("holder",), spare_closed=True)
+    add("approve-direct-while-gated-and-locked",
+        approve_direct(MTCG_REAPPROVED_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        delegated_amount=MTCG_REAPPROVED_AMOUNT)
+    add("burn-direct-while-gated-and-locked",
+        multisig_burn_instruction(
+            src, mint, multisig, two, MTCG_BURN_AMOUNT,
+            token_2022),
+        True, None, ("member_a", "member_b"),
+        supply=model["supply"] - MTCG_BURN_AMOUNT,
+        src_amount=model["src_amount"] - MTCG_BURN_AMOUNT)
+    # Disabling the memo gate takes the threshold and
+    # leaves the lock standing alone: the owner's CPI
+    # transfer still refuses on the guard and a direct
+    # transfer needs no memo. Re-enabling the gate
+    # while locked lands at threshold.
+    add("disable-memo-one-member",
+        memo_dst(False, [(c, True)]),
+        False, threshold, ("member_c",))
+    add("disable-memo-two-members-while-locked",
+        memo_dst(False, [(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        memo_dst=False)
+    add("cpi-transfer-owner-after-memo-disable",
+        cpi_out(refusal, two),
+        False, locked + "; disabling the memo gate "
+               "does not lift the lock",
+        ("member_a", "member_b"))
+    add("direct-transfer-owner-no-memo-after-memo"
+        "-disable",
+        direct_out(MTCG_GUARD_ALONE_DIRECT_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        **moved(MTCG_GUARD_ALONE_DIRECT_AMOUNT))
+    add("enable-memo-again-two-members-while-locked",
+        memo_dst(True, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        memo_dst=True)
+    # Disabling the guard takes the threshold and
+    # leaves the memo gate standing alone: the owner's
+    # CPI transfer with a top-level memo still refuses
+    # on the gate.
+    add("disable-cpi-guard-src-one-member",
+        guard_src(False, [(b, True)]),
+        False, threshold, ("member_b",))
+    add("disable-cpi-guard-src-two-members-while-gated",
+        guard_src(False, [(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        guard_src=False)
+    add("cpi-transfer-owner-top-level-memo-after-guard"
+        "-disable",
+        (memo_instruction(b"top level"),
+         cpi_out(refusal, two)),
+        False, no_memo + "; disabling the guard does "
+               "not lift the memo gate, and the "
+               "top-level memo does not reach the CPI "
+               "transfer",
+        ("member_a", "member_b"))
+    # Rotating the source owner to the holder while
+    # the destination is gated lands at threshold and
+    # clears the delegate; the former multisig can no
+    # longer toggle the guard, and the holder re-locks
+    # it. The owner's CPI transfer refuses on the
+    # re-locked guard ahead of the memo gate.
+    add("rotate-src-owner-two-members-while-gated",
+        set_authority(src, multisig, two, 2, holder),
+        True, None, ("member_a", "member_b"),
+        src_owner="holder", delegate=None,
+        delegated_amount=0)
+    add("enable-cpi-guard-src-by-former-multisig",
+        guard_src(True, two),
+        False, "the multisig is no longer the source "
+               "owner, so it cannot toggle the guard",
+        ("member_a", "member_b"))
+    add("enable-cpi-guard-src-by-holder",
+        cpi_guard_instruction(
+            src, holder, [], True,
+            authority_signer=True),
+        True, None, ("holder",), guard_src=True)
+    add("cpi-transfer-by-holder-while-gated-and-relocked",
+        cpi_out(refusal, [], authority=holder,
+                authority_signer=True),
+        False, locked + "; the re-locked guard refusal "
+               "precedes the memo gate",
+        ("holder",))
+    # Rotating the destination owner to a plain key
+    # while the source is locked lands at threshold
+    # and strands the former multisig for the memo
+    # gate alone; clearing that owner refuses, the new
+    # owner disables the gate, and a direct transfer
+    # in then needs no memo under the re-locked guard.
+    add("rotate-dst-owner-two-members-while-locked",
+        set_authority(dst, multisig,
+                      [(a, True), (c, True)], 2, new_key),
+        True, None, ("member_a", "member_c"),
+        dst_owner="new_key")
+    add("disable-memo-by-former-multisig",
+        memo_dst(False, two),
+        False, "the multisig is no longer the "
+               "destination owner, so it cannot toggle "
+               "the gate",
+        ("member_a", "member_b"))
+    add("clear-dst-owner-by-new-authority",
+        set_authority(dst, new_key, [], 2, None,
+                      authority_signer=True),
+        False, "the account owner is a plain pubkey "
+               "and cannot be cleared, so the gate "
+               "cannot be stranded by clearing its "
+               "authority",
+        ("new_key",))
+    add("disable-memo-by-new-authority-while-locked",
+        memo_transfer_instruction(
+            dst, new_key, [], False,
+            authority_signer=True),
+        True, None, ("new_key",), memo_dst=False)
+    add("direct-transfer-by-holder-no-memo-after-memo"
+        "-disable",
+        direct_out(MTCG_FINAL_AMOUNT, [],
+                   authority=holder,
+                   authority_signer=True),
+        True, None, ("holder",),
+        **moved(MTCG_FINAL_AMOUNT))
+    return rows
+
+
+def _multisig_memo_transfer_cpi_guard_leg(url, payer):
+    """MemoTransfer gate + CpiGuard lock combo leg.
+
+    Setup deploys the checked-in CPI helper ELF (sha256
+    pinned, re-asserted by fixture_pin_mismatches
+    before the validator boots) through the upgradeable
+    loader under a throwaway key, then creates the
+    355-byte multisig, an extension-free 82-byte mint
+    naming a plain mint authority and no freeze
+    authority, and 176-byte source, destination, and
+    spare accounts -- multisig-owned, multisig-owned,
+    and holder-owned -- starting empty and ungated,
+    with room for the MemoTransfer and CpiGuard tails.
+    The multisig_memo_transfer_cpi_guard_cases sequence
+    then runs as signed transactions with the validator
+    payer as fee payer only; bytes and lamports of the
+    multisig, mint, source, destination, spare,
+    holder, and mallory are read back after every case
+    and compared to the exact modeled state, refusals
+    included, the spare's rent landing in the holder
+    account when it closes, the return data parsed from
+    getTransaction is compared byte for byte, and each
+    case records whether it went through the helper,
+    how many instructions it carried, and the CPI depth
+    the transaction logs show. Genesis preload of the
+    pinned Token-2022 and Memo bytes, as in the other
+    legs; not an audit."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-memo-transfer-cpi-guard-"
+            f"{name}".encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    helper_kp = throwaway("helper-program")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst",
+                     "spare")}
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    spare = account_kps["spare"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    helper_elf = CGH_HELPER_FIXTURE.read_bytes()
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    for step in deploy_program(url, payer, helper_kp,
+                               helper_elf):
+        setup.append({"step": "deploy-helper-"
+                              + step["step"],
+                      "sig": step.get("sig"),
+                      "err": step.get("err")})
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": behavior.MINT_LEN,
+              "src": MTCG_ACCOUNT_LEN,
+              "dst": MTCG_ACCOUNT_LEN,
+              "spare": MTCG_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            None, behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account, owner in (
+            ("initialize-src", src, multisig),
+            ("initialize-dst", dst, multisig),
+            ("initialize-spare", spare, holder.pubkey)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, owner,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+
+    pubkeys = {"multisig": multisig,
+               "holder": holder.pubkey,
+               "new_key": new_key.pubkey}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": mint_key.pubkey,
+                "freeze_authority": None}),
+            "src": memo_transfer_cpi_guard_account_bytes(
+                mint, pubkeys[model["src_owner"]],
+                model["src_amount"],
+                delegate.pubkey
+                if model["delegated_amount"] else None,
+                model["delegated_amount"],
+                None if model["guard_src"] is None
+                else (11, model["guard_src"])),
+            "dst": memo_transfer_cpi_guard_account_bytes(
+                mint, pubkeys[model["dst_owner"]],
+                model["dst_amount"], None, 0,
+                None if model["memo_dst"] is None
+                else (8, model["memo_dst"])),
+            "spare": (None if model["spare_closed"] else
+                      memo_transfer_cpi_guard_account_bytes(
+                          mint, holder.pubkey, 0, None, 0,
+                          None
+                          if model["guard_spare"] is None
+                          else (11,
+                                model["guard_spare"]))),
+            "holder": b"" if model["spare_closed"] else None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {
+            **rents,
+            "spare": 0 if model["spare_closed"]
+                     else rents["spare"],
+            "holder": rents["spare"]
+                      if model["spare_closed"] else 0,
+            "mallory": 0,
+        }
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst, "spare": spare,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "delegate": delegate.pubkey,
+        "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "helper": helper_kp.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key,
+                  "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_memo_transfer_cpi_guard_cases(
+        addresses)
+    # The first case is the account-size query, so the
+    # pre-state is its model exactly.
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        clock_before = clock_unix_timestamp(url)
+        instructions = ([instruction]
+                        if isinstance(instruction[0],
+                                      (bytes, bytearray))
+                        else list(instruction))
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            instructions)
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "instruction_count": len(instructions),
+            "via_cpi": any(
+                ix[0] == helper_kp.pubkey
+                for ix in instructions),
+            "cpi_max_depth":
+                evidence["cpi"]["max_depth"],
+            "cpi_inner_program_ids":
+                evidence["cpi"]["inner_program_ids"],
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": None,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded_src = memo_transfer_cpi_guard_account_decode(
+        final["src"][1]) or {}
+    decoded_dst = memo_transfer_cpi_guard_account_decode(
+        final["dst"][1]) or {}
+
+    leg = {
+        "note": "pinned Token-2022 and Memo bytes "
+                "preloaded at their canonical ids, as "
+                "in the token legs; the caller is the "
+                "checked-in CPI helper "
+                "(proof/cpi-helper-program, sha256 "
+                "pinned and re-asserted before deploy), "
+                "deployed through the upgradeable "
+                "loader under a throwaway key on this "
+                "local validator and nowhere else, "
+                "forwarding one Token-2022 transfer, "
+                "approve, burn, or close per instruction "
+                "with signer and writable flags as "
+                "granted and the token program account "
+                "checked against the canonical id. One "
+                "2-of-3 multisig owns the 176-byte "
+                "source and destination accounts on an "
+                "extension-free 82-byte mint, with a "
+                "plain mint authority, no freeze "
+                "authority, and a holder-owned 176-byte "
+                "spare, all starting empty and ungated, "
+                "so the destination has room for the "
+                "MemoTransfer (type 8) tail and the "
+                "source and spare for the CpiGuard "
+                "(type 11) tail while "
+                "GetAccountDataSize answers the plain "
+                "165. With the memo gate alone, direct "
+                "and CPI transfers in refuse Custom 36 "
+                "without an immediately preceding memo "
+                "at threshold (below it the threshold "
+                "refusal precedes the memo gate on the "
+                "direct form), and a "
+                "top-level memo immediately before the "
+                "helper does not reach the CPI transfer "
+                "for the owner or the delegate, while a "
+                "direct transfer with a memo and MintTo "
+                "in land. With both gates standing, the "
+                "owner's CPI transfer out refuses on "
+                "the guard (Custom 42) checked and "
+                "plain, with and without a top-level "
+                "memo, and below threshold, ahead of "
+                "the memo gate and the threshold check; "
+                "a direct transfer out refuses Custom "
+                "36 without a memo and lands with one, "
+                "the delegate's CPI transfer refuses "
+                "Custom 36 with and without a top-level "
+                "memo, and the owner's CPI approve and "
+                "burn and the spare's CPI close refuse "
+                "on the guard alone (Custom 45, 43, and "
+                "44) while the direct forms land. "
+                "Disabling either gate leaves the other "
+                "standing alone and each re-enables "
+                "while the other stands. Rotating the "
+                "source owner to the holder while gated "
+                "strands the former multisig for the "
+                "guard alone and the holder re-locks; "
+                "rotating the destination owner to a "
+                "plain key while locked strands the "
+                "former multisig for the memo gate "
+                "alone, clearing that owner refuses "
+                "Custom 12, and the new owner disables "
+                "the gate. Every refusal leaves every "
+                "watched account unchanged, exact "
+                "modeled bytes and lamports after every "
+                "case. Other extensions are not "
+                "exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "memo_program_id": memo_bridge.MEMO_PROGRAM_ID,
+        "helper_program_id": helper_kp.address,
+        "helper_fixture":
+            "proof/cpi-helper-program/deploy/"
+            "meridian_cpi_helper.so",
+        "helper_elf_bytes": len(helper_elf),
+        "helper_elf_sha256":
+            hashlib.sha256(helper_elf).hexdigest(),
+        "helper_pin_sha256": CGH_HELPER_ELF_SHA256,
+        "helper_fixture_matches_pin":
+            hashlib.sha256(helper_elf).hexdigest()
+            == CGH_HELPER_ELF_SHA256,
+        "helper_sbpf_version":
+            helper_elf[0x30] if len(helper_elf) > 0x30
+            else None,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": behavior.MINT_LEN,
+        "account_len": MTCG_ACCOUNT_LEN,
+        "required_account_len": MTCG_REQUIRED_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "spare": chain.b58encode(spare),
+        "src_owner_before": chain.b58encode(multisig),
+        "src_owner_after": chain.b58encode(holder.pubkey),
+        "dst_owner_before": chain.b58encode(multisig),
+        "dst_owner_after": chain.b58encode(new_key.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "memo_dst_after": final_model["memo_dst"],
+        "memo_dst_decoded": decoded_dst.get("flag"),
+        "memo_dst_type_decoded":
+            decoded_dst.get("extension_type"),
+        "guard_src_after": final_model["guard_src"],
+        "guard_src_decoded": decoded_src.get("flag"),
+        "guard_src_type_decoded":
+            decoded_src.get("extension_type"),
+        "guard_spare_after": final_model["guard_spare"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": [],
+        "memo_error_code": MTCG_MEMO_CODE,
+        "cpi_guard_locked_error_code":
+            MTCG_GUARD_LOCKED_CODE,
+        "burn_locked_error_code": MTCG_BURN_LOCKED_CODE,
+        "close_locked_error_code": MTCG_CLOSE_LOCKED_CODE,
+        "approve_locked_error_code":
+            MTCG_APPROVE_LOCKED_CODE,
+        "owner_mismatch_error_code":
+            MTCG_OWNER_MISMATCH_CODE,
+        "clear_owner_error_code": MTCG_CLEAR_OWNER_CODE,
+        "refusal_amount": MTCG_REFUSAL_AMOUNT,
+        "before_gates_amount": MTCG_BEFORE_GATES_AMOUNT,
+        "approved_amount": MTCG_APPROVED_AMOUNT,
+        "direct_with_memo_amount":
+            MTCG_DIRECT_WITH_MEMO_AMOUNT,
+        "delegate_amount": MTCG_DELEGATE_AMOUNT,
+        "delegate_refusal_amount":
+            MTCG_DELEGATE_REFUSAL_AMOUNT,
+        "mint_to_amount": MTCG_MINT_TO_AMOUNT,
+        "both_gates_direct_amount":
+            MTCG_BOTH_GATES_DIRECT_AMOUNT,
+        "reapproved_amount": MTCG_REAPPROVED_AMOUNT,
+        "approve_cpi_amount": MTCG_APPROVE_CPI_AMOUNT,
+        "burn_amount": MTCG_BURN_AMOUNT,
+        "guard_alone_direct_amount":
+            MTCG_GUARD_ALONE_DIRECT_AMOUNT,
+        "final_amount": MTCG_FINAL_AMOUNT,
+        "src_amount_before": 0,
+        "dst_amount_before": 0,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "spare_closed": final["spare"] == (0, None),
+        "spare_lamports_before_close": rents["spare"],
+        "holder_lamports_before": 0,
+        "holder_lamports_after": final["holder"][0],
+        "holder_lamports_delta": final["holder"][0],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and leg["helper_fixture_matches_pin"]
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["memo_dst"] is False
+        and final_model["guard_src"] is True
+        and final_model["guard_spare"] is True
+        and final_model["src_owner"] == "holder"
+        and final_model["dst_owner"] == "new_key"
+        and final_model["spare_closed"]
+        and final_model["delegated_amount"] == 0
+        and leg["holder_lamports_delta"]
+            == leg["spare_lamports_before_close"]
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -58248,6 +59299,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_cpi_guard_default_state_leg(
                         url, payer)
                 multisig_cpi_guard_default_state[
+                    "preload"] = preload
+            if "token_2022_multisig_memo_transfer" \
+                    "_cpi_guard" in selected:
+                multisig_memo_transfer_cpi_guard = \
+                    _multisig_memo_transfer_cpi_guard_leg(
+                        url, payer)
+                multisig_memo_transfer_cpi_guard[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -72912,6 +73970,299 @@ def _multisig_cpi_guard_default_state_leg_ok(leg):
             None, None, None, None, None, None, None])
 
 
+def _multisig_memo_transfer_cpi_guard_leg_ok(leg):
+    """Main-gate shape for the memo-transfer +
+    CPI-guard combo multisig leg. Pure. The caller is
+    the checked-in CPI helper (sha256 pinned, sBPF v3,
+    deployed through the upgradeable loader under a
+    throwaway key) forwarding one Token-2022 transfer,
+    approve, burn, or close per instruction; one 2-of-3
+    multisig owns the 176-byte source and destination
+    accounts on an extension-free 82-byte mint, and the
+    holder owns the 176-byte spare, all starting empty
+    and ungated. With the memo gate alone, direct and
+    CPI transfers in refuse Custom 36 without an
+    immediately preceding memo at threshold (below it
+    the threshold refusal precedes the memo gate on the
+    direct form), and a top-level memo immediately
+    before the helper does not reach the CPI transfer
+    for the owner or the delegate, while a direct
+    transfer with a memo and MintTo in land. With both
+    gates standing, the owner's CPI transfer out
+    refuses on the guard (Custom 42) checked and plain,
+    with and without a top-level memo, and below
+    threshold, ahead of the memo gate and the threshold
+    check; a direct transfer out refuses Custom 36
+    without a memo and lands with one, the delegate's
+    CPI transfer refuses Custom 36 with and without a
+    top-level memo, and the owner's CPI approve and
+    burn and the spare's CPI close refuse on the guard
+    alone (Custom 45, 43, and 44) while the direct
+    forms land. Disabling either gate leaves the other
+    standing alone and each re-enables while the other
+    stands. Rotating the source owner to the holder
+    while gated strands the former multisig for the
+    guard alone and the holder re-locks; rotating the
+    destination owner to a plain key while locked
+    strands the former multisig for the memo gate
+    alone, clearing that owner refuses Custom 12, and
+    the new owner disables the gate."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("memo_program_id")
+            == memo_bridge.MEMO_PROGRAM_ID
+        and leg.get("helper_fixture")
+            == "proof/cpi-helper-program/deploy/"
+               "meridian_cpi_helper.so"
+        and leg.get("helper_elf_bytes") == 26016
+        and leg.get("helper_elf_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_pin_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_fixture_matches_pin") is True
+        and leg.get("helper_sbpf_version") == 3
+        and leg.get("helper_program_id")
+        and leg.get("helper_program_id")
+            not in members
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == behavior.MINT_LEN
+        and leg.get("account_len") == MTCG_ACCOUNT_LEN
+        and leg.get("required_account_len")
+            == MTCG_REQUIRED_ACCOUNT_LEN
+        and leg.get("src_owner_before")
+            == leg.get("multisig_account")
+        and leg.get("src_owner_after")
+            == leg.get("holder_account")
+        and leg.get("dst_owner_before")
+            == leg.get("multisig_account")
+        and leg.get("dst_owner_after")
+            == leg.get("new_key_account")
+        and leg.get("holder_account") not in members
+        and leg.get("delegate_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("memo_dst_after") is False
+        and leg.get("memo_dst_decoded") is False
+        and leg.get("memo_dst_type_decoded") == 8
+        and leg.get("guard_src_after") is True
+        and leg.get("guard_src_decoded") is True
+        and leg.get("guard_src_type_decoded") == 11
+        and leg.get("guard_spare_after") is True
+        and leg.get("delegated_amount_after") == 0
+        and leg.get("memo_error_code") == MTCG_MEMO_CODE
+        and leg.get("cpi_guard_locked_error_code")
+            == MTCG_GUARD_LOCKED_CODE
+        and leg.get("burn_locked_error_code")
+            == MTCG_BURN_LOCKED_CODE
+        and leg.get("close_locked_error_code")
+            == MTCG_CLOSE_LOCKED_CODE
+        and leg.get("approve_locked_error_code")
+            == MTCG_APPROVE_LOCKED_CODE
+        and leg.get("owner_mismatch_error_code")
+            == MTCG_OWNER_MISMATCH_CODE
+        and leg.get("clear_owner_error_code")
+            == MTCG_CLEAR_OWNER_CODE
+        and leg.get("refusal_amount") == MTCG_REFUSAL_AMOUNT
+        and leg.get("before_gates_amount")
+            == MTCG_BEFORE_GATES_AMOUNT
+        and leg.get("approved_amount")
+            == MTCG_APPROVED_AMOUNT
+        and leg.get("direct_with_memo_amount")
+            == MTCG_DIRECT_WITH_MEMO_AMOUNT
+        and leg.get("delegate_amount")
+            == MTCG_DELEGATE_AMOUNT
+        and leg.get("delegate_refusal_amount")
+            == MTCG_DELEGATE_REFUSAL_AMOUNT
+        and leg.get("mint_to_amount") == MTCG_MINT_TO_AMOUNT
+        and leg.get("both_gates_direct_amount")
+            == MTCG_BOTH_GATES_DIRECT_AMOUNT
+        and leg.get("reapproved_amount")
+            == MTCG_REAPPROVED_AMOUNT
+        and leg.get("approve_cpi_amount")
+            == MTCG_APPROVE_CPI_AMOUNT
+        and leg.get("burn_amount") == MTCG_BURN_AMOUNT
+        and leg.get("guard_alone_direct_amount")
+            == MTCG_GUARD_ALONE_DIRECT_AMOUNT
+        and leg.get("final_amount") == MTCG_FINAL_AMOUNT
+        and leg.get("src_amount_before") == 0
+        and leg.get("dst_amount_before") == 0
+        and leg.get("supply_after") == 1000389
+        and leg.get("src_amount_after") == 910997
+        and leg.get("dst_amount_after") == 89392
+        and leg.get("spare_closed") is True
+        and leg.get("holder_lamports_before") == 0
+        and leg.get("holder_lamports_delta")
+            == leg.get("spare_lamports_before_close")
+        and leg.get("spare_lamports_before_close")
+        and leg.get("src_tail_hex")
+            == "020b000100010000000000"
+        and leg.get("dst_tail_hex")
+            == "0208000100000000000000"
+        and final_model.get("memo_dst") is False
+        and final_model.get("guard_src") is True
+        and final_model.get("guard_spare") is True
+        and final_model.get("src_owner") == "holder"
+        and final_model.get("dst_owner") == "new_key"
+        and final_model.get("spare_closed") is True
+        and final_model.get("delegated_amount") == 0
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(c.get("cpi_inner_program_ids")
+                == [behavior.TOKEN_2022_PROGRAM_ID]
+                for c in cases
+                if c.get("cpi_max_depth") == 2)
+        and [c.get("label") for c in cases] ==
+            ['get-account-data-size', 'mint-to-src',
+            'cpi-transfer-before-gates',
+            'approve-direct-before-gates',
+            'enable-memo-one-member',
+            'enable-memo-duplicate-member',
+            'enable-memo-member-and-nonmember',
+            'enable-memo-unsigned-beside-one-member',
+            'enable-memo-wrong-authority',
+            'enable-memo-two-members',
+            'direct-transfer-no-memo',
+            'direct-transfer-no-memo-one-member',
+            'direct-transfer-with-memo',
+            'cpi-transfer-owner-no-memo',
+            'cpi-transfer-owner-top-level-memo',
+            'cpi-transfer-delegate-top-level-memo',
+            'direct-transfer-delegate-with-memo',
+            'mint-to-gated-dst-no-memo',
+            'enable-cpi-guard-src-one-member',
+            'enable-cpi-guard-src-member-and-nonmember',
+            'enable-cpi-guard-src-wrong-authority',
+            'enable-cpi-guard-src-two-members',
+            'cpi-transfer-owner-while-gated-and-locked',
+            'cpi-transfer-owner-top-level-memo-while-gated-and-locked',
+            'cpi-transfer-owner-plain-while-gated-and-locked',
+            'cpi-transfer-owner-while-gated-and-locked-one-member',
+            'direct-transfer-owner-no-memo-while-gated-and-locked',
+            'direct-transfer-owner-with-memo-while-gated-and-locked',
+            'cpi-transfer-delegate-no-memo-while-gated-and-locked',
+            'cpi-transfer-delegate-top-level-memo-while-gated-and-locked',
+            'approve-cpi-while-gated-and-locked',
+            'burn-cpi-while-gated-and-locked',
+            'enable-cpi-guard-spare-by-holder',
+            'close-spare-cpi-while-gated-and-locked',
+            'close-spare-direct-while-gated-and-locked',
+            'approve-direct-while-gated-and-locked',
+            'burn-direct-while-gated-and-locked',
+            'disable-memo-one-member',
+            'disable-memo-two-members-while-locked',
+            'cpi-transfer-owner-after-memo-disable',
+            'direct-transfer-owner-no-memo-after-memo-disable',
+            'enable-memo-again-two-members-while-locked',
+            'disable-cpi-guard-src-one-member',
+            'disable-cpi-guard-src-two-members-while-gated',
+            'cpi-transfer-owner-top-level-memo-after-guard-disable',
+            'rotate-src-owner-two-members-while-gated',
+            'enable-cpi-guard-src-by-former-multisig',
+            'enable-cpi-guard-src-by-holder',
+            'cpi-transfer-by-holder-while-gated-and-relocked',
+            'rotate-dst-owner-two-members-while-locked',
+            'disable-memo-by-former-multisig',
+            'clear-dst-owner-by-new-authority',
+            'disable-memo-by-new-authority-while-locked',
+            'direct-transfer-by-holder-no-memo-after-memo-disable']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, True, True, True, False, False, False, False,
+            False, True, False, False, True, False, False,
+            False, True, True, False, False, False, True, False,
+            False, False, False, False, True, False, False,
+            False, False, True, False, True, True, True, False,
+            True, False, True, True, False, True, False, True,
+            False, True, False, True, False, False, True, True]
+        and [c.get("error_kind") for c in cases] ==
+            [None, None, None, None, 'MissingRequiredSignature',
+            'MissingRequiredSignature',
+            'MissingRequiredSignature',
+            'MissingRequiredSignature', 'Custom', None,
+            'Custom', 'MissingRequiredSignature', None,
+            'Custom', 'Custom', 'Custom', None, None,
+            'MissingRequiredSignature',
+            'MissingRequiredSignature', 'Custom', None,
+            'Custom', 'Custom', 'Custom', 'Custom', 'Custom',
+            None, 'Custom', 'Custom', 'Custom', 'Custom', None,
+            'Custom', None, None, None,
+            'MissingRequiredSignature', None, 'Custom', None,
+            None, 'MissingRequiredSignature', None, 'Custom',
+            None, 'Custom', None, 'Custom', None, 'Custom',
+            'Custom', None, None]
+        and [c.get("error_code") for c in cases] ==
+            [None, None, None, None, None, None, None, None, 4,
+            None, 36, None, None, 36, 36, 36, None, None, None,
+            None, 4, None, 42, 42, 42, 42, 36, None, 36, 36, 45,
+            43, None, 44, None, None, None, None, None, 42,
+            None, None, None, None, 36, None, 4, None, 42, None,
+            4, 12, None, None]
+        and [c.get("signers") for c in cases] ==
+            [[], ['mint_key'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a'],
+            ['member_a'], ['member_a', 'mallory'], ['member_a'],
+            ['mallory'], ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['member_a'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['delegate'], ['delegate'], ['mint_key'],
+            ['member_a'], ['member_a', 'mallory'], ['mallory'],
+            ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['member_a'], ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['delegate'], ['delegate'],
+            ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['holder'], ['holder'], ['holder'], ['member_a',
+            'member_b'], ['member_a', 'member_b'], ['member_c'],
+            ['member_a', 'member_c'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_b', 'member_c'],
+            ['member_b'], ['member_a', 'member_c'], ['member_a',
+            'member_b'], ['member_a', 'member_b'], ['member_a',
+            'member_b'], ['holder'], ['holder'], ['member_a',
+            'member_c'], ['member_a', 'member_b'], ['new_key'],
+            ['new_key'], ['holder']]
+        and [c.get("via_cpi") for c in cases] ==
+            [False, False, True, False, False, False, False,
+            False, False, False, False, False, False, True,
+            True, True, False, False, False, False, False,
+            False, True, True, True, True, False, False, True,
+            True, True, True, False, True, False, False, False,
+            False, False, True, False, False, False, False,
+            True, False, False, False, True, False, False,
+            False, False, False]
+        and [c.get("cpi_max_depth") for c in cases] ==
+            [1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 1,
+            1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 1, 2,
+            1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1,
+            1, 1, 1]
+        and [c.get("instruction_count") for c in cases] ==
+            [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 2, 2, 2,
+            1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 2, 1, 2, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1,
+            1, 1, 1]
+        and [c.get("return_data_hex") for c in cases] ==
+            ['a500000000000000', None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None])
+
+
 def _run_ok(out):
     """Gate for a run() result: every leg in legs_run
     must pass its leg gate; legs not run are not
@@ -73325,6 +74676,12 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig_cpi_guard"
                         "_default_state") or {}),
+        "token_2022_multisig_memo_transfer_cpi_guard":
+            lambda:
+                _multisig_memo_transfer_cpi_guard_leg_ok(
+                    out.get(
+                        "token_2022_multisig_memo_transfer"
+                        "_cpi_guard") or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
