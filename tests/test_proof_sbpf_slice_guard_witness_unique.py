@@ -103,7 +103,6 @@ import sbpf_slice_guard_compose as gcomp  # noqa: E402
 import sbpf_slice_guard_edge as gedge  # noqa: E402
 import sbpf_slice_guard_extremal as gext  # noqa: E402
 import sbpf_slice_guard_failing_edge as gfailing  # noqa: E402
-import sbpf_slice_guard_witness_unique as gent  # noqa: E402
 import sbpf_slice_guard_fuel as gfuel  # noqa: E402
 import sbpf_slice_guard_hull as ghull  # noqa: E402
 import sbpf_slice_guard_minimal as gmin  # noqa: E402
@@ -111,6 +110,7 @@ import sbpf_slice_guard_shape as gs  # noqa: E402
 import sbpf_slice_guard_span as gsp  # noqa: E402
 import sbpf_slice_guard_span_condition as gsc  # noqa: E402
 import sbpf_slice_guard_witness as gwit  # noqa: E402
+import sbpf_slice_guard_witness_unique as gent  # noqa: E402
 import sbpf_static_antecedent as sa  # noqa: E402
 import sbpf_whole_text as wt  # noqa: E402
 
