@@ -66,7 +66,7 @@ class GenerateTest(unittest.TestCase):
             self.assertEqual(payload["message"], "unknown")
 
     def test_checked_in_receipts_exist(self):
-        self.assertEqual(len(badge.RECEIPTS), 79)
+        self.assertEqual(len(badge.RECEIPTS), 80)
         self.assertIn("tensor-marketplace", badge.RECEIPTS)
         self.assertIn("sanctum-infinity", badge.RECEIPTS)
         self.assertIn("metaplex-bubblegum", badge.RECEIPTS)
@@ -158,8 +158,29 @@ class GenerateTest(unittest.TestCase):
                       badge.RECEIPTS)
         self.assertIn("squads-v3",
                       badge.RECEIPTS)
+        self.assertIn("meteora-damm-v1",
+                      badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
+
+    def test_meteora_damm_v1_badge_registered(self):
+        # Receipt #80 slug points at the checked-in
+        # receipt, and the checked-in badge payload
+        # is the fresh/green shields endpoint shape
+        # generated from live verification at issue.
+        self.assertEqual(
+            badge.RECEIPTS["meteora-damm-v1"],
+            "proof/receipts/"
+            "meteora-damm-v1-2026-12-31.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "meteora-damm-v1.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
 
 
 if __name__ == "__main__":
