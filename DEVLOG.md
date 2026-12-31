@@ -1975,3 +1975,19 @@ behavior unchecked, fresh, not audit. Iter71 tests CI green,
 validator CI red on pre-existing cpi_guard_permanent_delegate
 all_agree check, rerun via iter72 push. Vercel wait git only.
 1356 tests.
+
+## 2026-12-30 iteration 73
+Validator: NonTransferable + CpiGuard multisig 54 cases.
+Transfers refuse Custom 37 before guard always, guard gates
+approve 45 burn 43 close 44, authorities independent.
+CI flake fixed real: iter71 CGP_* constant collision broke
+cpi_guard_permanent_delegate pre_state_match deterministically,
+renamed CGPA_*, duplicate top-level names test added.
+Bridge: succeeding no-edge and halt checker in Lean
+BridgeDistance, 28 succeeding 166 unique 0 residual,
+194 executions census 47.8% equivalence not proved.
+Receipt MPL-Distro seventy-sixth, official Metaplex links ID,
+off-curve PDA authority, no verified build, IDL/security
+absent, behavior unchecked, fresh, not audit. Vercel wait
+git only.
+1372 tests.
