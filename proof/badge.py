@@ -235,6 +235,9 @@ RECEIPTS = {
     "kamino-farms":
         "proof/receipts/"
         "kamino-farms-2026-12-31.json",
+    "kamino-scope":
+        "proof/receipts/"
+        "kamino-scope-2026-12-31.json",
 }
 
 COLORS = {
