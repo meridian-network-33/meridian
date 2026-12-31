@@ -4312,5 +4312,146 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_meteora_alpha_vault_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-alpha-vault-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #81. Meteora Alpha Vault is the
+        # pre-launch allocation program for DLMM,
+        # DAMM v1 and DAMM v2 launch pools,
+        # distinct from the already-receipted
+        # DAMM v1, DAMM v2, DLMM and Dynamic
+        # Bonding Curve programs. ID verified at
+        # issuance from the official Meteora docs
+        # (docs.meteora.ag developer-guides/
+        # alpha-vault): Program Addresses lists
+        # this ID as the Alpha Vault program on
+        # mainnet and devnet, distinct from the
+        # localnet build. No earlier checked-in
+        # receipt pins this ID. No ID was taken
+        # from memory or an aggregator. The
+        # deployed mainnet account lines up:
+        # executable, non-empty, upgradeable
+        # loader. This pins deployed bytes and
+        # authority only; behavior is unchecked
+        # and this is not an audit.
+        self.assertEqual(r["label"],
+                         "Meteora Alpha Vault")
+        self.assertEqual(
+            r["program_id"],
+            "vaU6kP7iNEGkbmPkLmZfGwiGxd4Mob24QQCi"
+            "e5R9kd2")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         693192)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "3e61222b5825e442a5a7388719bcab9fc5f8"
+            "c478e6d15663205ea98e0c6b5483")
+        self.assertEqual(r["elf"]["text_len"], 667232)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         484966146)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_meteora_alpha_vault_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-alpha-vault-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Upgrade authority is present and
+        # classified off-curve PDA: no private key
+        # can sign for it, only a CPI from the
+        # deriving program can; which program
+        # derives it, and any threshold, members
+        # or timelock behind it, are not read.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "JADaUV8kvDpDbJr55wxXJHVaBS3VCj8thZZH"
+            "jfeuCVLd")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        self.assertEqual(
+            [k["pubkey"] for k in r["inventory"]["keys"]],
+            ["JADaUV8kvDpDbJr55wxXJHVaBS3VCj8thZZH"
+             "jfeuCVLd"])
+        self.assertFalse(r["inventory"]["immutable"])
+        # No verified-build record under the
+        # current upgrade authority; absence is
+        # pinned, a record under a different
+        # signer is not read, and no rebuild is
+        # run, so source correspondence is
+        # unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "8PtwRSqz9UntQ9UNAdzNQcTwJLJ4jCzXCpo4"
+            "oxQShrbR")
+
+    def test_meteora_alpha_vault_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-alpha-vault-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Canonical IDL and security metadata both
+        # absent; absences pinned, so one
+        # appearing later stales this receipt.
+        # Contents are hashed, not parsed, and
+        # non-canonical metadata is not read.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["2PDfUiYFadAJ4pbuejmcsYJhrCKjfLESqVnx"
+             "yfdoqnH7",
+             "5YZ41y7szL89Qq22RxV1Lj2A8eaiyz7vfyBQ"
+             "n2TSBVjm"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_meteora_alpha_vault_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-alpha-vault-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Bytecode tie: pinned on first read,
+        # matched on second read. ELF census is a
+        # linear sweep (unreachable bytes
+        # counted); the zeroed-input run is the
+        # empty-input path only, not a validator
+        # run and not a real instruction.
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["tie"]["second_read"]["bytecode_sha256"],
+            r["program"]["bytecode_sha256"])
+        self.assertEqual(r["elf"]["sections"],
+                         ["?", ".rodata", ".text",
+                          ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         78358)
+        self.assertEqual(census["instruction_slots"],
+                         83404)
+        self.assertEqual(census["distinct_opcodes"], 59)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 34)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
 if __name__ == "__main__":
     unittest.main()

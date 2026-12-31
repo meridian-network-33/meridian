@@ -229,6 +229,9 @@ RECEIPTS = {
     "meteora-damm-v1":
         "proof/receipts/"
         "meteora-damm-v1-2026-12-31.json",
+    "meteora-alpha-vault":
+        "proof/receipts/"
+        "meteora-alpha-vault-2026-12-31.json",
 }
 
 COLORS = {
