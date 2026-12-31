@@ -3848,5 +3848,81 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
+
+    def test_mpl_distro_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "mpl-distro-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #76. ID verified at issuance from
+        # the official Metaplex links page
+        # (metaplex.com/docs/official-links),
+        # which lists this ID for MPL-Distro.
+        # No ID was taken from memory or an
+        # aggregator. The deployed mainnet
+        # account lines up: executable,
+        # non-empty, upgradeable loader.
+        # Distinct from every earlier receipt:
+        # no earlier checked-in receipt pins
+        # this ID. Not a legacy program. This
+        # pins deployed bytes and authority
+        # only; behavior is unchecked and this
+        # is not an audit.
+        self.assertEqual(r["label"], "MPL-Distro")
+        self.assertEqual(
+            r["program_id"],
+            "D1STRoZTUiEa6r8TLg2aAbG4nSRT5cDBmgG7j"
+            "DqCZvU8")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         238064)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "0f8eb3059597c46ee352a12ae0d5d79b4891c"
+            "217444dc48c5ada39ef393557f5")
+        self.assertEqual(r["elf"]["text_len"], 162832)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         422779875)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "bfQVv6niKVgEURYqQ1beJmiEQQN7MrvLRvk3m"
+            "ZGFubb")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        # No verified-build record under the
+        # current upgrade authority; absence
+        # pinned. No rebuild is run, so source
+        # correspondence is unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "56Qf2hteyjZrYnDWUnbiiRc33rKiTnaPhiEFw"
+            "Xzo4SR6")
+        # Canonical IDL and security metadata
+        # both absent; absences pinned.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["8cQr4LVVAtND88Sr6hcYtVgHWEgoPiLHKFVb"
+             "Gzyr7p2Q",
+             "AXPeo8x7HQG7CD456hMKwSYDJf6PcEWRWJwe"
+             "P8z8YhXo"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
 if __name__ == "__main__":
     unittest.main()
