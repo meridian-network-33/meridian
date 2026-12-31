@@ -2968,6 +2968,7 @@ LEG_NAMES = (
     "token_2022_multisig_cpi_guard_pausable",
     "token_2022_multisig_nontransferable_pausable",
     "token_2022_multisig_nontransferable_cpi_guard",
+    "token_2022_multisig_cpi_guard_default_state",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3126,6 +3127,8 @@ LEG_RESULT_VARS = {
         "multisig_nontransferable_pausable",
     "token_2022_multisig_nontransferable_cpi_guard":
         "multisig_nontransferable_cpi_guard",
+    "token_2022_multisig_cpi_guard_default_state":
+        "multisig_cpi_guard_default_state",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -50388,6 +50391,1058 @@ def _multisig_nontransferable_cpi_guard_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 CPI-guard + default-state leg -------------
+# The CPI-guard legs ran the guard beside memo,
+# freeze/close, permanent-delegate, scaled-ui,
+# transfer-fee, and pausable extensions on mints whose
+# accounts start initialized, and the default-state
+# legs DefaultAccountState beside fee, memo, pausable,
+# scaled-ui, and interest extensions with no CPI lock,
+# so this leg combines DefaultAccountState (type 6,
+# one-byte value, initialized frozen) alone on one
+# 171-byte mint with CpiGuard (type 11, one-byte flag)
+# on 176-byte accounts -- the 165-byte base, account
+# type 2, then room for the guard tail, so
+# GetAccountDataSize answers the plain 165, neither
+# extension requiring an account tail. One 2-of-3
+# multisig is both the freeze authority (the authority
+# thaw, freeze, and UpdateDefaultAccountState validate
+# against) and the source owner (the authority the
+# guard toggle validates against); a plain key is mint
+# authority, and a holder owns the destination and the
+# empty spare, all three accounts starting frozen by
+# default and empty. The caller is the checked-in CPI
+# helper the guard legs built, forwarding one
+# Token-2022 transfer, approve, burn, close, or revoke
+# per instruction, so the lock and the frozen state
+# are read at CPI depth together. The interaction
+# pinned is precedence across the frozen/locked
+# matrix: MintTo into the frozen source refuses
+# Custom 17 before any thaw, thawing takes the
+# threshold shapes and the right authority account
+# (Custom 4), and a CPI transfer into the still-frozen
+# destination refuses Custom 17 before the lock
+# exists. With the source funded, approved, locked,
+# and re-frozen under the lock, the owner's CPI
+# transfer out refuses Custom 17 at threshold and
+# below it -- the frozen refusal ahead of the guard
+# refusal and the threshold check -- as do the
+# delegate's CPI transfer, MintTo in, the owner's CPI
+# burn and CPI approve, and a CPI revoke, while the
+# guard itself disables and re-enables while frozen
+# and closing the frozen locked spare lands directly
+# after refusing through CPI on the guard alone
+# (Custom 44). UpdateDefaultAccountState to
+# initialized while frozen and locked lands at
+# threshold and does not thaw the standing accounts;
+# thawing under the lock then leaves the lock standing
+# alone (owner CPI transfer Custom 42, direct
+# transfer, direct approve, and delegate CPI transfer
+# landing). The freeze authority and the source owner
+# rotate and clear independently: rotating the freeze
+# authority to a plain key strands the former multisig
+# for freezing alone while it still toggles the guard
+# as owner, clearing the owner while locked refuses
+# Custom 47, rotating the owner while unlocked lands
+# and strands the former multisig for the guard alone,
+# and clearing the freeze authority while frozen and
+# locked strands the source frozen (thaw Custom 16,
+# UpdateDefaultAccountState Custom 29) with the guard
+# still toggleable by its owner and movement refusing
+# Custom 17 with the lock on or off. Every refusal
+# leaves every watched account's bytes and lamports
+# unchanged, exact modeled bytes after every case.
+# Other extensions are not exercised.
+CGD_MINT_LEN = 171
+CGD_ACCOUNT_LEN = 176
+CGD_REQUIRED_ACCOUNT_LEN = 165
+CGD_SRC_AMOUNT = 1_000_000
+CGD_REFUSAL_AMOUNT = 111_111
+CGD_BEFORE_LOCK_AMOUNT = 10_001
+CGD_DIRECT_AMOUNT = 30_000
+CGD_APPROVED_AMOUNT = 50_000
+CGD_REAPPROVED_AMOUNT = 60_000
+CGD_APPROVE_CPI_AMOUNT = 70_000
+CGD_DELEGATE_CPI_AMOUNT = 11_111
+CGD_FROZEN_CODE = 17
+CGD_GUARD_LOCKED_CODE = 42
+CGD_BURN_LOCKED_CODE = 43
+CGD_CLOSE_LOCKED_CODE = 44
+CGD_APPROVE_LOCKED_CODE = 45
+CGD_CLEAR_OWNER_LOCKED_CODE = 47
+CGD_OWNER_MISMATCH_CODE = 4
+CGD_MINT_CANNOT_FREEZE_CODE = 16
+CGD_NO_AUTHORITY_CODE = 29
+
+
+def cpi_guard_default_state_mint_bytes(model, pubkeys):
+    """Exact modeled bytes of the 171-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, the
+    modeled freeze authority role) zero-padded to 165
+    bytes, account type 1, then the DefaultAccountState
+    TLV (the modeled default state byte). Authority
+    roles resolve through pubkeys, None is the zero
+    slot."""
+    freeze = model["freeze_authority"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": (pubkeys[freeze]
+                                     if freeze
+                                     else None)})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 6, 1)
+            + bytes([model["default_state"]]))
+
+
+def cpi_guard_default_state_mint_decode(data):
+    """Decoded DefaultAccountState field of a modeled
+    combo mint, or None if the tail is not account
+    type 1 then the one-byte type-6 TLV. Pure."""
+    if not data or len(data) != CGD_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 1)
+    if (kind, size) != (6, 1):
+        return None
+    state = data[behavior.ACCOUNT_LEN + 5]
+    if state not in (ACCOUNT_STATE_INITIALIZED,
+                     ACCOUNT_STATE_FROZEN):
+        return None
+    return {"default_state": state}
+
+
+def cpi_guard_default_state_account_bytes(
+        mint, owner, amount, state, delegate,
+        delegated_amount, guard):
+    """Exact modeled bytes of a 176-byte account. Pure.
+    The 165-byte base account (state 1 initialized or
+    2 frozen, the delegate pubkey listed only while an
+    allowance stands), account type 2, then the
+    CpiGuard TLV once the guard has first been enabled
+    (guard None before that), zero-padded to 176
+    bytes."""
+    out = (behavior.encode_account({
+               "initialized": True, "mint": mint,
+               "owner": owner, "amount": amount,
+               "delegate": delegate, "state": state,
+               "is_native": None,
+               "delegated_amount": delegated_amount,
+               "close_authority": None})
+           + bytes([2]))
+    if guard is not None:
+        out += (struct.pack("<HH", 11, 1)
+                + bytes([1 if guard else 0]))
+    return out + bytes(CGD_ACCOUNT_LEN - len(out))
+
+
+def cpi_guard_default_state_account_decode(data):
+    """Decoded guard flag of a modeled combo account,
+    or None if the tail is not account type 2 followed
+    by zero padding or the one-byte type-11 TLV. Pure.
+    A guard never enabled decodes as guard None."""
+    if not data or len(data) != CGD_ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 1:]
+    if tail == bytes(len(tail)):
+        return {"guard": None}
+    kind, size = struct.unpack_from("<HH", tail)
+    if (kind, size) != (11, 1) or tail[4] not in (0, 1):
+        return None
+    if tail[5:] != bytes(len(tail) - 5):
+        return None
+    return {"guard": bool(tail[4])}
+
+
+def multisig_cpi_guard_default_state_cases(addresses):
+    """(label, instruction, expect_ok, reason, signers,
+    model, expected_return) rows. Pure. addresses
+    carries member_a..c, mallory, holder, delegate,
+    mint_key, new_key, multisig, mint, src, dst, spare,
+    and helper. The multisig is already initialized
+    2-of-3 and is both the freeze authority and the
+    source owner; mint_key is the plain mint authority
+    and the holder owns dst and spare, all three
+    accounts starting frozen by default and empty, with
+    no delegate. Model is the exact state after the
+    case: supply, source and destination amounts, each
+    account's base state, the mint's default state,
+    which role holds the freeze authority (None once
+    cleared), which role owns the source, each guard
+    flag (None before the first enable writes the
+    TLV), the source delegate role and delegated
+    amount, and whether the spare is closed.
+    expected_return is the exact return-data bytes the
+    account-size query answers, or None where nothing
+    is answered. Each refusal differs from a succeeding
+    instruction in one respect -- threshold,
+    repetition, signer set, authority account, call
+    depth, the lock, the frozen state, or an authority
+    being rotated or cleared."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    spare = addresses["spare"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    mint_key, new_key = (addresses["mint_key"],
+                         addresses["new_key"])
+    helper = addresses["helper"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    frozen = ACCOUNT_STATE_FROZEN
+    live = ACCOUNT_STATE_INITIALIZED
+    model = {
+        "supply": 0,
+        "src_amount": 0, "dst_amount": 0,
+        "src_state": frozen, "dst_state": frozen,
+        "spare_state": frozen,
+        "default_state": frozen,
+        "freeze_authority": "multisig",
+        "src_owner": "multisig",
+        "guard_src": None, "guard_spare": None,
+        "delegate": None, "delegated_amount": 0,
+        "spare_closed": False}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason, signers,
+            expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok, reason,
+                     signers, model, expected_return))
+
+    def moved(amount):
+        return {
+            "src_amount": model["src_amount"] - amount,
+            "dst_amount": model["dst_amount"] + amount}
+
+    def guard_src(enable, signer_accounts, **kwargs):
+        return cpi_guard_instruction(
+            src, multisig, signer_accounts, enable,
+            **kwargs)
+
+    def thaw(account, authority, signer_accounts, **kwargs):
+        return multisig_freeze_instruction(
+            account, mint, authority, signer_accounts,
+            token_2022, thaw=True, **kwargs)
+
+    def freeze(account, authority, signer_accounts,
+               **kwargs):
+        return multisig_freeze_instruction(
+            account, mint, authority, signer_accounts,
+            token_2022, **kwargs)
+
+    def cpi_out(amount, signer_accounts, authority=None,
+                **kwargs):
+        return cpi_helper_transfer_instruction(
+            helper, src, mint, dst,
+            multisig if authority is None else authority,
+            signer_accounts, amount, **kwargs)
+
+    def direct_out(amount, signer_accounts, authority=None,
+                   **kwargs):
+        if authority is not None:
+            return extension_transfer_checked_instruction(
+                src, mint, dst, authority, signer_accounts,
+                amount, **kwargs)
+        return multisig_transfer_instruction(
+            src, mint, dst, multisig, signer_accounts,
+            amount, token_2022)
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def approve_direct(amount, signer_accounts):
+        return multisig_approve_instruction(
+            src, delegate, multisig, amount, token_2022,
+            signer_accounts=signer_accounts,
+            owner_signer=False)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority,
+                      **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    frozen_reason = ("the account is frozen; "
+                     "transferring, minting, burning, "
+                     "approving, and revoking are "
+                     "refused")
+    locked = ("the source is CPI-guard locked; a "
+              "transfer out through CPI by the owner is "
+              "refused")
+    refusal = CGD_REFUSAL_AMOUNT
+    two = [(a, True), (b, True)]
+    # The account size is the plain 165, neither
+    # extension requiring an account tail. MintTo into
+    # the source refuses while it stands frozen by
+    # default; thawing takes the threshold shapes and
+    # the right authority account, then lands, and the
+    # funding MintTo lands.
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (), u64(CGD_REQUIRED_ACCOUNT_LEN))
+    add("mint-to-frozen-src", mint_to(src, CGD_SRC_AMOUNT),
+        False, frozen_reason, ("mint_key",))
+    add("thaw-src-one-member",
+        thaw(src, multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("thaw-src-member-and-nonmember",
+        thaw(src, multisig, [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("thaw-src-unsigned-beside-one-member",
+        thaw(src, multisig, [(multisig, False), (a, True)]),
+        False, unsigned, ("member_a",))
+    add("thaw-src-wrong-authority",
+        thaw(src, mallory, [], authority_signer=True),
+        False, "the signer is not the freeze authority",
+        ("mallory",))
+    add("thaw-src-two-members", thaw(src, multisig, two),
+        True, None, ("member_a", "member_b"),
+        src_state=live)
+    add("mint-to-src", mint_to(src, CGD_SRC_AMOUNT),
+        True, None, ("mint_key",),
+        supply=CGD_SRC_AMOUNT, src_amount=CGD_SRC_AMOUNT)
+    # A CPI transfer into the still-frozen destination
+    # refuses frozen before any lock exists; thawing
+    # the destination lets the same movement land
+    # through CPI, and a direct approve lands.
+    add("cpi-transfer-into-frozen-dst",
+        cpi_out(refusal, two),
+        False, "the destination is frozen by default; "
+               "a transfer in is refused",
+        ("member_a", "member_b"))
+    add("thaw-dst-two-members", thaw(dst, multisig, two),
+        True, None, ("member_a", "member_b"),
+        dst_state=live)
+    add("cpi-transfer-before-lock",
+        cpi_out(CGD_BEFORE_LOCK_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        **moved(CGD_BEFORE_LOCK_AMOUNT))
+    add("approve-direct-before-lock",
+        approve_direct(CGD_APPROVED_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        delegate="delegate",
+        delegated_amount=CGD_APPROVED_AMOUNT)
+    # Enabling the source guard takes the threshold
+    # shapes and the right authority account, then
+    # lands; freezing the source under the lock lands
+    # at threshold.
+    add("enable-cpi-guard-src-one-member",
+        guard_src(True, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("enable-cpi-guard-src-duplicate-member",
+        guard_src(True, [(a, True), (a, True)]),
+        False, duplicate, ("member_a",))
+    add("enable-cpi-guard-src-member-and-nonmember",
+        guard_src(True, [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("enable-cpi-guard-src-unsigned-beside-one-member",
+        guard_src(True, [(multisig, False), (a, True)]),
+        False, unsigned, ("member_a",))
+    add("enable-cpi-guard-src-wrong-authority",
+        cpi_guard_instruction(
+            src, mallory, [], True,
+            authority_signer=True),
+        False, "the signer is not the account owner",
+        ("mallory",))
+    add("enable-cpi-guard-src-two-members",
+        guard_src(True, two),
+        True, None, ("member_a", "member_b"),
+        guard_src=True)
+    add("freeze-src-while-locked",
+        freeze(src, multisig, [(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        src_state=frozen)
+    # Frozen and locked together: the owner's CPI
+    # transfer out, at threshold and below it, the
+    # approved delegate's CPI transfer out -- the guard
+    # refuses the owner through CPI, not a delegate, so
+    # the delegate row isolates the freeze -- MintTo
+    # in, and the owner's CPI burn, CPI approve, and
+    # CPI revoke all refuse on the frozen state.
+    add("cpi-transfer-owner-while-frozen-and-locked",
+        cpi_out(refusal, two),
+        False, frozen_reason + "; the frozen refusal "
+               "precedes the guard refusal",
+        ("member_a", "member_b"))
+    add("cpi-transfer-owner-while-frozen-and-locked"
+        "-one-member",
+        cpi_out(refusal, [(a, True)]),
+        False, frozen_reason + "; the frozen refusal "
+               "precedes the guard refusal and the "
+               "threshold check, one member being "
+               "below it",
+        ("member_a",))
+    add("cpi-transfer-delegate-while-frozen-and-locked",
+        cpi_out(refusal, [], authority=delegate,
+                authority_signer=True),
+        False, frozen_reason, ("delegate",))
+    add("mint-to-while-frozen-and-locked",
+        mint_to(src, refusal),
+        False, frozen_reason, ("mint_key",))
+    add("burn-cpi-owner-while-frozen-and-locked",
+        cpi_helper_op_instruction(
+            helper, "burn", src, mint, None, multisig,
+            two, amount=refusal),
+        False, frozen_reason + "; the frozen refusal "
+               "precedes the guard burn refusal",
+        ("member_a", "member_b"))
+    add("approve-cpi-while-frozen-and-locked",
+        cpi_helper_op_instruction(
+            helper, "approve", src, mint, delegate,
+            multisig, two, amount=CGD_APPROVE_CPI_AMOUNT),
+        False, frozen_reason + "; the frozen refusal "
+               "precedes the guard approve refusal",
+        ("member_a", "member_b"))
+    add("revoke-cpi-while-frozen-and-locked",
+        cpi_helper_op_instruction(
+            helper, "revoke", src, mint, None, multisig,
+            two),
+        False, frozen_reason, ("member_a", "member_b"))
+    # The lock itself moves under the freeze: disabling
+    # and re-enabling while frozen land at threshold.
+    # The spare's guard is first enabled while frozen,
+    # by its holder; closing it through CPI with rent
+    # to a third party refuses on the guard, and closing
+    # it directly while frozen and locked lands, rent
+    # to the holder.
+    add("disable-cpi-guard-src-while-frozen",
+        guard_src(False, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        guard_src=False)
+    add("enable-cpi-guard-src-again-while-frozen",
+        guard_src(True, [(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        guard_src=True)
+    add("enable-cpi-guard-spare-while-frozen",
+        cpi_guard_instruction(
+            spare, holder, [], True,
+            authority_signer=True),
+        True, None, ("holder",), guard_spare=True)
+    add("close-spare-cpi-while-frozen-and-locked",
+        cpi_helper_op_instruction(
+            helper, "close", spare, mint, mallory,
+            holder, [], authority_signer=True),
+        False, "the spare is CPI-guard locked; closing "
+               "through CPI with rent to a third "
+               "party is refused",
+        ("holder",))
+    add("close-spare-direct-while-frozen-and-locked",
+        multisig_close_instruction(
+            spare, holder, holder, [], token_2022,
+            authority_signer=True),
+        True, None, ("holder",), spare_closed=True)
+    # Updating the default to initialized while frozen
+    # and locked refuses a wrong authority account,
+    # then lands at threshold, and does not thaw the
+    # standing source: a direct transfer out still
+    # refuses frozen. Thawing under the lock leaves the
+    # lock standing alone.
+    add("update-default-state-wrong-authority",
+        update_default_account_state_instruction(
+            mint, mallory, [], live,
+            authority_signer=True),
+        False, "the signer is not the freeze authority",
+        ("mallory",))
+    add("update-default-state-two-members-while-frozen"
+        "-and-locked",
+        update_default_account_state_instruction(
+            mint, multisig, two, live),
+        True, None, ("member_a", "member_b"),
+        default_state=live)
+    add("direct-transfer-after-default-update-still-frozen",
+        direct_out(refusal, two),
+        False, frozen_reason + "; updating the default "
+               "does not thaw accounts that already "
+               "exist",
+        ("member_a", "member_b"))
+    add("thaw-src-while-locked",
+        thaw(src, multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        src_state=live)
+    add("cpi-transfer-owner-while-thawed-and-locked",
+        cpi_out(refusal, two),
+        False, locked, ("member_a", "member_b"))
+    add("direct-transfer-owner-while-thawed-and-locked",
+        direct_out(CGD_DIRECT_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        **moved(CGD_DIRECT_AMOUNT))
+    add("approve-direct-while-thawed-and-locked",
+        approve_direct(CGD_REAPPROVED_AMOUNT, two),
+        True, None, ("member_a", "member_b"),
+        delegated_amount=CGD_REAPPROVED_AMOUNT)
+    add("cpi-transfer-delegate-while-thawed-and-locked",
+        cpi_out(CGD_DELEGATE_CPI_AMOUNT, [],
+                authority=delegate,
+                authority_signer=True),
+        True, None, ("delegate",),
+        delegated_amount=(CGD_REAPPROVED_AMOUNT
+                          - CGD_DELEGATE_CPI_AMOUNT),
+        **moved(CGD_DELEGATE_CPI_AMOUNT))
+    # The freeze authority rotates at threshold while
+    # thawed and locked (SetAuthority type 1); the
+    # former multisig can no longer freeze, and
+    # clearing the source owner while locked refuses on
+    # the guard. The multisig still disables the guard
+    # as owner -- the rotation strands it for freezing
+    # alone -- and rotating the owner while unlocked
+    # lands, clearing the delegate.
+    add("rotate-freeze-authority-two-members-while-locked",
+        set_authority(mint, multisig, two, 1, new_key),
+        True, None, ("member_a", "member_b"),
+        freeze_authority="new_key")
+    add("freeze-src-by-former-multisig",
+        freeze(src, multisig, [(a, True), (c, True)]),
+        False, "the multisig is no longer the freeze "
+               "authority",
+        ("member_a", "member_c"))
+    add("clear-src-owner-while-locked",
+        set_authority(src, multisig, two, 2, None),
+        False, "the source is CPI-guard locked; "
+               "clearing its owner is refused on "
+               "the guard, ahead of the plain-"
+               "pubkey clear refusal, so the lock "
+               "cannot be stranded that way",
+        ("member_a", "member_b"))
+    add("disable-cpi-guard-src-by-multisig",
+        guard_src(False, [(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        guard_src=False)
+    add("rotate-src-owner-two-members",
+        set_authority(src, multisig, two, 2, holder),
+        True, None, ("member_a", "member_b"),
+        src_owner="holder", delegate=None,
+        delegated_amount=0)
+    # The former multisig can no longer toggle the
+    # guard; the new owner enables it. The plain key
+    # freezes the source under the lock, then clears
+    # the freeze authority while frozen and locked,
+    # stranding the source frozen: thawing and updating
+    # the default refuse, and the owner's CPI and direct
+    # transfers out refuse frozen with both gates
+    # standing. Disabling the guard still lands, and
+    # the direct transfer still refuses on the stranded
+    # freeze alone.
+    add("enable-cpi-guard-src-by-former-multisig",
+        guard_src(True, two),
+        False, "the multisig is no longer the source "
+               "owner, so it cannot toggle the guard",
+        ("member_a", "member_b"))
+    add("enable-cpi-guard-src-by-holder",
+        cpi_guard_instruction(
+            src, holder, [], True,
+            authority_signer=True),
+        True, None, ("holder",), guard_src=True)
+    add("freeze-src-by-new-authority-while-locked",
+        freeze(src, new_key, [], authority_signer=True),
+        True, None, ("new_key",), src_state=frozen)
+    add("clear-freeze-authority-while-frozen-and-locked",
+        set_authority(mint, new_key, [], 1, None,
+                      authority_signer=True),
+        True, None, ("new_key",), freeze_authority=None)
+    add("thaw-src-after-clear",
+        thaw(src, new_key, [], authority_signer=True),
+        False, "the freeze authority was cleared; no "
+               "account can thaw the source",
+        ("new_key",))
+    add("update-default-state-after-clear",
+        update_default_account_state_instruction(
+            mint, new_key, [], frozen,
+            authority_signer=True),
+        False, "the freeze authority was cleared; no "
+               "account can update the default state",
+        ("new_key",))
+    add("cpi-transfer-by-holder-while-frozen-and-locked"
+        "-after-clear",
+        cpi_out(refusal, [], authority=holder,
+                authority_signer=True),
+        False, frozen_reason + "; the frozen refusal "
+               "precedes the guard refusal",
+        ("holder",))
+    add("direct-transfer-by-holder-while-frozen-and-locked"
+        "-after-clear",
+        direct_out(refusal, [], authority=holder,
+                   authority_signer=True),
+        False, frozen_reason, ("holder",))
+    add("disable-cpi-guard-src-by-holder-after-clear",
+        cpi_guard_instruction(
+            src, holder, [], False,
+            authority_signer=True),
+        True, None, ("holder",), guard_src=False)
+    add("direct-transfer-by-holder-after-clear-still-frozen",
+        direct_out(refusal, [], authority=holder,
+                   authority_signer=True),
+        False, frozen_reason, ("holder",))
+    return rows
+
+
+def _multisig_cpi_guard_default_state_leg(url, payer):
+    """CpiGuard lock + DefaultAccountState combo leg.
+
+    Setup deploys the checked-in CPI helper ELF (sha256
+    pinned, re-asserted by fixture_pin_mismatches
+    before the validator boots) through the upgradeable
+    loader under a throwaway key, then creates the
+    355-byte multisig, a 171-byte mint whose
+    DefaultAccountState extension (initialized frozen)
+    is initialized before InitializeMint, which names a
+    plain mint authority and the multisig as freeze
+    authority, and 176-byte source, destination, and
+    spare accounts -- multisig-owned, holder-owned, and
+    holder-owned -- starting frozen by default and
+    empty, with room for the CpiGuard tail. The
+    multisig_cpi_guard_default_state_cases sequence
+    then runs as signed transactions with the validator
+    payer as fee payer only; bytes and lamports of the
+    multisig, mint, source, destination, spare,
+    holder, and mallory are read back after every case
+    and compared to the exact modeled state, refusals
+    included, the spare's rent landing in the holder
+    account when it closes while frozen and locked,
+    the return data parsed from getTransaction is
+    compared byte for byte, and each case records
+    whether it went through the helper and the CPI
+    depth the transaction logs show. Genesis preload
+    of the pinned Token-2022 bytes, as in the other
+    legs; not an audit."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-cpi-guard-default-state-"
+            f"{name}".encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    new_key = throwaway("new-key")
+    helper_kp = throwaway("helper-program")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst",
+                     "spare")}
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    spare = account_kps["spare"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    helper_elf = CGH_HELPER_FIXTURE.read_bytes()
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    for step in deploy_program(url, payer, helper_kp,
+                               helper_elf):
+        setup.append({"step": "deploy-helper-"
+                              + step["step"],
+                      "sig": step.get("sig"),
+                      "err": step.get("err")})
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": CGD_MINT_LEN,
+              "src": CGD_ACCOUNT_LEN,
+              "dst": CGD_ACCOUNT_LEN,
+              "spare": CGD_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-default-account-state", [payer], [
+        initialize_default_account_state_instruction(
+            mint, ACCOUNT_STATE_FROZEN)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            multisig, behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account, owner in (
+            ("initialize-src", src, multisig),
+            ("initialize-dst", dst, holder.pubkey),
+            ("initialize-spare", spare, holder.pubkey)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, owner,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+
+    pubkeys = {"multisig": multisig,
+               "holder": holder.pubkey,
+               "mint_key": mint_key.pubkey,
+               "new_key": new_key.pubkey}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": cpi_guard_default_state_mint_bytes(
+                model, pubkeys),
+            "src": cpi_guard_default_state_account_bytes(
+                mint, pubkeys[model["src_owner"]],
+                model["src_amount"], model["src_state"],
+                delegate.pubkey
+                if model["delegated_amount"] else None,
+                model["delegated_amount"],
+                model["guard_src"]),
+            "dst": cpi_guard_default_state_account_bytes(
+                mint, holder.pubkey, model["dst_amount"],
+                model["dst_state"], None, 0, None),
+            "spare": (None if model["spare_closed"] else
+                      cpi_guard_default_state_account_bytes(
+                          mint, holder.pubkey, 0,
+                          model["spare_state"], None,
+                          0, model["guard_spare"])),
+            "holder": b"" if model["spare_closed"] else None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {
+            **rents,
+            "spare": 0 if model["spare_closed"]
+                     else rents["spare"],
+            "holder": rents["spare"]
+                      if model["spare_closed"] else 0,
+            "mallory": 0,
+        }
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst, "spare": spare,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "delegate": delegate.pubkey,
+        "mint_key": mint_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        "helper": helper_kp.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key,
+                  "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = multisig_cpi_guard_default_state_cases(addresses)
+    # The first case is the account-size query, so the
+    # pre-state is its model exactly.
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        clock_before = clock_unix_timestamp(url)
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "via_cpi": instruction[0] == helper_kp.pubkey,
+            "cpi_max_depth":
+                evidence["cpi"]["max_depth"],
+            "cpi_inner_program_ids":
+                evidence["cpi"]["inner_program_ids"],
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": None,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = cpi_guard_default_state_mint_decode(
+        final["mint"][1]) or {}
+    decoded_src = cpi_guard_default_state_account_decode(
+        final["src"][1]) or {}
+    decoded_dst = cpi_guard_default_state_account_decode(
+        final["dst"][1]) or {}
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; the caller is the checked-in "
+                "CPI helper (proof/cpi-helper-program, "
+                "sha256 pinned and re-asserted before "
+                "deploy), deployed through the "
+                "upgradeable loader under a throwaway "
+                "key on this local validator and "
+                "nowhere else, forwarding one "
+                "Token-2022 transfer, approve, burn, "
+                "close, or revoke per instruction "
+                "with signer and writable flags as "
+                "granted and the token program account "
+                "checked against the canonical id. One "
+                "2-of-3 multisig is the 171-byte "
+                "mint's freeze authority "
+                "(DefaultAccountState type 6, "
+                "initialized frozen) and owns the "
+                "176-byte source account, with a plain "
+                "mint authority and holder-owned "
+                "176-byte destination and spare "
+                "accounts, all starting frozen by "
+                "default and empty, so each account "
+                "has room for the CpiGuard (type 11) "
+                "tail while GetAccountDataSize "
+                "answers the plain 165. MintTo into "
+                "the frozen source refuses Custom 17 "
+                "and thawing takes the threshold "
+                "shapes and the right authority "
+                "(Custom 4); a CPI transfer into the "
+                "still-frozen destination refuses "
+                "Custom 17 before any lock exists. "
+                "Frozen and locked together, the "
+                "owner's CPI transfer out refuses "
+                "Custom 17 at threshold and below it "
+                "-- the frozen refusal precedes the "
+                "guard refusal and the threshold "
+                "check -- as do the delegate's CPI "
+                "transfer, MintTo, and the owner's "
+                "CPI burn, CPI approve, and CPI "
+                "revoke, while the guard disables and "
+                "re-enables while frozen and closing "
+                "the frozen locked spare lands "
+                "directly after refusing through CPI "
+                "on the guard alone (Custom 44). "
+                "Updating the default to initialized "
+                "while frozen and locked does not "
+                "thaw the standing accounts; thawing "
+                "under the lock leaves the lock "
+                "standing alone. Rotating the freeze "
+                "authority strands the former "
+                "multisig for freezing alone -- it "
+                "still toggles the guard as owner -- "
+                "clearing the owner while locked "
+                "refuses Custom 47, rotating the "
+                "owner while unlocked lands and "
+                "strands the former multisig for the "
+                "guard alone, and clearing the freeze "
+                "authority while frozen and locked "
+                "strands the source frozen (thaw "
+                "Custom 16, update-default Custom "
+                "29) with the guard still toggleable "
+                "by its owner. Every refusal leaves "
+                "every watched account unchanged, "
+                "exact modeled bytes and lamports "
+                "after every case. Other extensions "
+                "are not exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "helper_program_id": helper_kp.address,
+        "helper_fixture":
+            "proof/cpi-helper-program/deploy/"
+            "meridian_cpi_helper.so",
+        "helper_elf_bytes": len(helper_elf),
+        "helper_elf_sha256":
+            hashlib.sha256(helper_elf).hexdigest(),
+        "helper_pin_sha256": CGH_HELPER_ELF_SHA256,
+        "helper_fixture_matches_pin":
+            hashlib.sha256(helper_elf).hexdigest()
+            == CGH_HELPER_ELF_SHA256,
+        "helper_sbpf_version":
+            helper_elf[0x30] if len(helper_elf) > 0x30
+            else None,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": CGD_MINT_LEN,
+        "account_len": CGD_ACCOUNT_LEN,
+        "required_account_len": CGD_REQUIRED_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "spare": chain.b58encode(spare),
+        "src_owner_before": chain.b58encode(multisig),
+        "src_owner_after": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "freeze_authority_before": chain.b58encode(multisig),
+        "freeze_authority_rotated_to":
+            chain.b58encode(new_key.pubkey),
+        "freeze_authority_after": None,
+        "default_state_after": final_model["default_state"],
+        "default_state_decoded":
+            decoded.get("default_state"),
+        "guard_src_after": final_model["guard_src"],
+        "guard_src_decoded": decoded_src.get("guard"),
+        "guard_dst_decoded": decoded_dst.get("guard"),
+        "guard_spare_after": final_model["guard_spare"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": [],
+        "frozen_error_code": CGD_FROZEN_CODE,
+        "cpi_guard_locked_error_code": CGD_GUARD_LOCKED_CODE,
+        "burn_locked_error_code": CGD_BURN_LOCKED_CODE,
+        "close_locked_error_code": CGD_CLOSE_LOCKED_CODE,
+        "approve_locked_error_code":
+            CGD_APPROVE_LOCKED_CODE,
+        "clear_owner_locked_error_code":
+            CGD_CLEAR_OWNER_LOCKED_CODE,
+        "owner_mismatch_error_code":
+            CGD_OWNER_MISMATCH_CODE,
+        "mint_cannot_freeze_error_code":
+            CGD_MINT_CANNOT_FREEZE_CODE,
+        "no_authority_error_code": CGD_NO_AUTHORITY_CODE,
+        "refusal_amount": CGD_REFUSAL_AMOUNT,
+        "before_lock_amount": CGD_BEFORE_LOCK_AMOUNT,
+        "direct_amount": CGD_DIRECT_AMOUNT,
+        "approved_amount": CGD_APPROVED_AMOUNT,
+        "reapproved_amount": CGD_REAPPROVED_AMOUNT,
+        "approve_cpi_amount": CGD_APPROVE_CPI_AMOUNT,
+        "delegate_cpi_amount": CGD_DELEGATE_CPI_AMOUNT,
+        "src_amount_before": 0,
+        "dst_amount_before": 0,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "src_state_after": final_model["src_state"],
+        "dst_state_after": final_model["dst_state"],
+        "spare_closed": final["spare"] == (0, None),
+        "spare_lamports_before_close": rents["spare"],
+        "holder_lamports_before": 0,
+        "holder_lamports_after": final["holder"][0],
+        "holder_lamports_delta": final["holder"][0],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and leg["helper_fixture_matches_pin"]
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["freeze_authority"] is None
+        and final_model["default_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["src_state"]
+            == ACCOUNT_STATE_FROZEN
+        and final_model["dst_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["src_owner"] == "holder"
+        and final_model["guard_src"] is False
+        and final_model["guard_spare"] is True
+        and final_model["spare_closed"]
+        and final_model["delegated_amount"] == 0
+        and leg["holder_lamports_delta"]
+            == leg["spare_lamports_before_close"]
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer destination leg --------------
 # The memo/CPI-guard leg left one destination shape
 # unexercised: its RecoverNested destination ATA is 170
@@ -57186,6 +58241,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_nontransferable_cpi_guard_leg(
                         url, payer)
                 multisig_nontransferable_cpi_guard[
+                    "preload"] = preload
+            if "token_2022_multisig_cpi_guard" \
+                    "_default_state" in selected:
+                multisig_cpi_guard_default_state = \
+                    _multisig_cpi_guard_default_state_leg(
+                        url, payer)
+                multisig_cpi_guard_default_state[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -71573,6 +72635,283 @@ def _multisig_nontransferable_cpi_guard_leg_ok(leg):
             None, None, None, None, None, None, None, None])
 
 
+def _multisig_cpi_guard_default_state_leg_ok(leg):
+    """Main-gate shape for the CPI-guard +
+    default-state combo multisig leg. Pure. The caller
+    is the checked-in CPI helper (sha256 pinned, sBPF
+    v3, deployed through the upgradeable loader under a
+    throwaway key) forwarding one Token-2022 transfer,
+    approve, burn, close, or revoke per instruction;
+    one 2-of-3 multisig is the 171-byte mint's freeze
+    authority and owns the 176-byte source account, and
+    the holder owns the 176-byte destination and spare,
+    all starting frozen by default and empty. MintTo
+    into the frozen source refuses Custom 17, thawing
+    refuses the threshold shapes and a wrong authority
+    (Custom 4) then lands, and a CPI transfer into the
+    still-frozen destination refuses Custom 17 before
+    any lock exists. Frozen and locked together, the
+    owner's CPI transfer out refuses Custom 17 at
+    threshold and below it -- the frozen refusal
+    precedes the guard refusal and the threshold check
+    -- as do the delegate's CPI transfer, MintTo, and
+    the owner's CPI burn, CPI approve, and CPI revoke,
+    while the guard disables and re-enables while
+    frozen and closing the frozen locked spare lands
+    directly after refusing through CPI on the guard
+    alone (Custom 44). Updating the default to
+    initialized while frozen and locked does not thaw
+    the standing accounts; thawing under the lock
+    leaves the lock standing alone. Rotating the freeze
+    authority strands the former multisig for freezing
+    alone -- it still toggles the guard as owner --
+    clearing the owner while locked refuses Custom 47,
+    rotating the owner while unlocked lands and strands
+    the former multisig for the guard alone, and
+    clearing the freeze authority while frozen and
+    locked strands the source frozen (thaw Custom 16,
+    update-default Custom 29) with the guard still
+    toggleable by its owner."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("helper_fixture")
+            == "proof/cpi-helper-program/deploy/"
+               "meridian_cpi_helper.so"
+        and leg.get("helper_elf_bytes") == 26016
+        and leg.get("helper_elf_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_pin_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_fixture_matches_pin") is True
+        and leg.get("helper_sbpf_version") == 3
+        and leg.get("helper_program_id")
+        and leg.get("helper_program_id")
+            not in members
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == CGD_MINT_LEN
+        and leg.get("account_len") == CGD_ACCOUNT_LEN
+        and leg.get("required_account_len")
+            == CGD_REQUIRED_ACCOUNT_LEN
+        and leg.get("src_owner_before")
+            == leg.get("multisig_account")
+        and leg.get("src_owner_after")
+            == leg.get("holder_account")
+        and leg.get("dst_owner")
+            == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("delegate_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("freeze_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("freeze_authority_rotated_to")
+            == leg.get("new_key_account")
+        and leg.get("freeze_authority_after") is None
+        and leg.get("default_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("default_state_decoded")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("guard_src_after") is False
+        and leg.get("guard_src_decoded") is False
+        and leg.get("guard_dst_decoded") is None
+        and leg.get("guard_spare_after") is True
+        and leg.get("delegated_amount_after") == 0
+        and leg.get("frozen_error_code") == CGD_FROZEN_CODE
+        and leg.get("cpi_guard_locked_error_code")
+            == CGD_GUARD_LOCKED_CODE
+        and leg.get("burn_locked_error_code")
+            == CGD_BURN_LOCKED_CODE
+        and leg.get("close_locked_error_code")
+            == CGD_CLOSE_LOCKED_CODE
+        and leg.get("approve_locked_error_code")
+            == CGD_APPROVE_LOCKED_CODE
+        and leg.get("clear_owner_locked_error_code")
+            == CGD_CLEAR_OWNER_LOCKED_CODE
+        and leg.get("owner_mismatch_error_code")
+            == CGD_OWNER_MISMATCH_CODE
+        and leg.get("mint_cannot_freeze_error_code")
+            == CGD_MINT_CANNOT_FREEZE_CODE
+        and leg.get("no_authority_error_code")
+            == CGD_NO_AUTHORITY_CODE
+        and leg.get("refusal_amount") == CGD_REFUSAL_AMOUNT
+        and leg.get("before_lock_amount")
+            == CGD_BEFORE_LOCK_AMOUNT
+        and leg.get("direct_amount") == CGD_DIRECT_AMOUNT
+        and leg.get("approved_amount")
+            == CGD_APPROVED_AMOUNT
+        and leg.get("reapproved_amount")
+            == CGD_REAPPROVED_AMOUNT
+        and leg.get("approve_cpi_amount")
+            == CGD_APPROVE_CPI_AMOUNT
+        and leg.get("delegate_cpi_amount")
+            == CGD_DELEGATE_CPI_AMOUNT
+        and leg.get("src_amount_before") == 0
+        and leg.get("dst_amount_before") == 0
+        and leg.get("supply_after") == 1000000
+        and leg.get("src_amount_after") == 948888
+        and leg.get("dst_amount_after") == 51112
+        and leg.get("src_state_after")
+            == ACCOUNT_STATE_FROZEN
+        and leg.get("dst_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("spare_closed") is True
+        and leg.get("holder_lamports_before") == 0
+        and leg.get("holder_lamports_delta")
+            == leg.get("spare_lamports_before_close")
+        and leg.get("spare_lamports_before_close")
+        and leg.get("src_tail_hex")
+            == "020b000100000000000000"
+        and leg.get("dst_tail_hex")
+            == "0200000000000000000000"
+        and leg.get("mint_tail_hex") == "010600010001"
+        and final_model.get("default_state")
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model.get("freeze_authority") is None
+        and final_model.get("src_state")
+            == ACCOUNT_STATE_FROZEN
+        and final_model.get("src_owner") == "holder"
+        and final_model.get("guard_src") is False
+        and final_model.get("guard_spare") is True
+        and final_model.get("spare_closed") is True
+        and final_model.get("delegated_amount") == 0
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(c.get("cpi_inner_program_ids")
+                == [behavior.TOKEN_2022_PROGRAM_ID]
+                for c in cases
+                if c.get("cpi_max_depth") == 2)
+        and [c.get("label") for c in cases] ==
+            ['get-account-data-size', 'mint-to-frozen-src',
+            'thaw-src-one-member', 'thaw-src-member-and-nonmember',
+            'thaw-src-unsigned-beside-one-member',
+            'thaw-src-wrong-authority', 'thaw-src-two-members',
+            'mint-to-src', 'cpi-transfer-into-frozen-dst',
+            'thaw-dst-two-members', 'cpi-transfer-before-lock',
+            'approve-direct-before-lock',
+            'enable-cpi-guard-src-one-member',
+            'enable-cpi-guard-src-duplicate-member',
+            'enable-cpi-guard-src-member-and-nonmember',
+            'enable-cpi-guard-src-unsigned-beside-one-member',
+            'enable-cpi-guard-src-wrong-authority',
+            'enable-cpi-guard-src-two-members',
+            'freeze-src-while-locked',
+            'cpi-transfer-owner-while-frozen-and-locked',
+            'cpi-transfer-owner-while-frozen-and-locked-one-member',
+            'cpi-transfer-delegate-while-frozen-and-locked',
+            'mint-to-while-frozen-and-locked',
+            'burn-cpi-owner-while-frozen-and-locked',
+            'approve-cpi-while-frozen-and-locked',
+            'revoke-cpi-while-frozen-and-locked',
+            'disable-cpi-guard-src-while-frozen',
+            'enable-cpi-guard-src-again-while-frozen',
+            'enable-cpi-guard-spare-while-frozen',
+            'close-spare-cpi-while-frozen-and-locked',
+            'close-spare-direct-while-frozen-and-locked',
+            'update-default-state-wrong-authority',
+            'update-default-state-two-members-while-frozen-and-locked',
+            'direct-transfer-after-default-update-still-frozen',
+            'thaw-src-while-locked',
+            'cpi-transfer-owner-while-thawed-and-locked',
+            'direct-transfer-owner-while-thawed-and-locked',
+            'approve-direct-while-thawed-and-locked',
+            'cpi-transfer-delegate-while-thawed-and-locked',
+            'rotate-freeze-authority-two-members-while-locked',
+            'freeze-src-by-former-multisig',
+            'clear-src-owner-while-locked',
+            'disable-cpi-guard-src-by-multisig',
+            'rotate-src-owner-two-members',
+            'enable-cpi-guard-src-by-former-multisig',
+            'enable-cpi-guard-src-by-holder',
+            'freeze-src-by-new-authority-while-locked',
+            'clear-freeze-authority-while-frozen-and-locked',
+            'thaw-src-after-clear', 'update-default-state-after-clear',
+            'cpi-transfer-by-holder-while-frozen-and-locked-after-clear',
+            'direct-transfer-by-holder-while-frozen-and-locked-after-clear',
+            'disable-cpi-guard-src-by-holder-after-clear',
+            'direct-transfer-by-holder-after-clear-still-frozen']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, False, False, False, False, False, True, True, False,
+            True, True, True, False, False, False, False, False, True,
+            True, False, False, False, False, False, False, False, True,
+            True, True, False, True, False, True, False, True, False,
+            True, True, True, True, False, False, True, True, False,
+            True, True, True, False, False, False, False, True, False]
+        and [c.get("error_kind") for c in cases] ==
+            [None, 'Custom', 'MissingRequiredSignature',
+            'MissingRequiredSignature', 'MissingRequiredSignature',
+            'Custom', None, None, 'Custom', None, None, None,
+            'MissingRequiredSignature', 'MissingRequiredSignature',
+            'MissingRequiredSignature', 'MissingRequiredSignature',
+            'Custom', None, None, 'Custom', 'Custom', 'Custom',
+            'Custom', 'Custom', 'Custom', 'Custom', None, None, None,
+            'Custom', None, 'Custom', None, 'Custom', None, 'Custom',
+            None, None, None, None, 'Custom', 'Custom', None, None,
+            'Custom', None, None, None, 'Custom', 'Custom', 'Custom',
+            'Custom', None, 'Custom']
+        and [c.get("error_code") for c in cases] ==
+            [None, 17, None, None, None, 4, None, None, 17, None, None,
+            None, None, None, None, None, 4, None, None, 17, 17, 17, 17,
+            17, 17, 17, None, None, None, 44, None, 4, None, 17, None,
+            42, None, None, None, None, 4, 47, None, None, 4, None,
+            None, None, 16, 29, 17, 17, None, 17]
+        and [c.get("signers") for c in cases] ==
+            [[], ['mint_key'], ['member_a'], ['member_a', 'mallory'],
+            ['member_a'], ['mallory'], ['member_a', 'member_b'],
+            ['mint_key'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a'], ['member_a'],
+            ['member_a', 'mallory'], ['member_a'], ['mallory'],
+            ['member_a', 'member_b'], ['member_a', 'member_c'],
+            ['member_a', 'member_b'], ['member_a'], ['delegate'],
+            ['mint_key'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['member_b', 'member_c'], ['member_a', 'member_c'],
+            ['holder'], ['holder'], ['holder'], ['mallory'],
+            ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['member_b', 'member_c'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['delegate'], ['member_a', 'member_b'],
+            ['member_a', 'member_c'], ['member_a', 'member_b'],
+            ['member_a', 'member_c'], ['member_a', 'member_b'],
+            ['member_a', 'member_b'], ['holder'], ['new_key'],
+            ['new_key'], ['new_key'], ['new_key'], ['holder'],
+            ['holder'], ['holder'], ['holder']]
+        and [c.get("via_cpi") for c in cases] ==
+            [False, False, False, False, False, False, False, False,
+            True, False, True, False, False, False, False, False, False,
+            False, False, True, True, True, False, True, True, True,
+            False, False, False, True, False, False, False, False,
+            False, True, False, False, True, False, False, False, False,
+            False, False, False, False, False, False, False, True,
+            False, False, False]
+        and [c.get("cpi_max_depth") for c in cases] ==
+            [1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2,
+            2, 2, 1, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 2, 1, 1, 2, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1]
+        and [c.get("return_data_hex") for c in cases] ==
+            ['a500000000000000', None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None])
+
+
 def _run_ok(out):
     """Gate for a run() result: every leg in legs_run
     must pass its leg gate; legs not run are not
@@ -71980,6 +73319,12 @@ def _run_ok(out):
                         "token_2022_multisig"
                         "_nontransferable_cpi_guard")
                     or {}),
+        "token_2022_multisig_cpi_guard_default_state":
+            lambda:
+                _multisig_cpi_guard_default_state_leg_ok(
+                    out.get(
+                        "token_2022_multisig_cpi_guard"
+                        "_default_state") or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
