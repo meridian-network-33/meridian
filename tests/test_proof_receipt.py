@@ -5055,6 +5055,112 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_debridge_dln_source_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "debridge-dln-source-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #86. deBridge DLN Source,
+        # distinct from DLN Destination and the
+        # deBridge messaging gate. ID verified
+        # at issuance from official deBridge
+        # docs (docs.debridge.com DLN Solana
+        # client example naming the source
+        # program). Behavior unchecked, not
+        # an audit.
+        self.assertEqual(r["label"],
+                         "deBridge DLN Source")
+        self.assertEqual(
+            r["program_id"],
+            "src5qyZHqTqecJV4aY6Cb6zDZLMDzrDKKezs"
+            "22MPHr4")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         563768)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "c7e304743029f9a0d23d933d155e16e79a9753"
+            "aad4ffd25fa42e61bf217ec016")
+        self.assertEqual(r["elf"]["text_len"], 538048)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         482607415)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "J9z47KakfntxFcmmrhD3B7njSark47woAp8p9"
+            "wcooXKs")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_debridge_dln_source_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "debridge-dln-source-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Off-curve PDA authority; which
+        # program derives it is not read. No
+        # verified-build record under the
+        # current authority; absence pinned,
+        # no rebuild run.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "6EhmrJSgwCwRrF6aBAQ3ZJV3fWcJJbZLwQwyk"
+            "96azAhj")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "7Ho9fcqrV8HW1ie7mXykkTMxbBLRppVPyipR3Q"
+            "RUQLcm")
+        self.assertEqual(vb["deployed_slot"], 482607415)
+
+    def test_debridge_dln_source_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "debridge-dln-source-2026-12-31.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["HErUoGa6vhQTW35SJX1KxvXoWV9471J1nQ8g5"
+             "C27NNLG",
+             "7seZGDfE1JDJtFEG3q8gx6Jf8fA2wASST1ys"
+             "8gp4JP9d"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_debridge_dln_source_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "debridge-dln-source-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".rodata", ".text", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         63259)
+        self.assertEqual(census["instruction_slots"],
+                         67256)
+        self.assertEqual(census["distinct_opcodes"], 58)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 21)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

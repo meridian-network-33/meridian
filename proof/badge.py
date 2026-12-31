@@ -245,6 +245,9 @@ RECEIPTS = {
         "proof/receipts/"
         "circle-cctp-token-messenger-minter-v1-"
         "2026-12-31.json",
+    "debridge-dln-source":
+        "proof/receipts/"
+        "debridge-dln-source-2026-12-31.json",
 }
 
 COLORS = {
