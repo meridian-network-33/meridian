@@ -2036,3 +2036,26 @@ verified build not derivable, IDL/security absent,
 behavior unchecked, fresh, not audit. Vercel wait
 git only.
 1417 tests.
+
+## 2026-12-31 iteration 77
+Validator leg swapped: Pausable + DefaultAccountState
+already shipped iteration 52, so MemoTransfer + Pausable
+multisig 54 cases instead. Pause Custom 67 surfaces
+before memo-required Custom 36 on checked and delegate
+transfers while paused, plain transfer still Custom 31
+first, memo gate does not block MintTo/burn unpaused,
+approve/revoke/freeze/thaw/close land while paused,
+authorities independent, clearing pause while paused
+strands mint.
+Bridge: checker verdict against execution outcome in
+Lean BridgeDistance, execution codes 0/1/2/3 exactly
+succeeding, unique-witness, residual and running
+terminal classes, 32 succeeding 174 unique 0 residual,
+206 executions census 47.8% equivalence not proved.
+Receipt Meteora DAMM v1 eightieth, Lifinity AMM v2
+gate failed, programdata account gone, no deployed
+bytes to pin, fallback taken, official MeteoraAg
+declare_id, off-curve PDA authority, no verified
+build, IDL/security absent, behavior unchecked,
+fresh, not audit. Vercel wait git only.
+1432 tests.
