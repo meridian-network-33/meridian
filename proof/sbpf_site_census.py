@@ -216,7 +216,11 @@ LATER_RECEIPTS = {"memo-deserialize-2026-12-27.json",
                   "memo-slice-guard-"
                   "classdecide-2026-12-30.json",
                   "memo-slice-guard-"
-                  "classcheck-2026-12-31.json"}
+                  "classcheck-2026-12-31.json",
+                  "memo-slice-guard-"
+                  "classexec-2026-12-31.json",
+                  "memo-slice-guard-"
+                  "classmodel-2026-12-31.json"}
 
 NEW_THEOREMS = [
     "mem_distinctSites",
