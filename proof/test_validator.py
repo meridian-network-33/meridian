@@ -2973,6 +2973,7 @@ LEG_NAMES = (
     "token_2022_multisig_nontransferable_default_state",
     "token_2022_multisig_memo_pausable",
     "token_2022_multisig_memo_nontransferable",
+    "token_2022_multisig_memo_interest",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3141,6 +3142,8 @@ LEG_RESULT_VARS = {
         "multisig_memo_pausable",
     "token_2022_multisig_memo_nontransferable":
         "multisig_memo_nontransferable",
+    "token_2022_multisig_memo_interest":
+        "multisig_memo_interest",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -54513,6 +54516,1031 @@ def _multisig_memo_nontransferable_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 memo-transfer + interest leg -------------
+# The memo legs ran MemoTransfer beside CPI-guard,
+# default-state, transfer-fee, scaled-ui, pausable,
+# and non-transferable extensions on mints with no
+# interest accrual, and the interest legs
+# InterestBearingConfig beside non-transferable,
+# scaled-ui, default-state, pausable, and
+# transfer-fee extensions whose destinations never
+# require a memo, so this leg combines MemoTransfer
+# (account extension type 8, one-byte flag, enabled
+# on the destination) with InterestBearingConfig
+# (mint extension type 10, 52-byte value, initialized
+# before InitializeMint naming the multisig as rate
+# authority at 500 basis points), so the mint is
+# 165 + 1 + 4 + 52 = 222 bytes and the accounts are
+# 171 bytes carrying room for the memo flag alone,
+# the interest extension adding no account tail, so
+# GetAccountDataSize answers the plain 165 and
+# re-initializing InterestBearingConfig after
+# InitializeMint refuses Custom 6. One 2-of-3
+# multisig is the rate authority and owns the
+# destination, so enabling and disabling the memo
+# gate take the same threshold as updating the rate;
+# plain keys are mint and freeze authorities, and a
+# holder owns the source and the empty spare. The
+# interaction pinned is gate against display and
+# rate: into the gated destination, checked, plain,
+# and delegate transfers refuse Custom 36 without an
+# immediately preceding memo and land the raw units
+# named with one, before and after a rate update, a
+# separated memo refusing Custom 36; MintTo in and a
+# burn out of the gated account need no memo, and
+# the conversions answer throughout (seconds of
+# accrual at these rates round away at six decimals,
+# so 1000000 displays "1" and converting "1" back
+# rounds to the full 1000000). Updating the rate
+# refuses the threshold shapes and a wrong authority
+# account (Custom 4), never Custom 36, then lands at
+# threshold, folding the old rate into the pre-update
+# average by the time-weighted formula over the
+# read-back timestamps. A frozen destination refuses
+# Custom 17 ahead of the memo gate with and without
+# a memo, and MintTo in and a burn out refuse Custom
+# 17, while updating the rate and toggling the gate
+# land while frozen. The authorities rotate
+# independently: rotating the rate authority (type 7)
+# strands the former multisig for updating alone,
+# rotating then clearing the freeze authority strands
+# freezing (Custom 16), rotating the destination
+# owner strands the former multisig for memo
+# toggling alone, and clearing the rate authority
+# locks it alone (update Custom 29, rotate Custom
+# 15) with the conversion still answering and the
+# gate already disabled under its new owner. Every
+# refusal leaves every watched account's bytes and
+# lamports unchanged, exact modeled bytes after every
+# case, interest timestamps read back monotonic with
+# the average recomputed exactly at every update.
+# Other extensions are not exercised.
+MIN_MINT_LEN = 222
+MIN_ACCOUNT_LEN = 171
+MIN_REQUIRED_ACCOUNT_LEN = 165
+MIN_SRC_AMOUNT = 1_000_000
+MIN_REFUSAL_AMOUNT = 111_111
+MIN_WITH_MEMO_AMOUNT = 123_457
+MIN_PLAIN_WITH_MEMO_AMOUNT = 23_456
+MIN_MINT_TO_DST_AMOUNT = 500
+MIN_BURN_DST_AMOUNT = 957
+MIN_APPROVED_AMOUNT = 50_000
+MIN_DELEGATE_AMOUNT = 10_001
+MIN_EMPTY_MEMO_AMOUNT = 10_003
+MIN_AFTER_DISABLE_AMOUNT = 9_003
+MIN_INITIAL_RATE = 500
+MIN_UPDATED_RATE = 1_000
+MIN_FROZEN_RATE = 250
+MIN_FINAL_RATE = 750
+MIN_MEMO_CODE = 36
+MIN_ALREADY_IN_USE_CODE = 6
+MIN_OWNER_MISMATCH_CODE = 4
+MIN_NO_AUTHORITY_CODE = 29
+MIN_AUTHORITY_NOT_SUPPORTED_CODE = 15
+MIN_MINT_CANNOT_FREEZE_CODE = 16
+MIN_FROZEN_CODE = 17
+
+
+def memo_interest_mint_bytes(model, pubkeys, interest):
+    """Exact modeled bytes of the 222-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, the
+    modeled freeze authority role, zeroed once
+    cleared) zero-padded to 165 bytes, account type
+    1, then the InterestBearingConfig TLV (the
+    modeled rate authority role and the interest
+    timestamps, average, and current rate read back
+    from the mint). Authority roles resolve through
+    pubkeys, None is the zero slot."""
+    freeze = model["freeze_authority"]
+    rate = model["rate_authority"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": (pubkeys[freeze]
+                                     if freeze
+                                     else None)})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1])
+            + _interest_tlv(
+                pubkeys[rate] if rate else None,
+                interest))
+
+
+def memo_interest_mint_decode(data):
+    """Decoded interest fields of a modeled 222-byte
+    mint, or None if the tail is not account type 1
+    then the 52-byte type-10 TLV. Pure. The rate
+    authority decodes as a raw pubkey, None once
+    cleared to the all-zero OptionalNonZeroPubkey."""
+    if not data or len(data) != MIN_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    return _decode_interest_tlv(
+        data, behavior.ACCOUNT_LEN + 1)
+
+
+def memo_interest_account_bytes(
+        mint, owner, amount, state, memo, delegate=None,
+        delegated_amount=0):
+    """Exact modeled bytes of a 171-byte token account
+    for the combo mint. Pure: the 165-byte base
+    account, account type 2, then the MemoTransfer
+    TLV (type 8, the flag byte) once the gate is
+    first enabled, memo None before that, zero-padded
+    to 171 bytes."""
+    out = (behavior.encode_account({
+               "initialized": True, "mint": mint,
+               "owner": owner, "amount": amount,
+               "delegate": delegate, "state": state,
+               "is_native": None,
+               "delegated_amount": delegated_amount,
+               "close_authority": None})
+           + bytes([2]))
+    if memo is not None:
+        out += (struct.pack("<HH", 8, 1)
+                + bytes([1 if memo else 0]))
+    return out + bytes(MIN_ACCOUNT_LEN - len(out))
+
+
+def memo_interest_account_decode(data):
+    """Decoded memo flag of a modeled 171-byte
+    account, or None if the tail is not account type
+    2 followed by zero padding or the one-byte type-8
+    TLV. Pure. A gate never enabled decodes as memo
+    None."""
+    if not data or len(data) != MIN_ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 1:]
+    if tail == bytes(len(tail)):
+        return {"memo": None}
+    kind, size = struct.unpack_from("<HH", tail)
+    if (kind, size) != (8, 1) or tail[4] not in (0, 1):
+        return None
+    return {"memo": bool(tail[4])}
+
+
+def multisig_memo_interest_cases(addresses):
+    """(label, instructions, expect_ok, reason, signers,
+    model, expected_return) rows. Pure. instructions
+    is a tuple sent as one signed transaction, because
+    the memo cases are about what precedes the
+    transfer inside the transaction. addresses
+    carries member_a..c, mallory, holder, delegate,
+    mint_key, freeze_key, new_key, payer, multisig,
+    mint, src, dst, and spare. The multisig is already
+    initialized 2-of-3, is the mint's rate authority,
+    and owns the destination; mint_key and freeze_key
+    are the plain mint and freeze authorities and the
+    holder owns the source and the empty spare, all
+    three accounts starting initialized and empty with
+    no delegate and the memo gate never enabled.
+    Model is the exact state after the case: supply,
+    source and destination amounts, the destination
+    base state, the memo flag (None before the first
+    enable writes the TLV), which role holds the rate
+    and freeze authorities (None once cleared), the
+    current rate and rate stage (the runner derives
+    the pre-update average from the read-back
+    timestamps), which role owns the destination,
+    the source delegate role and delegated amount,
+    and whether the spare is closed. expected_return
+    is the exact return-data bytes the size and
+    conversion cases answer, or None where nothing
+    is answered. Each refusal differs from a
+    succeeding instruction in one respect --
+    threshold, signer set, the unsigned multisig
+    listed as a signer account, authority account,
+    memo placement, instruction form, an account
+    being frozen, or an authority being rotated or
+    cleared."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    spare = addresses["spare"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    mint_key = addresses["mint_key"]
+    freeze_key = addresses["freeze_key"]
+    new_key = addresses["new_key"]
+    payer = addresses["payer"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    token_key = chain.b58decode(token_2022)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+    frozen = ACCOUNT_STATE_FROZEN
+    live = ACCOUNT_STATE_INITIALIZED
+    model = {
+        "supply": 0,
+        "src_amount": 0, "dst_amount": 0,
+        "dst_state": live, "memo_dst": None,
+        "rate_authority": "multisig",
+        "current_rate": MIN_INITIAL_RATE,
+        "rate_stage": 0,
+        "freeze_authority": "freeze_key",
+        "dst_owner": "multisig",
+        "delegate": None, "delegated_amount": 0,
+        "spare_closed": False}
+    rows = []
+
+    def add(label, instructions, expect_ok, reason,
+            signers, expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instructions, expect_ok,
+                     reason, signers, model,
+                     expected_return))
+
+    def memo_gate(enable, authority, signer_accounts,
+                  **kwargs):
+        return memo_transfer_instruction(
+            dst, authority, signer_accounts, enable,
+            **kwargs)
+
+    def update(authority, signer_accounts, rate,
+               **kwargs):
+        return update_rate_instruction(
+            mint, authority, signer_accounts, rate,
+            **kwargs)
+
+    def into(amount, authority=None, signer_accounts=(),
+             **kwargs):
+        return extension_transfer_checked_instruction(
+            src, mint, dst,
+            holder if authority is None else authority,
+            signer_accounts, amount,
+            authority_signer=True, **kwargs)
+
+    def plain_into(amount):
+        return (token_key,
+                [(src, False, True), (dst, False, True),
+                 (holder, True, False)],
+                bytes([3]) + struct.pack("<Q", amount))
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def burn(account, authority, signer_accounts, amount,
+             **kwargs):
+        return multisig_burn_instruction(
+            account, mint, authority, signer_accounts,
+            amount, token_2022, **kwargs)
+
+    def approve(amount):
+        return multisig_approve_instruction(
+            src, delegate, holder, amount, token_2022)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority,
+                      **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def freeze(authority, signer_accounts, thaw=False,
+               **kwargs):
+        return multisig_freeze_instruction(
+            dst, mint, authority, signer_accounts,
+            token_2022, thaw=thaw, **kwargs)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    no_memo = ("the destination requires an immediately "
+               "preceding memo instruction")
+    refusal = MIN_REFUSAL_AMOUNT
+    two = [(a, True), (b, True)]
+    add("get-account-data-size",
+        (get_account_data_size_instruction(mint,
+                                           token_2022),),
+        True, None, (), u64(MIN_REQUIRED_ACCOUNT_LEN))
+    add("reinitialize-interest-bearing",
+        (initialize_interest_bearing_instruction(
+            mint, multisig, MIN_INITIAL_RATE),),
+        False, "the interest-bearing config cannot be "
+               "initialized after the mint", ())
+    add("mint-to-src", (mint_to(src, MIN_SRC_AMOUNT),),
+        True, None, ("mint_key",),
+        supply=MIN_SRC_AMOUNT, src_amount=MIN_SRC_AMOUNT)
+    add("enable-memo-dst-one-member",
+        (memo_gate(True, multisig, [(a, True)]),),
+        False, threshold, ("member_a",))
+    add("enable-memo-dst-member-and-nonmember",
+        (memo_gate(True, multisig,
+                   [(a, True), (mallory, True)]),),
+        False, nonmember, ("member_a", "mallory"))
+    add("enable-memo-dst-unsigned-multisig-beside-one-member",
+        (memo_gate(True, multisig,
+                   [(multisig, False), (a, True)]),),
+        False, unsigned, ("member_a",))
+    add("enable-memo-dst-wrong-authority",
+        (memo_transfer_instruction(
+            dst, mallory, [], True,
+            authority_signer=True),),
+        False, "the signer is not the account owner",
+        ("mallory",))
+    add("enable-memo-dst-two-members",
+        (memo_gate(True, multisig, two),),
+        True, None, ("member_a", "member_b"),
+        memo_dst=True)
+    add("transfer-checked-no-memo", (into(refusal),),
+        False, no_memo, ("holder",))
+    add("transfer-checked-memo-separated",
+        (memo_instruction(b"separated", [(holder, True)]),
+         (system_key,
+          [(payer, True, True), (mallory, False, True)],
+          struct.pack("<IQ", 2, 1)),
+         into(refusal)),
+        False, "a system transfer between the memo and "
+               "the transfer breaks immediacy, so the "
+               "gate refuses", ("holder",))
+    add("transfer-checked-with-memo",
+        (memo_instruction(b"incoming", [(holder, True)]),
+         into(MIN_WITH_MEMO_AMOUNT)),
+        True, None, ("holder",),
+        src_amount=MIN_SRC_AMOUNT - MIN_WITH_MEMO_AMOUNT,
+        dst_amount=MIN_WITH_MEMO_AMOUNT)
+    add("transfer-plain-no-memo",
+        (plain_into(refusal),),
+        False, no_memo + "; the plain form is gated "
+               "too, the interest extension adding no "
+               "mint-account requirement of its own",
+        ("holder",))
+    add("transfer-plain-with-memo",
+        (memo_instruction(b"plain", [(holder, True)]),
+         plain_into(MIN_PLAIN_WITH_MEMO_AMOUNT)),
+        True, None, ("holder",),
+        src_amount=(model["src_amount"]
+                    - MIN_PLAIN_WITH_MEMO_AMOUNT),
+        dst_amount=(model["dst_amount"]
+                    + MIN_PLAIN_WITH_MEMO_AMOUNT))
+    add("mint-to-gated-dst-no-memo",
+        (mint_to(dst, MIN_MINT_TO_DST_AMOUNT),),
+        True, None, ("mint_key",),
+        supply=model["supply"] + MIN_MINT_TO_DST_AMOUNT,
+        dst_amount=(model["dst_amount"]
+                    + MIN_MINT_TO_DST_AMOUNT))
+    add("burn-gated-dst-no-memo",
+        (burn(dst, multisig, two, MIN_BURN_DST_AMOUNT),),
+        True, None, ("member_a", "member_b"),
+        supply=model["supply"] - MIN_BURN_DST_AMOUNT,
+        dst_amount=(model["dst_amount"]
+                    - MIN_BURN_DST_AMOUNT))
+    add("approve-delegate", (approve(MIN_APPROVED_AMOUNT),),
+        True, None, ("holder",),
+        delegate="delegate",
+        delegated_amount=MIN_APPROVED_AMOUNT)
+    add("delegate-transfer-no-memo",
+        (into(MIN_DELEGATE_AMOUNT, authority=delegate),),
+        False, no_memo + "; the delegate's authority "
+               "does not waive the gate", ("delegate",))
+    add("delegate-transfer-with-memo",
+        (memo_instruction(b"delegated"),
+         into(MIN_DELEGATE_AMOUNT, authority=delegate)),
+        True, None, ("delegate",),
+        src_amount=model["src_amount"] - MIN_DELEGATE_AMOUNT,
+        dst_amount=model["dst_amount"] + MIN_DELEGATE_AMOUNT,
+        delegated_amount=(MIN_APPROVED_AMOUNT
+                          - MIN_DELEGATE_AMOUNT))
+    add("amount-to-ui-amount-gated",
+        (amount_to_ui_amount_instruction(
+            mint, MIN_SRC_AMOUNT,
+            token_program_id=token_2022),),
+        True, None, (), b"1")
+    add("ui-amount-to-amount-gated",
+        (ui_amount_to_amount_instruction(
+            mint, "1", token_program_id=token_2022),),
+        True, None, (), u64(MIN_SRC_AMOUNT))
+    add("update-rate-one-member",
+        (update(multisig, [(a, True)], MIN_UPDATED_RATE),),
+        False, threshold, ("member_a",))
+    add("update-rate-member-and-nonmember",
+        (update(multisig, [(a, True), (mallory, True)],
+                MIN_UPDATED_RATE),),
+        False, nonmember, ("member_a", "mallory"))
+    add("update-rate-unsigned-multisig-beside-one-member",
+        (update(multisig, [(multisig, False), (a, True)],
+                MIN_UPDATED_RATE),),
+        False, unsigned, ("member_a",))
+    add("update-rate-wrong-authority",
+        (update(holder, two, MIN_UPDATED_RATE),),
+        False, "the authority account is not the "
+               "mint's rate authority",
+        ("member_a", "member_b"))
+    add("update-rate-two-members",
+        (update(multisig, two, MIN_UPDATED_RATE),),
+        True, None, ("member_a", "member_b"),
+        current_rate=MIN_UPDATED_RATE, rate_stage=1)
+    add("transfer-checked-no-memo-after-rate-update",
+        (into(refusal),),
+        False, no_memo + "; updating the rate does not "
+               "waive the gate", ("holder",))
+    add("transfer-empty-memo-after-rate-update",
+        (memo_instruction(b"", [(holder, True)]),
+         into(MIN_EMPTY_MEMO_AMOUNT)),
+        True, None, ("holder",),
+        src_amount=(model["src_amount"]
+                    - MIN_EMPTY_MEMO_AMOUNT),
+        dst_amount=(model["dst_amount"]
+                    + MIN_EMPTY_MEMO_AMOUNT))
+    add("freeze-dst",
+        (freeze(freeze_key, [], authority_signer=True),),
+        True, None, ("freeze_key",), dst_state=frozen)
+    add("transfer-with-memo-into-frozen-dst",
+        (memo_instruction(b"incoming", [(holder, True)]),
+         into(refusal)),
+        False, "the destination is frozen", ("holder",))
+    add("transfer-no-memo-into-frozen-dst",
+        (into(refusal),),
+        False, "the destination is frozen and requires "
+               "a memo, and the frozen refusal wins "
+               "over the memo gate", ("holder",))
+    add("mint-to-frozen-gated-dst-no-memo",
+        (mint_to(dst, refusal),),
+        False, "the destination is frozen", ("mint_key",))
+    add("burn-frozen-gated-dst",
+        (burn(dst, multisig, two, refusal),),
+        False, "the account is frozen",
+        ("member_a", "member_b"))
+    add("update-rate-two-members-while-dst-frozen",
+        (update(multisig, [(b, True), (c, True)],
+                MIN_FROZEN_RATE),),
+        True, None, ("member_b", "member_c"),
+        current_rate=MIN_FROZEN_RATE, rate_stage=2)
+    add("disable-memo-dst-two-members-while-frozen",
+        (memo_gate(False, multisig,
+                   [(b, True), (c, True)]),),
+        True, None, ("member_b", "member_c"),
+        memo_dst=False)
+    add("enable-memo-dst-two-members-while-frozen",
+        (memo_gate(True, multisig, [(a, True), (c, True)]),),
+        True, None, ("member_a", "member_c"),
+        memo_dst=True)
+    add("thaw-dst",
+        (freeze(freeze_key, [], thaw=True,
+                authority_signer=True),),
+        True, None, ("freeze_key",), dst_state=live)
+    add("revoke-delegate",
+        (multisig_revoke_instruction(src, holder,
+                                     token_2022),),
+        True, None, ("holder",),
+        delegate=None, delegated_amount=0)
+    add("close-spare",
+        (multisig_close_instruction(
+            spare, holder, holder, [], token_2022,
+            authority_signer=True),),
+        True, None, ("holder",), spare_closed=True)
+    add("rotate-rate-authority-two-members",
+        (set_authority(mint, multisig, two, 7, new_key),),
+        True, None, ("member_a", "member_b"),
+        rate_authority="new_key")
+    add("update-rate-by-former-multisig",
+        (update(multisig, [(a, True), (c, True)],
+                MIN_FINAL_RATE),),
+        False, "the multisig is no longer the rate "
+               "authority", ("member_a", "member_c"))
+    add("update-rate-by-new-authority",
+        (update(new_key, [], MIN_FINAL_RATE,
+                authority_signer=True),),
+        True, None, ("new_key",),
+        current_rate=MIN_FINAL_RATE, rate_stage=3)
+    add("rotate-freeze-authority",
+        (set_authority(mint, freeze_key, [], 1, holder,
+                       authority_signer=True),),
+        True, None, ("freeze_key",),
+        freeze_authority="holder")
+    add("freeze-dst-by-former-freeze-key",
+        (freeze(freeze_key, [], authority_signer=True),),
+        False, "the signer is no longer the freeze "
+               "authority", ("freeze_key",))
+    add("clear-freeze-authority",
+        (set_authority(mint, holder, [], 1, None,
+                       authority_signer=True),),
+        True, None, ("holder",), freeze_authority=None)
+    add("freeze-dst-after-freeze-clear",
+        (freeze(holder, [], authority_signer=True),),
+        False, "the freeze authority was cleared; the "
+               "account cannot be frozen", ("holder",))
+    add("rotate-dst-owner-two-members",
+        (set_authority(dst, multisig, two, 2, holder),),
+        True, None, ("member_a", "member_b"),
+        dst_owner="holder")
+    add("disable-memo-by-former-multisig",
+        (memo_gate(False, multisig,
+                   [(a, True), (c, True)]),),
+        False, "the multisig is no longer the account "
+               "owner", ("member_a", "member_c"))
+    add("disable-memo-by-holder",
+        (memo_transfer_instruction(
+            dst, holder, [], False,
+            authority_signer=True),),
+        True, None, ("holder",), memo_dst=False)
+    add("transfer-no-memo-after-disable",
+        (into(MIN_AFTER_DISABLE_AMOUNT),),
+        True, None, ("holder",),
+        src_amount=(model["src_amount"]
+                    - MIN_AFTER_DISABLE_AMOUNT),
+        dst_amount=(model["dst_amount"]
+                    + MIN_AFTER_DISABLE_AMOUNT))
+    add("clear-rate-authority",
+        (set_authority(mint, new_key, [], 7, None,
+                       authority_signer=True),),
+        True, None, ("new_key",), rate_authority=None)
+    add("update-rate-after-clear",
+        (update(new_key, [], MIN_INITIAL_RATE,
+                authority_signer=True),),
+        False, "the rate authority was cleared; the "
+               "rate is locked", ("new_key",))
+    add("rotate-rate-authority-after-clear",
+        (set_authority(mint, new_key, [], 7, mallory,
+                       authority_signer=True),),
+        False, "the rate authority was cleared; it "
+               "cannot be rotated back", ("new_key",))
+    add("amount-to-ui-amount-after-clear",
+        (amount_to_ui_amount_instruction(
+            mint, MIN_SRC_AMOUNT,
+            token_program_id=token_2022),),
+        True, None, (), b"1")
+    add("approve-delegate-after-clear",
+        (approve(MIN_APPROVED_AMOUNT),),
+        True, None, ("holder",),
+        delegate="delegate",
+        delegated_amount=MIN_APPROVED_AMOUNT)
+    return rows
+
+
+def _multisig_memo_interest_leg(url, payer):
+    """Memo-transfer + interest-bearing combo leg.
+
+    Setup creates the 355-byte multisig, a 222-byte
+    mint whose InterestBearingConfig extension names
+    the multisig as rate authority at 500 basis
+    points (initialized before InitializeMint, which
+    names plain mint and freeze authorities), and
+    171-byte source, destination, and spare accounts
+    -- holder-owned, multisig-owned, and holder-owned
+    -- starting initialized and empty with the memo
+    gate never enabled. The
+    multisig_memo_interest_cases sequence then runs
+    as signed transactions with the validator payer
+    as fee payer only; bytes and lamports of the
+    multisig, mint, source, destination, spare,
+    holder, and mallory are read back after every
+    case and compared to the exact modeled state,
+    refusals included, the interest timestamps read
+    back monotonic with the pre-update average
+    recomputed exactly at every update, the spare's
+    rent landing in the holder account when it
+    closes, and the return data parsed from
+    getTransaction is compared byte for byte. Other
+    extensions are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-memo-interest-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst",
+                     "spare")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": MIN_MINT_LEN,
+              "src": MIN_ACCOUNT_LEN,
+              "dst": MIN_ACCOUNT_LEN,
+              "spare": MIN_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    spare = account_kps["spare"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-interest-bearing", [payer], [
+        initialize_interest_bearing_instruction(
+            mint, multisig, MIN_INITIAL_RATE)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account, owner in (
+            ("initialize-src", src, holder.pubkey),
+            ("initialize-dst", dst, multisig),
+            ("initialize-spare", spare, holder.pubkey)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, owner,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey,
+               "holder": holder.pubkey,
+               "new_key": new_key.pubkey}
+
+    def modeled_state(model, interest):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": memo_interest_mint_bytes(
+                model, pubkeys, interest),
+            "src": memo_interest_account_bytes(
+                mint, holder.pubkey, model["src_amount"],
+                ACCOUNT_STATE_INITIALIZED, None,
+                delegate=(delegate.pubkey
+                          if model["delegate"] else None),
+                delegated_amount=model["delegated_amount"]),
+            "dst": memo_interest_account_bytes(
+                mint, pubkeys[model["dst_owner"]],
+                model["dst_amount"], model["dst_state"],
+                model["memo_dst"]),
+            "spare": (None if model["spare_closed"] else
+                      memo_interest_account_bytes(
+                          mint, holder.pubkey, 0,
+                          ACCOUNT_STATE_INITIALIZED, None)),
+            "holder": b"" if model["spare_closed"] else None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "spare": 0 if model["spare_closed"]
+                         else rents["spare"],
+                "holder": rents["spare"]
+                          if model["spare_closed"] else 0,
+                "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst, "spare": spare,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "delegate": delegate.pubkey,
+        "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key,
+                  "freeze_key": freeze_key,
+                  "new_key": new_key}
+    cases = multisig_memo_interest_cases(addresses)
+    pre_model = cases[0][5]
+    previous = snapshot()
+    fallback = {
+        "rate_authority": None,
+        "initialization_timestamp": 0,
+        "pre_update_average_rate": MIN_INITIAL_RATE,
+        "last_update_timestamp": 0,
+        "current_rate": MIN_INITIAL_RATE}
+    interest = memo_interest_mint_decode(
+        previous["mint"][1]) or dict(fallback)
+    initial_interest = dict(interest)
+    pre_state_match = bool(
+        interest["rate_authority"] == multisig
+        and interest["initialization_timestamp"]
+        == interest["last_update_timestamp"]
+        and interest["pre_update_average_rate"]
+        == MIN_INITIAL_RATE
+        and interest["current_rate"] == MIN_INITIAL_RATE
+        and all(previous[role]
+                == (modeled_lamports(pre_model)[role],
+                    modeled_state(pre_model,
+                                  interest)[role])
+                for role in watched))
+    update_labels = (
+        "update-rate-two-members",
+        "update-rate-two-members-while-dst-frozen",
+        "update-rate-by-new-authority")
+    rows = []
+    final_model = pre_model
+    for label, instructions, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            list(instructions))
+        err = status.get("err")
+        after = snapshot()
+        decoded_now = memo_interest_mint_decode(
+            after["mint"][1]) or {}
+        authority_match = bool(
+            decoded_now.get("rate_authority") == (
+                pubkeys[model["rate_authority"]]
+                if model["rate_authority"] else None))
+        if label in update_labels and err is None:
+            expected_pre = time_weighted_average_rate(
+                interest["initialization_timestamp"],
+                interest["pre_update_average_rate"],
+                interest["last_update_timestamp"],
+                interest["current_rate"],
+                decoded_now.get(
+                    "last_update_timestamp", -1))
+            interest_match = bool(
+                authority_match
+                and decoded_now.get(
+                    "initialization_timestamp")
+                == interest["initialization_timestamp"]
+                and decoded_now.get(
+                    "last_update_timestamp", -1)
+                >= interest["last_update_timestamp"]
+                and decoded_now.get(
+                    "pre_update_average_rate")
+                == expected_pre
+                and decoded_now.get("current_rate")
+                == model["current_rate"])
+            interest = {
+                **interest,
+                "pre_update_average_rate": expected_pre,
+                "last_update_timestamp":
+                    decoded_now.get(
+                        "last_update_timestamp", -1),
+                "current_rate": model["current_rate"]}
+        else:
+            interest_match = bool(
+                authority_match
+                and decoded_now.get(
+                    "initialization_timestamp")
+                == interest["initialization_timestamp"]
+                and decoded_now.get(
+                    "last_update_timestamp")
+                == interest["last_update_timestamp"]
+                and decoded_now.get(
+                    "pre_update_average_rate")
+                == interest["pre_update_average_rate"]
+                and decoded_now.get("current_rate")
+                == interest["current_rate"])
+        expected = modeled_state(model, interest)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "interest_match": interest_match,
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = memo_interest_mint_decode(final["mint"][1]) or {}
+    decoded_src = memo_interest_account_decode(
+        final["src"][1]) or {}
+    decoded_dst = memo_interest_account_decode(
+        final["dst"][1]) or {}
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is the "
+                "rate authority of a 222-byte mint "
+                "carrying InterestBearingConfig "
+                "(type 10, initialized before "
+                "InitializeMint with plain mint and "
+                "freeze authorities) and owns the "
+                "171-byte destination, whose "
+                "MemoTransfer gate (type 8) it "
+                "toggles at the same threshold, "
+                "while the holder owns the 171-byte "
+                "source and spare. "
+                "GetAccountDataSize answers 165 and "
+                "re-initializing InterestBearing"
+                "Config refuses Custom 6. Into the "
+                "gated destination, checked, plain, "
+                "and delegate transfers refuse "
+                "Custom 36 without an immediately "
+                "preceding memo and land the raw "
+                "units named with one, before and "
+                "after a rate update; MintTo in and "
+                "a burn out need no memo, and the "
+                "conversions answer throughout. "
+                "Updating the rate refuses the "
+                "threshold shapes and a wrong "
+                "authority account (Custom 4), "
+                "never Custom 36, then lands at "
+                "threshold. A frozen destination "
+                "refuses Custom 17 ahead of the "
+                "memo gate, while updating the "
+                "rate and toggling the gate land "
+                "while frozen. Rotating the rate "
+                "authority strands the former "
+                "multisig for updating alone, "
+                "rotating then clearing the freeze "
+                "authority strands freezing (Custom "
+                "16), rotating the destination "
+                "owner strands the former multisig "
+                "for memo toggling alone, and "
+                "clearing the rate authority locks "
+                "it alone (update Custom 29, "
+                "rotate Custom 15). The fee payer "
+                "is a separate key and signs no "
+                "case as a member. Other "
+                "extensions are not exercised; not "
+                "an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "memo_program_id": memo_bridge.MEMO_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": MIN_MINT_LEN,
+        "account_len": MIN_ACCOUNT_LEN,
+        "required_account_len": MIN_REQUIRED_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "spare": chain.b58encode(spare),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner_before": chain.b58encode(multisig),
+        "dst_owner_after": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "freeze_authority_before":
+            chain.b58encode(freeze_key.pubkey),
+        "freeze_authority_rotated_to":
+            chain.b58encode(holder.pubkey),
+        "freeze_authority_after": None,
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "rate_authority_before": chain.b58encode(multisig),
+        "rate_authority_rotated_to":
+            chain.b58encode(new_key.pubkey),
+        "rate_authority_after": None,
+        "rate_authority_decoded": (
+            chain.b58encode(decoded["rate_authority"])
+            if decoded.get("rate_authority") else None),
+        "initial_rate": MIN_INITIAL_RATE,
+        "current_rate_after": final_model["current_rate"],
+        "current_rate_decoded": decoded.get("current_rate"),
+        "interest_initialization_timestamp":
+            initial_interest["initialization_timestamp"],
+        "interest_last_update_timestamp_after":
+            interest["last_update_timestamp"],
+        "pre_update_average_rate_after":
+            interest["pre_update_average_rate"],
+        "memo_dst_after": final_model["memo_dst"],
+        "memo_dst_decoded": decoded_dst.get("memo"),
+        "dst_state_after": final_model["dst_state"],
+        "spare_closed": final["spare"] == (0, None),
+        "spare_lamports_before_close": rents["spare"],
+        "holder_lamports_before": 0,
+        "holder_lamports_after": final["holder"][0],
+        "holder_lamports_delta": final["holder"][0],
+        "memo_error_code": MIN_MEMO_CODE,
+        "already_in_use_error_code":
+            MIN_ALREADY_IN_USE_CODE,
+        "owner_mismatch_error_code":
+            MIN_OWNER_MISMATCH_CODE,
+        "no_authority_error_code": MIN_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            MIN_AUTHORITY_NOT_SUPPORTED_CODE,
+        "mint_cannot_freeze_error_code":
+            MIN_MINT_CANNOT_FREEZE_CODE,
+        "frozen_error_code": MIN_FROZEN_CODE,
+        "refusal_amount": MIN_REFUSAL_AMOUNT,
+        "approved_amount": MIN_APPROVED_AMOUNT,
+        "src_amount_before": 0,
+        "dst_amount_before": 0,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "delegate_after": final_model["delegate"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model, interest)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "extension_decoded": decoded,
+        "src_extension_decoded": decoded_src,
+        "dst_extension_decoded": decoded_dst,
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["interest_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and decoded.get("rate_authority") is None
+        and decoded.get("current_rate") == MIN_FINAL_RATE
+        and decoded_dst.get("memo") is False
+        and final_model["rate_authority"] is None
+        and final_model["freeze_authority"] is None
+        and final_model["memo_dst"] is False
+        and final_model["dst_owner"] == "holder"
+        and final_model["dst_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["spare_closed"]
+        and leg["holder_lamports_delta"]
+            == leg["spare_lamports_before_close"]
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer + CPI-guard leg -----------
 # The first memo/CPI-guard leg put both account
 # extensions on the destination and sampled the guard
@@ -62392,6 +63420,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_memo_nontransferable_leg(
                         url, payer)
                 multisig_memo_nontransferable[
+                    "preload"] = preload
+            if "token_2022_multisig_memo_interest" \
+                    in selected:
+                multisig_memo_interest = \
+                    _multisig_memo_interest_leg(
+                        url, payer)
+                multisig_memo_interest[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -78018,6 +79053,209 @@ def _multisig_memo_nontransferable_leg_ok(leg):
     )
 
 
+def _multisig_memo_interest_leg_ok(leg):
+    """Main-gate shape for the memo-transfer +
+    interest-bearing combo multisig leg. Pure. One
+    2-of-3 multisig is the rate authority of a
+    222-byte mint carrying InterestBearingConfig
+    (initialized before InitializeMint with plain
+    mint and freeze authorities) and owns the
+    171-byte destination, whose MemoTransfer gate it
+    toggles at the same threshold, while the holder
+    owns the 171-byte source and spare.
+    GetAccountDataSize answers 165 and
+    re-initializing InterestBearingConfig refuses
+    Custom 6. Into the gated destination, checked,
+    plain, and delegate transfers refuse Custom 36
+    without an immediately preceding memo and land
+    the raw units named with one, before and after a
+    rate update; MintTo in and a burn out need no
+    memo, and the conversions answer throughout.
+    Updating the rate refuses the threshold shapes
+    and a wrong authority account (Custom 4), never
+    Custom 36, then lands at threshold. A frozen
+    destination refuses Custom 17 ahead of the memo
+    gate, while updating the rate and toggling the
+    gate land while frozen. Rotating the rate
+    authority strands the former multisig for
+    updating alone, rotating then clearing the
+    freeze authority strands freezing (Custom 16),
+    rotating the destination owner strands the
+    former multisig for memo toggling alone, and
+    clearing the rate authority locks it alone
+    (update Custom 29, rotate Custom 15)."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("memo_program_id")
+            == memo_bridge.MEMO_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == MIN_MINT_LEN
+        and leg.get("account_len") == MIN_ACCOUNT_LEN
+        and leg.get("required_account_len")
+            == MIN_REQUIRED_ACCOUNT_LEN
+        and leg.get("src_owner")
+            == leg.get("holder_account")
+        and leg.get("dst_owner_before")
+            == leg.get("multisig_account")
+        and leg.get("dst_owner_after")
+            == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("delegate_account") not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("rate_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("rate_authority_rotated_to")
+            == leg.get("new_key_account")
+        and leg.get("rate_authority_after") is None
+        and leg.get("rate_authority_decoded") is None
+        and leg.get("initial_rate") == MIN_INITIAL_RATE
+        and leg.get("current_rate_after") == MIN_FINAL_RATE
+        and leg.get("current_rate_decoded")
+            == MIN_FINAL_RATE
+        and leg.get("freeze_authority_before")
+            not in members
+        and leg.get("freeze_authority_rotated_to")
+            == leg.get("holder_account")
+        and leg.get("freeze_authority_after") is None
+        and leg.get("memo_dst_after") is False
+        and leg.get("memo_dst_decoded") is False
+        and leg.get("dst_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("memo_error_code") == MIN_MEMO_CODE
+        and leg.get("already_in_use_error_code")
+            == MIN_ALREADY_IN_USE_CODE
+        and leg.get("owner_mismatch_error_code")
+            == MIN_OWNER_MISMATCH_CODE
+        and leg.get("no_authority_error_code")
+            == MIN_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == MIN_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("mint_cannot_freeze_error_code")
+            == MIN_MINT_CANNOT_FREEZE_CODE
+        and leg.get("frozen_error_code") == MIN_FROZEN_CODE
+        and leg.get("refusal_amount")
+            == MIN_REFUSAL_AMOUNT
+        and leg.get("approved_amount")
+            == MIN_APPROVED_AMOUNT
+        and leg.get("src_amount_before") == 0
+        and leg.get("dst_amount_before") == 0
+        and leg.get("supply_after") == 999543
+        and leg.get("src_amount_after") == 824080
+        and leg.get("dst_amount_after") == 175463
+        and leg.get("delegate_after") == "delegate"
+        and leg.get("delegated_amount_after") == 50000
+        and leg.get("spare_closed") is True
+        and leg.get("holder_lamports_before") == 0
+        and leg.get("holder_lamports_delta")
+            == leg.get("spare_lamports_before_close")
+        and leg.get("spare_lamports_before_close")
+        and leg.get("src_tail_hex") == "02" + "00" * 5
+        and leg.get("dst_tail_hex")
+            == "0208000100" + "00" * 0
+        and (leg.get("mint_tail_hex") or "").startswith(
+            "010a003400" + "00" * 32)
+        and [s.get("step") for s in leg.get("setup") or []]
+            == ['create-multisig', 'create-mint',
+            'create-src', 'create-dst', 'create-spare',
+            'initialize-multisig',
+            'initialize-interest-bearing',
+            'initialize-mint', 'initialize-src',
+            'initialize-dst', 'initialize-spare']
+        and all(s.get("err") is None
+                for s in leg.get("setup") or [])
+        and final_model.get("rate_authority") is None
+        and final_model.get("freeze_authority") is None
+        and final_model.get("memo_dst") is False
+        and final_model.get("dst_owner") == "holder"
+        and final_model.get("spare_closed") is True
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("interest_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] ==
+            ['get-account-data-size', 'reinitialize-interest-bearing', 'mint-to-src',
+            'enable-memo-dst-one-member', 'enable-memo-dst-member-and-nonmember',
+            'enable-memo-dst-unsigned-multisig-beside-one-member',
+            'enable-memo-dst-wrong-authority', 'enable-memo-dst-two-members',
+            'transfer-checked-no-memo', 'transfer-checked-memo-separated',
+            'transfer-checked-with-memo', 'transfer-plain-no-memo',
+            'transfer-plain-with-memo', 'mint-to-gated-dst-no-memo',
+            'burn-gated-dst-no-memo', 'approve-delegate', 'delegate-transfer-no-memo',
+            'delegate-transfer-with-memo', 'amount-to-ui-amount-gated',
+            'ui-amount-to-amount-gated', 'update-rate-one-member',
+            'update-rate-member-and-nonmember',
+            'update-rate-unsigned-multisig-beside-one-member',
+            'update-rate-wrong-authority', 'update-rate-two-members',
+            'transfer-checked-no-memo-after-rate-update',
+            'transfer-empty-memo-after-rate-update', 'freeze-dst',
+            'transfer-with-memo-into-frozen-dst', 'transfer-no-memo-into-frozen-dst',
+            'mint-to-frozen-gated-dst-no-memo', 'burn-frozen-gated-dst',
+            'update-rate-two-members-while-dst-frozen',
+            'disable-memo-dst-two-members-while-frozen',
+            'enable-memo-dst-two-members-while-frozen', 'thaw-dst', 'revoke-delegate',
+            'close-spare', 'rotate-rate-authority-two-members',
+            'update-rate-by-former-multisig', 'update-rate-by-new-authority',
+            'rotate-freeze-authority', 'freeze-dst-by-former-freeze-key',
+            'clear-freeze-authority', 'freeze-dst-after-freeze-clear',
+            'rotate-dst-owner-two-members', 'disable-memo-by-former-multisig',
+            'disable-memo-by-holder', 'transfer-no-memo-after-disable',
+            'clear-rate-authority', 'update-rate-after-clear',
+            'rotate-rate-authority-after-clear', 'amount-to-ui-amount-after-clear',
+            'approve-delegate-after-clear']
+        and [c.get("actual_ok") for c in cases] ==
+            [True, False, True, False, False, False, False, True, False, False, True,
+            False, True, True, True, True, False, True, True, True, False, False, False,
+            False, True, False, True, True, False, False, False, False, True, True,
+            True, True, True, True, True, False, True, True, False, True, False, True,
+            False, True, True, True, False, False, True, True]
+        and [c.get("error_kind") for c in cases] ==
+            [None, 'Custom', None, 'MissingRequiredSignature',
+            'MissingRequiredSignature', 'MissingRequiredSignature', 'Custom', None,
+            'Custom', 'Custom', None, 'Custom', None, None, None, None, 'Custom', None,
+            None, None, 'MissingRequiredSignature', 'MissingRequiredSignature',
+            'MissingRequiredSignature', 'Custom', None, 'Custom', None, None, 'Custom',
+            'Custom', 'Custom', 'Custom', None, None, None, None, None, None, None,
+            'Custom', None, None, 'Custom', None, 'Custom', None, 'Custom', None, None,
+            None, 'Custom', 'Custom', None, None]
+        and [c.get("error_code") for c in cases] ==
+            [None, 6, None, None, None, None, 4, None, 36, 36, None, 36, None, None,
+            None, None, 36, None, None, None, None, None, None, 4, None, 36, None, None,
+            17, 17, 17, 17, None, None, None, None, None, None, None, 4, None, None, 4,
+            None, 16, None, 4, None, None, None, 29, 15, None, None]
+        and [c.get("signers") for c in cases] ==
+            [[], [], ['mint_key'], ['member_a'], ['member_a', 'mallory'], ['member_a'],
+            ['mallory'], ['member_a', 'member_b'], ['holder'], ['holder'], ['holder'],
+            ['holder'], ['holder'], ['mint_key'], ['member_a', 'member_b'], ['holder'],
+            ['delegate'], ['delegate'], [], [], ['member_a'], ['member_a', 'mallory'],
+            ['member_a'], ['member_a', 'member_b'], ['member_a', 'member_b'],
+            ['holder'], ['holder'], ['freeze_key'], ['holder'], ['holder'],
+            ['mint_key'], ['member_a', 'member_b'], ['member_b', 'member_c'],
+            ['member_b', 'member_c'], ['member_a', 'member_c'], ['freeze_key'],
+            ['holder'], ['holder'], ['member_a', 'member_b'], ['member_a', 'member_c'],
+            ['new_key'], ['freeze_key'], ['freeze_key'], ['holder'], ['holder'],
+            ['member_a', 'member_b'], ['member_a', 'member_c'], ['holder'], ['holder'],
+            ['new_key'], ['new_key'], ['new_key'], [], ['holder']]
+        and [c.get("return_data_hex") for c in cases] ==
+            ['a500000000000000', None, None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None, '31', '40420f0000000000',
+            None, None, None, None, None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None, None, None, None, None,
+            None, None, None, None, None, None, None, None, '31', None])
+
+
 def _multisig_memo_transfer_cpi_guard_leg_ok(leg):
     """Main-gate shape for the memo-transfer +
     CPI-guard combo multisig leg. Pure. The caller is
@@ -78747,6 +79985,11 @@ def _run_ok(out):
                 out.get(
                     "token_2022_multisig"
                     "_memo_nontransferable")
+                or {}),
+        "token_2022_multisig_memo_interest":
+            lambda: _multisig_memo_interest_leg_ok(
+                out.get(
+                    "token_2022_multisig_memo_interest")
                 or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
