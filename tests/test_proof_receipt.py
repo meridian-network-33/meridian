@@ -4907,6 +4907,154 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_circle_cctp_v1_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-token-messenger-"
+                  "minter-v1-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #85. Circle CCTP V1 (legacy,
+        # deprecation completed 2026-12-01 per
+        # Circle) TokenMessengerMinter, distinct
+        # from the already-receipted V2 program
+        # and from MessageTransmitter. ID
+        # verified at issuance from Circle's
+        # official CCTP V1 Solana programs docs
+        # (developers.circle.com/cctp/v1/
+        # solana-programs: mainnet
+        # TokenMessengerMinter). No earlier
+        # checked-in receipt pins this ID. The
+        # deployed mainnet account lines up:
+        # executable, non-empty, upgradeable
+        # loader, programdata present. This pins
+        # deployed bytes and authority only;
+        # behavior is unchecked and this is not
+        # an audit.
+        self.assertEqual(
+            r["label"],
+            "Circle CCTP TokenMessengerMinter V1")
+        self.assertEqual(
+            r["program_id"],
+            "CCTPiPYPc6AsJuwueEnWgSgucamXDZwBd53"
+            "dQ11YiKX3")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         1617968)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "3de2987ea1d72128517559d712d3a9f482aa"
+            "4c4e36bc3fd8011feaaa1abdf722")
+        self.assertEqual(r["elf"]["text_len"], 727744)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         262177984)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "Es2E4JZuFwA5gcCs1ubmAegekraPnUxFNpx"
+            "HfWfWFcqk")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_circle_cctp_v1_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-token-messenger-"
+                  "minter-v1-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Upgrade authority is present and
+        # classified on-curve keypair: a private
+        # key can sign for it directly; hardware
+        # custody and key sharing are not
+        # readable from chain state. No
+        # verified-build record exists under the
+        # current upgrade authority; absence is
+        # pinned, and a record under a different
+        # signer is not read. No rebuild was run.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "2GXyj7EKxhS2Ryig2Kv7f39VDvBMidHE2sh"
+            "NDtYusTeB")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "on-curve keypair")
+        self.assertTrue(cls["on_curve"])
+        self.assertEqual(
+            [k["pubkey"] for k in r["inventory"]["keys"]],
+            ["2GXyj7EKxhS2Ryig2Kv7f39VDvBMidHE2sh"
+             "NDtYusTeB"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "2Gj3dV4J29c4bD8Kq1ufGzjhiR2jL6XjdB7"
+            "uTitXKNYv")
+        self.assertEqual(vb["deployed_slot"], 262177984)
+
+    def test_circle_cctp_v1_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-token-messenger-"
+                  "minter-v1-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Canonical IDL and security metadata
+        # are both absent; absence is pinned,
+        # so either appearing stales this
+        # receipt. Non-canonical metadata is
+        # not read.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["4TPWoom3JxJN7i6gi3iAQXPGWAeWJoZGPj"
+             "kNCoeBmkZx",
+             "F9GukMVDSa2kS6iv9K9wxrukqRqVu34DrXe"
+             "BJB8qxaM9"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_circle_cctp_v1_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-token-messenger-"
+                  "minter-v1-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Bytecode tie: pinned on first read,
+        # matched on second read. ELF census is
+        # a linear sweep (unreachable bytes
+        # counted); the zeroed-input run is the
+        # empty-input path only, not a
+        # validator run and not a real
+        # instruction.
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["tie"]["second_read"]["bytecode_sha256"],
+            r["program"]["bytecode_sha256"])
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".security.txt", ".dynsym",
+             ".dynstr", ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         88619)
+        self.assertEqual(census["instruction_slots"],
+                         90968)
+        self.assertEqual(census["distinct_opcodes"], 45)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 85)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

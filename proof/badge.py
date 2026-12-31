@@ -241,6 +241,10 @@ RECEIPTS = {
     "jupiter-limit-order-v2":
         "proof/receipts/"
         "jupiter-limit-order-v2-2026-12-31.json",
+    "circle-cctp-token-messenger-minter-v1":
+        "proof/receipts/"
+        "circle-cctp-token-messenger-minter-v1-"
+        "2026-12-31.json",
 }
 
 COLORS = {
