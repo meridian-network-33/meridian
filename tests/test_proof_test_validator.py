@@ -22191,6 +22191,790 @@ class TransactionShapeTest(unittest.TestCase):
             self.assertFalse(by_label[label][2], label)
 
 
+    def _multisig_memo_pausable_nontransferable_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "freeze_key", "new_key",
+                 "payer", "multisig", "mint", "alt_mint",
+                 "src", "dst", "spare")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=240)}
+
+    def _multisig_memo_pausable_nontransferable_cases(self):
+        addresses = self \
+            ._multisig_memo_pausable_nontransferable_addresses()
+        return list(
+            test_validator
+            .multisig_memo_pausable_nontransferable_cases(
+                addresses))
+
+    def test_multisig_memo_pausable_nontransferable_shapes(self):
+        addresses = self \
+            ._multisig_memo_pausable_nontransferable_addresses()
+        cases = self \
+            ._multisig_memo_pausable_nontransferable_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 21)
+        # Every instruction targets Token-2022 except
+        # the memo instructions, which target the
+        # pinned Memo program, and the system transfer
+        # separating the memo at index 10.
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        memo_program = chain.b58decode(
+            memo_bridge.MEMO_PROGRAM_ID)
+        system_program = chain.b58decode(
+            test_validator.SYSTEM_PROGRAM)
+        self.assertTrue(all(
+            ix[0] in (token_2022, memo_program,
+                      system_program)
+            for case in cases for ix in case[1]))
+        self.assertEqual(
+            [i for i, case in enumerate(cases)
+             if any(ix[0] == memo_program
+                    for ix in case[1])],
+            [10, 11, 17, 24, 33, 43])
+        self.assertEqual(
+            [i for i, case in enumerate(cases)
+             if any(ix[0] == system_program
+                    for ix in case[1])], [10])
+        # Refusals leave the model untouched and answer
+        # no return data.
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+                self.assertIsNone(case[6])
+        # The memo flag is unwritten before the enable
+        # at 8, off at 29 while paused, back on at 31,
+        # and off for good at 52 stranded paused. The
+        # mint pauses at 22, resumes at 42, and pauses
+        # stranded from 49; the pause authority rotates
+        # at 47 and clears at 50, the freeze authority
+        # rotates at 44, the destination freezes at 32,
+        # thaws at 36, and freezes for good at 46, the
+        # source freezes at 37 and thaws at 39, the
+        # destination owner never rotates, the spare
+        # closes at 40, and the delegate approved at
+        # 15 stands for good.
+        self.assertEqual(
+            [cases[i][5]["memo_dst"]
+             for i in (0, 7, 8, 28, 29, 30, 31, 51, 52,
+                       53)],
+            [None, None, True, True, False, False, True,
+             True, False, False])
+        self.assertEqual(
+            [cases[i][5]["paused"]
+             for i in (21, 22, 41, 42, 48, 49, 53)],
+            [False, True, True, False, False, True, True])
+        self.assertEqual(
+            [cases[i][5]["pause_authority"]
+             for i in (46, 47, 49, 50)],
+            ["multisig", "new_key", "new_key", None])
+        self.assertEqual(
+            [cases[i][5]["freeze_authority"]
+             for i in (43, 44, 53)],
+            ["freeze_key", "holder", "holder"])
+        self.assertEqual(
+            [cases[i][5]["dst_state"]
+             for i in (31, 32, 35, 36, 45, 46, 53)],
+            [1, 2, 2, 1, 1, 2, 2])
+        self.assertEqual(
+            [cases[i][5]["src_state"]
+             for i in (36, 37, 38, 39)],
+            [1, 2, 2, 1])
+        self.assertEqual(
+            [cases[i][5]["dst_owner"] for i in (0, 53)],
+            ["multisig", "multisig"])
+        self.assertEqual(
+            [cases[i][5]["spare_closed"]
+             for i in (39, 40)],
+            [False, True])
+        self.assertEqual(
+            [cases[i][5]["delegated_amount"]
+             for i in (14, 15, 53)],
+            [0, 50000, 50000])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 1004043)
+        self.assertEqual(final["src_amount"], 1000000)
+        self.assertEqual(final["dst_amount"], 4043)
+        # Re-initializing NonTransferable is [32] and
+        # Pausable [44, 0] plus the authority, the mint
+        # alone writable. Enabling the gate is [30, 0]
+        # and disabling [30, 1] on the destination
+        # writable, the multisig owner unsigned, then
+        # the members; the unsigned form lists the
+        # multisig itself unsigned beside one member.
+        # Pausing is [44, 1] and resuming [44, 2].
+        self.assertEqual(cases[1][1][0][2], bytes([32]))
+        self.assertEqual(
+            cases[1][1][0][1],
+            [(addresses["mint"], False, True)])
+        self.assertEqual(
+            cases[2][1][0][2],
+            bytes([44, 0]) + addresses["multisig"])
+        self.assertEqual(cases[8][1][0][2], bytes([30, 0]))
+        self.assertEqual(
+            cases[8][1][0][1],
+            [(addresses["dst"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[6][1][0][1],
+            [(addresses["dst"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False)])
+        self.assertEqual(cases[29][1][0][2], bytes([30, 1]))
+        self.assertEqual(cases[22][1][0][2], bytes([44, 1]))
+        self.assertEqual(cases[42][1][0][2], bytes([44, 2]))
+        # The account-size query answers the 178 bytes
+        # the mint alone requires.
+        self.assertEqual(
+            cases[0][6], struct.pack("<Q", 178))
+        # Rotating the freeze authority is SetAuthority
+        # type 1, the destination owner type 2, and the
+        # pause authority type 16.
+        self.assertEqual(
+            cases[44][1][0][2],
+            bytes([6, 1, 1]) + addresses["holder"])
+        self.assertEqual(
+            cases[18][1][0][2],
+            bytes([6, 2, 1]) + addresses["holder"])
+        self.assertEqual(
+            cases[47][1][0][2],
+            bytes([6, 16, 1]) + addresses["new_key"])
+        self.assertEqual(cases[50][1][0][2],
+                         bytes([6, 16, 0]))
+
+    def test_multisig_memo_pausable_nontransferable_layout(self):
+        addresses = self \
+            ._multisig_memo_pausable_nontransferable_addresses()
+        cases = self \
+            ._multisig_memo_pausable_nontransferable_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "mint_key": addresses["mint_key"],
+                   "freeze_key": addresses["freeze_key"],
+                   "holder": addresses["holder"],
+                   "new_key": addresses["new_key"]}
+
+        # Mint before the first case and final: 207
+        # bytes, zero padding to the account-type byte
+        # at 165, then the empty NonTransferable TLV
+        # (type 9, length 0) and the Pausable TLV
+        # (type 26, length 33) carrying the pause
+        # authority and flag; the reversed-order mint
+        # carries the pair the other way. The base
+        # mint carries the plain mint authority and
+        # the modeled freeze authority.
+        def mint_bytes(index, reversed_order=False):
+            return test_validator \
+                .memo_pausable_nontransferable_mint_bytes(
+                    cases[index][5], pubkeys,
+                    reversed_order=reversed_order)
+
+        data = mint_bytes(0)
+        self.assertEqual(len(data), 207)
+        self.assertEqual(data[82:165], bytes(83))
+        self.assertEqual(data[165], 1)
+        self.assertEqual(
+            data[166:170], struct.pack("<HH", 9, 0))
+        self.assertEqual(
+            data[170:174], struct.pack("<HH", 26, 33))
+        self.assertEqual(
+            test_validator
+            .memo_pausable_nontransferable_mint_decode(data),
+            {"non_transferable": True,
+             "pause_authority": addresses["multisig"],
+             "paused": False})
+        final_data = mint_bytes(53)
+        self.assertEqual(
+            test_validator
+            .memo_pausable_nontransferable_mint_decode(
+                final_data),
+            {"non_transferable": True,
+             "pause_authority": None, "paused": True})
+        alt_model = {"supply": 0, "paused": False,
+                     "pause_authority": "multisig",
+                     "freeze_authority": "freeze_key"}
+        alt_data = test_validator \
+            .memo_pausable_nontransferable_mint_bytes(
+                alt_model, pubkeys, reversed_order=True)
+        self.assertEqual(len(alt_data), 207)
+        self.assertEqual(
+            alt_data[166:170], struct.pack("<HH", 26, 33))
+        self.assertEqual(
+            alt_data[203:], struct.pack("<HH", 9, 0))
+        self.assertEqual(
+            test_validator
+            .memo_pausable_nontransferable_mint_decode(
+                alt_data, reversed_order=True),
+            {"non_transferable": True,
+             "pause_authority": addresses["multisig"],
+             "paused": False})
+        # The reversed tail does not decode in the
+        # forward order, a swapped TLV type does not
+        # decode, and a truncated mint does not decode.
+        self.assertIsNone(
+            test_validator
+            .memo_pausable_nontransferable_mint_decode(
+                alt_data))
+        swapped = bytearray(data)
+        swapped[166:168] = struct.pack("<H", 26)
+        self.assertIsNone(
+            test_validator
+            .memo_pausable_nontransferable_mint_decode(
+                bytes(swapped)))
+        self.assertIsNone(
+            test_validator
+            .memo_pausable_nontransferable_mint_decode(
+                data[:206]))
+        decoded_final = behavior.decode_mint(final_data)
+        self.assertEqual(decoded_final["supply"], 1004043)
+        self.assertEqual(
+            decoded_final["mint_authority"],
+            chain.b58encode(addresses["mint_key"]))
+        self.assertEqual(
+            decoded_final["freeze_authority"],
+            chain.b58encode(addresses["holder"]))
+        # Accounts are 183 bytes: the base account,
+        # account type 2, the zero-length
+        # NonTransferableAccount (type 13),
+        # ImmutableOwner (type 7), and PausableAccount
+        # (type 27) TLVs, then zero padding before the
+        # gate is first enabled or the MemoTransfer
+        # TLV (type 8, length 1) carrying the flag.
+        def account_bytes(amount, owner=None, state=1,
+                          memo=None, delegate=None,
+                          delegated=0):
+            return test_validator \
+                .memo_pausable_nontransferable_account_bytes(
+                    addresses["mint"],
+                    owner or addresses["holder"],
+                    amount, state, memo, delegate,
+                    delegated)
+
+        ungated = account_bytes(0)
+        self.assertEqual(len(ungated), 183)
+        self.assertEqual(ungated[165], 2)
+        self.assertEqual(
+            ungated[166:],
+            struct.pack("<HH", 13, 0)
+            + struct.pack("<HH", 7, 0)
+            + struct.pack("<HH", 27, 0) + bytes(5))
+        self.assertEqual(
+            test_validator
+            .memo_pausable_nontransferable_account_decode(
+                ungated),
+            {"non_transferable_account": True,
+             "immutable_owner": True,
+             "pausable_account": True, "memo": None})
+        gated = account_bytes(
+            4043, owner=addresses["multisig"], state=2,
+            memo=False)
+        self.assertEqual(
+            gated[166:],
+            struct.pack("<HH", 13, 0)
+            + struct.pack("<HH", 7, 0)
+            + struct.pack("<HH", 27, 0)
+            + struct.pack("<HH", 8, 1) + bytes([0]))
+        self.assertEqual(
+            test_validator
+            .memo_pausable_nontransferable_account_decode(
+                gated),
+            {"non_transferable_account": True,
+             "immutable_owner": True,
+             "pausable_account": True, "memo": False})
+        # A memo TLV in any required tail's place, a
+        # flag byte outside (0, 1), or a truncated
+        # account does not decode.
+        for offset in (166, 170, 174):
+            bad = bytearray(gated)
+            bad[offset:offset + 2] = struct.pack("<H", 8)
+            self.assertIsNone(
+                test_validator
+                .memo_pausable_nontransferable_account_decode(
+                    bytes(bad)))
+        bad = bytearray(gated)
+        bad[182] = 2
+        self.assertIsNone(
+            test_validator
+            .memo_pausable_nontransferable_account_decode(
+                bytes(bad)))
+        self.assertIsNone(
+            test_validator
+            .memo_pausable_nontransferable_account_decode(
+                gated[:182]))
+        decoded_account = behavior.decode_account(gated)
+        self.assertEqual(decoded_account["amount"], 4043)
+        self.assertEqual(decoded_account["state"], 2)
+        self.assertEqual(
+            decoded_account["owner"],
+            chain.b58encode(addresses["multisig"]))
+        # The delegate pubkey and allowance ride the
+        # base account while an allowance stands.
+        delegated = account_bytes(
+            1000000, delegate=addresses["delegate"],
+            delegated=50000)
+        decoded_delegated = behavior.decode_account(
+            delegated)
+        self.assertEqual(
+            decoded_delegated["delegate"],
+            chain.b58encode(addresses["delegate"]))
+        self.assertEqual(
+            decoded_delegated["delegated_amount"], 50000)
+
+    def _multisig_memo_pausable_nontransferable_leg(self):
+        cases = self \
+            ._multisig_memo_pausable_nontransferable_cases()
+        missing = "MissingRequiredSignature"
+        kinds = [None] * 54
+        codes = [None] * 54
+        for i in (4, 5, 6, 19, 20, 41):
+            kinds[i] = missing
+        for i, code in ((1, 6),
+ (2, 6),
+ (7, 4),
+ (9, 37),
+ (10, 37),
+ (11, 37),
+ (12, 37),
+ (16, 37),
+ (17, 37),
+ (18, 34),
+ (21, 4),
+ (23, 37),
+ (24, 37),
+ (25, 37),
+ (26, 37),
+ (27, 67),
+ (28, 67),
+ (30, 37),
+ (33, 37),
+ (34, 17),
+ (35, 17),
+ (38, 17),
+ (43, 37),
+ (45, 4),
+ (48, 4),
+ (51, 15),
+ (53, 37)):
+            kinds[i] = "Custom"
+            codes[i] = code
+        members = ["member-a", "member-b", "member-c"]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "memo_program_id": memo_bridge.MEMO_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "alt_mint": "alt-mint",
+            "src": "src", "dst": "dst",
+            "spare": "spare",
+            "mint_len": 207, "alt_mint_len": 207,
+            "account_len": 183,
+            "required_account_len": 178,
+            "src_owner": "holder",
+            "dst_owner": "multisig",
+            "holder_account": "holder",
+            "delegate_account": "delegate",
+            "mint_authority_account": "mint-key",
+            "freeze_authority_before": "freeze-key",
+            "freeze_authority_rotated_to": "holder",
+            "freeze_authority_after": "holder",
+            "new_key_account": "new-key",
+            "pause_authority_before": "multisig",
+            "pause_authority_rotated_to": "new-key",
+            "pause_authority_after": None,
+            "pause_authority_decoded": None,
+            "alt_pause_authority_decoded": "multisig",
+            "alt_paused_decoded": False,
+            "alt_supply_after": 0,
+            "paused_after": True,
+            "paused_decoded": True,
+            "non_transferable_decoded": True,
+            "alt_non_transferable_decoded": True,
+            "memo_dst_after": False,
+            "memo_dst_decoded": False,
+            "src_state_after": 1,
+            "dst_state_after": 2,
+            "memo_error_code": 36,
+            "mint_paused_error_code": 67,
+            "non_transferable_error_code": 37,
+            "mint_required_error_code": 31,
+            "already_in_use_error_code": 6,
+            "owner_mismatch_error_code": 4,
+            "immutable_owner_error_code": 34,
+            "authority_not_supported_error_code": 15,
+            "frozen_error_code": 17,
+            "refusal_amount": 111111,
+            "approved_amount": 50000,
+            "src_amount_before": 0,
+            "dst_amount_before": 0,
+            "supply_after": 1004043,
+            "src_amount_after": 1000000,
+            "dst_amount_after": 4043,
+            "delegate_after": "delegate",
+            "delegated_amount_after": 50000,
+            "spare_closed": True,
+            "spare_lamports_before_close": 780225,
+            "holder_lamports_before": 0,
+            "holder_lamports_delta": 780225,
+            "src_tail_hex":
+                "020d000000070000001b0000000000000000",
+            "dst_tail_hex":
+                "020d000000070000001b0000000800010000",
+            "mint_tail_hex":
+                "01" + "09000000" + "1a002100"
+                + "00" * 32 + "01",
+            "alt_mint_tail_hex":
+                "011a002100" + "ab" * 32 + "0009000000",
+            "setup": [{"step": step, "err": None}
+                      for step in ['create-multisig',
+ 'create-mint',
+ 'create-alt_mint',
+ 'create-src',
+ 'create-dst',
+ 'create-spare',
+ 'initialize-multisig',
+ 'initialize-non-transferable',
+ 'initialize-pausable',
+ 'initialize-mint',
+ 'initialize-alt-pausable',
+ 'initialize-alt-non-transferable',
+ 'initialize-alt-mint',
+ 'initialize-src',
+ 'initialize-dst',
+ 'initialize-spare']],
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "return_data_hex": (
+                     ret.hex() if ret is not None
+                     else None),
+                 "return_match": True,
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model,
+                     ret), kind, code
+                in zip(cases, kinds, codes,
+                       strict=True)]}
+
+    def test_multisig_memo_pausable_nontransferable_gate(self):
+        gate = test_validator \
+            ._multisig_memo_pausable_nontransferable_leg_ok
+        leg = self \
+            ._multisig_memo_pausable_nontransferable_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "non_transferable_decoded": False}))
+        self.assertFalse(gate(
+            {**leg, "alt_non_transferable_decoded": False}))
+        self.assertFalse(gate(
+            {**leg, "alt_paused_decoded": True}))
+        self.assertFalse(gate(
+            {**leg, "paused_decoded": False}))
+        self.assertFalse(gate(
+            {**leg, "memo_dst_decoded": True}))
+        self.assertFalse(gate(
+            {**leg, "dst_owner": "holder"}))
+        self.assertFalse(gate(
+            {**leg, "pause_authority_after": "new-key"}))
+        self.assertFalse(gate(
+            {**leg, "freeze_authority_after": "freeze-key"}))
+        self.assertFalse(gate(
+            {**leg, "dst_state_after": 1}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1004044}))
+        self.assertFalse(gate(
+            {**leg, "spare_closed": False}))
+        self.assertFalse(gate(
+            {**leg, "memo_error_code": 37}))
+        self.assertFalse(gate(
+            {**leg, "mint_paused_error_code": 37}))
+        self.assertFalse(gate(
+            {**leg, "non_transferable_error_code": 67}))
+        self.assertFalse(gate(
+            {**leg, "mint_required_error_code": 37}))
+        self.assertFalse(gate(
+            {**leg, "already_in_use_error_code": 51}))
+        self.assertFalse(gate(
+            {**leg, "owner_mismatch_error_code": 15}))
+        self.assertFalse(gate(
+            {**leg, "immutable_owner_error_code": 12}))
+        self.assertFalse(gate(
+            {**leg, "authority_not_supported_error_code": 29}))
+        self.assertFalse(gate(
+            {**leg, "frozen_error_code": 37}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 183}))
+        self.assertFalse(gate(
+            {**leg, "alt_mint_len": 183}))
+        self.assertFalse(gate(
+            {**leg, "account_len": 178}))
+        self.assertFalse(gate(
+            {**leg, "required_account_len": 183}))
+
+    def test_multisig_memo_pausable_nontransferable_mutations(self):
+        gate = test_validator \
+            ._multisig_memo_pausable_nontransferable_leg_ok
+        leg = self \
+            ._multisig_memo_pausable_nontransferable_leg()
+        # Re-initializing either mint extension,
+        # toggling the gate or pausing below threshold
+        # or by the wrong authority, any transfer form
+        # into the gated destination, minting or
+        # burning while paused or frozen, transferring
+        # from the frozen source, rotating the
+        # immutable owner, or freezing or resuming by
+        # a rotated or cleared authority succeeding
+        # each fails.
+        for index in (1,
+ 2,
+ 4,
+ 5,
+ 6,
+ 7,
+ 9,
+ 10,
+ 11,
+ 12,
+ 16,
+ 17,
+ 18,
+ 19,
+ 20,
+ 21,
+ 23,
+ 24,
+ 25,
+ 26,
+ 27,
+ 28,
+ 30,
+ 33,
+ 34,
+ 35,
+ 38,
+ 41,
+ 43,
+ 45,
+ 48,
+ 51,
+ 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The account-size query, minting, toggling the
+        # gate, minting into or burning out of the
+        # gated account, approving, pausing, resuming,
+        # freezing, thawing, closing the spare, or
+        # rotating or clearing either authority failing
+        # each fails.
+        for index in (0,
+ 3,
+ 8,
+ 13,
+ 14,
+ 15,
+ 22,
+ 29,
+ 31,
+ 32,
+ 36,
+ 37,
+ 39,
+ 40,
+ 42,
+ 44,
+ 46,
+ 47,
+ 49,
+ 50,
+ 52):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 37}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        # The precedence reading the other way -- a
+        # transfer into the gated destination as the
+        # memo refusal (Custom 36) or the paused
+        # refusal (Custom 67) instead of
+        # non-transferable, the plain form as the
+        # missing-mint refusal (Custom 31), a transfer
+        # into the frozen destination as the frozen
+        # refusal, a transfer from the frozen source
+        # as non-transferable instead of frozen,
+        # minting or burning the frozen destination
+        # while paused as the paused refusal,
+        # re-initializing as the invalid-combination
+        # refusal (Custom 51), rotating the owner as
+        # the clear-owner refusal (Custom 12), or
+        # resuming after the clear as the no-authority
+        # refusal -- the account-size query answering
+        # 183, or a refusal that moved state each fail.
+        for index, kind, code in (
+                (9, "Custom", 36), (10, "Custom", 36),
+                (11, "Custom", 36), (16, "Custom", 36),
+                (12, "Custom", 31), (23, "Custom", 67),
+                (23, "Custom", 36), (24, "Custom", 67),
+                (25, "Custom", 31), (26, "Custom", 67),
+                (30, "Custom", 67), (33, "Custom", 67),
+                (33, "Custom", 17), (43, "Custom", 36),
+                (53, "Custom", 67), (53, "Custom", 17),
+                (38, "Custom", 37), (34, "Custom", 67),
+                (35, "Custom", 67), (27, "Custom", 37),
+                (28, "Custom", 37), (1, "Custom", 51),
+                (2, "Custom", 51), (18, "Custom", 12),
+                (51, "Custom", 29), (4, "Custom", 4)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case,
+                 "return_data_hex": "b700000000000000"}
+                if i == 0 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 23 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
+    def test_multisig_memo_pausable_nontransferable_precedence(self):
+        # The leg is registered once, under its own
+        # result variable, and selectable by name.
+        self.assertEqual(
+            test_validator.LEG_NAMES.count(
+                "token_2022_multisig_memo_pausable"
+                "_nontransferable"),
+            1)
+        self.assertEqual(
+            test_validator.LEG_RESULT_VARS[
+                "token_2022_multisig_memo_pausable"
+                "_nontransferable"],
+            "multisig_memo_pausable_nontransferable")
+        self.assertEqual(
+            test_validator.parse_leg_filter(
+                "token_2022_multisig_memo_pausable"
+                "_nontransferable"),
+            ("token_2022_multisig_memo_pausable"
+             "_nontransferable",))
+        # The pinned codes are the memo, paused,
+        # non-transferable, missing-mint,
+        # already-in-use, owner-mismatch,
+        # immutable-owner, authority-not-supported,
+        # and frozen refusals, under the leg's own
+        # prefix.
+        self.assertEqual(test_validator.MPN_MEMO_CODE, 36)
+        self.assertEqual(test_validator.MPN_PAUSED_CODE, 67)
+        self.assertEqual(
+            test_validator.MPN_NON_TRANSFERABLE_CODE, 37)
+        self.assertEqual(
+            test_validator.MPN_MINT_REQUIRED_CODE, 31)
+        self.assertEqual(
+            test_validator.MPN_ALREADY_IN_USE_CODE, 6)
+        self.assertEqual(
+            test_validator.MPN_OWNER_MISMATCH_CODE, 4)
+        self.assertEqual(
+            test_validator.MPN_IMMUTABLE_OWNER_CODE, 34)
+        self.assertEqual(
+            test_validator
+            .MPN_AUTHORITY_NOT_SUPPORTED_CODE, 15)
+        self.assertEqual(test_validator.MPN_FROZEN_CODE, 17)
+        cases = self \
+            ._multisig_memo_pausable_nontransferable_cases()
+        by_label = {case[0]: case for case in cases}
+        memo_program = chain.b58decode(
+            memo_bridge.MEMO_PROGRAM_ID)
+        # With no memo the case is the transfer alone;
+        # with a memo the memo instruction immediately
+        # precedes it; the separated case puts a system
+        # transfer between them. All refuse, paused or
+        # not, and the precedence itself -- Custom 37
+        # ahead of Custom 67, Custom 36, and Custom 31
+        # -- is pinned by the gate's error-code row.
+        for label in ("transfer-checked-no-memo",
+                      "transfer-checked-no-memo"
+                      "-while-paused",
+                      "transfer-plain-no-memo"
+                      "-while-paused"):
+            case = by_label[label]
+            self.assertEqual(len(case[1]), 1)
+            self.assertFalse(case[2])
+        for label in ("transfer-checked-with-memo",
+                      "transfer-checked-with-memo"
+                      "-while-paused",
+                      "transfer-with-memo-after-resume"):
+            case = by_label[label]
+            self.assertEqual(len(case[1]), 2)
+            self.assertEqual(case[1][0][0], memo_program)
+            self.assertFalse(case[2])
+        separated = by_label[
+            "transfer-checked-memo-separated"]
+        self.assertEqual(len(separated[1]), 3)
+        self.assertEqual(separated[1][0][0], memo_program)
+        self.assertNotEqual(separated[1][1][0],
+                            memo_program)
+        self.assertFalse(separated[2])
+        # Administration lands and movement does not:
+        # approving, memo toggling, freeze, thaw, and
+        # close succeed while paused, every transfer
+        # form refuses, and neither the memo gate nor
+        # non-transferable blocks MintTo in or a burn
+        # out of the gated account unpaused.
+        for label in ("approve-delegate",
+                      "mint-to-gated-dst-no-memo",
+                      "burn-gated-dst-no-memo",
+                      "disable-memo-dst-two-members"
+                      "-while-paused",
+                      "enable-memo-dst-two-members"
+                      "-while-paused",
+                      "freeze-dst-while-paused",
+                      "thaw-dst-while-paused",
+                      "close-spare-while-paused",
+                      "disable-memo-dst-stranded-paused"):
+            self.assertTrue(by_label[label][2], label)
+        for label in ("transfer-checked-no-memo",
+                      "transfer-checked-with-memo",
+                      "transfer-plain-no-memo",
+                      "delegate-transfer-no-memo",
+                      "delegate-transfer-with-memo",
+                      "transfer-checked-no-memo"
+                      "-while-paused",
+                      "delegate-transfer-no-memo"
+                      "-while-paused",
+                      "mint-to-gated-dst-while-paused",
+                      "burn-gated-dst-while-paused",
+                      "rotate-dst-owner-two-members"):
+            self.assertFalse(by_label[label][2], label)
+
+
     def _multisig_memo_transfer_cpi_guard_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "delegate",

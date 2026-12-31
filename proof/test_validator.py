@@ -2975,6 +2975,7 @@ LEG_NAMES = (
     "token_2022_multisig_memo_nontransferable",
     "token_2022_multisig_memo_interest",
     "token_2022_multisig_interest_cpi_guard",
+    "token_2022_multisig_memo_pausable_nontransferable",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3147,6 +3148,8 @@ LEG_RESULT_VARS = {
         "multisig_memo_interest",
     "token_2022_multisig_interest_cpi_guard":
         "multisig_interest_cpi_guard",
+    "token_2022_multisig_memo_pausable_nontransferable":
+        "multisig_memo_pausable_nontransferable",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -56571,6 +56574,1120 @@ def _multisig_interest_cpi_guard_leg(url, payer):
     return leg
 
 
+# --- pinned Token-2022 memo + pausable + non-transferable leg ---
+# The pair legs ran MemoTransfer beside Pausable and
+# beside NonTransferable, and NonTransferable beside
+# Pausable, so this leg crosses all three at once:
+# NonTransferable (mint extension type 9, empty value)
+# and Pausable (mint extension type 26, 33-byte value)
+# on one 207-byte mint (165 + 1 + 4 + 37), initialized
+# non-transferable first before InitializeMint, and a
+# second 207-byte mint initialized pausable first, so
+# the mint pair coexists in both InitializeMint orders
+# with the tail in initialization order; MemoTransfer
+# (account extension type 8, one-byte flag) is enabled
+# on the destination, an account extension with no
+# InitializeMint order of its own. Accounts are 183
+# bytes carrying the NonTransferableAccount (type 13),
+# ImmutableOwner (type 7), and PausableAccount
+# (type 27) zero-length tails InitializeAccount
+# writes plus room for the memo flag, so
+# GetAccountDataSize answers the 178 bytes the mint
+# alone requires, and re-initializing either mint
+# extension refuses Custom 6. One 2-of-3 multisig is
+# the pause authority of both mints and owns the
+# destination, so pausing and toggling the memo gate
+# take the same threshold; plain keys are mint and
+# freeze authorities and a holder owns the source and
+# the empty spare. The interaction pinned is the
+# three-way precedence: every transfer form into the
+# gated destination -- checked, plain, and delegate,
+# with no memo, a separated memo, or an immediately
+# preceding memo -- refuses Custom 37
+# non-transferable, before the pause, while paused,
+# after resume, and stranded paused, so the paused
+# Custom 67, the memo-required Custom 36, and the
+# plain form's missing-mint Custom 31 never surface
+# on a transfer, and into the frozen destination
+# Custom 37 still precedes the frozen state; only a
+# frozen source refuses ahead of it, at Custom 17,
+# paused or not. The pause still gates what the
+# other two do not: MintTo in and a burn out of the
+# gated account land unpaused with no memo and
+# refuse Custom 67 while paused, while minting and
+# burning the frozen destination while paused refuse
+# Custom 17 ahead of the pause. Memo toggling,
+# freeze, thaw, and closing the empty spare land
+# while paused. The authorities move independently:
+# the destination owner cannot rotate at all, the
+# ImmutableOwner tail refusing Custom 34, so the
+# multisig cannot be rotated away from the gate;
+# rotating the freeze authority strands the former
+# key (Custom 4) while the pause and memo gates
+# stand; rotating the pause authority at threshold
+# strands the former multisig for pausing alone,
+# and clearing it while paused strands the mint
+# paused (resume Custom 15) with the memo gate still
+# toggling at threshold on the frozen destination.
+# Every refusal leaves every watched account's bytes
+# and lamports unchanged, exact modeled bytes after
+# every case. Other extensions are not exercised.
+MPN_MINT_LEN = 207
+MPN_ACCOUNT_LEN = 183
+MPN_REQUIRED_ACCOUNT_LEN = 178
+MPN_SRC_AMOUNT = 1_000_000
+MPN_REFUSAL_AMOUNT = 111_111
+MPN_MINT_TO_DST_AMOUNT = 5_000
+MPN_BURN_DST_AMOUNT = 957
+MPN_APPROVED_AMOUNT = 50_000
+MPN_DELEGATE_AMOUNT = 10_001
+MPN_MEMO_CODE = 36
+MPN_PAUSED_CODE = 67
+MPN_NON_TRANSFERABLE_CODE = 37
+MPN_MINT_REQUIRED_CODE = 31
+MPN_ALREADY_IN_USE_CODE = 6
+MPN_OWNER_MISMATCH_CODE = 4
+MPN_IMMUTABLE_OWNER_CODE = 34
+MPN_AUTHORITY_NOT_SUPPORTED_CODE = 15
+MPN_FROZEN_CODE = 17
+
+
+def memo_pausable_nontransferable_mint_bytes(
+        model, pubkeys, reversed_order=False):
+    """Exact modeled bytes of the 207-byte mint. Pure.
+    The 82-byte base mint (plain mint authority, the
+    modeled freeze authority role) zero-padded to 165
+    bytes, account type 1, then the empty
+    NonTransferable TLV and the Pausable TLV (the
+    modeled pause authority role and paused flag), in
+    the order the leg initializes them;
+    reversed_order is the second mint's
+    pausable-first tail. Authority roles resolve
+    through pubkeys, None is the zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    non_transferable_tlv = struct.pack("<HH", 9, 0)
+    pausable_tlv = (struct.pack("<HH", 26, 33)
+                    + slot(model["pause_authority"])
+                    + bytes([1 if model["paused"] else 0]))
+    tail = (pausable_tlv + non_transferable_tlv
+            if reversed_order
+            else non_transferable_tlv + pausable_tlv)
+    freeze = model["freeze_authority"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": (pubkeys[freeze]
+                                     if freeze
+                                     else None)})
+            + bytes(behavior.ACCOUNT_LEN - behavior.MINT_LEN)
+            + bytes([1]) + tail)
+
+
+def memo_pausable_nontransferable_mint_decode(
+        data, reversed_order=False):
+    """Decoded extension fields of a modeled triple
+    mint, or None if the tail is not account type 1
+    with the empty type-9 TLV and the 33-byte type-26
+    TLV in the named order. Pure. The pause authority
+    decodes as a raw pubkey, None for the all-zero
+    OptionalNonZeroPubkey."""
+    if not data or len(data) != MPN_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    pos = behavior.ACCOUNT_LEN + 1
+
+    def pausable_at(offset):
+        if struct.unpack_from("<HH", data, offset) \
+                != (26, 33):
+            return None
+        authority = data[offset + 4:offset + 36]
+        if data[offset + 36] not in (0, 1):
+            return None
+        return {
+            "non_transferable": True,
+            "pause_authority": (
+                None if authority == bytes(32)
+                else authority),
+            "paused": bool(data[offset + 36]),
+        }
+
+    if reversed_order:
+        pausable = pausable_at(pos)
+        if struct.unpack_from("<HH", data, pos + 37) \
+                != (9, 0):
+            return None
+    else:
+        if struct.unpack_from("<HH", data, pos) != (9, 0):
+            return None
+        pausable = pausable_at(pos + 4)
+    return pausable
+
+
+def memo_pausable_nontransferable_account_bytes(
+        mint, owner, amount, state, memo, delegate=None,
+        delegated_amount=0):
+    """Exact modeled bytes of a 183-byte token account
+    for the triple mint. Pure: the 165-byte base
+    account, account type 2, the zero-length
+    NonTransferableAccount (type 13), ImmutableOwner
+    (type 7), and PausableAccount (type 27) TLVs
+    InitializeAccount writes, then the MemoTransfer
+    TLV (type 8, the flag byte) once the gate is
+    first enabled, memo None before that, zero-padded
+    to 183 bytes."""
+    out = (behavior.encode_account({
+               "initialized": True, "mint": mint,
+               "owner": owner, "amount": amount,
+               "delegate": delegate, "state": state,
+               "is_native": None,
+               "delegated_amount": delegated_amount,
+               "close_authority": None})
+           + bytes([2])
+           + struct.pack("<HH", 13, 0)
+           + struct.pack("<HH", 7, 0)
+           + struct.pack("<HH", 27, 0))
+    if memo is not None:
+        out += (struct.pack("<HH", 8, 1)
+                + bytes([1 if memo else 0]))
+    return out + bytes(MPN_ACCOUNT_LEN - len(out))
+
+
+def memo_pausable_nontransferable_account_decode(data):
+    """Decoded extension fields of a modeled 183-byte
+    account, or None if the tail is not account type
+    2 then the zero-length type-13, type-7, and
+    type-27 TLVs followed by zero padding or the
+    one-byte type-8 TLV. Pure. A gate never enabled
+    decodes as memo None."""
+    if not data or len(data) != MPN_ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 1:]
+    if struct.unpack_from("<HH", tail) != (13, 0):
+        return None
+    if struct.unpack_from("<HH", tail, 4) != (7, 0):
+        return None
+    if struct.unpack_from("<HH", tail, 8) != (27, 0):
+        return None
+    rest = tail[12:]
+    if rest == bytes(len(rest)):
+        return {"non_transferable_account": True,
+                "immutable_owner": True,
+                "pausable_account": True, "memo": None}
+    kind, size = struct.unpack_from("<HH", rest)
+    if (kind, size) != (8, 1) or rest[4] not in (0, 1):
+        return None
+    return {"non_transferable_account": True,
+            "immutable_owner": True,
+            "pausable_account": True,
+            "memo": bool(rest[4])}
+
+
+def multisig_memo_pausable_nontransferable_cases(addresses):
+    """(label, instructions, expect_ok, reason, signers,
+    model, expected_return) rows. Pure. instructions
+    is a tuple sent as one signed transaction, because
+    the memo cases are about what precedes the
+    transfer inside the transaction. addresses
+    carries member_a..c, mallory, holder, delegate,
+    mint_key, freeze_key, new_key, payer, multisig,
+    mint, alt_mint, src, dst, and spare. The multisig
+    is already initialized 2-of-3, is the pause
+    authority of both mints, and owns the
+    destination; mint_key and freeze_key are the
+    plain mint and freeze authorities and the holder
+    owns the source and the empty spare, all three
+    accounts starting initialized and empty with no
+    delegate and the memo gate never enabled. Model
+    is the exact state after the case: supply, source
+    and destination amounts, the source and
+    destination base states, the memo flag (None
+    before the first enable writes the TLV), the
+    paused flag, which role holds the pause and
+    freeze authorities (None once cleared), the
+    destination owner role, the source delegate role
+    and delegated amount, and whether the spare is
+    closed. expected_return is the exact return-data
+    bytes the account-size case answers, or None
+    where nothing is answered. Each refusal differs
+    from a succeeding instruction in one respect --
+    threshold, signer set, the unsigned multisig
+    listed as a signer account, authority account,
+    memo placement, instruction form, an account
+    being frozen, the mint being non-transferable or
+    paused, an owner being immutable, or an authority
+    being rotated or cleared."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    spare = addresses["spare"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    mint_key = addresses["mint_key"]
+    freeze_key = addresses["freeze_key"]
+    new_key = addresses["new_key"]
+    payer = addresses["payer"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    token_key = chain.b58decode(token_2022)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+    frozen = ACCOUNT_STATE_FROZEN
+    live = ACCOUNT_STATE_INITIALIZED
+    model = {
+        "supply": 0,
+        "src_amount": 0, "dst_amount": 0,
+        "src_state": live, "dst_state": live,
+        "memo_dst": None, "paused": False,
+        "pause_authority": "multisig",
+        "freeze_authority": "freeze_key",
+        "dst_owner": "multisig",
+        "delegate": None, "delegated_amount": 0,
+        "spare_closed": False}
+    rows = []
+
+    def add(label, instructions, expect_ok, reason,
+            signers, expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instructions, expect_ok,
+                     reason, signers, model,
+                     expected_return))
+
+    def memo_gate(enable, authority, signer_accounts,
+                  **kwargs):
+        return memo_transfer_instruction(
+            dst, authority, signer_accounts, enable,
+            **kwargs)
+
+    def pause(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts, **kwargs)
+
+    def resume(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts, pause=False,
+            **kwargs)
+
+    def into(amount, authority=None, signer_accounts=(),
+             **kwargs):
+        return extension_transfer_checked_instruction(
+            src, mint, dst,
+            holder if authority is None else authority,
+            signer_accounts, amount,
+            authority_signer=True, **kwargs)
+
+    def plain_into(amount):
+        return (token_key,
+                [(src, False, True), (dst, False, True),
+                 (holder, True, False)],
+                bytes([3]) + struct.pack("<Q", amount))
+
+    def mint_to(dest, amount):
+        return multisig_mint_instruction(
+            mint, dest, mint_key, [], amount, token_2022,
+            authority_signer=True)
+
+    def burn(account, authority, signer_accounts, amount,
+             **kwargs):
+        return multisig_burn_instruction(
+            account, mint, authority, signer_accounts,
+            amount, token_2022, **kwargs)
+
+    def approve(amount):
+        return multisig_approve_instruction(
+            src, delegate, holder, amount, token_2022)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority,
+                      **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def freeze(account, authority, signer_accounts,
+               thaw=False, **kwargs):
+        return multisig_freeze_instruction(
+            account, mint, authority, signer_accounts,
+            token_2022, thaw=thaw, **kwargs)
+
+    def u64(value):
+        return struct.pack("<Q", value)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("the same member listed twice does not "
+                 "count twice toward the threshold")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    non_transferable = ("the mint is non-transferable, so "
+                        "the balance cannot move; the "
+                        "paused, memo-required, and "
+                        "missing-mint refusals are "
+                        "never reached")
+    refusal = MPN_REFUSAL_AMOUNT
+    two = [(a, True), (b, True)]
+    # The account size the mint alone requires is the
+    # non-transferable pair's 178, and re-initializing
+    # either mint extension refuses. Funding the source
+    # lands, and enabling the memo gate on the
+    # multisig-owned destination takes the threshold
+    # shapes and the right authority account, then
+    # lands.
+    add("get-account-data-size",
+        (get_account_data_size_instruction(mint,
+                                           token_2022),),
+        True, None, (), u64(MPN_REQUIRED_ACCOUNT_LEN))
+    add("reinitialize-non-transferable",
+        (initialize_non_transferable_instruction(mint),),
+        False, "the non-transferable extension cannot "
+               "be initialized after the mint", ())
+    add("reinitialize-pausable",
+        (initialize_pausable_instruction(mint, multisig),),
+        False, "the pausable extension cannot be "
+               "initialized after the mint", ())
+    add("mint-to-src",
+        (mint_to(src, MPN_SRC_AMOUNT),),
+        True, None, ("mint_key",),
+        supply=MPN_SRC_AMOUNT, src_amount=MPN_SRC_AMOUNT)
+    add("enable-memo-dst-one-member",
+        (memo_gate(True, multisig, [(a, True)]),),
+        False, threshold, ("member_a",))
+    add("enable-memo-dst-member-and-nonmember",
+        (memo_gate(True, multisig,
+                   [(a, True), (mallory, True)]),),
+        False, nonmember, ("member_a", "mallory"))
+    add("enable-memo-dst-unsigned-multisig-beside-one-member",
+        (memo_gate(True, multisig,
+                   [(multisig, False), (a, True)]),),
+        False, unsigned, ("member_a",))
+    add("enable-memo-dst-wrong-authority",
+        (memo_transfer_instruction(
+            dst, mallory, [], True,
+            authority_signer=True),),
+        False, "the signer is not the account owner",
+        ("mallory",))
+    add("enable-memo-dst-two-members",
+        (memo_gate(True, multisig, two),),
+        True, None, ("member_a", "member_b"),
+        memo_dst=True)
+    # Into the gated destination unpaused every
+    # transfer form refuses non-transferable: no memo,
+    # a separated memo, and an immediately preceding
+    # memo alike, the plain form, and the approved
+    # delegate's transfer with and without one, so the
+    # memo-required and missing-mint refusals never
+    # surface. MintTo in and a burn out of the gated
+    # account need no memo and land, and the
+    # destination owner cannot be reassigned instead
+    # of transferring.
+    add("transfer-checked-no-memo", (into(refusal),),
+        False, non_transferable, ("holder",))
+    add("transfer-checked-memo-separated",
+        (memo_instruction(b"separated", [(holder, True)]),
+         (system_key,
+          [(payer, True, True), (mallory, False, True)],
+          struct.pack("<IQ", 2, 1)),
+         into(refusal)),
+        False, non_transferable + "; a system transfer "
+               "between the memo and the transfer also "
+               "breaks immediacy, but the "
+               "non-transferable refusal is read first",
+        ("holder",))
+    add("transfer-checked-with-memo",
+        (memo_instruction(b"incoming", [(holder, True)]),
+         into(refusal)),
+        False, non_transferable + "; the memo satisfies "
+               "the gate and the balance still cannot "
+               "move", ("holder",))
+    add("transfer-plain-no-memo", (plain_into(refusal),),
+        False, non_transferable + "; the plain form "
+               "carries no mint account, and the "
+               "missing-mint refusal never surfaces",
+        ("holder",))
+    add("mint-to-gated-dst-no-memo",
+        (mint_to(dst, MPN_MINT_TO_DST_AMOUNT),),
+        True, None, ("mint_key",),
+        supply=model["supply"] + MPN_MINT_TO_DST_AMOUNT,
+        dst_amount=(model["dst_amount"]
+                    + MPN_MINT_TO_DST_AMOUNT))
+    add("burn-gated-dst-no-memo",
+        (burn(dst, multisig, two, MPN_BURN_DST_AMOUNT),),
+        True, None, ("member_a", "member_b"),
+        supply=model["supply"] - MPN_BURN_DST_AMOUNT,
+        dst_amount=(model["dst_amount"]
+                    - MPN_BURN_DST_AMOUNT))
+    add("approve-delegate", (approve(MPN_APPROVED_AMOUNT),),
+        True, None, ("holder",),
+        delegate="delegate",
+        delegated_amount=MPN_APPROVED_AMOUNT)
+    add("delegate-transfer-no-memo",
+        (into(MPN_DELEGATE_AMOUNT, authority=delegate),),
+        False, non_transferable + "; the delegate's "
+               "authority does not waive any gate",
+        ("delegate",))
+    add("delegate-transfer-with-memo",
+        (memo_instruction(b"delegated"),
+         into(MPN_DELEGATE_AMOUNT, authority=delegate)),
+        False, non_transferable, ("delegate",))
+    add("rotate-dst-owner-two-members",
+        (set_authority(dst, multisig, two, 2, holder),),
+        False, "the account owner is immutable; the "
+               "destination cannot be reassigned instead "
+               "of transferring, so the multisig cannot "
+               "be rotated away from the gate",
+        ("member_a", "member_b"))
+    # Pausing takes the threshold shapes and the right
+    # authority account, then lands. While paused every
+    # transfer form still refuses non-transferable
+    # ahead of the pause, the memo gate, and the plain
+    # form's missing mint, while MintTo in and a burn
+    # out refuse paused and memo toggling lands both
+    # ways without lifting either refusal.
+    add("pause-one-member", (pause(multisig, [(a, True)]),),
+        False, threshold, ("member_a",))
+    add("pause-duplicate-member",
+        (pause(multisig, [(a, True), (a, True)]),),
+        False, duplicate, ("member_a",))
+    add("pause-wrong-authority",
+        (pause(holder, two),),
+        False, "the authority account is not the "
+               "mint's pause authority",
+        ("member_a", "member_b"))
+    add("pause-two-members", (pause(multisig, two),),
+        True, None, ("member_a", "member_b"), paused=True)
+    add("transfer-checked-no-memo-while-paused",
+        (into(refusal),),
+        False, non_transferable + "; the mint is paused "
+               "and the destination requires a memo as "
+               "well, but the non-transferable refusal "
+               "is read first", ("holder",))
+    add("transfer-checked-with-memo-while-paused",
+        (memo_instruction(b"incoming", [(holder, True)]),
+         into(refusal)),
+        False, non_transferable + "; the memo satisfies "
+               "the gate and the mint is paused as "
+               "well, but the non-transferable refusal "
+               "is read first", ("holder",))
+    add("transfer-plain-no-memo-while-paused",
+        (plain_into(refusal),),
+        False, non_transferable + "; the plain form "
+               "carries no mint account to read the "
+               "paused flag from, and the missing-mint "
+               "refusal still never surfaces",
+        ("holder",))
+    add("delegate-transfer-no-memo-while-paused",
+        (into(MPN_DELEGATE_AMOUNT, authority=delegate),),
+        False, non_transferable + "; the delegate's "
+               "authority does not waive any gate while "
+               "paused either", ("delegate",))
+    add("mint-to-gated-dst-while-paused",
+        (mint_to(dst, refusal),),
+        False, "the mint is paused; minting is refused",
+        ("mint_key",))
+    add("burn-gated-dst-while-paused",
+        (burn(dst, multisig, two, refusal),),
+        False, "the mint is paused; burning is refused",
+        ("member_a", "member_b"))
+    add("disable-memo-dst-two-members-while-paused",
+        (memo_gate(False, multisig,
+                   [(b, True), (c, True)]),),
+        True, None, ("member_b", "member_c"),
+        memo_dst=False)
+    add("transfer-no-memo-while-paused-after-disable",
+        (into(refusal),),
+        False, non_transferable + "; disabling the gate "
+               "does not unpause the mint or make the "
+               "balance transferable", ("holder",))
+    add("enable-memo-dst-two-members-while-paused",
+        (memo_gate(True, multisig, [(a, True), (c, True)]),),
+        True, None, ("member_a", "member_c"),
+        memo_dst=True)
+    # Freezing and thawing land while paused. Into the
+    # frozen destination while paused the transfer
+    # still refuses non-transferable, while MintTo in
+    # and a burn out refuse frozen ahead of the pause.
+    # A frozen source is the one refusal read ahead of
+    # non-transferable, paused or not. The empty spare
+    # closes while paused.
+    add("freeze-dst-while-paused",
+        (freeze(dst, freeze_key, [],
+                authority_signer=True),),
+        True, None, ("freeze_key",), dst_state=frozen)
+    add("transfer-with-memo-into-frozen-while-paused",
+        (memo_instruction(b"incoming", [(holder, True)]),
+         into(refusal)),
+        False, non_transferable + "; the destination is "
+               "frozen and the mint is paused as well, "
+               "but the non-transferable refusal is "
+               "read first", ("holder",))
+    add("mint-to-frozen-dst-while-paused",
+        (mint_to(dst, refusal),),
+        False, "the destination is frozen and the mint "
+               "is paused; the frozen refusal is read "
+               "first", ("mint_key",))
+    add("burn-frozen-dst-while-paused",
+        (burn(dst, multisig, two, refusal),),
+        False, "the account is frozen and the mint is "
+               "paused; the frozen refusal is read "
+               "first", ("member_a", "member_b"))
+    add("thaw-dst-while-paused",
+        (freeze(dst, freeze_key, [], thaw=True,
+                authority_signer=True),),
+        True, None, ("freeze_key",), dst_state=live)
+    add("freeze-src-while-paused",
+        (freeze(src, freeze_key, [],
+                authority_signer=True),),
+        True, None, ("freeze_key",), src_state=frozen)
+    add("transfer-no-memo-from-frozen-src-while-paused",
+        (into(refusal),),
+        False, "the source is frozen; the frozen "
+               "refusal is read ahead of the "
+               "non-transferable, paused, and memo "
+               "gates", ("holder",))
+    add("thaw-src-while-paused",
+        (freeze(src, freeze_key, [], thaw=True,
+                authority_signer=True),),
+        True, None, ("freeze_key",), src_state=live)
+    add("close-spare-while-paused",
+        (multisig_close_instruction(
+            spare, holder, holder, [], token_2022,
+            authority_signer=True),),
+        True, None, ("holder",), spare_closed=True)
+    # Resuming takes the threshold, then lands, and
+    # the balance still cannot move. The freeze
+    # authority rotates to the holder, strands the
+    # former key, and freezes the gated destination,
+    # none of it touching the pause or memo gates.
+    add("resume-one-member", (resume(multisig, [(b, True)]),),
+        False, threshold, ("member_b",))
+    add("resume-two-members",
+        (resume(multisig, [(b, True), (c, True)]),),
+        True, None, ("member_b", "member_c"),
+        paused=False)
+    add("transfer-with-memo-after-resume",
+        (memo_instruction(b"incoming", [(holder, True)]),
+         into(refusal)),
+        False, non_transferable + "; resuming does not "
+               "make the balance transferable",
+        ("holder",))
+    add("rotate-freeze-authority",
+        (set_authority(mint, freeze_key, [], 1, holder,
+                       authority_signer=True),),
+        True, None, ("freeze_key",),
+        freeze_authority="holder")
+    add("freeze-dst-by-former-freeze-key",
+        (freeze(dst, freeze_key, [],
+                authority_signer=True),),
+        False, "the signer is no longer the freeze "
+               "authority", ("freeze_key",))
+    add("freeze-dst-by-holder",
+        (freeze(dst, holder, [], authority_signer=True),),
+        True, None, ("holder",), dst_state=frozen)
+    # The pause authority rotates at threshold to the
+    # plain key; the former multisig can no longer
+    # pause, the plain key pauses, and clearing it
+    # while paused strands the mint paused. The memo
+    # gate still toggles at threshold on the frozen
+    # destination, and the transfer still refuses
+    # non-transferable ahead of the stranded pause.
+    add("rotate-pause-authority-two-members",
+        (set_authority(mint, multisig, two, 16, new_key),),
+        True, None, ("member_a", "member_b"),
+        pause_authority="new_key")
+    add("pause-by-former-multisig",
+        (pause(multisig, [(a, True), (c, True)]),),
+        False, "the multisig is no longer the pause "
+               "authority", ("member_a", "member_c"))
+    add("pause-by-new-authority",
+        (pause(new_key, [], authority_signer=True),),
+        True, None, ("new_key",), paused=True)
+    add("clear-pause-authority-while-paused",
+        (set_authority(mint, new_key, [], 16, None,
+                       authority_signer=True),),
+        True, None, ("new_key",), pause_authority=None)
+    add("resume-after-pause-clear",
+        (resume(new_key, [], authority_signer=True),),
+        False, "the pause authority was cleared; no "
+               "account can resume the mint",
+        ("new_key",))
+    add("disable-memo-dst-stranded-paused",
+        (memo_gate(False, multisig,
+                   [(b, True), (c, True)]),),
+        True, None, ("member_b", "member_c"),
+        memo_dst=False)
+    add("transfer-no-memo-stranded-paused-after-disable",
+        (into(refusal),),
+        False, non_transferable + "; the mint is "
+               "stranded paused and the destination "
+               "frozen as well, but the "
+               "non-transferable refusal is read first",
+        ("holder",))
+    return rows
+
+
+def _multisig_memo_pausable_nontransferable_leg(url, payer):
+    """Memo-transfer + pausable + non-transferable leg.
+
+    Setup creates the 355-byte multisig, a 207-byte
+    mint whose NonTransferable and Pausable extensions
+    are initialized in that order before
+    InitializeMint, which names plain mint and freeze
+    authorities (the multisig is the pause authority),
+    a second 207-byte mint initialized in the reverse
+    order, and 183-byte source, destination, and spare
+    accounts -- holder-owned, multisig-owned, and
+    holder-owned -- starting initialized and empty
+    with the memo gate never enabled. The
+    multisig_memo_pausable_nontransferable_cases
+    sequence then runs as signed transactions with
+    the validator payer as fee payer only; bytes and
+    lamports of the multisig, both mints, source,
+    destination, spare, holder, and mallory are read
+    back after every case and compared to the exact
+    modeled state, refusals included, the spare's
+    rent landing in the holder account when it closes
+    while paused, and the return data parsed from
+    getTransaction is compared byte for byte. Other
+    extensions are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-memo-pausable-"
+            f"nontransferable-{name}".encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "alt_mint",
+                     "src", "dst", "spare")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": MPN_MINT_LEN,
+              "alt_mint": MPN_MINT_LEN,
+              "src": MPN_ACCOUNT_LEN,
+              "dst": MPN_ACCOUNT_LEN,
+              "spare": MPN_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    alt_mint = account_kps["alt_mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    spare = account_kps["spare"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-non-transferable", [payer], [
+        initialize_non_transferable_instruction(mint)])
+    send_step("initialize-pausable", [payer], [
+        initialize_pausable_instruction(mint, multisig)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-alt-pausable", [payer], [
+        initialize_pausable_instruction(alt_mint, multisig)])
+    send_step("initialize-alt-non-transferable", [payer], [
+        initialize_non_transferable_instruction(alt_mint)])
+    send_step("initialize-alt-mint", [payer], [
+        initialize_mint2_instruction(
+            alt_mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account, owner in (
+            ("initialize-src", src, holder.pubkey),
+            ("initialize-dst", dst, multisig),
+            ("initialize-spare", spare, holder.pubkey)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, owner,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+
+    pubkeys = {"multisig": multisig,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey,
+               "holder": holder.pubkey,
+               "new_key": new_key.pubkey}
+    alt_model = {
+        "supply": 0, "paused": False,
+        "pause_authority": "multisig",
+        "freeze_authority": "freeze_key"}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": memo_pausable_nontransferable_mint_bytes(
+                model, pubkeys),
+            "alt_mint":
+                memo_pausable_nontransferable_mint_bytes(
+                    alt_model, pubkeys,
+                    reversed_order=True),
+            "src":
+                memo_pausable_nontransferable_account_bytes(
+                    mint, holder.pubkey,
+                    model["src_amount"], model["src_state"],
+                    None,
+                    delegate=(delegate.pubkey
+                              if model["delegate"]
+                              else None),
+                    delegated_amount=
+                    model["delegated_amount"]),
+            "dst":
+                memo_pausable_nontransferable_account_bytes(
+                    mint, multisig, model["dst_amount"],
+                    model["dst_state"], model["memo_dst"]),
+            "spare": (None if model["spare_closed"] else
+                      memo_pausable_nontransferable_account_bytes(
+                          mint, holder.pubkey, 0,
+                          ACCOUNT_STATE_INITIALIZED, None)),
+            "holder": b"" if model["spare_closed"] else None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {**rents,
+                "spare": 0 if model["spare_closed"]
+                         else rents["spare"],
+                "holder": rents["spare"]
+                          if model["spare_closed"] else 0,
+                "mallory": 0}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "alt_mint": alt_mint, "src": src, "dst": dst,
+               "spare": spare, "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "delegate": delegate.pubkey,
+        "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "new_key": new_key.pubkey, "payer": payer.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key,
+                  "freeze_key": freeze_key,
+                  "new_key": new_key}
+    cases = multisig_memo_pausable_nontransferable_cases(
+        addresses)
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instructions, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            list(instructions))
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = memo_pausable_nontransferable_mint_decode(
+        final["mint"][1]) or {}
+    alt_decoded = memo_pausable_nontransferable_mint_decode(
+        final["alt_mint"][1], reversed_order=True) or {}
+    alt_mint_decoded = behavior.decode_mint(
+        final["alt_mint"][1]) or {}
+    decoded_src = \
+        memo_pausable_nontransferable_account_decode(
+            final["src"][1]) or {}
+    decoded_dst = \
+        memo_pausable_nontransferable_account_decode(
+            final["dst"][1]) or {}
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; one 2-of-3 multisig is the "
+                "pause authority of a 207-byte mint "
+                "carrying NonTransferable (type 9) "
+                "then Pausable (type 26), and of a "
+                "second 207-byte mint carrying the "
+                "pair in the reverse order, both "
+                "initialized before InitializeMint "
+                "with plain mint and freeze "
+                "authorities, so the pair coexists "
+                "in both orders, and owns the "
+                "183-byte destination, whose "
+                "MemoTransfer gate (type 8) it "
+                "toggles at the same threshold, "
+                "while the holder owns the 183-byte "
+                "source and spare. "
+                "GetAccountDataSize answers 178 and "
+                "re-initializing either mint "
+                "extension refuses Custom 6. Every "
+                "transfer form into the gated "
+                "destination, checked, plain, and "
+                "delegate, with no memo, a "
+                "separated memo, or an immediately "
+                "preceding memo, refuses Custom 37 "
+                "non-transferable before the pause, "
+                "while paused, after resume, and "
+                "stranded paused, so Custom 67, "
+                "Custom 36, and Custom 31 never "
+                "surface on a transfer, and into "
+                "the frozen destination Custom 37 "
+                "still precedes the frozen state; "
+                "only a frozen source refuses ahead "
+                "of it, at Custom 17. MintTo in and "
+                "a burn out of the gated account "
+                "land unpaused with no memo and "
+                "refuse Custom 67 while paused, "
+                "while minting and burning the "
+                "frozen destination while paused "
+                "refuse Custom 17 ahead of the "
+                "pause. Memo toggling, freeze, "
+                "thaw, and closing the empty spare "
+                "land while paused. The destination "
+                "owner cannot rotate (Custom 34), "
+                "rotating the freeze authority "
+                "strands the former key (Custom "
+                "4), and rotating then clearing "
+                "the pause authority while paused "
+                "strands the mint paused (resume "
+                "Custom 15) with the memo gate "
+                "still toggling at threshold. The "
+                "fee payer is a separate key and "
+                "signs no case as a member. Other "
+                "extensions are not exercised; not "
+                "an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "memo_program_id": memo_bridge.MEMO_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "alt_mint": chain.b58encode(alt_mint),
+        "mint_len": MPN_MINT_LEN,
+        "alt_mint_len": MPN_MINT_LEN,
+        "account_len": MPN_ACCOUNT_LEN,
+        "required_account_len": MPN_REQUIRED_ACCOUNT_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "spare": chain.b58encode(spare),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(multisig),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "freeze_authority_before":
+            chain.b58encode(freeze_key.pubkey),
+        "freeze_authority_rotated_to":
+            chain.b58encode(holder.pubkey),
+        "freeze_authority_after":
+            chain.b58encode(holder.pubkey),
+        "new_key_account": chain.b58encode(new_key.pubkey),
+        "pause_authority_before": chain.b58encode(multisig),
+        "pause_authority_rotated_to":
+            chain.b58encode(new_key.pubkey),
+        "pause_authority_after": None,
+        "pause_authority_decoded": b58_or_none(
+            decoded.get("pause_authority")),
+        "alt_pause_authority_decoded": b58_or_none(
+            alt_decoded.get("pause_authority")),
+        "alt_paused_decoded": alt_decoded.get("paused"),
+        "alt_supply_after": alt_mint_decoded.get("supply"),
+        "paused_after": final_model["paused"],
+        "paused_decoded": decoded.get("paused"),
+        "non_transferable_decoded":
+            decoded.get("non_transferable"),
+        "alt_non_transferable_decoded":
+            alt_decoded.get("non_transferable"),
+        "memo_dst_after": final_model["memo_dst"],
+        "memo_dst_decoded": decoded_dst.get("memo"),
+        "src_state_after": final_model["src_state"],
+        "dst_state_after": final_model["dst_state"],
+        "spare_closed": final["spare"] == (0, None),
+        "spare_lamports_before_close": rents["spare"],
+        "holder_lamports_before": 0,
+        "holder_lamports_after": final["holder"][0],
+        "holder_lamports_delta": final["holder"][0],
+        "memo_error_code": MPN_MEMO_CODE,
+        "mint_paused_error_code": MPN_PAUSED_CODE,
+        "non_transferable_error_code":
+            MPN_NON_TRANSFERABLE_CODE,
+        "mint_required_error_code": MPN_MINT_REQUIRED_CODE,
+        "already_in_use_error_code":
+            MPN_ALREADY_IN_USE_CODE,
+        "owner_mismatch_error_code":
+            MPN_OWNER_MISMATCH_CODE,
+        "immutable_owner_error_code":
+            MPN_IMMUTABLE_OWNER_CODE,
+        "authority_not_supported_error_code":
+            MPN_AUTHORITY_NOT_SUPPORTED_CODE,
+        "frozen_error_code": MPN_FROZEN_CODE,
+        "refusal_amount": MPN_REFUSAL_AMOUNT,
+        "approved_amount": MPN_APPROVED_AMOUNT,
+        "src_amount_before": 0,
+        "dst_amount_before": 0,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "delegate_after": final_model["delegate"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "alt_mint_tail_hex": (final["alt_mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "extension_decoded": {
+            **decoded,
+            "pause_authority": b58_or_none(
+                decoded.get("pause_authority"))},
+        "alt_extension_decoded": {
+            **alt_decoded,
+            "pause_authority": b58_or_none(
+                alt_decoded.get("pause_authority"))},
+        "src_extension_decoded": decoded_src,
+        "dst_extension_decoded": decoded_dst,
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and decoded.get("non_transferable") is True
+        and alt_decoded.get("non_transferable") is True
+        and alt_decoded.get("paused") is False
+        and alt_mint_decoded.get("supply") == 0
+        and decoded.get("paused") is True
+        and decoded.get("pause_authority") is None
+        and decoded_dst.get("memo") is False
+        and final_model["paused"]
+        and final_model["pause_authority"] is None
+        and final_model["freeze_authority"] == "holder"
+        and final_model["memo_dst"] is False
+        and final_model["dst_owner"] == "multisig"
+        and final_model["src_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["dst_state"]
+            == ACCOUNT_STATE_FROZEN
+        and final_model["spare_closed"]
+        and leg["holder_lamports_delta"]
+            == leg["spare_lamports_before_close"]
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"])
+    return leg
+
+
 # --- pinned Token-2022 memo-transfer + CPI-guard leg -----------
 # The first memo/CPI-guard leg put both account
 # extensions on the destination and sampled the guard
@@ -64464,6 +65581,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_interest_cpi_guard_leg(
                         url, payer)
                 multisig_interest_cpi_guard[
+                    "preload"] = preload
+            if "token_2022_multisig_memo_pausable" \
+                    "_nontransferable" in selected:
+                multisig_memo_pausable_nontransferable = \
+                    _multisig_memo_pausable_nontransferable_leg(
+                        url, payer)
+                multisig_memo_pausable_nontransferable[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -80545,6 +81669,511 @@ def _multisig_interest_cpi_guard_leg_ok(leg):
             None, None, None, None, None, '31'])
 
 
+def _multisig_memo_pausable_nontransferable_leg_ok(leg):
+    """Main-gate shape for the memo-transfer +
+    pausable + non-transferable triple multisig leg.
+    Pure. One 2-of-3 multisig is the pause authority
+    of a 207-byte mint carrying NonTransferable then
+    Pausable and of a second 207-byte mint carrying
+    the pair in the reverse order, both initialized
+    before InitializeMint with plain mint and freeze
+    authorities, and owns the 183-byte destination,
+    whose MemoTransfer gate it toggles at the same
+    threshold, while the holder owns the 183-byte
+    source and spare. GetAccountDataSize answers 178
+    and re-initializing either mint extension refuses
+    Custom 6. Every transfer form into the gated
+    destination, checked, plain, and delegate, with
+    no memo, a separated memo, or an immediately
+    preceding memo, refuses Custom 37
+    non-transferable before the pause, while paused,
+    after resume, and stranded paused, so Custom 67,
+    Custom 36, and Custom 31 never surface on a
+    transfer, and into the frozen destination Custom
+    37 still precedes the frozen state; only a frozen
+    source refuses ahead of it, at Custom 17. MintTo
+    in and a burn out of the gated account land
+    unpaused with no memo and refuse Custom 67 while
+    paused, while minting and burning the frozen
+    destination while paused refuse Custom 17 ahead
+    of the pause. Memo toggling, freeze, thaw, and
+    closing the empty spare land while paused. The
+    destination owner cannot rotate (Custom 34),
+    rotating the freeze authority strands the former
+    key (Custom 4), and rotating then clearing the
+    pause authority while paused strands the mint
+    paused (resume Custom 15) with the memo gate
+    still toggling at threshold."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("memo_program_id")
+            == memo_bridge.MEMO_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == MPN_MINT_LEN
+        and leg.get("alt_mint_len") == MPN_MINT_LEN
+        and leg.get("account_len") == MPN_ACCOUNT_LEN
+        and leg.get("required_account_len")
+            == MPN_REQUIRED_ACCOUNT_LEN
+        and leg.get("src_owner")
+            == leg.get("holder_account")
+        and leg.get("dst_owner")
+            == leg.get("multisig_account")
+        and leg.get("holder_account") not in members
+        and leg.get("delegate_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("new_key_account") not in members
+        and leg.get("pause_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("pause_authority_rotated_to")
+            == leg.get("new_key_account")
+        and leg.get("pause_authority_after") is None
+        and leg.get("pause_authority_decoded") is None
+        and leg.get("alt_pause_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("alt_paused_decoded") is False
+        and leg.get("alt_supply_after") == 0
+        and leg.get("paused_after") is True
+        and leg.get("paused_decoded") is True
+        and leg.get("non_transferable_decoded") is True
+        and leg.get("alt_non_transferable_decoded")
+            is True
+        and leg.get("freeze_authority_before")
+            not in members
+        and leg.get("freeze_authority_rotated_to")
+            == leg.get("holder_account")
+        and leg.get("freeze_authority_after")
+            == leg.get("holder_account")
+        and leg.get("memo_dst_after") is False
+        and leg.get("memo_dst_decoded") is False
+        and leg.get("src_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("dst_state_after")
+            == ACCOUNT_STATE_FROZEN
+        and leg.get("memo_error_code") == MPN_MEMO_CODE
+        and leg.get("mint_paused_error_code")
+            == MPN_PAUSED_CODE
+        and leg.get("non_transferable_error_code")
+            == MPN_NON_TRANSFERABLE_CODE
+        and leg.get("mint_required_error_code")
+            == MPN_MINT_REQUIRED_CODE
+        and leg.get("already_in_use_error_code")
+            == MPN_ALREADY_IN_USE_CODE
+        and leg.get("owner_mismatch_error_code")
+            == MPN_OWNER_MISMATCH_CODE
+        and leg.get("immutable_owner_error_code")
+            == MPN_IMMUTABLE_OWNER_CODE
+        and leg.get("authority_not_supported_error_code")
+            == MPN_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("frozen_error_code") == MPN_FROZEN_CODE
+        and leg.get("refusal_amount")
+            == MPN_REFUSAL_AMOUNT
+        and leg.get("approved_amount")
+            == MPN_APPROVED_AMOUNT
+        and leg.get("src_amount_before") == 0
+        and leg.get("dst_amount_before") == 0
+        and leg.get("supply_after") == 1004043
+        and leg.get("src_amount_after") == 1000000
+        and leg.get("dst_amount_after") == 4043
+        and leg.get("delegate_after") == "delegate"
+        and leg.get("delegated_amount_after") == 50000
+        and leg.get("spare_closed") is True
+        and leg.get("holder_lamports_before") == 0
+        and leg.get("holder_lamports_delta")
+            == leg.get("spare_lamports_before_close")
+        and leg.get("spare_lamports_before_close")
+        and leg.get("src_tail_hex")
+            == "020d000000070000001b0000000000000000"
+        and leg.get("dst_tail_hex")
+            == "020d000000070000001b0000000800010000"
+        and leg.get("mint_tail_hex")
+            == "01" + "09000000" + "1a002100"
+            + "00" * 32 + "01"
+        and len(leg.get("alt_mint_tail_hex") or "") == 84
+        and (leg.get("alt_mint_tail_hex") or "")
+            .startswith("011a002100")
+        and (leg.get("alt_mint_tail_hex") or "")
+            .endswith("0009000000")
+        and [s.get("step") for s in leg.get("setup") or []]
+            == ['create-multisig',
+             'create-mint',
+             'create-alt_mint',
+             'create-src',
+             'create-dst',
+             'create-spare',
+             'initialize-multisig',
+             'initialize-non-transferable',
+             'initialize-pausable',
+             'initialize-mint',
+             'initialize-alt-pausable',
+             'initialize-alt-non-transferable',
+             'initialize-alt-mint',
+             'initialize-src',
+             'initialize-dst',
+             'initialize-spare']
+        and all(s.get("err") is None
+                for s in leg.get("setup") or [])
+        and final_model.get("paused") is True
+        and final_model.get("pause_authority") is None
+        and final_model.get("freeze_authority") == "holder"
+        and final_model.get("memo_dst") is False
+        and final_model.get("dst_owner") == "multisig"
+        and final_model.get("src_state")
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model.get("dst_state")
+            == ACCOUNT_STATE_FROZEN
+        and final_model.get("spare_closed") is True
+        and final_model.get("delegated_amount") == 50000
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] ==
+            ['get-account-data-size',
+             'reinitialize-non-transferable',
+             'reinitialize-pausable',
+             'mint-to-src',
+             'enable-memo-dst-one-member',
+             'enable-memo-dst-member-and-nonmember',
+             'enable-memo-dst-unsigned-multisig-beside-one-member',
+             'enable-memo-dst-wrong-authority',
+             'enable-memo-dst-two-members',
+             'transfer-checked-no-memo',
+             'transfer-checked-memo-separated',
+             'transfer-checked-with-memo',
+             'transfer-plain-no-memo',
+             'mint-to-gated-dst-no-memo',
+             'burn-gated-dst-no-memo',
+             'approve-delegate',
+             'delegate-transfer-no-memo',
+             'delegate-transfer-with-memo',
+             'rotate-dst-owner-two-members',
+             'pause-one-member',
+             'pause-duplicate-member',
+             'pause-wrong-authority',
+             'pause-two-members',
+             'transfer-checked-no-memo-while-paused',
+             'transfer-checked-with-memo-while-paused',
+             'transfer-plain-no-memo-while-paused',
+             'delegate-transfer-no-memo-while-paused',
+             'mint-to-gated-dst-while-paused',
+             'burn-gated-dst-while-paused',
+             'disable-memo-dst-two-members-while-paused',
+             'transfer-no-memo-while-paused-after-disable',
+             'enable-memo-dst-two-members-while-paused',
+             'freeze-dst-while-paused',
+             'transfer-with-memo-into-frozen-while-paused',
+             'mint-to-frozen-dst-while-paused',
+             'burn-frozen-dst-while-paused',
+             'thaw-dst-while-paused',
+             'freeze-src-while-paused',
+             'transfer-no-memo-from-frozen-src-while-paused',
+             'thaw-src-while-paused',
+             'close-spare-while-paused',
+             'resume-one-member',
+             'resume-two-members',
+             'transfer-with-memo-after-resume',
+             'rotate-freeze-authority',
+             'freeze-dst-by-former-freeze-key',
+             'freeze-dst-by-holder',
+             'rotate-pause-authority-two-members',
+             'pause-by-former-multisig',
+             'pause-by-new-authority',
+             'clear-pause-authority-while-paused',
+             'resume-after-pause-clear',
+             'disable-memo-dst-stranded-paused',
+             'transfer-no-memo-stranded-paused-after-disable']
+        and [c.get("actual_ok") for c in cases] ==
+            [True,
+             False,
+             False,
+             True,
+             False,
+             False,
+             False,
+             False,
+             True,
+             False,
+             False,
+             False,
+             False,
+             True,
+             True,
+             True,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             True,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             True,
+             False,
+             True,
+             True,
+             False,
+             False,
+             False,
+             True,
+             True,
+             False,
+             True,
+             True,
+             False,
+             True,
+             False,
+             True,
+             False,
+             True,
+             True,
+             False,
+             True,
+             True,
+             False,
+             True,
+             False]
+        and [c.get("error_kind") for c in cases] ==
+            [None,
+             'Custom',
+             'Custom',
+             None,
+             missing,
+             missing,
+             missing,
+             'Custom',
+             None,
+             'Custom',
+             'Custom',
+             'Custom',
+             'Custom',
+             None,
+             None,
+             None,
+             'Custom',
+             'Custom',
+             'Custom',
+             missing,
+             missing,
+             'Custom',
+             None,
+             'Custom',
+             'Custom',
+             'Custom',
+             'Custom',
+             'Custom',
+             'Custom',
+             None,
+             'Custom',
+             None,
+             None,
+             'Custom',
+             'Custom',
+             'Custom',
+             None,
+             None,
+             'Custom',
+             None,
+             None,
+             missing,
+             None,
+             'Custom',
+             None,
+             'Custom',
+             None,
+             None,
+             'Custom',
+             None,
+             None,
+             'Custom',
+             None,
+             'Custom']
+        and [c.get("error_code") for c in cases] ==
+            [None,
+             6,
+             6,
+             None,
+             None,
+             None,
+             None,
+             4,
+             None,
+             37,
+             37,
+             37,
+             37,
+             None,
+             None,
+             None,
+             37,
+             37,
+             34,
+             None,
+             None,
+             4,
+             None,
+             37,
+             37,
+             37,
+             37,
+             67,
+             67,
+             None,
+             37,
+             None,
+             None,
+             37,
+             17,
+             17,
+             None,
+             None,
+             17,
+             None,
+             None,
+             None,
+             None,
+             37,
+             None,
+             4,
+             None,
+             None,
+             4,
+             None,
+             None,
+             15,
+             None,
+             37]
+        and [c.get("signers") for c in cases] ==
+            [[],
+             [],
+             [],
+             ['mint_key'],
+             ['member_a'],
+             ['member_a', 'mallory'],
+             ['member_a'],
+             ['mallory'],
+             ['member_a', 'member_b'],
+             ['holder'],
+             ['holder'],
+             ['holder'],
+             ['holder'],
+             ['mint_key'],
+             ['member_a', 'member_b'],
+             ['holder'],
+             ['delegate'],
+             ['delegate'],
+             ['member_a', 'member_b'],
+             ['member_a'],
+             ['member_a'],
+             ['member_a', 'member_b'],
+             ['member_a', 'member_b'],
+             ['holder'],
+             ['holder'],
+             ['holder'],
+             ['delegate'],
+             ['mint_key'],
+             ['member_a', 'member_b'],
+             ['member_b', 'member_c'],
+             ['holder'],
+             ['member_a', 'member_c'],
+             ['freeze_key'],
+             ['holder'],
+             ['mint_key'],
+             ['member_a', 'member_b'],
+             ['freeze_key'],
+             ['freeze_key'],
+             ['holder'],
+             ['freeze_key'],
+             ['holder'],
+             ['member_b'],
+             ['member_b', 'member_c'],
+             ['holder'],
+             ['freeze_key'],
+             ['freeze_key'],
+             ['holder'],
+             ['member_a', 'member_b'],
+             ['member_a', 'member_c'],
+             ['new_key'],
+             ['new_key'],
+             ['new_key'],
+             ['member_b', 'member_c'],
+             ['holder']]
+        and [c.get("return_data_hex") for c in cases] ==
+            ['b200000000000000',
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None,
+             None]
+    )
+
+
 def _multisig_memo_transfer_cpi_guard_leg_ok(leg):
     """Main-gate shape for the memo-transfer +
     CPI-guard combo multisig leg. Pure. The caller is
@@ -81285,6 +82914,12 @@ def _run_ok(out):
                 out.get(
                     "token_2022_multisig_interest_cpi_guard")
                 or {}),
+        "token_2022_multisig_memo_pausable_nontransferable":
+            lambda:
+                _multisig_memo_pausable_nontransferable_leg_ok(
+                    out.get(
+                        "token_2022_multisig_memo_pausable"
+                        "_nontransferable") or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:

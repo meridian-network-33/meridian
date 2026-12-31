@@ -14894,6 +14894,458 @@ def check_token_2022_multisig_interest_cpi_guard(out):
 
 
 
+def check_token_2022_multisig_memo_pausable_nontransferable(out):
+    mpn = out[
+        "token_2022_multisig_memo_pausable_nontransferable"]
+    assert (
+        mpn["preload"] == "agave genesis --bpf-program"
+    ), mpn
+    assert mpn["all_agree"] and mpn["pre_state_match"], mpn
+    assert (
+        mpn["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), mpn
+    assert (
+        mpn["multisig_len"] == 355 and
+        len(set(mpn["members"])) == 3
+    ), mpn
+    assert (
+        mpn["mint_len"] == 207 and
+        mpn["alt_mint_len"] == 207 and
+        mpn["account_len"] == 183 and
+        mpn["required_account_len"] == 178
+    ), mpn
+    assert (
+        mpn["src_owner"] == mpn["holder_account"] and
+        mpn["dst_owner"] == mpn["multisig_account"] and
+        mpn["pause_authority_before"] ==
+        mpn["multisig_account"] and
+        mpn["pause_authority_rotated_to"] ==
+        mpn["new_key_account"] and
+        mpn["pause_authority_after"] is None and
+        mpn["pause_authority_decoded"] is None and
+        mpn["alt_pause_authority_decoded"] ==
+        mpn["multisig_account"] and
+        mpn["alt_paused_decoded"] is False and
+        mpn["alt_supply_after"] == 0 and
+        mpn["paused_after"] is True and
+        mpn["paused_decoded"] is True and
+        mpn["non_transferable_decoded"] is True and
+        mpn["alt_non_transferable_decoded"] is True and
+        mpn["freeze_authority_rotated_to"] ==
+        mpn["holder_account"] and
+        mpn["freeze_authority_after"] ==
+        mpn["holder_account"] and
+        mpn["memo_dst_after"] is False and
+        mpn["memo_dst_decoded"] is False and
+        mpn["src_state_after"] == 1 and
+        mpn["dst_state_after"] == 2 and
+        mpn["delegate_after"] == "delegate" and
+        mpn["delegated_amount_after"] == 50000
+    ), mpn
+    assert (
+        [st["step"] for st in mpn["setup"]] ==
+        ['create-multisig',
+         'create-mint',
+         'create-alt_mint',
+         'create-src',
+         'create-dst',
+         'create-spare',
+         'initialize-multisig',
+         'initialize-non-transferable',
+         'initialize-pausable',
+         'initialize-mint',
+         'initialize-alt-pausable',
+         'initialize-alt-non-transferable',
+         'initialize-alt-mint',
+         'initialize-src',
+         'initialize-dst',
+         'initialize-spare']
+        and all(st["err"] is None for st in mpn["setup"])
+    ), mpn
+    assert (
+        mpn["memo_error_code"] == 36 and
+        mpn["mint_paused_error_code"] == 67 and
+        mpn["non_transferable_error_code"] == 37 and
+        mpn["mint_required_error_code"] == 31 and
+        mpn["already_in_use_error_code"] == 6 and
+        mpn["owner_mismatch_error_code"] == 4 and
+        mpn["immutable_owner_error_code"] == 34 and
+        mpn["authority_not_supported_error_code"] == 15 and
+        mpn["frozen_error_code"] == 17
+    ), mpn
+    assert (
+        mpn["supply_after"] == 1004043 and
+        mpn["src_amount_after"] == 1000000 and
+        mpn["dst_amount_after"] == 4043 and
+        mpn["spare_closed"] is True and
+        mpn["holder_lamports_before"] == 0 and
+        mpn["holder_lamports_delta"] ==
+        mpn["spare_lamports_before_close"] and
+        mpn["spare_lamports_before_close"] and
+        mpn["src_tail_hex"] ==
+        "020d000000070000001b0000000000000000" and
+        mpn["dst_tail_hex"] ==
+        "020d000000070000001b0000000800010000" and
+        mpn["mint_tail_hex"] ==
+        "01" + "09000000" + "1a002100" + "00" * 32 + "01" and
+        len(mpn["alt_mint_tail_hex"]) == 84 and
+        mpn["alt_mint_tail_hex"].startswith("011a002100") and
+        mpn["alt_mint_tail_hex"].endswith("0009000000")
+    ), mpn
+    assert (
+        [c["label"] for c in mpn["cases"]] ==
+        ['get-account-data-size',
+         'reinitialize-non-transferable',
+         'reinitialize-pausable',
+         'mint-to-src',
+         'enable-memo-dst-one-member',
+         'enable-memo-dst-member-and-nonmember',
+         'enable-memo-dst-unsigned-multisig-beside-one-member',
+         'enable-memo-dst-wrong-authority',
+         'enable-memo-dst-two-members',
+         'transfer-checked-no-memo',
+         'transfer-checked-memo-separated',
+         'transfer-checked-with-memo',
+         'transfer-plain-no-memo',
+         'mint-to-gated-dst-no-memo',
+         'burn-gated-dst-no-memo',
+         'approve-delegate',
+         'delegate-transfer-no-memo',
+         'delegate-transfer-with-memo',
+         'rotate-dst-owner-two-members',
+         'pause-one-member',
+         'pause-duplicate-member',
+         'pause-wrong-authority',
+         'pause-two-members',
+         'transfer-checked-no-memo-while-paused',
+         'transfer-checked-with-memo-while-paused',
+         'transfer-plain-no-memo-while-paused',
+         'delegate-transfer-no-memo-while-paused',
+         'mint-to-gated-dst-while-paused',
+         'burn-gated-dst-while-paused',
+         'disable-memo-dst-two-members-while-paused',
+         'transfer-no-memo-while-paused-after-disable',
+         'enable-memo-dst-two-members-while-paused',
+         'freeze-dst-while-paused',
+         'transfer-with-memo-into-frozen-while-paused',
+         'mint-to-frozen-dst-while-paused',
+         'burn-frozen-dst-while-paused',
+         'thaw-dst-while-paused',
+         'freeze-src-while-paused',
+         'transfer-no-memo-from-frozen-src-while-paused',
+         'thaw-src-while-paused',
+         'close-spare-while-paused',
+         'resume-one-member',
+         'resume-two-members',
+         'transfer-with-memo-after-resume',
+         'rotate-freeze-authority',
+         'freeze-dst-by-former-freeze-key',
+         'freeze-dst-by-holder',
+         'rotate-pause-authority-two-members',
+         'pause-by-former-multisig',
+         'pause-by-new-authority',
+         'clear-pause-authority-while-paused',
+         'resume-after-pause-clear',
+         'disable-memo-dst-stranded-paused',
+         'transfer-no-memo-stranded-paused-after-disable']
+    ), mpn
+    assert (
+        [c["actual_ok"] for c in mpn["cases"]] ==
+        [True,
+         False,
+         False,
+         True,
+         False,
+         False,
+         False,
+         False,
+         True,
+         False,
+         False,
+         False,
+         False,
+         True,
+         True,
+         True,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         True,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         True,
+         False,
+         True,
+         True,
+         False,
+         False,
+         False,
+         True,
+         True,
+         False,
+         True,
+         True,
+         False,
+         True,
+         False,
+         True,
+         False,
+         True,
+         True,
+         False,
+         True,
+         True,
+         False,
+         True,
+         False]
+    ), mpn
+    assert (
+        [c["error_kind"] for c in mpn["cases"]] ==
+        [None,
+         'Custom',
+         'Custom',
+         None,
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'Custom',
+         None,
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         None,
+         None,
+         None,
+         'Custom',
+         'Custom',
+         'Custom',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'Custom',
+         None,
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         None,
+         'Custom',
+         None,
+         None,
+         'Custom',
+         'Custom',
+         'Custom',
+         None,
+         None,
+         'Custom',
+         None,
+         None,
+         'MissingRequiredSignature',
+         None,
+         'Custom',
+         None,
+         'Custom',
+         None,
+         None,
+         'Custom',
+         None,
+         None,
+         'Custom',
+         None,
+         'Custom']
+    ), mpn
+    assert (
+        [c["error_code"] for c in mpn["cases"]] ==
+        [None,
+         6,
+         6,
+         None,
+         None,
+         None,
+         None,
+         4,
+         None,
+         37,
+         37,
+         37,
+         37,
+         None,
+         None,
+         None,
+         37,
+         37,
+         34,
+         None,
+         None,
+         4,
+         None,
+         37,
+         37,
+         37,
+         37,
+         67,
+         67,
+         None,
+         37,
+         None,
+         None,
+         37,
+         17,
+         17,
+         None,
+         None,
+         17,
+         None,
+         None,
+         None,
+         None,
+         37,
+         None,
+         4,
+         None,
+         None,
+         4,
+         None,
+         None,
+         15,
+         None,
+         37]
+    ), mpn
+    assert (
+        [c["signers"] for c in mpn["cases"]] ==
+        [[],
+         [],
+         [],
+         ['mint_key'],
+         ['member_a'],
+         ['member_a', 'mallory'],
+         ['member_a'],
+         ['mallory'],
+         ['member_a', 'member_b'],
+         ['holder'],
+         ['holder'],
+         ['holder'],
+         ['holder'],
+         ['mint_key'],
+         ['member_a', 'member_b'],
+         ['holder'],
+         ['delegate'],
+         ['delegate'],
+         ['member_a', 'member_b'],
+         ['member_a'],
+         ['member_a'],
+         ['member_a', 'member_b'],
+         ['member_a', 'member_b'],
+         ['holder'],
+         ['holder'],
+         ['holder'],
+         ['delegate'],
+         ['mint_key'],
+         ['member_a', 'member_b'],
+         ['member_b', 'member_c'],
+         ['holder'],
+         ['member_a', 'member_c'],
+         ['freeze_key'],
+         ['holder'],
+         ['mint_key'],
+         ['member_a', 'member_b'],
+         ['freeze_key'],
+         ['freeze_key'],
+         ['holder'],
+         ['freeze_key'],
+         ['holder'],
+         ['member_b'],
+         ['member_b', 'member_c'],
+         ['holder'],
+         ['freeze_key'],
+         ['freeze_key'],
+         ['holder'],
+         ['member_a', 'member_b'],
+         ['member_a', 'member_c'],
+         ['new_key'],
+         ['new_key'],
+         ['new_key'],
+         ['member_b', 'member_c'],
+         ['holder']]
+    ), mpn
+    assert (
+        [c["return_data_hex"] for c in mpn["cases"]] ==
+        ['b200000000000000',
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None]
+    ), mpn
+    assert all(
+        c["state_match"] and c["lamports_match"] and
+        c["return_match"]
+        for c in mpn["cases"]
+    ), mpn
+    assert all(
+        c["unchanged"] for c in mpn["cases"]
+        if not c["actual_ok"]
+    ), mpn
+
+
 def check_token_2022_multisig_memo_transfer_cpi_guard(out):
     cp = out[
         "token_2022_multisig_memo_transfer_cpi_guard"]
@@ -15252,6 +15704,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_memo_interest,
     "token_2022_multisig_interest_cpi_guard":
         check_token_2022_multisig_interest_cpi_guard,
+    "token_2022_multisig_memo_pausable_nontransferable":
+        check_token_2022_multisig_memo_pausable_nontransferable,
     "address_lookup_table": check_address_lookup_table,
     "address_lookup_table_close_cap": check_address_lookup_table_close_cap,
     "v0_lookup_table": check_v0_lookup_table,
