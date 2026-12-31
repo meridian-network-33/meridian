@@ -35225,6 +35225,522 @@ theorem serEntry_bridge_distance_trichotomy_class_exec
     fun hhalt k =>
       trichotomyClass_halt_stable hhalt k⟩
 
+/- The Memo model verdict against the checker
+   class code, composed into
+   `BridgeDistance`. Iteration 77 proved the
+   execution code sound and complete against
+   the execution outcome: code 0 exactly
+   succeeding (no pc 46 to pc 0 edge, not
+   residual) and terminal, code 1 exactly
+   failing unique-witness and terminal, code
+   2 residual and terminal, code 3 still
+   running. This leg puts the Lean Memo
+   acceptance model beside that code. The
+   definitions `memoValidUtf8` and
+   `memoAcceptsOk` below are transcribed
+   from `validUtf8` and `memoAccepts` in
+   proof/Memo.lean (every account a signer
+   and the instruction data well-formed
+   strict UTF-8); the two files compile
+   separately with no import between them,
+   so equality of the transcription with
+   Memo.lean is by identical definition
+   bodies and kernel-decided values, not by
+   a proved import lemma, and is labelled
+   as such. `memoModelCode` is 0 exactly
+   when the model accepts and 1 exactly
+   when it rejects
+   (`memoModelCode_eq_zero_iff`,
+   `memoModelCode_eq_one_iff`,
+   `memoModelCode_sound_complete`), with
+   unsigned-account and invalid-data
+   rejection as code 1 corollaries
+   (`memoModelCode_unsigned`,
+   `memoModelCode_invalid_data`).
+   `memoExecCorresponds` is the
+   correspondence predicate itself:
+   execution code 0 exactly when the model
+   accepts. It is characterized, not
+   asserted: it holds exactly when code 0
+   and acceptance, or a nonzero code and
+   rejection, occur together
+   (`memoExecCorresponds_iff`), and fails
+   exactly on code 0 with rejection or a
+   nonzero code with acceptance
+   (`memoExecCorresponds_not_iff`).
+   Composed into `BridgeDistance` as the
+   exactly stated remainder
+   (`serEntry_bridge_distance_trichotomy_
+   model`): the iteration 77 execution
+   characterization, the model code
+   readings, and the correspondence
+   characterization side by side, for an
+   arbitrary signer list and data list
+   supplied to the statement. Which
+   signer list and data list a given
+   serialized input presents, whether the
+   correspondence holds on an unrun input,
+   and whether the model matches the ELF,
+   the interpreter or Agave on any input,
+   are not claimed. Over the decided
+   executions the correspondence does not
+   hold in general: code 0 occurs with
+   model acceptance and with model
+   rejection, and code 1 occurs with both
+   as well (counts in
+   proof/sbpf_slice_guard_classmodel.py,
+   Python-derived from the decided
+   receipts and re-derived in tests, not
+   one Lean theorem over the decided
+   traces), so no unconditional
+   code-0-iff-accepts claim over the
+   decided set, and no forall-input claim,
+   is made. The callx register check is
+   still discharged only over the decided
+   executions, opcode 0xaf at 2985 / 2992
+   and 65 of 67 abort sites stay
+   unvisited, unvisited does not mean
+   unreachable, callx / syscall / memory
+   behaviour outside the decided set is
+   not modelled here, and whole-program
+   equivalence is not proved. -/
+
+/-- Continuation tail of a UTF-8 sequence,
+    transcribed from `tailOk` in
+    proof/Memo.lean. -/
+def memoUtf8TailOk :
+    Nat → Nat → Nat → List Nat →
+      Option (List Nat)
+  | lo, hi, 0, c :: rest =>
+      if lo ≤ c && c ≤ hi then some rest
+      else none
+  | lo, hi, n + 1, c :: rest =>
+      if lo ≤ c && c ≤ hi then
+        memoUtf8TailOk 0x80 0xBF n rest
+      else none
+  | _, _, _, [] => none
+
+/-- Decode one strict UTF-8 sequence,
+    transcribed from `decodeOne` in
+    proof/Memo.lean: overlong forms,
+    UTF-16 surrogates and code points
+    above U+10FFFF reject. -/
+def memoUtf8DecodeOne :
+    List Nat → Option (List Nat)
+  | [] => none
+  | b :: rest =>
+      if b < 0x80 then
+        some rest
+      else if 0xC2 ≤ b && b ≤ 0xDF then
+        match memoUtf8TailOk 0x80 0xBF 0 rest with
+        | some r => some r
+        | none => none
+      else if b = 0xE0 then
+        match memoUtf8TailOk 0xA0 0xBF 1 rest with
+        | some r => some r
+        | none => none
+      else if (0xE1 ≤ b && b ≤ 0xEC)
+          || b = 0xEE || b = 0xEF then
+        match memoUtf8TailOk 0x80 0xBF 1 rest with
+        | some r => some r
+        | none => none
+      else if b = 0xED then
+        match memoUtf8TailOk 0x80 0x9F 1 rest with
+        | some r => some r
+        | none => none
+      else if b = 0xF0 then
+        match memoUtf8TailOk 0x90 0xBF 2 rest with
+        | some r => some r
+        | none => none
+      else if 0xF1 ≤ b && b ≤ 0xF3 then
+        match memoUtf8TailOk 0x80 0xBF 2 rest with
+        | some r => some r
+        | none => none
+      else if b = 0xF4 then
+        match memoUtf8TailOk 0x80 0x8F 2 rest with
+        | some r => some r
+        | none => none
+      else
+        none
+
+/-- Well-formed UTF-8 by fuel, transcribed
+    from `validFuel` in proof/Memo.lean. -/
+def memoUtf8ValidFuel :
+    Nat → List Nat → Bool
+  | _, [] => true
+  | 0, _ :: _ => false
+  | n + 1, b :: rest =>
+      match memoUtf8DecodeOne (b :: rest) with
+      | some r => memoUtf8ValidFuel n r
+      | none => false
+
+/-- Well-formed strict UTF-8, transcribed
+    from `validUtf8` in proof/Memo.lean. -/
+def memoValidUtf8 (bs : List Nat) : Bool :=
+  memoUtf8ValidFuel (bs.length + 1) bs
+
+/-- The Memo acceptance rule, transcribed
+    from `memoAccepts` in proof/Memo.lean:
+    every account is a signer and the
+    instruction data is well-formed
+    UTF-8. Zero accounts reduces to the
+    UTF-8 check. -/
+def memoAcceptsOk (signers : List Bool)
+    (data : List Nat) : Bool :=
+  signers.all id && memoValidUtf8 data
+
+/-- The model verdict as a code in the
+    checker code's succeeding position:
+    0 when the Memo model accepts, 1 when
+    it rejects. No other value occurs. -/
+def memoModelCode (signers : List Bool)
+    (data : List Nat) : Nat :=
+  if memoAcceptsOk signers data then 0 else 1
+
+/-- Model acceptance, unfolded: exactly
+    every account a signer and the data
+    well-formed UTF-8. -/
+theorem memoAcceptsOk_iff
+    (signers : List Bool) (data : List Nat) :
+    memoAcceptsOk signers data = true
+      ↔ (∀ s ∈ signers, s = true)
+        ∧ memoValidUtf8 data = true := by
+  unfold memoAcceptsOk
+  simp [Bool.and_eq_true, List.all_eq_true]
+
+/-- Model code 0 is exactly model
+    acceptance, both directions. -/
+theorem memoModelCode_eq_zero_iff
+    (signers : List Bool) (data : List Nat) :
+    memoModelCode signers data = 0
+      ↔ memoAcceptsOk signers data = true := by
+  unfold memoModelCode
+  cases h : memoAcceptsOk signers data <;>
+    simp
+
+/-- Model code 1 is exactly model
+    rejection, both directions. -/
+theorem memoModelCode_eq_one_iff
+    (signers : List Bool) (data : List Nat) :
+    memoModelCode signers data = 1
+      ↔ memoAcceptsOk signers data = false := by
+  unfold memoModelCode
+  cases h : memoAcceptsOk signers data <;>
+    simp
+
+/-- The model code is sound and complete:
+    0 exactly acceptance, 1 exactly
+    rejection, and no other value. -/
+theorem memoModelCode_sound_complete
+    (signers : List Bool) (data : List Nat) :
+    (memoModelCode signers data = 0
+      ↔ memoAcceptsOk signers data = true)
+    ∧ (memoModelCode signers data = 1
+      ↔ memoAcceptsOk signers data = false)
+    ∧ memoModelCode signers data < 2 := by
+  refine ⟨memoModelCode_eq_zero_iff signers data,
+    memoModelCode_eq_one_iff signers data, ?_⟩
+  unfold memoModelCode
+  split <;> omega
+
+/-- An unsigned account rejects as model
+    code 1, whatever the data is. -/
+theorem memoModelCode_unsigned
+    (signers : List Bool) (data : List Nat)
+    (h : false ∈ signers) :
+    memoModelCode signers data = 1 := by
+  have hall : signers.all id = false := by
+    rw [List.all_eq_false]
+    exact ⟨false, h, by decide⟩
+  simp [memoModelCode, memoAcceptsOk, hall]
+
+/-- Invalid UTF-8 data rejects as model
+    code 1, whatever the account list is. -/
+theorem memoModelCode_invalid_data
+    (signers : List Bool) (data : List Nat)
+    (h : memoValidUtf8 data = false) :
+    memoModelCode signers data = 1 := by
+  simp [memoModelCode, memoAcceptsOk, h]
+
+/-- Model code boundary examples, kernel
+    decided: signer with ASCII data and
+    zero accounts with valid data code 0,
+    unsigned and overlong data code 1, the
+    U+10FFFF boundary codes 0 and one
+    past it codes 1. -/
+theorem memoModelCode_examples :
+    memoModelCode [true] [0x68, 0x69] = 0
+    ∧ memoModelCode [] [0x68, 0x69] = 0
+    ∧ memoModelCode [true, false]
+        [0x68, 0x69] = 1
+    ∧ memoModelCode [true] [0xC0, 0x80] = 1
+    ∧ memoModelCode [true]
+        [0xF4, 0x8F, 0xBF, 0xBF] = 0
+    ∧ memoModelCode [true]
+        [0xF4, 0x90, 0x80, 0x80] = 1 := by
+  decide
+
+/-- The model-outcome correspondence
+    predicate: execution code 0 (the
+    succeeding class, terminal) exactly
+    when the Memo model accepts the given
+    signer list and data. Stated as a
+    predicate to be characterized; it is
+    not asserted to hold for any
+    particular execution. -/
+def memoExecCorresponds (signers : List Bool)
+    (data : List Nat) (prog : Prog)
+    (n : Nat) (s : State) : Prop :=
+  trichotomyExecCode prog n s = 0
+    ↔ memoAcceptsOk signers data = true
+
+/-- The correspondence holds exactly when
+    code 0 and acceptance, or a nonzero
+    code and rejection, occur together. -/
+theorem memoExecCorresponds_iff
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    memoExecCorresponds signers data prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ∧ memoAcceptsOk signers data = true)
+        ∨ (trichotomyExecCode prog n s ≠ 0
+          ∧ memoAcceptsOk signers data
+            = false) := by
+  by_cases he : trichotomyExecCode prog n s = 0 <;>
+    by_cases ha :
+      memoAcceptsOk signers data = true <;>
+    simp [memoExecCorresponds, he, ha]
+
+/-- The correspondence fails exactly on
+    code 0 with model rejection or a
+    nonzero code with model acceptance:
+    the two mismatch cells are exhaustive. -/
+theorem memoExecCorresponds_not_iff
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    ¬ memoExecCorresponds signers data prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ∧ memoAcceptsOk signers data
+            = false)
+        ∨ (trichotomyExecCode prog n s ≠ 0
+          ∧ memoAcceptsOk signers data
+            = true) := by
+  by_cases he : trichotomyExecCode prog n s = 0 <;>
+    by_cases ha :
+      memoAcceptsOk signers data = true <;>
+    simp [memoExecCorresponds, he, ha]
+
+/-- The correspondence in code terms:
+    execution code 0 exactly when model
+    code 0, with no acceptance value
+    mentioned. -/
+theorem memoExecCorresponds_iff_modelCode
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    memoExecCorresponds signers data prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ↔ memoModelCode signers data = 0) := by
+  unfold memoExecCorresponds
+  rw [memoModelCode_eq_zero_iff]
+
+/-- `BridgeDistance` at the concrete Memo
+    entry pc 282 with the model verdict
+    beside the execution code: under only
+    the standing destination bound and
+    well-formedness, for every slice the
+    bridge distance statement holds at
+    entry 282, and for every trace span
+    containing 282, with no boundary
+    hypothesis, execution code 0 / 1 / 2 /
+    3 is exactly succeeding-and-terminal /
+    failing unique-witness-and-terminal /
+    failing residual-and-terminal / still
+    running, the code is the outcome code
+    of the trace against the run outcome
+    class, the class code is stable under
+    every larger fuel once terminal, model
+    code 0 is exactly model acceptance of
+    the supplied signer list and data and
+    model code 1 exactly rejection, and
+    the correspondence between execution
+    code 0 and model acceptance holds
+    exactly on the two matching cells and
+    fails exactly on the two mismatch
+    cells, all as the exactly stated
+    remainder. That the correspondence
+    holds for this or any unrun input,
+    which signer list and data a
+    serialized input presents, and which
+    class or outcome an unrun input falls
+    in, are not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_model
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers : List Bool) (data : List Nat)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ ∀ lo hi,
+          SerEntryTraceSpan fp imageLen 282
+              n entries ix prog lo hi
+            → lo ≤ 282 → 282 ≤ hi
+            → 0 < fp.slotCount
+            → ((trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 0
+                ↔ SpanStartSucceeding fp
+                    imageLen n lo hi entries
+                    ix prog
+                  ∧ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog)
+                  ∧ edge46To0Ok
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog)) = false
+                  ∧ ¬ FailingWithoutWitness
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog)))
+              ∧ (trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 1
+                ↔ SpanStartFailing fp
+                    imageLen n lo hi entries
+                    ix prog
+                  ∧ FailingWitnessExistsUnique
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog))
+                  ∧ firstZeroFrom46Ok
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog)) = true
+                  ∧ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog))
+              ∧ (trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 2
+                ↔ SpanStartFailing fp
+                    imageLen n lo hi entries
+                    ix prog
+                  ∧ FailingWithoutWitness
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix
+                          prog))
+                  ∧ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog))
+              ∧ (trichotomyExecCode
+                  (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 3
+                ↔ ¬ HaltCondition (absProg fp)
+                      n (serAbsEntry imageLen
+                        282 entries ix prog))
+              ∧ trichotomyExecCode
+                    (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  = trichotomyOutcomeOk
+                      (traceFuel (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog))
+                      (outcomeClass
+                        (runFuel (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog)))
+              ∧ (HaltCondition (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  → ∀ k,
+                    trichotomyClassOk
+                        (traceFuel (absProg fp)
+                          (n + k)
+                          (serAbsEntry imageLen
+                            282 entries ix
+                            prog))
+                      = trichotomyClassOk
+                          (traceFuel (absProg fp)
+                            n (serAbsEntry
+                              imageLen 282
+                              entries ix
+                              prog)))
+              ∧ (memoModelCode signers data = 0
+                  ↔ memoAcceptsOk signers data
+                    = true)
+              ∧ (memoModelCode signers data = 1
+                  ↔ memoAcceptsOk signers data
+                    = false)
+              ∧ (memoExecCorresponds signers
+                    data (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  ↔ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 0
+                      ∧ memoAcceptsOk signers
+                          data = true)
+                    ∨ (trichotomyExecCode
+                          (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog)
+                        ≠ 0
+                        ∧ memoAcceptsOk signers
+                            data = false))
+              ∧ (¬ memoExecCorresponds signers
+                    data (absProg fp) n
+                    (serAbsEntry imageLen 282
+                      entries ix prog)
+                  ↔ (trichotomyExecCode
+                        (absProg fp) n
+                        (serAbsEntry imageLen
+                          282 entries ix prog)
+                      = 0
+                      ∧ memoAcceptsOk signers
+                          data = false)
+                    ∨ (trichotomyExecCode
+                          (absProg fp) n
+                          (serAbsEntry
+                            imageLen 282
+                            entries ix prog)
+                        ≠ 0
+                        ∧ memoAcceptsOk signers
+                            data = true))) := by
+  obtain ⟨hbd, hspan⟩ :=
+    serEntry_bridge_distance_trichotomy_class_exec
+      hbound hWF hcount hix hprog
+  refine ⟨hbd, fun lo hi hs hlo hhi hslot => ?_⟩
+  obtain ⟨he0, he1, he2, he3, heq, hstab⟩ :=
+    hspan lo hi hs hlo hhi hslot
+  exact ⟨he0, he1, he2, he3, heq, hstab,
+    memoModelCode_eq_zero_iff signers data,
+    memoModelCode_eq_one_iff signers data,
+    memoExecCorresponds_iff signers data
+      (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix prog),
+    memoExecCorresponds_not_iff signers data
+      (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix prog)⟩
 
 
 -- Kernel-checked step examples over the executed subset. Each
