@@ -1991,3 +1991,17 @@ off-curve PDA authority, no verified build, IDL/security
 absent, behavior unchecked, fresh, not audit. Vercel wait
 git only.
 1372 tests.
+
+## 2026-12-30 iteration 74
+Validator: CpiGuard + DefaultAccountState multisig 54 cases.
+Frozen Custom 17 precedes guard and threshold always,
+guard toggles while frozen, authorities independent,
+clearing freeze while frozen strands source.
+Bridge: trichotomy class code in Lean BridgeDistance,
+29 succeeding 168 unique 0 residual, 197 executions
+census 47.8% equivalence not proved.
+Receipt Manifest seventy-seventh, official Bonasa-Tech
+README ID, off-curve PDA authority, verified build record
+present matching deploy slot, IDL/security absent,
+behavior unchecked, fresh, not audit. Vercel wait git only.
+1387 tests.
