@@ -4453,5 +4453,159 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_kamino_farms_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "kamino-farms-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #82. Kamino Farms is the farm /
+        # rewards staking program, distinct from
+        # the already-receipted Kamino Lend and
+        # Kamino Vaults programs. ID verified at
+        # issuance from the official
+        # Kamino-Finance/kfarms repo declare_id in
+        # programs/kfarms/src/lib.rs. No earlier
+        # checked-in receipt pins this ID. No ID
+        # was taken from memory or an aggregator.
+        # The deployed mainnet account lines up:
+        # executable, non-empty, upgradeable
+        # loader. This pins deployed bytes and
+        # authority only; behavior is unchecked
+        # and this is not an audit.
+        self.assertEqual(r["label"], "Kamino Farms")
+        self.assertEqual(
+            r["program_id"],
+            "FarmsPZpWu9i7Kky8tPN37rs2TpmMrAZrC7S7"
+            "vJa91Hr")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         10485715)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "67c4a989342024efedf6181c1d91cf6aac2bb2"
+            "bcd17f43b8848c9f3d8ba21011")
+        self.assertEqual(r["elf"]["text_len"], 726888)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         444035168)
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertEqual(
+            r["program"]["owner"],
+            "BPFLoaderUpgradeab1e11111111111111111111111")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_kamino_farms_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "kamino-farms-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Upgrade authority is present and
+        # classified off-curve PDA: no private key
+        # can sign for it, only a CPI from the
+        # deriving program can; which program
+        # derives it, and any threshold, members
+        # or timelock behind it, are not read.
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "CivjSDKgTpmkRNL4zYcmv9D9QqPJg6yTxBVxM"
+            "GcXvMuY")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        self.assertEqual(
+            [k["pubkey"] for k in r["inventory"]["keys"]],
+            ["CivjSDKgTpmkRNL4zYcmv9D9QqPJg6yTxBVxM"
+             "GcXvMuY"])
+        self.assertFalse(r["inventory"]["immutable"])
+        # A verified-build record is present under
+        # the current upgrade authority, naming
+        # the official kfarms repo, but its
+        # recorded deploy slot predates the
+        # current deployment, so as recorded it
+        # does not cover these bytes; no rebuild
+        # is run and source correspondence is
+        # unchecked.
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["address"],
+            "DajJUW7yGZJyeUS2Ue3r14E8Bce1fUSSghhMJ"
+            "5CFqYsL")
+        self.assertEqual(
+            vb["deploy_slot_relation"],
+            "recorded-before-deployment")
+        self.assertEqual(
+            vb["record"]["git_url"],
+            "https://github.com/Kamino-Finance/kfarms")
+        self.assertEqual(
+            vb["record"]["commit"],
+            "bfa186034ba8ecd36e7faf27cae6b38ee24d0bc4")
+        self.assertEqual(
+            vb["record"]["recorded_deploy_slot"],
+            379693642)
+        self.assertTrue(vb["signer_matches_authority"])
+        self.assertTrue(vb["address_matches_program"])
+
+    def test_kamino_farms_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "kamino-farms-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Canonical IDL and security metadata both
+        # absent; absences pinned, so one
+        # appearing later stales this receipt.
+        # Contents are hashed, not parsed, and
+        # non-canonical metadata is not read.
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["9oxbs7myWcL1ZvauyxccHi8DBPTytaHhcSCD"
+             "EwncP2h",
+             "Aa3x2Q7G7ALdHWByMbUNZr385vgJZSKByV8t"
+             "uAtUS6uF"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_kamino_farms_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "kamino-farms-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Bytecode tie: pinned on first read,
+        # matched on second read. ELF census is a
+        # linear sweep (unreachable bytes
+        # counted); the zeroed-input run is the
+        # empty-input path only, not a validator
+        # run and not a real instruction.
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["tie"]["second_read"]["bytecode_sha256"],
+            r["program"]["bytecode_sha256"])
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".security.txt", ".dynsym",
+             ".dynstr", ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         87249)
+        self.assertEqual(census["instruction_slots"],
+                         90861)
+        self.assertEqual(census["distinct_opcodes"], 44)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 13)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
