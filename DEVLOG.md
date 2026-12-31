@@ -1961,3 +1961,17 @@ declare_id, no upgrade authority, verified build not
 derivable, IDL/security absent, behavior unchecked, verified
 fresh, not an audit. Vercel blocked 402 wait, git only.
 1341 tests.
+
+## 2026-12-30 iteration 72
+Validator: NonTransferable + Pausable multisig 54 cases.
+Transfer refuses Custom 37 before pause always, pause gates
+mint/burn Custom 67, authorities independent, clear pause
+while paused strands mint. Bridge: residual trichotomy in
+Lean BridgeDistance, 26 succeeding 165 unique-witness 0
+residual, 191 executions census 47.8% equivalence not proved.
+Receipt MPL Token Extras seventy-fifth, official mpl-toolbox
+README/links ID, no upgrade authority, IDL/security absent,
+behavior unchecked, fresh, not audit. Iter71 tests CI green,
+validator CI red on pre-existing cpi_guard_permanent_delegate
+all_agree check, rerun via iter72 push. Vercel wait git only.
+1356 tests.
