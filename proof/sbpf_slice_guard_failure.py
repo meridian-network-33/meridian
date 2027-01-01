@@ -75,7 +75,11 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "memo-slice-guard-"
                  "composition-2026-12-31.json",
                  "memo-slice-guard-"
-                 "count-equation-2026-12-31.json")
+                 "count-equation-2026-12-31.json",
+                 "memo-slice-guard-"
+                 "code-by-count-2026-12-31.json",
+                 "memo-slice-guard-"
+                 "fibers-2027-01-01.json")
 
 NEW_THEOREMS = [
     "memoCompose_accept_reject_disjoint",

@@ -39157,6 +39157,189 @@ theorem serEntry_bridge_distance_trichotomy_code_by_count
         prog)⟩
 
 
+/-- The count-1 fiber is not a single
+    cause cell: unsigned-only and
+    invalid-only inputs share count 1
+    while differing in both coordinates,
+    so the count does not determine
+    which cause fired. -/
+theorem memoCauseCount_fiber_one
+    (signers : List Bool) (data : List Nat) :
+    memoCauseCount signers data = 1
+      ↔ ((false ∈ signers)
+          ∧ memoValidUtf8 data = true)
+        ∨ ((∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = false) :=
+  memoCauseCount_eq_one_iff signers data
+
+/-- The cause count, as a function on
+    signer/data pairs, is not injective:
+    the unsigned-only pair and the
+    invalid-only pair are distinct pairs
+    in the same count-1 fiber. -/
+theorem memoCauseCount_not_injective :
+    ¬ Function.Injective
+      (fun p : List Bool × List Nat =>
+        memoCauseCount p.1 p.2) := by
+  intro h
+  have heq := h (a₁ := ([false], [0x68, 0x69]))
+    (a₂ := ([true], [0xFF])) (by decide)
+  exact (by decide :
+    ([false], [0x68, 0x69])
+      ≠ ([true], [0xFF])) heq
+
+/-- The code-1 fiber spans both positive
+    counts: count 1 single-cause inputs
+    and the count 2 both-cause input all
+    code 1, so the model code does not
+    determine the cause count. -/
+theorem memoModelCode_fiber_one
+    (signers : List Bool) (data : List Nat) :
+    memoModelCode signers data = 1
+      ↔ memoCauseCount signers data = 1
+        ∨ memoCauseCount signers data = 2 :=
+  memoModelCode_eq_one_iff_count_pos
+    signers data
+
+/-- The model code, as a function on
+    signer/data pairs, is not injective:
+    a count 1 pair and the count 2 pair
+    are distinct pairs in the same
+    code-1 fiber. -/
+theorem memoModelCode_not_injective :
+    ¬ Function.Injective
+      (fun p : List Bool × List Nat =>
+        memoModelCode p.1 p.2) := by
+  intro h
+  have heq := h (a₁ := ([false], [0x68, 0x69]))
+    (a₂ := ([false], [0xFF])) (by decide)
+  exact (by decide :
+    ([false], [0x68, 0x69])
+      ≠ ([false], [0xFF])) heq
+
+/-- The joint count/code fibers: count 0
+    with code 0 is the accept cell,
+    count 1 with code 1 is exactly the
+    two single-cause cells, and count 2
+    with code 1 is the both-cause cell.
+    No other fiber occurs. -/
+theorem memoCountCode_fibers
+    (signers : List Bool) (data : List Nat) :
+    (memoCauseCount signers data = 0
+      ∧ memoModelCode signers data = 0
+      ∧ (∀ t ∈ signers, t = true)
+      ∧ memoValidUtf8 data = true)
+    ∨ (memoCauseCount signers data = 1
+      ∧ memoModelCode signers data = 1
+      ∧ (((false ∈ signers)
+            ∧ memoValidUtf8 data = true)
+          ∨ ((∀ t ∈ signers, t = true)
+            ∧ memoValidUtf8 data = false)))
+    ∨ (memoCauseCount signers data = 2
+      ∧ memoModelCode signers data = 1
+      ∧ (false ∈ signers)
+      ∧ memoValidUtf8 data = false) := by
+  have hle := memoCauseCount_le_two signers data
+  have hcases : memoCauseCount signers data = 0
+      ∨ memoCauseCount signers data = 1
+      ∨ memoCauseCount signers data = 2 := by
+    omega
+  rcases hcases with h | h | h
+  · left
+    have hcode :=
+      (memoModelCode_eq_zero_iff_count_eq_zero
+        signers data).2 h
+    have hcell :=
+      (memoCauseCount_eq_zero_iff signers data).1.1 h
+    have hiff := (memoAcceptsOk_iff signers data).1
+      hcell
+    exact ⟨h, hcode, hiff.1, hiff.2⟩
+  · right; left
+    have hcode :=
+      (memoModelCode_eq_one_iff_count_pos
+        signers data).2 (Or.inl h)
+    exact ⟨h, hcode,
+      (memoCauseCount_eq_one_iff signers data).1 h⟩
+  · right; right
+    have hcode :=
+      (memoModelCode_eq_one_iff_count_pos
+        signers data).2 (Or.inr h)
+    have hcell :=
+      (memoCauseCount_eq_two_iff signers data).1 h
+    exact ⟨h, hcode, hcell.1, hcell.2⟩
+
+/-- Fiber examples, kernel decided: the
+    count-1 fiber holds an unsigned-only
+    and an invalid-only input, and the
+    code-1 fiber additionally holds the
+    count 2 both-cause input. -/
+theorem memoFibers_examples :
+    memoCauseCount [false] [0x68, 0x69] = 1
+    ∧ memoCauseCount [true] [0xFF] = 1
+    ∧ memoCauseCount [false] [0xFF] = 2
+    ∧ memoModelCode [false] [0x68, 0x69] = 1
+    ∧ memoModelCode [true] [0xFF] = 1
+    ∧ memoModelCode [false] [0xFF] = 1
+    ∧ memoCauseCount [true] [0x68, 0x69] = 0
+    ∧ memoModelCode [true] [0x68, 0x69] = 0 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    count/code fibers: iteration 90
+    remainder plus the count-1 fiber
+    characterization, the code-1 fiber
+    spanning counts 1 and 2, and both
+    maps non-injective on signer/data
+    pairs. Correspondence on any
+    particular or unrun execution is
+    not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_fibers
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ (memoCauseCount signers data = 1
+        ↔ ((false ∈ signers)
+            ∧ memoValidUtf8 data = true)
+          ∨ ((∀ t ∈ signers, t = true)
+            ∧ memoValidUtf8 data = false))
+      ∧ (memoModelCode signers data = 1
+        ↔ memoCauseCount signers data = 1
+          ∨ memoCauseCount signers data = 2)
+      ∧ ¬ Function.Injective
+          (fun p : List Bool × List Nat =>
+            memoCauseCount p.1 p.2)
+      ∧ ¬ Function.Injective
+          (fun p : List Bool × List Nat =>
+            memoModelCode p.1 p.2) := by
+  obtain ⟨hbd, hlt, _h0, _h1, _hcorr⟩ :=
+    serEntry_bridge_distance_trichotomy_code_by_count
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  exact ⟨hbd, hlt,
+    memoCauseCount_fiber_one signers data,
+    memoModelCode_fiber_one signers data,
+    memoCauseCount_not_injective,
+    memoModelCode_not_injective⟩
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
