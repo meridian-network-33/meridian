@@ -3232,3 +3232,74 @@ authority, IDL and security metadata
 absent, behavior unchecked, fresh, not
 audit. Vercel wait git only.
 1812 tests.
+
+## 2027-01-01 iteration 103
+Validator: standalone ConfidentialTransferMint
+multisig leg, 54 cases on a 235-byte mint.
+The pinned fixture carries the confidential
+processors, but stacking onto the
+sixteen-extension mint is incompatible:
+TransferFeeConfig and NonTransferable would
+also require ConfidentialTransferFeeConfig
+and ConfidentialMintBurn, whose conversion
+rules reject the standard MintTo and Burn
+the stack relies on. One 2-of-3 multisig is
+the confidential authority beside plain mint
+and freeze authorities, holder accounts plain
+165-byte with no confidential tail, spare
+235-byte mint samples initialization.
+UpdateMint checks the authority account
+itself is a signer before the key, so the
+multisig cannot update with one, two, or
+three members beside it
+(MissingRequiredSignature), signed wrong
+authority Custom 4, unsigned wrong authority
+MissingRequiredSignature first, approving
+the unconfigured source refuses unpinned.
+SetAuthority type 9 rotation refuses the
+threshold shapes, lands at threshold, a
+plain key updates auto-approve and auditor
+alone, rotates back, hands to the holder in
+turn. Clear at threshold strands the
+configuration: update Custom 29, rotate and
+clear again Custom 15, unknown
+subdiscriminant Custom 12, re-initialize
+Custom 6. Raw checked and plain transfers,
+MintTo, checked burns modeled, freeze gates
+movement Custom 17 until thaw, movement
+lands after clear. Configuring a
+confidential account, deposit, withdraw,
+confidential transfer ZK proofs,
+confidential fee and confidential mint/burn
+not exercised. Modeled precedence, CI
+lookup shard verifies; flip model, checker
+and tests together if the shard proves
+opposite. Shards rebalanced: 18 stack legs
+moved off multisig-d to core, token-ata and
+lookup (core 8, token-ata 16, multisig-a
+20, multisig-b 20, multisig-c 21,
+multisig-d 23, lookup 11 with the new leg).
+Bridge: orbit Klein in BridgeDistance,
+cause-cell coordinate flips form the Klein
+four-group, identity and involution,
+composition by coordinatewise xor and
+abelian, orbit of any cell all four cells
+reached exactly once, transitive and free,
+holds 150 fails 134 over 284 executions,
+census 47.8% equivalence not proved.
+Orbit receipt added to later-receipt
+exclusions in all modules.
+Iter101 CI: validator multisig-d cancelled
+at timeout, tests cancelled, no reds.
+Iter102 CI: validator multisig-d cancelled,
+other shards success, tests still running
+at ship time, no reds.
+Receipt Jupiter Lend Referral hundred and
+sixth, official developers.jup.ag program
+addresses mainnet listing reverified at
+issuance, on-curve keypair authority, no
+verified build record under current
+authority, IDL and security metadata
+absent, behavior unchecked, fresh, not
+audit. Vercel wait git only.
+1827 tests.
