@@ -309,6 +309,9 @@ RECEIPTS = {
     "jupiter-lend-referral":
         "proof/receipts/"
         "jupiter-lend-referral-2027-01-01.json",
+    "nosana-staking":
+        "proof/receipts/"
+        "nosana-staking-2027-01-01.json",
 }
 
 COLORS = {

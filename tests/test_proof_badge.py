@@ -214,6 +214,8 @@ class GenerateTest(unittest.TestCase):
                       badge.RECEIPTS)
         self.assertIn("jupiter-lend-referral",
                       badge.RECEIPTS)
+        self.assertIn("nosana-staking",
+                      badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
 
@@ -457,6 +459,21 @@ class GenerateTest(unittest.TestCase):
         payload = json.loads(
             (ROOT / "badges"
              / "jupiter-lend-liquidity.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
+
+    def test_nosana_staking_badge_registered(self):
+        self.assertEqual(
+            badge.RECEIPTS["nosana-staking"],
+            "proof/receipts/"
+            "nosana-staking-2027-01-01.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "nosana-staking.json").read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")
