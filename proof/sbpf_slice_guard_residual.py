@@ -99,7 +99,9 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "memo-slice-guard-"
                  "threshold-2026-12-31.json",
                  "memo-slice-guard-"
-                 "composition-2026-12-31.json")
+                 "composition-2026-12-31.json",
+                 "memo-slice-guard-"
+                 "count-equation-2026-12-31.json")
 
 NEW_THEOREMS = [
     "memoResidual_code_lt_four",
