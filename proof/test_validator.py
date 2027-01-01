@@ -3055,6 +3055,7 @@ LEG_NAMES = (
     "token_2022_multisig_confidential_transfer",
     "token_2022_multisig_confidential_fee_mint_burn",
     "token_2022_multisig_confidential_account",
+    "token_2022_multisig_invalid_extension_combination",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3336,6 +3337,8 @@ LEG_RESULT_VARS = {
         "multisig_confidential_fee_mint_burn",
     "token_2022_multisig_confidential_account":
         "multisig_confidential_account",
+    "token_2022_multisig_invalid_extension_combination":
+        "multisig_invalid_extension_combination",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -35084,6 +35087,698 @@ def _multisig_confidential_account_leg(url, payer):
         and all(leg["bytes_match"].values())
         and final_model["src_reallocated"]
         and final_model["approved"])
+    return leg
+
+
+
+# --- pinned Token-2022 invalid extension combination leg ---
+# The five check_for_invalid_mint_extension_combinations
+# rules, one uninitialized spare mint per rule, beside a
+# live plain control mint whose mint authority is one
+# 2-of-3 multisig: (a) ConfidentialTransferFeeConfig
+# type 16 alone, without both TransferFeeConfig and
+# ConfidentialTransferMint; (b) TransferFeeConfig type 1
+# plus ConfidentialTransferMint type 4 without
+# ConfidentialTransferFeeConfig; (c) ConfidentialMintBurn
+# type 24 alone, without ConfidentialTransferMint;
+# (d) NonTransferable type 9 plus
+# ConfidentialTransferMint without ConfidentialMintBurn;
+# (e) InterestBearingConfig type 10 plus ScaledUiAmount
+# type 25. Extensions initialize in setup naming the
+# multisig as their authority where one exists. Every
+# InitializeMint2 shape on every spare refuses
+# InvalidExtensionCombination Custom 51 unchanged:
+# naming the multisig or a plain key as mint authority,
+# with or without a freeze authority, at decimals 6, 0,
+# 9 and 18, and the legacy InitializeMint form alike,
+# because the refusal is the extension set, not the
+# authorities or decimals named. Re-initializing one
+# extension on each spare in place lands (overwriting
+# its authority and value) and InitializeMint2 still
+# refuses Custom 51. The control mint then samples the
+# multisig mint authority itself: MintTo refuses one
+# member, a duplicate, a nonmember and an unsigned
+# member, a wrong authority is Custom 4, threshold
+# lands, MintToChecked checks decimals Custom 18,
+# holder transfer and checked burn land, freeze gates
+# transfer Custom 17 until thaw, and rotating the mint
+# authority to the holder takes the threshold.
+# Modeled precedence, CI lookup shard verifies; flip
+# model, checker and tests together if the shard proves
+# opposite. Interest timestamps and the transfer-fee
+# epoch are read back and modeled from the read-back;
+# every other byte and lamport is exact modeled state
+# after every case, refusals unchanged. No ZK proof is
+# generated or claimed; not an audit.
+IEC_SPARE_LENS = {
+    "spare_a": 299, "spare_b": 347, "spare_c": 366,
+    "spare_d": 239, "spare_e": 282}
+IEC_SPARE_TYPES = {
+    "spare_a": [16], "spare_b": [1, 4],
+    "spare_c": [24], "spare_d": [9, 4],
+    "spare_e": [10, 25]}
+IEC_MINT_LEN = 82
+IEC_ACCOUNT_LEN = 165
+IEC_SRC_AMOUNT = 1_000_000
+IEC_DST_AMOUNT_BEFORE = 7
+IEC_MINT_AMOUNT = 7_000
+IEC_TRANSFER_AMOUNT = 100_003
+IEC_BURN_AMOUNT = 45_654
+IEC_INVALID_COMBINATION_CODE = 51
+
+
+def _iec_tlv(kind, value):
+    return struct.pack("<HH", kind, len(value)) + value
+
+
+def invalid_extension_combination_spare_bytes(
+        role, model, pubkeys, epoch, interest):
+    """Exact modeled bytes of one spare mint. Pure.
+    The uninitialized 165-byte base, account type 0,
+    then the rule's TLVs in initialization order; the
+    reinitialized flag swaps the overwritten
+    extension's authority and value to the holder
+    form. interest carries the read-back interest
+    timestamps and rates for spare_e."""
+    reinit = model[role + "_reinitialized"]
+    holder = pubkeys["holder"]
+    multisig = pubkeys["multisig"]
+    fee = struct.pack("<QQH", epoch, EXT_FEE_MAXIMUM,
+                      EXT_FEE_BASIS_POINTS)
+    if role == "spare_a":
+        tail = _cfmb_fee_tlv(
+            holder if reinit else multisig,
+            CFMB_FEE_ELGAMAL_2 if reinit
+            else CFMB_FEE_ELGAMAL_1, True)
+    elif role == "spare_b":
+        tail = (_iec_tlv(1, multisig + multisig
+                         + struct.pack("<Q", 0)
+                         + fee + fee)
+                + _iec_tlv(4, (holder if reinit
+                               else multisig)
+                           + bytes([1 if reinit else 0])
+                           + (CONFIDENTIAL_AUDITOR_2
+                              if reinit
+                              else CONFIDENTIAL_AUDITOR_1)))
+    elif role == "spare_c":
+        tail = _cfmb_mint_burn_tlv(
+            CFMB_SUPPLY_ELGAMAL_2 if reinit
+            else CFMB_SUPPLY_ELGAMAL_1,
+            CFMB_DECRYPTABLE_2 if reinit
+            else CFMB_DECRYPTABLE_1)
+    elif role == "spare_d":
+        tail = (_iec_tlv(9, b"")
+                + _iec_tlv(4, (holder if reinit
+                               else multisig)
+                           + bytes([1 if reinit else 0])
+                           + (CONFIDENTIAL_AUDITOR_2
+                              if reinit
+                              else CONFIDENTIAL_AUDITOR_1)))
+    else:
+        tail = (_interest_tlv(multisig, interest)
+                + _scaled_tlv(
+                    holder if reinit else multisig,
+                    4.0 if reinit else 2.5, 0,
+                    4.0 if reinit else 2.5))
+    return bytes(behavior.ACCOUNT_LEN) + bytes([0]) + tail
+
+
+def invalid_extension_combination_decode(data):
+    """Decoded TLV type list of a modeled spare, or
+    None if the tail is not account type 0 followed
+    by well-formed TLVs filling the account. Pure."""
+    if not data or len(data) <= behavior.ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 0:
+        return None
+    pos = behavior.ACCOUNT_LEN + 1
+    types = []
+    while pos < len(data):
+        if pos + 4 > len(data):
+            return None
+        kind, size = struct.unpack_from("<HH", data, pos)
+        types.append(kind)
+        pos += 4 + size
+    if pos != len(data):
+        return None
+    return {"types": types, "len": len(data)}
+
+
+def multisig_invalid_extension_combination_cases(
+        addresses):
+    """(label, instruction, expect_ok, reason,
+    signers, model) rows. Pure. addresses carries
+    member_a..c, mallory, holder, mint_key,
+    freeze_key, multisig, mint, src, dst and
+    spare_a..spare_e. The multisig is the control
+    mint's mint authority and every spare extension
+    authority; the holder owns src and dst. Model is
+    the exact state after the case: supply, src and
+    dst amounts, src state, mint authority role, and
+    each spare's reinitialized flag."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig = addresses["multisig"]
+    mint, src, dst = (addresses["mint"],
+                      addresses["src"], addresses["dst"])
+    mallory = addresses["mallory"]
+    holder = addresses["holder"]
+    mint_key = addresses["mint_key"]
+    freeze_key = addresses["freeze_key"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    state = {
+        "supply": IEC_SRC_AMOUNT + IEC_DST_AMOUNT_BEFORE,
+        "src_amount": IEC_SRC_AMOUNT,
+        "dst_amount": IEC_DST_AMOUNT_BEFORE,
+        "src_state": 1,
+        "mint_authority": "multisig",
+        "spare_a_reinitialized": False,
+        "spare_b_reinitialized": False,
+        "spare_c_reinitialized": False,
+        "spare_d_reinitialized": False,
+        "spare_e_reinitialized": False,
+    }
+    rows = []
+
+    def add(label, instruction, expect_ok, reason,
+            signers, **changes):
+        state.update(changes)
+        rows.append((label, instruction, expect_ok,
+                     reason, signers, dict(state)))
+
+    combo = ("the extension set is an invalid "
+             "combination, refused at InitializeMint "
+             "whatever authorities or decimals are "
+             "named")
+    threshold = ("below the 2-of-3 threshold, a "
+                 "duplicate, a nonmember, or an "
+                 "unsigned member does not act for "
+                 "the multisig mint authority")
+    spares = ("spare_a", "spare_b", "spare_c",
+              "spare_d", "spare_e")
+    for role in spares:
+        spare = addresses[role]
+        tag = role.replace("_", "-")
+        add(f"{tag}-initialize-mint2-multisig",
+            initialize_mint2_instruction(
+                spare, behavior.DECIMALS, multisig,
+                freeze_key, token_2022),
+            False, combo, ())
+        add(f"{tag}-initialize-mint2-plain-no-freeze",
+            initialize_mint2_instruction(
+                spare, behavior.DECIMALS, mint_key,
+                None, token_2022),
+            False, combo, ())
+        add(f"{tag}-initialize-mint-legacy-multisig",
+            initialize_mint_legacy_instruction(
+                spare, behavior.DECIMALS, multisig,
+                freeze_key, token_program_id=token_2022),
+            False, combo, ())
+        add(f"{tag}-initialize-mint2-decimals-0",
+            initialize_mint2_instruction(
+                spare, 0, multisig, freeze_key,
+                token_2022),
+            False, combo, ())
+        add(f"{tag}-initialize-mint2-decimals-9",
+            initialize_mint2_instruction(
+                spare, 9, multisig, None, token_2022),
+            False, combo, ())
+        add(f"{tag}-initialize-mint2-decimals-18",
+            initialize_mint2_instruction(
+                spare, 18, mint_key, freeze_key,
+                token_2022),
+            False, combo, ())
+    reinits = {
+        "spare_a": initialize_confidential_fee_instruction(
+            addresses["spare_a"], holder,
+            CFMB_FEE_ELGAMAL_2),
+        "spare_b":
+            initialize_confidential_transfer_instruction(
+                addresses["spare_b"], holder, True,
+                CONFIDENTIAL_AUDITOR_2),
+        "spare_c":
+            initialize_confidential_mint_burn_instruction(
+                addresses["spare_c"],
+                CFMB_SUPPLY_ELGAMAL_2,
+                CFMB_DECRYPTABLE_2),
+        "spare_d":
+            initialize_confidential_transfer_instruction(
+                addresses["spare_d"], holder, True,
+                CONFIDENTIAL_AUDITOR_2),
+        "spare_e": initialize_scaled_ui_amount_instruction(
+            addresses["spare_e"], holder, 4.0),
+    }
+    for role in spares:
+        tag = role.replace("_", "-")
+        add(f"{tag}-reinitialize-extension",
+            reinits[role], True, None, (),
+            **{role + "_reinitialized": True})
+        add(f"{tag}-initialize-mint2-after-reinitialize",
+            initialize_mint2_instruction(
+                addresses[role], behavior.DECIMALS,
+                multisig, freeze_key, token_2022),
+            False, combo, ())
+
+    def mint_to(authority, signer_accounts,
+                authority_signer=False):
+        return multisig_mint_instruction(
+            mint, dst, authority, signer_accounts,
+            IEC_MINT_AMOUNT, token_2022,
+            authority_signer=authority_signer)
+
+    add("mint-to-one-member",
+        mint_to(multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("mint-to-duplicate-member",
+        mint_to(multisig, [(a, True), (a, True)]),
+        False, threshold, ("member_a",))
+    add("mint-to-member-and-nonmember",
+        mint_to(multisig, [(a, True), (mallory, True)]),
+        False, threshold, ("member_a", "mallory"))
+    add("mint-to-unsigned-beside-one-member",
+        mint_to(multisig, [(a, False), (b, True)]),
+        False, threshold, ("member_b",))
+    add("mint-to-wrong-authority",
+        mint_to(holder, [], authority_signer=True),
+        False, "the signer is not the mint authority",
+        ("holder",))
+    add("mint-to-two-members",
+        mint_to(multisig, [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        supply=state["supply"] + IEC_MINT_AMOUNT,
+        dst_amount=state["dst_amount"] + IEC_MINT_AMOUNT)
+    add("mint-to-checked-wrong-decimals-two-members",
+        multisig_mint_checked_instruction(
+            mint, dst, multisig, [(a, True), (b, True)],
+            IEC_MINT_AMOUNT, token_2022,
+            decimals=behavior.DECIMALS + 1),
+        False, "the decimals byte does not match "
+               "the mint",
+        ("member_a", "member_b"))
+    add("transfer-plain-holder",
+        (chain.b58decode(token_2022),
+         [(src, False, True), (dst, False, True),
+          (holder, True, False)],
+         bytes([3]) + struct.pack(
+             "<Q", IEC_TRANSFER_AMOUNT)),
+        True, None, ("holder",),
+        src_amount=state["src_amount"]
+        - IEC_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + IEC_TRANSFER_AMOUNT)
+    add("burn-checked-holder",
+        multisig_burn_instruction(
+            src, mint, holder, [], IEC_BURN_AMOUNT,
+            token_2022, authority_signer=True,
+            checked=True),
+        True, None, ("holder",),
+        supply=state["supply"] - IEC_BURN_AMOUNT,
+        src_amount=state["src_amount"] - IEC_BURN_AMOUNT)
+    add("freeze-source",
+        multisig_freeze_instruction(
+            src, mint, freeze_key, [], token_2022,
+            authority_signer=True),
+        True, None, ("freeze_key",), src_state=2)
+    add("transfer-plain-frozen-holder",
+        (chain.b58decode(token_2022),
+         [(src, False, True), (dst, False, True),
+          (holder, True, False)],
+         bytes([3]) + struct.pack("<Q", 2_003)),
+        False, "the source account is frozen",
+        ("holder",))
+    add("thaw-source",
+        multisig_freeze_instruction(
+            src, mint, freeze_key, [], token_2022,
+            thaw=True, authority_signer=True),
+        True, None, ("freeze_key",), src_state=1)
+    add("rotate-mint-authority-one-member",
+        multisig_set_authority_instruction(
+            mint, multisig, [(a, True)], 0, holder,
+            token_2022),
+        False, threshold, ("member_a",))
+    add("rotate-mint-authority-two-members",
+        multisig_set_authority_instruction(
+            mint, multisig, [(b, True), (c, True)], 0,
+            holder, token_2022),
+        True, None, ("member_b", "member_c"),
+        mint_authority="holder")
+    return rows
+
+
+def _multisig_invalid_extension_combination_leg(
+        url, payer):
+    """Invalid extension combination multisig leg
+    on the validator.
+
+    Setup creates a 355-byte 2-of-3 multisig, a live
+    82-byte plain control mint naming the multisig
+    as mint authority beside a plain freeze
+    authority, holder source and destination, and
+    five uninitialized spare mints, one per invalid
+    combination rule, extensions initialized naming
+    the multisig. The cases then run as signed
+    transactions with the validator payer as fee
+    payer only; bytes and lamports of every watched
+    account are read back after every case and
+    compared to the exact modeled state, refusals
+    included. Modeled precedence, lookup shard
+    verifies."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-invalid-combination-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    spares = ("spare_a", "spare_b", "spare_c",
+              "spare_d", "spare_e")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst",
+                     *spares)}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers,
+                            instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": IEC_MINT_LEN,
+              "src": IEC_ACCOUNT_LEN,
+              "dst": IEC_ACCOUNT_LEN,
+              **IEC_SPARE_LENS}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url,
+                    "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    spare_keys = {role: account_kps[role].pubkey
+                  for role in spares}
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    epoch = _rpc(url, "getEpochInfo", [])["epoch"]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-spare-a", [payer], [
+        initialize_confidential_fee_instruction(
+            spare_keys["spare_a"], multisig,
+            CFMB_FEE_ELGAMAL_1)])
+    send_step("initialize-spare-b-fee", [payer], [
+        initialize_transfer_fee_config_instruction(
+            spare_keys["spare_b"], multisig, multisig)])
+    send_step("initialize-spare-b-confidential",
+              [payer], [
+                  initialize_confidential_transfer_instruction(
+                      spare_keys["spare_b"], multisig,
+                      False, CONFIDENTIAL_AUDITOR_1)])
+    send_step("initialize-spare-c", [payer], [
+        initialize_confidential_mint_burn_instruction(
+            spare_keys["spare_c"],
+            CFMB_SUPPLY_ELGAMAL_1, CFMB_DECRYPTABLE_1)])
+    send_step("initialize-spare-d-nontransferable",
+              [payer], [
+                  initialize_non_transferable_instruction(
+                      spare_keys["spare_d"])])
+    send_step("initialize-spare-d-confidential",
+              [payer], [
+                  initialize_confidential_transfer_instruction(
+                      spare_keys["spare_d"], multisig,
+                      False, CONFIDENTIAL_AUDITOR_1)])
+    send_step("initialize-spare-e-interest", [payer], [
+        initialize_interest_bearing_instruction(
+            spare_keys["spare_e"], multisig, 500)])
+    send_step("initialize-spare-e-scaled", [payer], [
+        initialize_scaled_ui_amount_instruction(
+            spare_keys["spare_e"], multisig, 2.5)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, multisig,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-src", [payer], [
+        initialize_account3_instruction(
+            src, mint, holder.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-dst", [payer], [
+        initialize_account3_instruction(
+            dst, mint, holder.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, IEC_SRC_AMOUNT),
+            ("mint-dst-amount", dst,
+             IEC_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, member_kps["member_a"],
+                         member_kps["member_b"]], [
+            multisig_mint_instruction(
+                mint, dest, multisig,
+                [(members[0], True), (members[1], True)],
+                amount,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+
+    pubkeys = {"multisig": multisig,
+               "holder": holder.pubkey,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey}
+    # Interest timestamps are read back once and
+    # modeled from the read-back, as in the interest
+    # legs; the interest extension is never
+    # reinitialized, so they do not move.
+    spare_e_before = _read_account(
+        url, spare_keys["spare_e"])[1] or b""
+    interest = _decode_interest_tlv(
+        spare_e_before, behavior.ACCOUNT_LEN + 1) or {
+            "initialization_timestamp": 0,
+            "pre_update_average_rate": 500,
+            "last_update_timestamp": 0,
+            "current_rate": 500}
+
+    def modeled_state(model):
+        authority = (multisig
+                     if model["mint_authority"]
+                     == "multisig" else holder.pubkey)
+        out = {
+            "multisig": multisig_bytes(MULTISIG_M,
+                                       members),
+            "mint": behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": authority,
+                "freeze_authority": freeze_key.pubkey}),
+            "src": behavior.encode_account({
+                "initialized": True, "mint": mint,
+                "owner": holder.pubkey,
+                "amount": model["src_amount"],
+                "delegate": None,
+                "state": model["src_state"],
+                "is_native": None,
+                "delegated_amount": 0,
+                "close_authority": None}),
+            "dst": behavior.encode_account({
+                "initialized": True, "mint": mint,
+                "owner": holder.pubkey,
+                "amount": model["dst_amount"],
+                "delegate": None, "state": 1,
+                "is_native": None,
+                "delegated_amount": 0,
+                "close_authority": None}),
+        }
+        for role in spares:
+            out[role] = \
+                invalid_extension_combination_spare_bytes(
+                    role, model, pubkeys, epoch,
+                    interest)
+        return out
+
+    def modeled_lamports(model):
+        return {role: rents[role] for role in spaces}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst, **spare_keys}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mallory": mallory.pubkey,
+        "holder": holder.pubkey,
+        "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder,
+                  "mint_key": mint_key,
+                  "freeze_key": freeze_key}
+    cases = multisig_invalid_extension_combination_cases(
+        addresses)
+    pre_model = dict(cases[0][5])
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "model": model,
+            "evidence": _tx_evidence(url, sig),
+        })
+        previous = after
+        final_model = model
+    final = previous
+    epoch_after = _rpc(url, "getEpochInfo", [])["epoch"]
+    decoded = {
+        role: invalid_extension_combination_decode(
+            final[role][1]) or {} for role in spares}
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; standalone invalid extension "
+                "combination matrix, not stacked on "
+                "the sixteen-extension mint. Five "
+                "uninitialized spare mints, one per "
+                "check_for_invalid_mint_extension_"
+                "combinations rule: confidential fee "
+                "alone, transfer fee plus "
+                "confidential transfer without "
+                "confidential fee, confidential "
+                "mint/burn alone, nontransferable "
+                "plus confidential transfer without "
+                "confidential mint/burn, and "
+                "interest plus scaled ui amount. "
+                "Every InitializeMint2 and legacy "
+                "InitializeMint shape on every spare "
+                "refuses Custom 51 unchanged, "
+                "naming the 2-of-3 multisig or a "
+                "plain key, with or without freeze "
+                "authority, at decimals 6, 0, 9 "
+                "and 18; reinitializing one "
+                "extension per spare in place lands "
+                "and the refusal stands. The live "
+                "plain control mint names the "
+                "multisig as mint authority: "
+                "threshold MintTo lands, wrong "
+                "authority Custom 4, decimals "
+                "Custom 18, freeze Custom 17, "
+                "rotation to the holder at "
+                "threshold. Modeled precedence, "
+                "lookup shard verifies; no ZK proof "
+                "generated or claimed; not an "
+                "audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": IEC_MINT_LEN,
+        "account_len": IEC_ACCOUNT_LEN,
+        "spare_lens": dict(IEC_SPARE_LENS),
+        "spare_types": {role: decoded[role].get("types")
+                        for role in spares},
+        "spare_mints": {role: chain.b58encode(
+            spare_keys[role]) for role in spares},
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "freeze_authority_account":
+            chain.b58encode(freeze_key.pubkey),
+        "invalid_combination_error_code":
+            IEC_INVALID_COMBINATION_CODE,
+        "fee_epoch": epoch,
+        "epoch_after": epoch_after,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "mint_authority_after":
+            final_model["mint_authority"],
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and epoch_after == epoch
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["mint_authority"] == "holder"
+        and all(final_model[role + "_reinitialized"]
+                for role in spares))
     return leg
 
 
@@ -96246,6 +96941,14 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                         url, payer)
                 multisig_confidential_account[
                     "preload"] = preload
+            if "token_2022_multisig" \
+                    "_invalid_extension_combination" \
+                    in selected:
+                multisig_invalid_extension_combination = \
+                    _multisig_invalid_extension_combination_leg(
+                        url, payer)
+                multisig_invalid_extension_combination[
+                    "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
                 lookup_table["preload"] = preload
@@ -103491,6 +104194,269 @@ False]
 ['member_b', 'member_c'],
 ['member_a', 'member_b'],
 ['member_b', 'member_c']])
+
+
+def _multisig_invalid_extension_combination_leg_ok(leg):
+    """Main-gate shape for the invalid extension
+    combination multisig leg. Pure. Five spare
+    mints, one per invalid-combination rule, refuse
+    every InitializeMint2 and legacy InitializeMint
+    shape Custom 51 unchanged, before and after
+    reinitializing one extension in place; the live
+    control mint's multisig mint authority takes the
+    threshold, wrong authority Custom 4, decimals
+    Custom 18, freeze Custom 17, rotation at
+    threshold. Modeled precedence, lookup shard
+    verifies."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    pinned = {'spare-a-initialize-mint2-multisig': ('Custom', 51),
+     'spare-a-initialize-mint2-plain-no-freeze': ('Custom', 51),
+     'spare-a-initialize-mint-legacy-multisig': ('Custom', 51),
+     'spare-a-initialize-mint2-decimals-0': ('Custom', 51),
+     'spare-a-initialize-mint2-decimals-9': ('Custom', 51),
+     'spare-a-initialize-mint2-decimals-18': ('Custom', 51),
+     'spare-b-initialize-mint2-multisig': ('Custom', 51),
+     'spare-b-initialize-mint2-plain-no-freeze': ('Custom', 51),
+     'spare-b-initialize-mint-legacy-multisig': ('Custom', 51),
+     'spare-b-initialize-mint2-decimals-0': ('Custom', 51),
+     'spare-b-initialize-mint2-decimals-9': ('Custom', 51),
+     'spare-b-initialize-mint2-decimals-18': ('Custom', 51),
+     'spare-c-initialize-mint2-multisig': ('Custom', 51),
+     'spare-c-initialize-mint2-plain-no-freeze': ('Custom', 51),
+     'spare-c-initialize-mint-legacy-multisig': ('Custom', 51),
+     'spare-c-initialize-mint2-decimals-0': ('Custom', 51),
+     'spare-c-initialize-mint2-decimals-9': ('Custom', 51),
+     'spare-c-initialize-mint2-decimals-18': ('Custom', 51),
+     'spare-d-initialize-mint2-multisig': ('Custom', 51),
+     'spare-d-initialize-mint2-plain-no-freeze': ('Custom', 51),
+     'spare-d-initialize-mint-legacy-multisig': ('Custom', 51),
+     'spare-d-initialize-mint2-decimals-0': ('Custom', 51),
+     'spare-d-initialize-mint2-decimals-9': ('Custom', 51),
+     'spare-d-initialize-mint2-decimals-18': ('Custom', 51),
+     'spare-e-initialize-mint2-multisig': ('Custom', 51),
+     'spare-e-initialize-mint2-plain-no-freeze': ('Custom', 51),
+     'spare-e-initialize-mint-legacy-multisig': ('Custom', 51),
+     'spare-e-initialize-mint2-decimals-0': ('Custom', 51),
+     'spare-e-initialize-mint2-decimals-9': ('Custom', 51),
+     'spare-e-initialize-mint2-decimals-18': ('Custom', 51),
+     'spare-a-initialize-mint2-after-reinitialize': ('Custom', 51),
+     'spare-b-initialize-mint2-after-reinitialize': ('Custom', 51),
+     'spare-c-initialize-mint2-after-reinitialize': ('Custom', 51),
+     'spare-d-initialize-mint2-after-reinitialize': ('Custom', 51),
+     'spare-e-initialize-mint2-after-reinitialize': ('Custom', 51),
+     'mint-to-one-member': ('MissingRequiredSignature', None),
+     'mint-to-duplicate-member': ('MissingRequiredSignature', None),
+     'mint-to-member-and-nonmember': ('MissingRequiredSignature', None),
+     'mint-to-unsigned-beside-one-member': ('MissingRequiredSignature',
+                                            None),
+     'mint-to-wrong-authority': ('Custom', 4),
+     'mint-to-checked-wrong-decimals-two-members': ('Custom', 18),
+     'transfer-plain-frozen-holder': ('Custom', 17),
+     'rotate-mint-authority-one-member': ('MissingRequiredSignature', None)}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == IEC_MINT_LEN
+        and leg.get("account_len") == IEC_ACCOUNT_LEN
+        and leg.get("spare_lens") == IEC_SPARE_LENS
+        and leg.get("spare_types") == IEC_SPARE_TYPES
+        and leg.get("invalid_combination_error_code")
+            == IEC_INVALID_COMBINATION_CODE
+        and leg.get("src_owner")
+            == leg.get("holder_account")
+        and leg.get("dst_owner")
+            == leg.get("holder_account")
+        and leg.get("supply_after") == 961353
+        and leg.get("src_amount_after") == 854343
+        and leg.get("dst_amount_after") == 107010
+        and leg.get("mint_authority_after") == "holder"
+        and final_model.get("mint_authority") == "holder"
+        and all(final_model.get(role + "_reinitialized")
+                for role in IEC_SPARE_LENS)
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(
+            (c.get("error_kind"), c.get("error_code"))
+            == pinned[c["label"]]
+            for c in cases if c.get("label") in pinned)
+        and [c.get("label") for c in cases]
+            == ['spare-a-initialize-mint2-multisig',
+             'spare-a-initialize-mint2-plain-no-freeze',
+             'spare-a-initialize-mint-legacy-multisig',
+             'spare-a-initialize-mint2-decimals-0',
+             'spare-a-initialize-mint2-decimals-9',
+             'spare-a-initialize-mint2-decimals-18',
+             'spare-b-initialize-mint2-multisig',
+             'spare-b-initialize-mint2-plain-no-freeze',
+             'spare-b-initialize-mint-legacy-multisig',
+             'spare-b-initialize-mint2-decimals-0',
+             'spare-b-initialize-mint2-decimals-9',
+             'spare-b-initialize-mint2-decimals-18',
+             'spare-c-initialize-mint2-multisig',
+             'spare-c-initialize-mint2-plain-no-freeze',
+             'spare-c-initialize-mint-legacy-multisig',
+             'spare-c-initialize-mint2-decimals-0',
+             'spare-c-initialize-mint2-decimals-9',
+             'spare-c-initialize-mint2-decimals-18',
+             'spare-d-initialize-mint2-multisig',
+             'spare-d-initialize-mint2-plain-no-freeze',
+             'spare-d-initialize-mint-legacy-multisig',
+             'spare-d-initialize-mint2-decimals-0',
+             'spare-d-initialize-mint2-decimals-9',
+             'spare-d-initialize-mint2-decimals-18',
+             'spare-e-initialize-mint2-multisig',
+             'spare-e-initialize-mint2-plain-no-freeze',
+             'spare-e-initialize-mint-legacy-multisig',
+             'spare-e-initialize-mint2-decimals-0',
+             'spare-e-initialize-mint2-decimals-9',
+             'spare-e-initialize-mint2-decimals-18',
+             'spare-a-reinitialize-extension',
+             'spare-a-initialize-mint2-after-reinitialize',
+             'spare-b-reinitialize-extension',
+             'spare-b-initialize-mint2-after-reinitialize',
+             'spare-c-reinitialize-extension',
+             'spare-c-initialize-mint2-after-reinitialize',
+             'spare-d-reinitialize-extension',
+             'spare-d-initialize-mint2-after-reinitialize',
+             'spare-e-reinitialize-extension',
+             'spare-e-initialize-mint2-after-reinitialize',
+             'mint-to-one-member',
+             'mint-to-duplicate-member',
+             'mint-to-member-and-nonmember',
+             'mint-to-unsigned-beside-one-member',
+             'mint-to-wrong-authority',
+             'mint-to-two-members',
+             'mint-to-checked-wrong-decimals-two-members',
+             'transfer-plain-holder',
+             'burn-checked-holder',
+             'freeze-source',
+             'transfer-plain-frozen-holder',
+             'thaw-source',
+             'rotate-mint-authority-one-member',
+             'rotate-mint-authority-two-members']
+        and [c.get("actual_ok") for c in cases]
+            == [False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             True,
+             False,
+             True,
+             False,
+             True,
+             False,
+             True,
+             False,
+             True,
+             False,
+             False,
+             False,
+             False,
+             False,
+             False,
+             True,
+             False,
+             True,
+             True,
+             True,
+             False,
+             True,
+             False,
+             True]
+        and [c.get("signers") for c in cases]
+            == [[],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             [],
+             ['member_a'],
+             ['member_a'],
+             ['member_a', 'mallory'],
+             ['member_b'],
+             ['holder'],
+             ['member_a', 'member_b'],
+             ['member_a', 'member_b'],
+             ['holder'],
+             ['holder'],
+             ['freeze_key'],
+             ['holder'],
+             ['freeze_key'],
+             ['member_a'],
+             ['member_b', 'member_c']])
 
 
 def _multisig_confidential_fee_mint_burn_leg_ok(leg):
@@ -115496,6 +116462,13 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig"
                         "_confidential_account")
+                    or {}),
+        "token_2022_multisig_invalid_extension_combination":
+            lambda:
+                _multisig_invalid_extension_combination_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_invalid_extension_combination")
                     or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),

@@ -23083,6 +23083,277 @@ def check_token_2022_multisig_memo_nontransferable_pausable_cpi_guard_default_st
  1], cp
 
 
+
+def check_token_2022_multisig_invalid_extension_combination(out):
+    iec = out[
+        "token_2022_multisig"
+        "_invalid_extension_combination"]
+    assert (
+        iec["preload"] == "agave genesis --bpf-program"
+    ), iec
+    assert iec["all_agree"] and iec["pre_state_match"], iec
+    assert test_validator \
+        ._multisig_invalid_extension_combination_leg_ok(
+            iec), iec
+    assert (
+        iec["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), iec
+    assert (
+        iec["multisig_len"] == 355 and
+        len(set(iec["members"])) == 3
+    ), iec
+    assert (
+        iec["mint_len"] == 82 and
+        iec["account_len"] == 165 and
+        iec["spare_lens"] == {
+            "spare_a": 299, "spare_b": 347,
+            "spare_c": 366, "spare_d": 239,
+            "spare_e": 282} and
+        iec["spare_types"] == {
+            "spare_a": [16], "spare_b": [1, 4],
+            "spare_c": [24], "spare_d": [9, 4],
+            "spare_e": [10, 25]} and
+        iec["invalid_combination_error_code"] == 51
+    ), iec
+    assert (
+        iec["supply_after"] == 961353 and
+        iec["src_amount_after"] == 854343 and
+        iec["dst_amount_after"] == 107010 and
+        iec["mint_authority_after"] == "holder"
+    ), iec
+    assert (
+        [c["label"] for c in iec["cases"]]
+        == ['spare-a-initialize-mint2-multisig',
+         'spare-a-initialize-mint2-plain-no-freeze',
+         'spare-a-initialize-mint-legacy-multisig',
+         'spare-a-initialize-mint2-decimals-0',
+         'spare-a-initialize-mint2-decimals-9',
+         'spare-a-initialize-mint2-decimals-18',
+         'spare-b-initialize-mint2-multisig',
+         'spare-b-initialize-mint2-plain-no-freeze',
+         'spare-b-initialize-mint-legacy-multisig',
+         'spare-b-initialize-mint2-decimals-0',
+         'spare-b-initialize-mint2-decimals-9',
+         'spare-b-initialize-mint2-decimals-18',
+         'spare-c-initialize-mint2-multisig',
+         'spare-c-initialize-mint2-plain-no-freeze',
+         'spare-c-initialize-mint-legacy-multisig',
+         'spare-c-initialize-mint2-decimals-0',
+         'spare-c-initialize-mint2-decimals-9',
+         'spare-c-initialize-mint2-decimals-18',
+         'spare-d-initialize-mint2-multisig',
+         'spare-d-initialize-mint2-plain-no-freeze',
+         'spare-d-initialize-mint-legacy-multisig',
+         'spare-d-initialize-mint2-decimals-0',
+         'spare-d-initialize-mint2-decimals-9',
+         'spare-d-initialize-mint2-decimals-18',
+         'spare-e-initialize-mint2-multisig',
+         'spare-e-initialize-mint2-plain-no-freeze',
+         'spare-e-initialize-mint-legacy-multisig',
+         'spare-e-initialize-mint2-decimals-0',
+         'spare-e-initialize-mint2-decimals-9',
+         'spare-e-initialize-mint2-decimals-18',
+         'spare-a-reinitialize-extension',
+         'spare-a-initialize-mint2-after-reinitialize',
+         'spare-b-reinitialize-extension',
+         'spare-b-initialize-mint2-after-reinitialize',
+         'spare-c-reinitialize-extension',
+         'spare-c-initialize-mint2-after-reinitialize',
+         'spare-d-reinitialize-extension',
+         'spare-d-initialize-mint2-after-reinitialize',
+         'spare-e-reinitialize-extension',
+         'spare-e-initialize-mint2-after-reinitialize',
+         'mint-to-one-member',
+         'mint-to-duplicate-member',
+         'mint-to-member-and-nonmember',
+         'mint-to-unsigned-beside-one-member',
+         'mint-to-wrong-authority',
+         'mint-to-two-members',
+         'mint-to-checked-wrong-decimals-two-members',
+         'transfer-plain-holder',
+         'burn-checked-holder',
+         'freeze-source',
+         'transfer-plain-frozen-holder',
+         'thaw-source',
+         'rotate-mint-authority-one-member',
+         'rotate-mint-authority-two-members']
+    ), iec
+    assert (
+        [c["actual_ok"] for c in iec["cases"]]
+        == [False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         True,
+         False,
+         True,
+         False,
+         True,
+         False,
+         True,
+         False,
+         True,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         True,
+         False,
+         True,
+         True,
+         True,
+         False,
+         True,
+         False,
+         True]
+    ), iec
+    assert (
+        [c["error_kind"] for c in iec["cases"]]
+        == ['Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         None,
+         'Custom',
+         None,
+         'Custom',
+         None,
+         'Custom',
+         None,
+         'Custom',
+         None,
+         'Custom',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'Custom',
+         None,
+         'Custom',
+         None,
+         None,
+         None,
+         'Custom',
+         None,
+         'MissingRequiredSignature',
+         None]
+    ), iec
+    assert (
+        [c["error_code"] for c in iec["cases"]]
+        == [51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         51,
+         None,
+         51,
+         None,
+         51,
+         None,
+         51,
+         None,
+         51,
+         None,
+         51,
+         None,
+         None,
+         None,
+         None,
+         4,
+         None,
+         18,
+         None,
+         None,
+         None,
+         17,
+         None,
+         None,
+         None]
+    ), iec
+    assert all(
+        c["unchanged"] for c in iec["cases"]
+        if not c["actual_ok"]), iec
+
 SECTION_CHECKS = {
     "lifecycle": check_lifecycle,
     "memo": check_memo,
@@ -23179,6 +23450,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_confidential_fee_mint_burn,
     "token_2022_multisig_confidential_account":
         check_token_2022_multisig_confidential_account,
+    "token_2022_multisig_invalid_extension_combination":
+        check_token_2022_multisig_invalid_extension_combination,
     "token_2022_multisig_scaled_ui_amount_schedule":
         check_token_2022_multisig_scaled_ui_amount_schedule,
     "token_2022_multisig_scaled_ui_amount_transfer_fee":
