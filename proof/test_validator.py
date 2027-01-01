@@ -3054,6 +3054,7 @@ LEG_NAMES = (
     "_token_group_member",
     "token_2022_multisig_confidential_transfer",
     "token_2022_multisig_confidential_fee_mint_burn",
+    "token_2022_multisig_confidential_account",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3333,6 +3334,8 @@ LEG_RESULT_VARS = {
         "multisig_confidential_transfer",
     "token_2022_multisig_confidential_fee_mint_burn":
         "multisig_confidential_fee_mint_burn",
+    "token_2022_multisig_confidential_account":
+        "multisig_confidential_account",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -34189,6 +34192,898 @@ def _multisig_confidential_fee_mint_burn_leg(url, payer):
         and final_model["harvest_enabled"] is True
         and final_model["decryptable"]
             == "decryptable_2")
+    return leg
+
+
+# --- pinned Token-2022 confidential account leg ---
+# The account side of confidential transfer,
+# standalone: one 235-byte mint carrying only
+# ConfidentialTransferMint (type 4, 65-byte value),
+# initialized before InitializeMint2 with a plain
+# key as confidential authority, auto-approve off
+# and auditor_1 set, beside plain mint and freeze
+# authorities. The 2-of-3 multisig owns the source
+# account, which starts plain 165-byte and is
+# reallocated to 465 bytes for the
+# ConfidentialTransferAccount tail (type 5,
+# 295-byte value, zeroed: unapproved, zero ElGamal
+# pubkey, zero ciphertexts, credits not allowed);
+# the holder owns a plain 165-byte destination.
+# ConfigureAccount (subdiscriminant 2) extracts
+# the pubkey-validity proof before it validates
+# the owner, and Withdraw (6) extracts its two
+# proofs before authority and decimals, so with
+# no valid ZK proof in the transaction every
+# configure and withdraw shape refuses unchanged
+# whatever the signer set: threshold, duplicate,
+# nonmember, unsigned member, wrong authority,
+# offset zero naming a non-context account, and
+# negative offset alike. No ZK proof is generated
+# or claimed here, and no confidential transfer
+# is exercised. Deposit (5) checks decimals
+# before the owner (Custom 18), then the owner
+# threshold, then the destination validity: the
+# reallocated-but-unconfigured account refuses
+# deposit at threshold, and still refuses after
+# ApproveAccount (3) lands under the plain
+# confidential authority and sets the approved
+# byte, because configuring never ran and
+# confidential credits stay disallowed in the
+# zeroed tail. Approving the destination, which
+# carries no tail, refuses; a wrong or unsigned
+# confidential authority refuses
+# MissingRequiredSignature. Raw checked and plain
+# transfers, MintTo and checked burns under the
+# multisig owner keep landing, freeze gates
+# transfer and deposit (Custom 17) until thaw,
+# and an unknown subdiscriminant is Custom 12.
+# Every refusal leaves every watched account's
+# bytes and lamports unchanged, exact modeled
+# bytes after every case; the decryptable bytes
+# are opaque modeled patterns, no secret and no
+# ZK validity is claimed.
+CONF_ACCT_MINT_LEN = 235
+CONF_ACCT_SRC_LEN = 465
+CONF_ACCT_ACCOUNT_LEN = 165
+CONF_ACCT_EXTENSION_TYPE = 5
+CONF_ACCT_EXTENSION_LEN = 295
+CONF_ACCT_SRC_AMOUNT = 1_000_000
+CONF_ACCT_DST_AMOUNT_BEFORE = 7
+CONF_ACCT_DEPOSIT_AMOUNT = 100_003
+CONF_ACCT_WITHDRAW_AMOUNT = 5_003
+CONF_ACCT_TRANSFER_AMOUNT = 100_003
+CONF_ACCT_PLAIN_TRANSFER_AMOUNT = 2_003
+CONF_ACCT_MINT_AMOUNT = 7_000
+CONF_ACCT_BURN_AMOUNT = 45_654
+CONF_ACCT_AFTER_THAW_TRANSFER_AMOUNT = 3_003
+CONF_ACCT_MAX_PENDING_COUNTER = 65_536
+CONF_ACCT_DECRYPTABLE = bytes(range(1, 37))
+INSTRUCTIONS_SYSVAR = \
+    "Sysvar1nstructions1111111111111111111111111"
+
+
+def configure_confidential_account_instruction(
+        account, mint, proof_account, authority,
+        signer_accounts, proof_offset=1,
+        authority_signer=False):
+    """ConfidentialTransfer ConfigureAccount tuple.
+    Pure. Data [27, 2] plus the 36-byte decryptable
+    zero balance, the maximum pending balance
+    credit counter as u64, and the proof
+    instruction offset as i8; accounts are the
+    token account writable, the mint, the
+    instructions sysvar or context state account,
+    the authority, then any signer accounts listed
+    beside it. authority_signer is the single-key
+    form."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(account, False, True),
+             (mint, False, False),
+             (proof_account, False, False),
+             (authority, authority_signer, False)]
+            + [(pubkey, signer, False)
+               for pubkey, signer in signer_accounts],
+            bytes([27, 2]) + CONF_ACCT_DECRYPTABLE
+            + struct.pack("<Q", CONF_ACCT_MAX_PENDING_COUNTER)
+            + struct.pack("<b", proof_offset))
+
+
+def approve_confidential_account_instruction(
+        account, mint, authority, signer_accounts,
+        authority_signer=False):
+    """ConfidentialTransfer ApproveAccount tuple.
+    Pure. Data [27, 3]; accounts are the token
+    account writable, the mint, the confidential
+    authority, then any signer accounts listed
+    beside it. authority_signer is the single-key
+    form."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(account, False, True),
+             (mint, False, False),
+             (authority, authority_signer, False)]
+            + [(pubkey, signer, False)
+               for pubkey, signer in signer_accounts],
+            bytes([27, 3]))
+
+
+def confidential_deposit_instruction(
+        account, mint, authority, signer_accounts,
+        amount, decimals=behavior.DECIMALS,
+        authority_signer=False):
+    """ConfidentialTransfer Deposit tuple. Pure.
+    Data [27, 5] plus the amount as u64 and the
+    decimals byte; accounts are the token account
+    writable, the mint, the authority, then any
+    signer accounts listed beside it.
+    authority_signer is the single-key form."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(account, False, True),
+             (mint, False, False),
+             (authority, authority_signer, False)]
+            + [(pubkey, signer, False)
+               for pubkey, signer in signer_accounts],
+            bytes([27, 5]) + struct.pack("<Q", amount)
+            + bytes([decimals]))
+
+
+def confidential_withdraw_instruction(
+        account, mint, proof_account, authority,
+        signer_accounts, amount,
+        decimals=behavior.DECIMALS,
+        equality_offset=1, range_offset=2,
+        authority_signer=False):
+    """ConfidentialTransfer Withdraw tuple. Pure.
+    Data [27, 6] plus the amount as u64, the
+    decimals byte, the 36-byte new decryptable
+    available balance, and the equality and range
+    proof instruction offsets as i8; accounts are
+    the token account writable, the mint, the
+    instructions sysvar or context state account,
+    the authority, then any signer accounts listed
+    beside it. authority_signer is the single-key
+    form."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(account, False, True),
+             (mint, False, False),
+             (proof_account, False, False),
+             (authority, authority_signer, False)]
+            + [(pubkey, signer, False)
+               for pubkey, signer in signer_accounts],
+            bytes([27, 6]) + struct.pack("<Q", amount)
+            + bytes([decimals]) + CONF_ACCT_DECRYPTABLE
+            + struct.pack("<bb", equality_offset,
+                          range_offset))
+
+
+def confidential_account_mint_bytes(model, pubkeys):
+    """Exact modeled bytes of the 235-byte mint.
+    Pure. The 82-byte base mint (plain mint and
+    freeze authorities) zero-padded to 165 bytes,
+    account type 1, then the
+    ConfidentialTransferMint TLV: type 4, length
+    65, the plain confidential authority, the
+    auto-approve byte off, and auditor_1."""
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": pubkeys["freeze_key"]})
+            + bytes(165 - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 4, 65)
+            + pubkeys["new_key"]
+            + bytes([0])
+            + CONFIDENTIAL_AUDITOR_1)
+
+
+def confidential_account_src_bytes(model, mint, owner):
+    """Exact modeled bytes of the source account.
+    Pure. Plain 165-byte account until reallocated;
+    then the 165-byte base, account type 2, and
+    the ConfidentialTransferAccount TLV (type 5,
+    length 295) zeroed except the approved byte
+    once ApproveAccount lands."""
+    base = behavior.encode_account({
+        "initialized": True, "mint": mint,
+        "owner": owner, "amount": model["src_amount"],
+        "delegate": None, "state": model["src_state"],
+        "is_native": None, "delegated_amount": 0,
+        "close_authority": None})
+    if not model["src_reallocated"]:
+        return base
+    return (base + bytes([2])
+            + struct.pack("<HH", CONF_ACCT_EXTENSION_TYPE,
+                          CONF_ACCT_EXTENSION_LEN)
+            + bytes([1 if model["approved"] else 0])
+            + bytes(CONF_ACCT_EXTENSION_LEN - 1))
+
+
+def confidential_account_decode(data):
+    """Decoded ConfidentialTransferAccount fields
+    of a modeled 465-byte source, or None if the
+    tail is not account type 2 then the 295-byte
+    type-5 TLV. Pure. The approved byte and
+    whether the remaining tail is all zero."""
+    if not data or len(data) != CONF_ACCT_SRC_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 1)
+    if (kind, size) != (CONF_ACCT_EXTENSION_TYPE,
+                        CONF_ACCT_EXTENSION_LEN):
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 5:]
+    return {"approved": bool(tail[0]),
+            "tail_zero_after_approved":
+                tail[1:] == bytes(len(tail) - 1)}
+
+
+def multisig_confidential_account_cases(addresses):
+    """(label, instruction, expect_ok, reason,
+    signers, model) rows. Pure. addresses carries
+    member_a..c, mallory, holder, mint_key,
+    freeze_key, new_key, payer, multisig, mint,
+    src, and dst. The multisig owns the source,
+    new_key is the mint's plain confidential
+    authority with auto-approve off, the holder
+    owns the destination, and the source starts
+    plain 165-byte. Model is the exact state after
+    the case: supply, source and destination
+    amounts, source state (1 initialized, 2
+    frozen), whether the source was reallocated
+    for the confidential tail, and whether the
+    approved byte is set. Configure and withdraw
+    extract their ZK proofs before validating the
+    owner, so every such shape refuses with no
+    valid proof present; deposit checks decimals,
+    then the owner threshold, then destination
+    validity, which the zeroed tail never passes.
+    No ZK proof is generated or claimed."""
+    members = [addresses[role] for role in
+               ("member_a", "member_b", "member_c")]
+    a, b, c = members
+    multisig = addresses["multisig"]
+    mint = addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    mallory = addresses["mallory"]
+    holder = addresses["holder"]
+    mint_key = addresses["mint_key"]
+    freeze_key = addresses["freeze_key"]
+    new_key = addresses["new_key"]
+    payer = addresses["payer"]
+    sysvar = chain.b58decode(INSTRUCTIONS_SYSVAR)
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    state = {
+        "supply": CONF_ACCT_SRC_AMOUNT
+        + CONF_ACCT_DST_AMOUNT_BEFORE,
+        "src_amount": CONF_ACCT_SRC_AMOUNT,
+        "dst_amount": CONF_ACCT_DST_AMOUNT_BEFORE,
+        "src_state": 1,
+        "src_reallocated": False,
+        "approved": False,
+    }
+    rows = []
+
+    def add(label, instruction, expect_ok, reason,
+            signers, **changes):
+        state.update(changes)
+        rows.append((label, instruction, expect_ok,
+                     reason, signers, dict(state)))
+
+    def realloc(owner, signer_accounts,
+                owner_signer=False):
+        return reallocate_instruction(
+            src, payer, owner, signer_accounts,
+            [CONF_ACCT_EXTENSION_TYPE],
+            owner_signer=owner_signer)
+
+    def configure(authority, signer_accounts,
+                  proof_account=None, proof_offset=1,
+                  authority_signer=False):
+        return configure_confidential_account_instruction(
+            src, mint, proof_account or sysvar,
+            authority, signer_accounts,
+            proof_offset=proof_offset,
+            authority_signer=authority_signer)
+
+    def deposit(authority, signer_accounts,
+                amount=CONF_ACCT_DEPOSIT_AMOUNT,
+                decimals=behavior.DECIMALS,
+                authority_signer=False):
+        return confidential_deposit_instruction(
+            src, mint, authority, signer_accounts,
+            amount, decimals=decimals,
+            authority_signer=authority_signer)
+
+    def withdraw(authority, signer_accounts,
+                 decimals=behavior.DECIMALS,
+                 equality_offset=1, range_offset=2,
+                 proof_account=None,
+                 authority_signer=False):
+        return confidential_withdraw_instruction(
+            src, mint, proof_account or sysvar,
+            authority, signer_accounts,
+            CONF_ACCT_WITHDRAW_AMOUNT,
+            decimals=decimals,
+            equality_offset=equality_offset,
+            range_offset=range_offset,
+            authority_signer=authority_signer)
+
+    def approve(account, authority, signer_accounts,
+                authority_signer=False):
+        return approve_confidential_account_instruction(
+            account, mint, authority, signer_accounts,
+            authority_signer=authority_signer)
+
+    threshold = ("below the 2-of-3 threshold, a "
+                 "duplicate, a nonmember, or an "
+                 "unsigned member does not act for "
+                 "the multisig owner")
+    wrong = "the authority account is not the owner"
+    no_proof = ("no valid ZK proof accompanies the "
+                "instruction, and proof extraction "
+                "runs before owner validation")
+    unconfigured = ("the reallocated tail is zeroed "
+                    "and unconfigured, so the "
+                    "account is not a valid "
+                    "confidential destination")
+    frozen = "the source account is frozen"
+
+    # Reallocate the source for the confidential
+    # tail under the multisig owner.
+    add("reallocate-one-member",
+        realloc(multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("reallocate-duplicate-member",
+        realloc(multisig, [(a, True), (a, True)]),
+        False, threshold, ("member_a",))
+    add("reallocate-member-and-nonmember",
+        realloc(multisig, [(a, True), (mallory, True)]),
+        False, threshold, ("member_a", "mallory"))
+    add("reallocate-unsigned-beside-one-member",
+        realloc(multisig, [(a, False), (b, True)]),
+        False, threshold, ("member_b",))
+    add("reallocate-wrong-owner",
+        realloc(holder, [], owner_signer=True),
+        False, wrong, ("holder",))
+    add("reallocate-two-members",
+        realloc(multisig, [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        src_reallocated=True)
+    add("reallocate-again-two-members",
+        realloc(multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"))
+    # Configure refuses every signer shape: proof
+    # extraction precedes owner validation and no
+    # valid proof is present.
+    add("configure-one-member-no-proof",
+        configure(multisig, [(a, True)]),
+        False, no_proof, ("member_a",))
+    add("configure-duplicate-member-no-proof",
+        configure(multisig, [(a, True), (a, True)]),
+        False, no_proof, ("member_a",))
+    add("configure-member-and-nonmember-no-proof",
+        configure(multisig,
+                  [(a, True), (mallory, True)]),
+        False, no_proof, ("member_a", "mallory"))
+    add("configure-unsigned-beside-one-no-proof",
+        configure(multisig, [(a, False), (b, True)]),
+        False, no_proof, ("member_b",))
+    add("configure-wrong-authority-no-proof",
+        configure(holder, [], authority_signer=True),
+        False, no_proof, ("holder",))
+    add("configure-two-members-no-proof",
+        configure(multisig, [(a, True), (b, True)]),
+        False, no_proof, ("member_a", "member_b"))
+    add("configure-three-members-no-proof",
+        configure(multisig,
+                  [(a, True), (b, True), (c, True)]),
+        False, no_proof,
+        ("member_a", "member_b", "member_c"))
+    add("configure-offset-zero-non-context",
+        configure(multisig, [(a, True), (b, True)],
+                  proof_account=dst, proof_offset=0),
+        False, no_proof, ("member_a", "member_b"))
+    add("configure-offset-negative-no-proof",
+        configure(multisig, [(a, True), (b, True)],
+                  proof_offset=-1),
+        False, no_proof, ("member_a", "member_b"))
+    # Deposit checks decimals, then the owner
+    # threshold, then destination validity.
+    add("deposit-one-member",
+        deposit(multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("deposit-duplicate-member",
+        deposit(multisig, [(a, True), (a, True)]),
+        False, threshold, ("member_a",))
+    add("deposit-member-and-nonmember",
+        deposit(multisig, [(a, True), (mallory, True)]),
+        False, threshold, ("member_a", "mallory"))
+    add("deposit-unsigned-beside-one-member",
+        deposit(multisig, [(a, False), (b, True)]),
+        False, threshold, ("member_b",))
+    add("deposit-wrong-authority",
+        deposit(holder, [], authority_signer=True),
+        False, wrong, ("holder",))
+    add("deposit-two-members-unconfigured",
+        deposit(multisig, [(a, True), (b, True)]),
+        False, unconfigured, ("member_a", "member_b"))
+    add("deposit-wrong-decimals-two-members",
+        deposit(multisig, [(a, True), (b, True)],
+                decimals=behavior.DECIMALS + 1),
+        False, "the decimals byte does not match "
+               "the mint, checked before the owner",
+        ("member_a", "member_b"))
+    add("deposit-over-balance-two-members",
+        deposit(multisig, [(a, True), (b, True)],
+                amount=CONF_ACCT_SRC_AMOUNT + 1),
+        False, unconfigured, ("member_a", "member_b"))
+    # Withdraw extracts both proofs before
+    # authority and decimals.
+    add("withdraw-one-member-no-proof",
+        withdraw(multisig, [(a, True)]),
+        False, no_proof, ("member_a",))
+    add("withdraw-duplicate-member-no-proof",
+        withdraw(multisig, [(a, True), (a, True)]),
+        False, no_proof, ("member_a",))
+    add("withdraw-member-and-nonmember-no-proof",
+        withdraw(multisig,
+                 [(a, True), (mallory, True)]),
+        False, no_proof, ("member_a", "mallory"))
+    add("withdraw-unsigned-beside-one-no-proof",
+        withdraw(multisig, [(a, False), (b, True)]),
+        False, no_proof, ("member_b",))
+    add("withdraw-wrong-authority-no-proof",
+        withdraw(holder, [], authority_signer=True),
+        False, no_proof, ("holder",))
+    add("withdraw-two-members-no-proof",
+        withdraw(multisig, [(a, True), (b, True)]),
+        False, no_proof, ("member_a", "member_b"))
+    add("withdraw-wrong-decimals-no-proof",
+        withdraw(multisig, [(a, True), (b, True)],
+                 decimals=behavior.DECIMALS + 1),
+        False, no_proof, ("member_a", "member_b"))
+    add("withdraw-offsets-zero-non-context",
+        withdraw(multisig, [(a, True), (b, True)],
+                 equality_offset=0, range_offset=0,
+                 proof_account=dst),
+        False, no_proof, ("member_a", "member_b"))
+    # Approve lands under the plain confidential
+    # authority and sets only the approved byte;
+    # deposit still refuses the unconfigured tail.
+    add("approve-wrong-authority",
+        approve(src, holder, [], authority_signer=True),
+        False, "the signer is not the mint's "
+               "confidential authority", ("holder",))
+    add("approve-unsigned-confidential-authority",
+        approve(src, new_key, [(a, True), (b, True)]),
+        False, "the confidential authority account "
+               "itself does not sign",
+        ("member_a", "member_b"))
+    add("approve-by-confidential-authority",
+        approve(src, new_key, [], authority_signer=True),
+        True, None, ("new_key",), approved=True)
+    add("approve-again-by-confidential-authority",
+        approve(src, new_key, [], authority_signer=True),
+        True, None, ("new_key",))
+    add("approve-destination-no-tail",
+        approve(dst, new_key, [], authority_signer=True),
+        False, "the destination carries no "
+               "ConfidentialTransferAccount tail",
+        ("new_key",))
+    add("deposit-after-approve-two-members",
+        deposit(multisig, [(a, True), (b, True)]),
+        False, unconfigured, ("member_a", "member_b"))
+    add("configure-after-approve-two-members",
+        configure(multisig, [(a, True), (b, True)]),
+        False, no_proof, ("member_a", "member_b"))
+    add("withdraw-after-approve-two-members",
+        withdraw(multisig, [(a, True), (b, True)]),
+        False, no_proof, ("member_a", "member_b"))
+    # Raw movement under the multisig owner.
+    add("transfer-checked-two-members",
+        multisig_transfer_instruction(
+            src, mint, dst, multisig,
+            [(a, True), (b, True)],
+            CONF_ACCT_TRANSFER_AMOUNT, token_2022),
+        True, None, ("member_a", "member_b"),
+        src_amount=state["src_amount"]
+        - CONF_ACCT_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONF_ACCT_TRANSFER_AMOUNT)
+    add("transfer-checked-one-member",
+        multisig_transfer_instruction(
+            src, mint, dst, multisig, [(a, True)],
+            CONF_ACCT_PLAIN_TRANSFER_AMOUNT, token_2022),
+        False, threshold, ("member_a",))
+    add("transfer-plain-two-members",
+        multisig_plain_transfer_instruction(
+            src, dst, multisig, [(b, True), (c, True)],
+            CONF_ACCT_PLAIN_TRANSFER_AMOUNT, token_2022),
+        True, None, ("member_b", "member_c"),
+        src_amount=state["src_amount"]
+        - CONF_ACCT_PLAIN_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONF_ACCT_PLAIN_TRANSFER_AMOUNT)
+    add("mint-to-destination",
+        multisig_mint_instruction(
+            mint, dst, mint_key, [],
+            CONF_ACCT_MINT_AMOUNT, token_2022,
+            authority_signer=True),
+        True, None, ("mint_key",),
+        supply=state["supply"] + CONF_ACCT_MINT_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONF_ACCT_MINT_AMOUNT)
+    add("burn-checked-two-members",
+        multisig_burn_instruction(
+            src, mint, multisig, [(a, True), (b, True)],
+            CONF_ACCT_BURN_AMOUNT, token_2022,
+            checked=True),
+        True, None, ("member_a", "member_b"),
+        supply=state["supply"] - CONF_ACCT_BURN_AMOUNT,
+        src_amount=state["src_amount"]
+        - CONF_ACCT_BURN_AMOUNT)
+    # Freeze gates raw movement and deposit until
+    # thaw; configure and withdraw still refuse at
+    # proof extraction first.
+    add("freeze-source",
+        multisig_freeze_instruction(
+            src, mint, freeze_key, [], token_2022,
+            authority_signer=True),
+        True, None, ("freeze_key",), src_state=2)
+    add("transfer-checked-frozen-two-members",
+        multisig_transfer_instruction(
+            src, mint, dst, multisig,
+            [(a, True), (b, True)],
+            CONF_ACCT_AFTER_THAW_TRANSFER_AMOUNT,
+            token_2022),
+        False, frozen, ("member_a", "member_b"))
+    add("deposit-frozen-two-members",
+        deposit(multisig, [(a, True), (b, True)]),
+        False, frozen, ("member_a", "member_b"))
+    add("withdraw-frozen-two-members-no-proof",
+        withdraw(multisig, [(a, True), (b, True)]),
+        False, no_proof, ("member_a", "member_b"))
+    add("configure-frozen-two-members-no-proof",
+        configure(multisig, [(a, True), (b, True)]),
+        False, no_proof, ("member_a", "member_b"))
+    add("thaw-source",
+        multisig_freeze_instruction(
+            src, mint, freeze_key, [], token_2022,
+            thaw=True, authority_signer=True),
+        True, None, ("freeze_key",), src_state=1)
+    add("transfer-checked-after-thaw-two-members",
+        multisig_transfer_instruction(
+            src, mint, dst, multisig,
+            [(b, True), (c, True)],
+            CONF_ACCT_AFTER_THAW_TRANSFER_AMOUNT,
+            token_2022),
+        True, None, ("member_b", "member_c"),
+        src_amount=state["src_amount"]
+        - CONF_ACCT_AFTER_THAW_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONF_ACCT_AFTER_THAW_TRANSFER_AMOUNT)
+    add("unknown-subdiscriminant-two-members",
+        (chain.b58decode(token_2022),
+         [(src, False, True), (mint, False, False),
+          (multisig, False, False), (a, True, False),
+          (b, True, False)],
+         bytes([27, 99])),
+        False, "unknown confidential subdiscriminant",
+        ("member_a", "member_b"))
+    add("deposit-after-thaw-two-members",
+        deposit(multisig, [(b, True), (c, True)]),
+        False, unconfigured, ("member_b", "member_c"))
+    return rows
+
+
+def _multisig_confidential_account_leg(url, payer):
+    """Confidential account multisig leg on the
+    validator.
+
+    Setup creates a 355-byte 2-of-3 multisig, a
+    235-byte mint whose ConfidentialTransferMint
+    extension names a plain key as confidential
+    authority with auto-approve off and auditor_1
+    set (initialized before InitializeMint2, which
+    names plain mint and freeze authorities), a
+    plain 165-byte source owned by the multisig,
+    and a plain 165-byte destination owned by the
+    holder; the mint key mints the modeled
+    balances in setup. The
+    multisig_confidential_account_cases sequence
+    then runs as signed transactions with the
+    validator payer as fee payer (and reallocate
+    payer) only; bytes and lamports of the
+    multisig, the mint, the source, and the
+    destination are read back after every case
+    and compared to the exact modeled state,
+    refusals included. Configure and withdraw
+    refuse at ZK proof extraction with no valid
+    proof present; no ZK proof is generated or
+    claimed and no confidential transfer is
+    exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-confidential-account-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers,
+                            instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": CONF_ACCT_MINT_LEN,
+              "src": CONF_ACCT_ACCOUNT_LEN,
+              "dst": CONF_ACCT_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url,
+                    "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    src_rent_reallocated = _rpc(
+        url, "getMinimumBalanceForRentExemption",
+        [CONF_ACCT_SRC_LEN])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-confidential-transfer",
+              [payer], [
+                  initialize_confidential_transfer_instruction(
+                      mint, new_key.pubkey, False,
+                      CONFIDENTIAL_AUDITOR_1)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-src", [payer], [
+        initialize_account3_instruction(
+            src, mint, multisig,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-dst", [payer], [
+        initialize_account3_instruction(
+            dst, mint, holder.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src,
+             CONF_ACCT_SRC_AMOUNT),
+            ("mint-dst-amount", dst,
+             CONF_ACCT_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+
+    pubkeys = {"multisig": multisig,
+               "new_key": new_key.pubkey,
+               "holder": holder.pubkey,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M,
+                                       members),
+            "mint": confidential_account_mint_bytes(
+                model, pubkeys),
+            "src": confidential_account_src_bytes(
+                model, mint, multisig),
+            "dst": behavior.encode_account({
+                "initialized": True, "mint": mint,
+                "owner": holder.pubkey,
+                "amount": model["dst_amount"],
+                "delegate": None, "state": 1,
+                "is_native": None,
+                "delegated_amount": 0,
+                "close_authority": None}),
+        }
+
+    def modeled_lamports(model):
+        out = {role: rents[role] for role in spaces}
+        if model["src_reallocated"]:
+            out["src"] = src_rent_reallocated
+        return out
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mallory": mallory.pubkey,
+        "holder": holder.pubkey,
+        "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "new_key": new_key.pubkey,
+        "payer": payer.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "freeze_key": freeze_key,
+                  "new_key": new_key}
+    cases = multisig_confidential_account_cases(
+        addresses)
+    pre_model = dict(cases[0][5])
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "model": model,
+            "evidence": _tx_evidence(url, sig),
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = confidential_account_decode(
+        final["src"][1]) or {}
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; standalone confidential "
+                "account leg, not stacked on the "
+                "sixteen-extension mint. One "
+                "2-of-3 multisig owns the source "
+                "account of a 235-byte mint whose "
+                "ConfidentialTransferMint type 4 "
+                "names a plain key as confidential "
+                "authority with auto-approve off; "
+                "the source reallocates 165 to 465 "
+                "bytes for the zeroed "
+                "ConfidentialTransferAccount type "
+                "5 tail under the multisig owner. "
+                "ConfigureAccount and Withdraw "
+                "extract their ZK proofs before "
+                "owner validation, so every "
+                "configure and withdraw shape "
+                "refuses unchanged with no valid "
+                "proof present; no ZK proof is "
+                "generated or claimed and no "
+                "confidential transfer is "
+                "exercised. Deposit checks "
+                "decimals Custom 18 before the "
+                "owner threshold, then refuses "
+                "the unconfigured tail, and still "
+                "refuses after ApproveAccount "
+                "lands under the plain "
+                "confidential authority and sets "
+                "the approved byte. Raw movement "
+                "under the multisig owner lands, "
+                "freeze gates transfer and "
+                "deposit Custom 17 until thaw, "
+                "unknown subdiscriminant Custom "
+                "12. The fee payer is a separate "
+                "key and signs no case as a "
+                "member; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": CONF_ACCT_MINT_LEN,
+        "src_len_before": CONF_ACCT_ACCOUNT_LEN,
+        "src_len_after": CONF_ACCT_SRC_LEN,
+        "account_len": CONF_ACCT_ACCOUNT_LEN,
+        "extension_type": CONF_ACCT_EXTENSION_TYPE,
+        "extension_len": CONF_ACCT_EXTENSION_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "src_owner": chain.b58encode(multisig),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "confidential_authority_account":
+            chain.b58encode(new_key.pubkey),
+        "freeze_authority_account":
+            chain.b58encode(freeze_key.pubkey),
+        "approved_after": final_model["approved"],
+        "approved_decoded": decoded.get("approved"),
+        "tail_zero_after_approved":
+            decoded.get("tail_zero_after_approved"),
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "src_tail_hex": final["src"][1][165:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["src_reallocated"]
+        and final_model["approved"])
     return leg
 
 
@@ -95343,6 +96238,14 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                         url, payer)
                 multisig_confidential_fee_mint_burn[
                     "preload"] = preload
+            if "token_2022_multisig" \
+                    "_confidential_account" \
+                    in selected:
+                multisig_confidential_account = \
+                    _multisig_confidential_account_leg(
+                        url, payer)
+                multisig_confidential_account[
+                    "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
                 lookup_table["preload"] = preload
@@ -102339,6 +103242,255 @@ def _multisig_confidential_transfer_leg_ok(leg):
  ['holder'],
  [],
  ['member_a', 'member_b']])
+
+
+def _multisig_confidential_account_leg_ok(leg):
+    """Main-gate shape for the confidential account
+    multisig leg. Pure. One 2-of-3 multisig owns
+    the source of a 235-byte confidential mint
+    beside a plain confidential authority; the
+    source reallocates 165 to 465 bytes for the
+    zeroed ConfidentialTransferAccount tail.
+    Configure and withdraw refuse every signer
+    shape at ZK proof extraction with no valid
+    proof present, deposit checks decimals Custom
+    18 before the owner threshold and refuses the
+    unconfigured tail even after ApproveAccount
+    sets the approved byte, raw movement lands,
+    freeze gates transfer and deposit Custom 17,
+    unknown subdiscriminant Custom 12. Error
+    kinds are pinned only where the modeled
+    precedence fixes them; proof-extraction and
+    destination-validity refusals pin no code."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    pinned = {
+        "deposit-wrong-decimals-two-members":
+            ("Custom", 18),
+        "transfer-checked-frozen-two-members":
+            ("Custom", 17),
+        "deposit-frozen-two-members":
+            ("Custom", 17),
+        "unknown-subdiscriminant-two-members":
+            ("Custom", 12),
+        "approve-wrong-authority":
+            ("MissingRequiredSignature", None),
+        "approve-unsigned-confidential-authority":
+            ("MissingRequiredSignature", None),
+    }
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == CONF_ACCT_MINT_LEN
+        and leg.get("src_len_before")
+            == CONF_ACCT_ACCOUNT_LEN
+        and leg.get("src_len_after") == CONF_ACCT_SRC_LEN
+        and leg.get("extension_type")
+            == CONF_ACCT_EXTENSION_TYPE
+        and leg.get("extension_len")
+            == CONF_ACCT_EXTENSION_LEN
+        and leg.get("src_owner")
+            == leg.get("multisig_account")
+        and leg.get("dst_owner")
+            == leg.get("holder_account")
+        and leg.get("confidential_authority_account")
+            not in members
+        and leg.get("confidential_authority_account")
+            != leg.get("multisig_account")
+        and leg.get("approved_after") is True
+        and leg.get("approved_decoded") is True
+        and leg.get("tail_zero_after_approved") is True
+        and leg.get("supply_after") == 961353
+        and leg.get("src_amount_after") == 849337
+        and leg.get("dst_amount_after") == 112016
+        and final_model.get("src_reallocated") is True
+        and final_model.get("approved") is True
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(
+            (c.get("error_kind"), c.get("error_code"))
+            == pinned[c["label"]]
+            for c in cases if c.get("label") in pinned)
+        and [c.get("label") for c in cases]
+            == [
+'reallocate-one-member',
+'reallocate-duplicate-member',
+'reallocate-member-and-nonmember',
+'reallocate-unsigned-beside-one-member',
+'reallocate-wrong-owner',
+'reallocate-two-members',
+'reallocate-again-two-members',
+'configure-one-member-no-proof',
+'configure-duplicate-member-no-proof',
+'configure-member-and-nonmember-no-proof',
+'configure-unsigned-beside-one-no-proof',
+'configure-wrong-authority-no-proof',
+'configure-two-members-no-proof',
+'configure-three-members-no-proof',
+'configure-offset-zero-non-context',
+'configure-offset-negative-no-proof',
+'deposit-one-member',
+'deposit-duplicate-member',
+'deposit-member-and-nonmember',
+'deposit-unsigned-beside-one-member',
+'deposit-wrong-authority',
+'deposit-two-members-unconfigured',
+'deposit-wrong-decimals-two-members',
+'deposit-over-balance-two-members',
+'withdraw-one-member-no-proof',
+'withdraw-duplicate-member-no-proof',
+'withdraw-member-and-nonmember-no-proof',
+'withdraw-unsigned-beside-one-no-proof',
+'withdraw-wrong-authority-no-proof',
+'withdraw-two-members-no-proof',
+'withdraw-wrong-decimals-no-proof',
+'withdraw-offsets-zero-non-context',
+'approve-wrong-authority',
+'approve-unsigned-confidential-authority',
+'approve-by-confidential-authority',
+'approve-again-by-confidential-authority',
+'approve-destination-no-tail',
+'deposit-after-approve-two-members',
+'configure-after-approve-two-members',
+'withdraw-after-approve-two-members',
+'transfer-checked-two-members',
+'transfer-checked-one-member',
+'transfer-plain-two-members',
+'mint-to-destination',
+'burn-checked-two-members',
+'freeze-source',
+'transfer-checked-frozen-two-members',
+'deposit-frozen-two-members',
+'withdraw-frozen-two-members-no-proof',
+'configure-frozen-two-members-no-proof',
+'thaw-source',
+'transfer-checked-after-thaw-two-members',
+'unknown-subdiscriminant-two-members',
+'deposit-after-thaw-two-members']
+        and [c.get("actual_ok") for c in cases]
+            == [
+False,
+False,
+False,
+False,
+False,
+True,
+True,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+True,
+True,
+False,
+False,
+False,
+False,
+True,
+False,
+True,
+True,
+True,
+True,
+False,
+False,
+False,
+False,
+True,
+True,
+False,
+False]
+        and [c.get("signers") for c in cases]
+            == [
+['member_a'],
+['member_a'],
+['member_a', 'mallory'],
+['member_b'],
+['holder'],
+['member_a', 'member_b'],
+['member_b', 'member_c'],
+['member_a'],
+['member_a'],
+['member_a', 'mallory'],
+['member_b'],
+['holder'],
+['member_a', 'member_b'],
+['member_a', 'member_b', 'member_c'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a'],
+['member_a'],
+['member_a', 'mallory'],
+['member_b'],
+['holder'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a'],
+['member_a'],
+['member_a', 'mallory'],
+['member_b'],
+['holder'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['holder'],
+['member_a', 'member_b'],
+['new_key'],
+['new_key'],
+['new_key'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a'],
+['member_b', 'member_c'],
+['mint_key'],
+['member_a', 'member_b'],
+['freeze_key'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['freeze_key'],
+['member_b', 'member_c'],
+['member_a', 'member_b'],
+['member_b', 'member_c']])
 
 
 def _multisig_confidential_fee_mint_burn_leg_ok(leg):
@@ -114337,6 +115489,13 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig"
                         "_confidential_fee_mint_burn")
+                    or {}),
+        "token_2022_multisig_confidential_account":
+            lambda:
+                _multisig_confidential_account_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_confidential_account")
                     or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
