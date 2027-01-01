@@ -3024,6 +3024,12 @@ LEG_NAMES = (
     "_default_state_permanent_delegate"
     "_interest_mint_close_authority"
     "_metadata_pointer_token_metadata",
+    "token_2022_multisig_memo_nontransferable"
+    "_pausable_cpi_guard_transfer_fee"
+    "_default_state_permanent_delegate"
+    "_scaled_ui_amount_mint_close_authority"
+    "_metadata_pointer_token_metadata"
+    "_group_pointer_token_group",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3267,6 +3273,13 @@ LEG_RESULT_VARS = {
     "_interest_mint_close_authority"
     "_metadata_pointer_token_metadata":
         "multisig_mnpcfdpicm",
+    "token_2022_multisig_memo_nontransferable"
+    "_pausable_cpi_guard_transfer_fee"
+    "_default_state_permanent_delegate"
+    "_scaled_ui_amount_mint_close_authority"
+    "_metadata_pointer_token_metadata"
+    "_group_pointer_token_group":
+        "multisig_mnpcfdpscmg",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -79985,6 +79998,1630 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
 
 
 
+# --- pinned Token-2022 memo + non-transferable
+# + pausable + cpi-guard + transfer-fee
+# + default-state + permanent-delegate
+# + scaled-ui-amount + mint-close-authority
+# + metadata-pointer + token-metadata
+# + group-pointer + token-group
+# leg: the thirteen-extension group
+# variant of the eleven-extension metadata
+# mint gate stack (iteration 97 plus
+# GroupPointer and TokenGroup). The eleven
+# stack TLVs plus GroupPointer (20,
+# multisig pointer authority aiming at
+# the mint, later repointed to the holder
+# at threshold and its authority rotated
+# to the holder type 13) and TokenGroup
+# (21, holder update authority, later
+# rotated to the multisig) on one
+# 771-byte mint, fee first; accounts 195
+# bytes, required 190. The mint is
+# created at 592 bytes funded for 771,
+# TokenMetadata and then TokenGroup
+# initialized after InitializeMint2
+# (mint authority mint_key signing,
+# holder update authority for both,
+# group max_size 10) reallocate it to
+# 771, and every modeled metadata/group
+# write is same-length so it stays 771.
+# Modeled metadata and group writes are
+# ungated: both pointers repointed at
+# threshold while memo-gated (one member
+# refused on each), metadata name and
+# group max_size (10 to 11) updated while
+# gated and locked, symbol and uri
+# updated while paused, gated and
+# locked, wrong group authority Custom
+# 4; metadata and group update
+# authorities rotated to the multisig
+# while paused and then stuck, two
+# members beside the unsigned multisig
+# cannot update either. The gate stack
+# otherwise as in the eleven stack:
+# permanent delegate does not bypass
+# frozen 17, non-transferable 37,
+# paused 67 or memo 36, delegate burn
+# lands while locked, pause gates it,
+# multiplier update lands while paused
+# gated and locked to 4.0, mint close
+# supply Custom 28 while paused gated
+# and locked, double-stranded pause and
+# freeze at the end.
+# Modeled precedence, CI shard verifies;
+# flip model, checker and tests together
+# if the shard proves opposite.
+MNPCFDPSCMG_MINT_LEN = 771
+MNPCFDPSCMG_MINT_LEN_BEFORE_METADATA_GROUP = 592
+MNPCFDPSCMG_GROUP_MAX_SIZE_BEFORE = 10
+MNPCFDPSCMG_GROUP_MAX_SIZE_AFTER = 11
+MNPCFDPSCMG_ACCOUNT_LEN = 195
+MNPCFDPSCMG_REQUIRED_ACCOUNT_LEN = 190
+MNPCFDPSCMG_SRC_AMOUNT = 1_000_000
+MNPCFDPSCMG_DST_AMOUNT_BEFORE = 7
+MNPCFDPSCMG_FEE_DST_AMOUNT_BEFORE = 13
+MNPCFDPSCMG_REFUSAL_AMOUNT = 111_111
+MNPCFDPSCMG_REFUSAL_FEE = 2_778
+MNPCFDPSCMG_REFUSAL_WRONG_FEE = 2_779
+MNPCFDPSCMG_APPROVED_AMOUNT = 50_000
+MNPCFDPSCMG_APPROVE_CPI_AMOUNT = 70_000
+MNPCFDPSCMG_BURN_DELEGATE_AMOUNT = 5_003
+MNPCFDPSCMG_BURN_DIRECT_AMOUNT = 10_000
+MNPCFDPSCMG_MINT_TO_DST_AMOUNT = 3_000
+MNPCFDPSCMG_INSUFFICIENT_BURN_AMOUNT = 2_000_000
+MNPCFDPSCMG_HARVESTED_AMOUNT = 0
+MNPCFDPSCMG_NEWER_STATED_FEE = 5_556
+MNPCFDPSCMG_NEW_FEE_BASIS_POINTS = 500
+MNPCFDPSCMG_NEW_FEE_MAXIMUM = 9_000
+MNPCFDPSCMG_NON_TRANSFERABLE_CODE = 37
+MNPCFDPSCMG_MEMO_CODE = 36
+MNPCFDPSCMG_GUARD_LOCKED_CODE = 42
+MNPCFDPSCMG_BURN_LOCKED_CODE = 43
+MNPCFDPSCMG_CLOSE_LOCKED_CODE = 44
+MNPCFDPSCMG_APPROVE_LOCKED_CODE = 45
+MNPCFDPSCMG_PAUSED_CODE = 67
+MNPCFDPSCMG_MINT_REQUIRED_CODE = 31
+MNPCFDPSCMG_FEE_MISMATCH_CODE = 32
+MNPCFDPSCMG_FROZEN_CODE = 17
+MNPCFDPSCMG_INSUFFICIENT_FUNDS_CODE = 1
+MNPCFDPSCMG_ALREADY_IN_USE_CODE = 6
+MNPCFDPSCMG_OWNER_MISMATCH_CODE = 4
+MNPCFDPSCMG_IMMUTABLE_OWNER_CODE = 34
+MNPCFDPSCMG_AUTHORITY_NOT_SUPPORTED_CODE = 15
+MNPCFDPSCMG_MINT_CANNOT_FREEZE_CODE = 16
+MNPCFDPSCMG_NO_AUTHORITY_CODE = 29
+MNPCFDPSCMG_MINT_HAS_SUPPLY_CODE = 28
+MNPCFDPSCMG_INITIAL_MULTIPLIER = 2.5
+MNPCFDPSCMG_UPDATED_MULTIPLIER = 4.0
+MNPCFDPSCMG_METADATA_NAME_BEFORE = "Merid"
+MNPCFDPSCMG_METADATA_NAME_AFTER = "Mrd99"
+MNPCFDPSCMG_METADATA_SYMBOL_BEFORE = "MRD"
+MNPCFDPSCMG_METADATA_SYMBOL_AFTER = "MRX"
+MNPCFDPSCMG_METADATA_URI = "mrd"
+MNPCFDPSCMG_METADATA_URI_AFTER = "99x"
+
+
+def memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_mint_bytes(  # noqa: E501
+        model, pubkeys, epoch):
+    """Exact modeled bytes of the 771-byte mint.
+    Pure. Base mint (plain mint and freeze
+    authorities) padded to 165, account type 1,
+    TransferFeeConfig TLV, NonTransferable TLV,
+    Pausable TLV, DefaultAccountState TLV,
+    PermanentDelegate TLV, ScaledUiAmount
+    TLV then MintCloseAuthority TLV,
+    in initialization order.
+    Authority roles resolve through pubkeys,
+    None is the zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    def fee(triple):
+        fee_epoch, maximum, basis_points = triple
+        return struct.pack("<QQH", fee_epoch, maximum,
+                           basis_points)
+
+    older = (epoch, EXT_FEE_MAXIMUM,
+             EXT_FEE_BASIS_POINTS)
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": (
+                    pubkeys[model["freeze_authority"]]
+                    if model["freeze_authority"]
+                    else None)})
+            + bytes(behavior.ACCOUNT_LEN
+                    - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 1, 108)
+            + slot(model["config_authority"])
+            + slot(model["withdraw_authority"])
+            + struct.pack("<Q", model["mint_withheld"])
+            + fee(older) + fee(model["newer"])
+            + struct.pack("<HH", 9, 0)
+            + struct.pack("<HH", 26, 33)
+            + slot(model["pause_authority"])
+            + bytes([1 if model["paused"] else 0])
+            + struct.pack("<HH", 6, 1)
+            + bytes([model["default_state"]])
+            + struct.pack("<HH", 12, 32)
+            + slot(model["permanent_delegate"])
+            + struct.pack("<HH", 25, 56)
+            + slot(model["multiplier_authority"])
+            + struct.pack(
+                "<dqd", model["multiplier"],
+                model["new_multiplier_effective_timestamp"],
+                model["new_multiplier"])
+            + struct.pack("<HH", 3, 32)
+            + slot(model["mint_close_authority"])
+            + struct.pack("<HH", 18, 64)
+            + slot(model["pointer_authority"])
+            + slot(model["metadata_address"])
+            + struct.pack("<HH", 20, 64)
+            + slot(model["group_pointer_authority"])
+            + slot(model["group_address"])
+            + struct.pack("<HH", 19, 91)
+            + token_metadata_value_bytes(
+                slot(model["metadata_update_authority"]),
+                pubkeys["mint"],
+                {"name": model["metadata_name"],
+                 "symbol": model["metadata_symbol"],
+                 "uri": model["metadata_uri"],
+                 "additional": []})
+            + struct.pack("<HH", 21, 80)
+            + slot(model["group_update_authority"])
+            + pubkeys["mint"]
+            + struct.pack(
+                "<QQ", model["group_size"],
+                model["group_max_size"]))
+
+
+def memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_mint_decode(  # noqa: E501
+        data):
+    """Decoded extension fields of the modeled
+    771-byte mint, or None. Pure: account type
+    1, TransferFeeConfig (1, 108),
+    NonTransferable (9, 0), Pausable (26, 33),
+    DefaultAccountState (6, 1),
+    PermanentDelegate (12, 32),
+    ScaledUiAmount (25, 56),
+    MintCloseAuthority (3, 32),
+    MetadataPointer (18, 64),
+    GroupPointer (20, 64),
+    TokenMetadata (19, 91),
+    TokenGroup (21, 80)
+    TLVs in initialization order. Authorities
+    decode as raw pubkeys, None for the
+    all-zero slot; each fee is an (epoch,
+    maximum fee, basis points) triple."""
+    if not data or len(data) != MNPCFDPSCMG_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    pos = behavior.ACCOUNT_LEN + 1
+    if struct.unpack_from("<HH", data, pos) != (1, 108):
+        return None
+    pos += 4
+    config_authority = data[pos:pos + 32]
+    withdraw_authority = data[pos + 32:pos + 64]
+    withheld = struct.unpack_from("<Q", data, pos + 64)[0]
+    older = struct.unpack_from("<QQH", data, pos + 72)
+    newer = struct.unpack_from("<QQH", data, pos + 90)
+    pos += 108
+    if struct.unpack_from("<HH", data, pos) != (9, 0):
+        return None
+    pos += 4
+    if struct.unpack_from("<HH", data, pos) != (26, 33):
+        return None
+    pos += 4
+    pause_authority = data[pos:pos + 32]
+    if struct.unpack_from(
+            "<HH", data, pos + 33) != (6, 1):
+        return None
+    if struct.unpack_from(
+            "<HH", data, pos + 38) != (12, 32):
+        return None
+    permanent_delegate = data[pos + 42:pos + 74]
+    if struct.unpack_from(
+            "<HH", data, pos + 74) != (25, 56):
+        return None
+    multiplier_authority = data[pos + 78:pos + 110]
+    multiplier, timestamp, new_multiplier = \
+        struct.unpack_from("<dqd", data, pos + 110)
+    if struct.unpack_from(
+            "<HH", data, pos + 134) != (3, 32):
+        return None
+    mint_close_authority = data[pos + 138:pos + 170]
+    if struct.unpack_from(
+            "<HH", data, pos + 170) != (18, 64):
+        return None
+    pointer_authority = data[pos + 174:pos + 206]
+    metadata_address = data[pos + 206:pos + 238]
+    if struct.unpack_from(
+            "<HH", data, pos + 238) != (20, 64):
+        return None
+    group_pointer_authority = data[
+        pos + 242:pos + 274]
+    group_address = data[pos + 274:pos + 306]
+    if struct.unpack_from(
+            "<HH", data, pos + 306) != (19, 91):
+        return None
+    metadata_update_authority = data[
+        pos + 310:pos + 342]
+    metadata_mint = data[pos + 342:pos + 374]
+    name_len = struct.unpack_from(
+        "<I", data, pos + 374)[0]
+    metadata_name = data[
+        pos + 378:pos + 378 + name_len].decode()
+    sym_at = pos + 378 + name_len
+    sym_len = struct.unpack_from("<I", data, sym_at)[0]
+    metadata_symbol = data[
+        sym_at + 4:sym_at + 4 + sym_len].decode()
+    uri_at = sym_at + 4 + sym_len
+    uri_len = struct.unpack_from("<I", data, uri_at)[0]
+    metadata_uri = data[
+        uri_at + 4:uri_at + 4 + uri_len].decode()
+    group_at = uri_at + 4 + uri_len + 4
+    if struct.unpack_from(
+            "<HH", data, group_at) != (21, 80):
+        return None
+    group_update_authority = data[
+        group_at + 4:group_at + 36]
+    group_mint = data[group_at + 36:group_at + 68]
+    group_size, group_max_size = \
+        struct.unpack_from(
+            "<QQ", data, group_at + 68)
+    return {
+        "config_authority": (None if config_authority
+                             == bytes(32)
+                             else config_authority),
+        "withdraw_authority": (None
+                               if withdraw_authority
+                               == bytes(32)
+                               else withdraw_authority),
+        "withheld": withheld,
+        "older": older,
+        "newer": newer,
+        "non_transferable": True,
+        "pause_authority": (None if pause_authority
+                            == bytes(32)
+                            else pause_authority),
+        "paused": bool(data[pos + 32]),
+        "default_state": data[pos + 37],
+        "permanent_delegate": (
+            None if permanent_delegate == bytes(32)
+            else permanent_delegate),
+        "multiplier_authority": (
+            None if multiplier_authority == bytes(32)
+            else multiplier_authority),
+        "multiplier": multiplier,
+        "new_multiplier_effective_timestamp": timestamp,
+        "new_multiplier": new_multiplier,
+        "mint_close_authority": (
+            None if mint_close_authority == bytes(32)
+            else mint_close_authority),
+        "pointer_authority": (
+            None if pointer_authority == bytes(32)
+            else pointer_authority),
+        "metadata_address": (
+            None if metadata_address == bytes(32)
+            else metadata_address),
+        "metadata_update_authority": (
+            None
+            if metadata_update_authority == bytes(32)
+            else metadata_update_authority),
+        "metadata_mint": metadata_mint,
+        "metadata_name": metadata_name,
+        "metadata_symbol": metadata_symbol,
+        "metadata_uri": metadata_uri,
+        "group_pointer_authority": (
+            None if group_pointer_authority
+            == bytes(32)
+            else group_pointer_authority),
+        "group_address": (
+            None if group_address == bytes(32)
+            else group_address),
+        "group_update_authority": (
+            None if group_update_authority
+            == bytes(32)
+            else group_update_authority),
+        "group_mint": group_mint,
+        "group_size": group_size,
+        "group_max_size": group_max_size,
+    }
+
+
+def memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_account_bytes(  # noqa: E501
+        mint, owner, amount, withheld, delegate,
+        delegated_amount, state, extension):
+    """Exact modeled bytes of a 195-byte account.
+    Pure: base, type 2, TransferFeeAmount,
+    NonTransferableAccount, ImmutableOwner and
+    PausableAccount TLVs, then MemoTransfer (8)
+    or CpiGuard (11) TLV once first enabled,
+    extension (type, flag) or None, zero-padded
+    to 195."""
+    out = (behavior.encode_account({
+               "initialized": True, "mint": mint,
+               "owner": owner, "amount": amount,
+               "delegate": delegate, "state": state,
+               "is_native": None,
+               "delegated_amount": delegated_amount,
+               "close_authority": None})
+           + bytes([2])
+           + struct.pack("<HH", 2, 8)
+           + struct.pack("<Q", withheld)
+           + struct.pack("<HH", 13, 0)
+           + struct.pack("<HH", 7, 0)
+           + struct.pack("<HH", 27, 0))
+    if extension is not None:
+        kind, flag = extension
+        out += (struct.pack("<HH", kind, 1)
+                + bytes([1 if flag else 0]))
+    return out + bytes(MNPCFDPSCMG_ACCOUNT_LEN - len(out))
+
+
+def memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_account_decode(  # noqa: E501
+        data):
+    """Decoded withheld fee and extension flag, or
+    None. Pure."""
+    if not data or len(data) != MNPCFDPSCMG_ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 1:]
+    if struct.unpack_from("<HH", tail) != (2, 8):
+        return None
+    withheld = struct.unpack_from("<Q", tail, 4)[0]
+    rest = tail[12:]
+    if struct.unpack_from("<HH", rest) != (13, 0):
+        return None
+    if struct.unpack_from("<HH", rest, 4) != (7, 0):
+        return None
+    if struct.unpack_from("<HH", rest, 8) != (27, 0):
+        return None
+    rest = rest[12:]
+    if rest == bytes(len(rest)):
+        return {"withheld": withheld,
+                "non_transferable_account": True,
+                "immutable_owner": True,
+                "pausable_account": True,
+                "extension_type": None, "flag": None}
+    kind, size = struct.unpack_from("<HH", rest)
+    if (size != 1 or kind not in (8, 11)
+            or rest[4] not in (0, 1)):
+        return None
+    if rest[5:] != bytes(len(rest) - 5):
+        return None
+    return {"withheld": withheld,
+            "non_transferable_account": True,
+            "immutable_owner": True,
+            "pausable_account": True,
+            "extension_type": kind,
+            "flag": bool(rest[4])}
+
+
+def multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_cases(  # noqa: E501
+        addresses, epoch):
+    """54 rows. Pure. Multisig 2-of-3 is pause
+    authority, both fee authorities, multiplier
+    authority at 2.5, mint close authority,
+    metadata pointer authority, and owns src
+    and dst; holder is permanent delegate and
+    owns spare and fee_dst;
+    plain mint and freeze authorities; every
+    account starts frozen by default, src and
+    dst funded then re-frozen in setup. Model
+    exact after each case; no transfer ever
+    lands, so every withheld field stays zero."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    spare, _fee_dst = addresses["spare"], addresses["fee_dst"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    mint_key, freeze_key = (addresses["mint_key"],
+                            addresses["freeze_key"])
+    helper = addresses["helper"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    initial_fee = (epoch, EXT_FEE_MAXIMUM,
+                   EXT_FEE_BASIS_POINTS)
+    live = ACCOUNT_STATE_INITIALIZED
+    frozen = ACCOUNT_STATE_FROZEN
+    model = {
+        "supply": (MNPCFDPSCMG_SRC_AMOUNT
+                   + MNPCFDPSCMG_DST_AMOUNT_BEFORE
+                   + MNPCFDPSCMG_FEE_DST_AMOUNT_BEFORE),
+        "src_amount": MNPCFDPSCMG_SRC_AMOUNT, "src_withheld": 0,
+        "dst_amount": MNPCFDPSCMG_DST_AMOUNT_BEFORE,
+        "dst_withheld": 0,
+        "fee_dst_amount": MNPCFDPSCMG_FEE_DST_AMOUNT_BEFORE,
+        "fee_dst_withheld": 0, "mint_withheld": 0,
+        "paused": False, "pause_authority": "multisig",
+        "config_authority": "multisig",
+        "withdraw_authority": "multisig",
+        "newer": initial_fee,
+        "freeze_authority": "freeze_key",
+        "default_state": frozen,
+        "permanent_delegate": "holder",
+        "multiplier_authority": "multisig",
+        "mint_close_authority": "multisig",
+        "pointer_authority": "multisig",
+        "metadata_address": "mint",
+        "metadata_update_authority": "holder",
+        "metadata_name":
+            MNPCFDPSCMG_METADATA_NAME_BEFORE,
+        "metadata_symbol":
+            MNPCFDPSCMG_METADATA_SYMBOL_BEFORE,
+        "metadata_uri": MNPCFDPSCMG_METADATA_URI,
+        "group_pointer_authority": "multisig",
+        "group_address": "mint",
+        "group_update_authority": "holder",
+        "group_size": 0,
+        "group_max_size":
+            MNPCFDPSCMG_GROUP_MAX_SIZE_BEFORE,
+        "multiplier": MNPCFDPSCMG_INITIAL_MULTIPLIER,
+        "new_multiplier": MNPCFDPSCMG_INITIAL_MULTIPLIER,
+        "new_multiplier_effective_timestamp": 0,
+        "memo_dst": None,
+        "guard_src": None, "guard_spare": None,
+        "src_state": frozen, "dst_state": frozen,
+        "spare_state": frozen,
+        "delegate": None, "delegated_amount": 0,
+        "spare_closed": False}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason,
+            signers, expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok,
+                     reason, signers, model,
+                     expected_return))
+
+    def memo_dst(enable, signer_accounts, **kwargs):
+        return memo_transfer_instruction(
+            dst, multisig, signer_accounts, enable,
+            **kwargs)
+
+    def guard_src(enable, signer_accounts, **kwargs):
+        return cpi_guard_instruction(
+            src, multisig, signer_accounts, enable,
+            **kwargs)
+
+    def pause(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts, **kwargs)
+
+    def resume(authority, signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, authority, signer_accounts,
+            pause=False, **kwargs)
+
+    def cpi_fee(amount, fee, signer_accounts,
+                authority=None, **kwargs):
+        return cpi_helper_transfer_with_fee_instruction(
+            helper, src, mint, dst,
+            multisig if authority is None else authority,
+            signer_accounts, amount, fee, **kwargs)
+
+    def direct_fee(amount, fee, signer_accounts,
+                   authority=None, **kwargs):
+        return transfer_checked_with_fee_instruction(
+            src, mint, dst,
+            multisig if authority is None else authority,
+            signer_accounts, amount, fee, **kwargs)
+
+    def with_memo(instruction):
+        return (memo_instruction(b"meridian"), instruction)
+
+    def freeze(account, thaw=False):
+        return multisig_freeze_instruction(
+            account, mint, freeze_key, [],
+            token_2022, thaw=thaw,
+            authority_signer=True)
+
+    def update_default(authority, state, **kwargs):
+        return update_default_account_state_instruction(
+            mint, authority, [], state, **kwargs)
+
+    def set_authority(account, authority, signer_accounts,
+                      authority_type, new_authority,
+                      **kwargs):
+        return multisig_set_authority_instruction(
+            account, authority, signer_accounts,
+            authority_type, new_authority, token_2022,
+            **kwargs)
+
+    def update_multiplier(authority, signer_accounts,
+                          multiplier, **kwargs):
+        return update_scaled_ui_amount_instruction(
+            mint, authority, signer_accounts,
+            multiplier, 0, **kwargs)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    non_transferable = ("the mint is non-transferable "
+                        "Custom 37, so the balance "
+                        "cannot move and no fee is "
+                        "withheld")
+    paused_reason = "the mint is paused Custom 67"
+    frozen_reason = "the account is frozen Custom 17"
+    refusal = MNPCFDPSCMG_REFUSAL_AMOUNT
+    fee = MNPCFDPSCMG_REFUSAL_FEE
+    two = [(a, True), (b, True)]
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (),
+        struct.pack("<Q", MNPCFDPSCMG_REQUIRED_ACCOUNT_LEN))
+    add("reinitialize-mint-close-authority",
+        initialize_mint_close_authority_instruction(
+            mint, multisig),
+        False, "the mint-close-authority extension "
+               "cannot be initialized after the "
+               "mint Custom 6",
+        ())
+    add("reinitialize-metadata-pointer",
+        initialize_metadata_pointer_instruction(
+            mint, mallory, holder),
+        False, "the metadata pointer cannot be "
+               "initialized after the mint Custom 6",
+        ())
+    add("reinitialize-group-pointer",
+        initialize_group_pointer_instruction(
+            mint, mallory, holder),
+        False, "the group pointer cannot be "
+               "initialized after the mint "
+               "Custom 6",
+        ())
+    add("permanent-delegate-correct-fee-frozen-src"
+        "-by-default",
+        direct_fee(refusal, fee, [],
+                   authority=holder,
+                   authority_signer=True),
+        False, frozen_reason + "; ahead of "
+               "non-transferable Custom 37; the "
+               "permanent delegate does not "
+               "bypass the frozen-by-default "
+               "source",
+        ("holder",))
+    add("update-metadata-pointer-one-member",
+        update_metadata_pointer_instruction(
+            mint, multisig, [(a, True)], holder),
+        False, threshold, ("member_a",))
+    add("update-group-pointer-one-member",
+        update_group_pointer_instruction(
+            mint, multisig, [(a, True)], holder),
+        False, threshold, ("member_a",))
+    add("update-group-max-size-wrong-authority",
+        update_token_group_max_size_instruction(
+            mint, mallory, [],
+            MNPCFDPSCMG_GROUP_MAX_SIZE_AFTER,
+            authority_signer=True),
+        False, "the signer is not the group "
+               "update authority Custom 4",
+        ("mallory",))
+    add("mint-to-frozen-dst-by-default",
+        multisig_mint_instruction(
+            mint, dst, mint_key, [], refusal,
+            token_2022, authority_signer=True),
+        False, frozen_reason, ("mint_key",))
+    add("permanent-delegate-burn-frozen-src"
+        "-by-default",
+        multisig_burn_instruction(
+            src, mint, holder, [], refusal,
+            token_2022, authority_signer=True),
+        False, frozen_reason + "; the permanent "
+               "delegate does not bypass the "
+               "frozen-by-default source on burn",
+        ("holder",))
+    add("update-default-state-wrong-authority",
+        update_default(mallory, ACCOUNT_STATE_INITIALIZED,
+                       authority_signer=True),
+        False, "the signer is not the freeze authority "
+               "Custom 4",
+        ("mallory",))
+    add("update-default-state-to-initialized",
+        update_default(freeze_key,
+                       ACCOUNT_STATE_INITIALIZED,
+                       authority_signer=True),
+        True, None, ("freeze_key",),
+        default_state=ACCOUNT_STATE_INITIALIZED)
+    add("direct-correct-fee-frozen-src-after-default-update",
+        direct_fee(refusal, fee, two),
+        False, frozen_reason + "; updating the default "
+               "does not thaw standing accounts, "
+               "ahead of non-transferable Custom 37",
+        ("member_a", "member_b"))
+    add("thaw-src",
+        freeze(src, thaw=True),
+        True, None, ("freeze_key",), src_state=live)
+    add("thaw-dst",
+        freeze(dst, thaw=True),
+        True, None, ("freeze_key",), dst_state=live)
+    add("permanent-delegate-correct-fee-thawed"
+        "-before-gates",
+        direct_fee(refusal, fee, [],
+                   authority=holder,
+                   authority_signer=True),
+        False, non_transferable + "; the permanent "
+               "delegate does not bypass "
+               "non-transferable even thawed "
+               "with the correct fee",
+        ("holder",))
+    add("close-mint-wrong-authority",
+        multisig_close_instruction(
+            mint, holder, mallory, [], token_2022,
+            authority_signer=True),
+        False, "the signer is not the mint close "
+               "authority Custom 4; ahead of "
+               "mint-has-supply Custom 28",
+        ("mallory",))
+    add("approve-direct-thawed",
+        multisig_approve_instruction(
+            src, delegate, multisig,
+            MNPCFDPSCMG_APPROVED_AMOUNT, token_2022,
+            signer_accounts=two, owner_signer=False),
+        True, None, ("member_a", "member_b"),
+        delegate="delegate",
+        delegated_amount=MNPCFDPSCMG_APPROVED_AMOUNT)
+    add("enable-memo-one-member",
+        memo_dst(True, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("enable-memo-two-members",
+        memo_dst(True, two),
+        True, None, ("member_a", "member_b"),
+        memo_dst=True)
+    add("update-pointers-two-members-gated",
+        (update_metadata_pointer_instruction(
+            mint, multisig, two, holder),
+         update_group_pointer_instruction(
+            mint, multisig, two, holder)),
+        True, None, ("member_a", "member_b"),
+        metadata_address="holder",
+        group_address="holder")
+    add("enable-cpi-guard-src-two-members",
+        guard_src(True, two),
+        True, None, ("member_a", "member_b"),
+        guard_src=True)
+    add("close-mint-one-member",
+        multisig_close_instruction(
+            mint, holder, multisig, [(a, True)],
+            token_2022),
+        False, threshold, ("member_a",))
+    add("permanent-delegate-cpi-correct-fee"
+        "-gated-and-locked",
+        cpi_fee(refusal, fee, [],
+                authority=holder,
+                authority_signer=True),
+        False, non_transferable + "; the permanent "
+               "delegate bypasses the guard "
+               "lock but not non-transferable, "
+               "ahead of memo Custom 36",
+        ("holder",))
+    add("approve-cpi-while-locked",
+        cpi_helper_op_instruction(
+            helper, "approve", src, mint, delegate,
+            multisig, two,
+            amount=MNPCFDPSCMG_APPROVE_CPI_AMOUNT),
+        False, "the source is CPI-guard locked; "
+               "granting a delegate through CPI "
+               "by the owner is refused Custom 45",
+        ("member_a", "member_b"))
+    add("permanent-delegate-burn-cpi-while-locked",
+        cpi_helper_op_instruction(
+            helper, "burn_checked", src, mint, None,
+            holder, [],
+            amount=MNPCFDPSCMG_BURN_DELEGATE_AMOUNT,
+            authority_signer=True),
+        True, None, ("holder",),
+        supply=model["supply"]
+        - MNPCFDPSCMG_BURN_DELEGATE_AMOUNT,
+        src_amount=model["src_amount"]
+        - MNPCFDPSCMG_BURN_DELEGATE_AMOUNT)
+    add("permanent-delegate-burn-direct-while-locked",
+        multisig_burn_instruction(
+            src, mint, holder, [],
+            MNPCFDPSCMG_BURN_DIRECT_AMOUNT, token_2022,
+            authority_signer=True),
+        True, None, ("holder",),
+        supply=model["supply"]
+        - MNPCFDPSCMG_BURN_DIRECT_AMOUNT,
+        src_amount=model["src_amount"]
+        - MNPCFDPSCMG_BURN_DIRECT_AMOUNT)
+    add("update-metadata-name-and-group-max-size"
+        "-while-gated-and-locked",
+        (update_token_metadata_field_instruction(
+            mint, holder, "name",
+            MNPCFDPSCMG_METADATA_NAME_AFTER,
+            authority_signer=True),
+         update_token_group_max_size_instruction(
+            mint, holder, [],
+            MNPCFDPSCMG_GROUP_MAX_SIZE_AFTER,
+            authority_signer=True)),
+        True, None, ("holder",),
+        metadata_name=MNPCFDPSCMG_METADATA_NAME_AFTER,
+        group_max_size=
+            MNPCFDPSCMG_GROUP_MAX_SIZE_AFTER)
+    add("mint-to-gated-dst-while-locked",
+        multisig_mint_instruction(
+            mint, dst, mint_key, [],
+            MNPCFDPSCMG_MINT_TO_DST_AMOUNT, token_2022,
+            authority_signer=True),
+        True, None, ("mint_key",),
+        supply=model["supply"]
+        + MNPCFDPSCMG_MINT_TO_DST_AMOUNT,
+        dst_amount=model["dst_amount"]
+        + MNPCFDPSCMG_MINT_TO_DST_AMOUNT)
+    add("pause-two-members-while-gated-and-locked",
+        pause(multisig, two),
+        True, None, ("member_a", "member_b"),
+        paused=True)
+    add("update-multiplier-wrong-authority"
+        "-paused-gated-and-locked",
+        update_multiplier(
+            holder, two, MNPCFDPSCMG_UPDATED_MULTIPLIER),
+        False, "the authority account is not the "
+               "mint's multiplier authority Custom 4",
+        ("member_a", "member_b"))
+    add("mint-to-while-paused-gated-and-locked",
+        multisig_mint_instruction(
+            mint, dst, mint_key, [], refusal,
+            token_2022, authority_signer=True),
+        False, paused_reason + "; minting is "
+               "pause-gated",
+        ("mint_key",))
+    add("permanent-delegate-burn-while-paused"
+        "-gated-and-locked",
+        multisig_burn_instruction(
+            src, mint, holder, [], refusal,
+            token_2022, authority_signer=True),
+        False, paused_reason + "; pause gates the "
+               "permanent delegate burn too",
+        ("holder",))
+    add("update-metadata-symbol-while-paused"
+        "-gated-and-locked",
+        update_token_metadata_field_instruction(
+            mint, holder, "symbol",
+            MNPCFDPSCMG_METADATA_SYMBOL_AFTER,
+            authority_signer=True),
+        True, None, ("holder",),
+        metadata_symbol=
+            MNPCFDPSCMG_METADATA_SYMBOL_AFTER)
+    add("close-mint-two-members-while-paused"
+        "-gated-and-locked",
+        multisig_close_instruction(
+            mint, holder, multisig, two, token_2022),
+        False, "the mint has supply Custom 28; "
+               "pause, memo and non-transferable "
+               "do not gate mint close, and the "
+               "supply check is the refusal",
+        ("member_a", "member_b"))
+    add("update-multiplier-two-members"
+        "-while-paused-gated-and-locked",
+        update_multiplier(
+            multisig, two,
+            MNPCFDPSCMG_UPDATED_MULTIPLIER),
+        True, None, ("member_a", "member_b"),
+        multiplier=MNPCFDPSCMG_UPDATED_MULTIPLIER,
+        new_multiplier=MNPCFDPSCMG_UPDATED_MULTIPLIER,
+        new_multiplier_effective_timestamp=0)
+    add("update-metadata-uri-while-paused"
+        "-gated-and-locked",
+        update_token_metadata_field_instruction(
+            mint, holder, "uri",
+            MNPCFDPSCMG_METADATA_URI_AFTER,
+            authority_signer=True),
+        True, None, ("holder",),
+        metadata_uri=MNPCFDPSCMG_METADATA_URI_AFTER)
+    add("thaw-spare-while-paused",
+        freeze(spare, thaw=True),
+        True, None, ("freeze_key",),
+        spare_state=live)
+    add("enable-cpi-guard-spare-while-paused",
+        cpi_guard_instruction(
+            spare, holder, [], True,
+            authority_signer=True),
+        True, None, ("holder",), guard_spare=True)
+    add("rotate-metadata-and-group-authorities"
+        "-to-multisig-while-paused",
+        (update_token_metadata_authority_instruction(
+            mint, holder, multisig,
+            authority_signer=True),
+         update_token_group_authority_instruction(
+            mint, holder, [], multisig,
+            authority_signer=True)),
+        True, None, ("holder",),
+        metadata_update_authority="multisig",
+        group_update_authority="multisig")
+    add("close-spare-direct-while-paused-and-locked",
+        multisig_close_instruction(
+            spare, holder, holder, [], token_2022,
+            authority_signer=True),
+        True, None, ("holder",), spare_closed=True)
+    add("resume-two-members-while-gated-and-locked",
+        resume(multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        paused=False)
+    add("rotate-permanent-delegate-to-multisig",
+        set_authority(mint, holder, [], 8, multisig,
+                      authority_signer=True),
+        True, None, ("holder",),
+        permanent_delegate="multisig")
+    add("set-transfer-fee-two-members",
+        set_transfer_fee_instruction(
+            mint, multisig, [(b, True), (c, True)],
+            MNPCFDPSCMG_NEW_FEE_BASIS_POINTS,
+            MNPCFDPSCMG_NEW_FEE_MAXIMUM),
+        True, None, ("member_b", "member_c"),
+        newer=(epoch + 2, MNPCFDPSCMG_NEW_FEE_MAXIMUM,
+               MNPCFDPSCMG_NEW_FEE_BASIS_POINTS))
+    add("rotate-multiplier-authority-to-new-key"
+        "-while-locked",
+        set_authority(mint, multisig, two, 15,
+                      addresses["new_key"]),
+        True, None, ("member_a", "member_b"),
+        multiplier_authority="new_key")
+    add("rotate-mint-close-and-group-pointer"
+        "-authorities-to-holder",
+        (set_authority(mint, multisig, two, 6, holder),
+         set_authority(mint, multisig, two, 13,
+                       holder)),
+        True, None, ("member_a", "member_b"),
+        mint_close_authority="holder",
+        group_pointer_authority="holder")
+    add("close-mint-by-holder-with-supply",
+        multisig_close_instruction(
+            mint, holder, holder, [], token_2022,
+            authority_signer=True),
+        False, "the mint has supply Custom 28; "
+               "the rotated holder close authority "
+               "still cannot close it",
+        ("holder",))
+    add("pause-again-two-members-while-gated",
+        pause(multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        paused=True)
+    add("clear-pause-authority-while-paused",
+        set_authority(mint, multisig, two, 16, None),
+        True, None, ("member_a", "member_b"),
+        pause_authority=None)
+    add("resume-after-pause-clear",
+        resume(multisig, two),
+        False, "the pause authority was cleared; no "
+               "account can resume the mint "
+               "Custom 15",
+        ("member_a", "member_b"))
+    add("freeze-dst-again-stranded-paused",
+        freeze(dst),
+        True, None, ("freeze_key",), dst_state=frozen)
+    add("clear-freeze-and-multiplier-authorities"
+        "-while-dst-frozen",
+        (set_authority(mint, freeze_key, [], 1, None,
+                       authority_signer=True),
+         set_authority(mint, addresses["new_key"], [],
+                       15, None,
+                       authority_signer=True)),
+        True, None, ("freeze_key", "new_key"),
+        freeze_authority=None,
+        multiplier_authority=None)
+    add("update-group-max-size-by-multisig"
+        "-two-members-stranded-paused",
+        update_token_group_max_size_instruction(
+            mint, multisig, two,
+            MNPCFDPSCMG_GROUP_MAX_SIZE_AFTER + 1),
+        False, "the group update authority must "
+               "sign itself; two members beside "
+               "the unsigned multisig do not "
+               "count, so the group is stuck",
+        ("member_a", "member_b"))
+    add("update-metadata-by-multisig-two-members"
+        "-stranded-paused",
+        update_token_metadata_field_instruction(
+            mint, multisig, "name",
+            MNPCFDPSCMG_METADATA_NAME_BEFORE,
+            signer_accounts=two),
+        False, "the metadata update authority must "
+               "sign itself; two members beside "
+               "the unsigned multisig do not "
+               "count, so the metadata is stuck",
+        ("member_a", "member_b"))
+    return rows
+
+def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_leg(  # noqa: E501
+        url, payer):
+    """Memo+NonTransferable+Pausable+CpiGuard
+    +TransferFee+DefaultAccountState
+    +PermanentDelegate+ScaledUiAmount
+    +MintCloseAuthority+MetadataPointer
+    +TokenMetadata+GroupPointer
+    +TokenGroup leg,
+    modeled bypass
+    precedence, CI verifies. Setup deploys
+    the checked-in CPI helper, then creates
+    the multisig, a 771-byte mint whose
+    TransferFeeConfig (multisig both fee
+    authorities), NonTransferable, Pausable
+    (multisig pause authority),
+    DefaultAccountState frozen,
+    PermanentDelegate (holder) and
+    ScaledUiAmount (multisig multiplier
+    authority at 2.5) and
+    MintCloseAuthority (multisig) and
+    MetadataPointer (multisig, aiming at
+    the mint) extensions initialize
+    before InitializeMint2, TokenMetadata
+    (holder update authority) right
+    after it reallocating 524 to 619
+    (plain
+    mint and freeze authorities), and
+    195-byte source, destination, fee
+    destination, and spare accounts, every
+    one frozen by default; src, dst and fee
+    destination thaw to fund, src and dst
+    re-freeze. The
+    cases sequence then runs as signed
+    transactions; bytes and lamports of every
+    watched account are read back after every
+    case and compared to the exact modeled
+    state, refusals included. Genesis preload
+    of the pinned Token-2022 and Memo bytes,
+    as in the other legs; not an audit."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            "meridian-multisig-memo-nontransferable-pausable-cpi-"
+            f"guard-transfer-fee-default-state-"
+            f"permanent-delegate-scaled-ui-amount-mint-close-authority-metadata-group-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    new_key = throwaway("new-key")
+    helper_kp = throwaway("helper-program")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst",
+                     "fee_dst", "spare")}
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    fee_dst = account_kps["fee_dst"].pubkey
+    spare = account_kps["spare"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    helper_elf = CGH_HELPER_FIXTURE.read_bytes()
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    for step in deploy_program(url, payer, helper_kp,
+                               helper_elf):
+        setup.append({"step": "deploy-helper-"
+                              + step["step"],
+                      "sig": step.get("sig"),
+                      "err": step.get("err")})
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint":
+                  MNPCFDPSCMG_MINT_LEN_BEFORE_METADATA_GROUP,
+              "src": MNPCFDPSCMG_ACCOUNT_LEN,
+              "dst": MNPCFDPSCMG_ACCOUNT_LEN,
+              "fee_dst": MNPCFDPSCMG_ACCOUNT_LEN,
+              "spare": MNPCFDPSCMG_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [MNPCFDPSCMG_MINT_LEN
+                     if role == "mint"
+                     else spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    epoch = _rpc(url, "getEpochInfo", [])["epoch"]
+    send_step("initialize-transfer-fee-config", [payer], [
+        initialize_transfer_fee_config_instruction(
+            mint, multisig, multisig)])
+    send_step("initialize-non-transferable", [payer], [
+        initialize_non_transferable_instruction(mint)])
+    send_step("initialize-pausable", [payer], [
+        initialize_pausable_instruction(mint, multisig)])
+    send_step("initialize-default-account-state",
+              [payer], [
+        initialize_default_account_state_instruction(
+            mint, ACCOUNT_STATE_FROZEN)])
+    send_step("initialize-permanent-delegate",
+              [payer], [
+        initialize_permanent_delegate_instruction(
+            mint, holder.pubkey)])
+    send_step("initialize-scaled-ui-amount",
+              [payer], [
+        initialize_scaled_ui_amount_instruction(
+            mint, multisig,
+            MNPCFDPSCMG_INITIAL_MULTIPLIER)])
+    send_step("initialize-mint-close-authority",
+              [payer], [
+        initialize_mint_close_authority_instruction(
+            mint, multisig)])
+    send_step("initialize-metadata-pointer", [payer], [
+        initialize_metadata_pointer_instruction(
+            mint, multisig, mint)])
+    send_step("initialize-group-pointer", [payer], [
+        initialize_group_pointer_instruction(
+            mint, multisig, mint)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-token-metadata",
+              [payer, mint_key], [
+        initialize_token_metadata_instruction(
+            mint, holder.pubkey, mint_key.pubkey,
+            True, MNPCFDPSCMG_METADATA_NAME_BEFORE,
+            MNPCFDPSCMG_METADATA_SYMBOL_BEFORE,
+            MNPCFDPSCMG_METADATA_URI)])
+    send_step("initialize-token-group",
+              [payer, mint_key], [
+        initialize_token_group_instruction(
+            mint, mint, mint_key.pubkey, True,
+            holder.pubkey,
+            MNPCFDPSCMG_GROUP_MAX_SIZE_BEFORE)])
+    for step, account, owner in (
+            ("initialize-src", src, multisig),
+            ("initialize-dst", dst, multisig),
+            ("initialize-fee-dst", fee_dst,
+             holder.pubkey),
+            ("initialize-spare", spare, holder.pubkey)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, owner,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("thaw-src-to-fund", src),
+                          ("thaw-dst-to-fund", dst),
+                          ("thaw-fee-dst-to-fund",
+                           fee_dst)):
+        send_step(step, [payer, freeze_key], [
+            multisig_freeze_instruction(
+                account, mint, freeze_key.pubkey, [],
+                behavior.TOKEN_2022_PROGRAM_ID,
+                thaw=True, authority_signer=True)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, MNPCFDPSCMG_SRC_AMOUNT),
+            ("mint-dst-amount", dst,
+             MNPCFDPSCMG_DST_AMOUNT_BEFORE),
+            ("mint-fee-dst-amount", fee_dst,
+             MNPCFDPSCMG_FEE_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+
+    for step, account in (("refreeze-src", src),
+                          ("refreeze-dst", dst)):
+        send_step(step, [payer, freeze_key], [
+            multisig_freeze_instruction(
+                account, mint, freeze_key.pubkey, [],
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+
+    pubkeys = {"multisig": multisig, "mint": mint,
+               "holder": holder.pubkey,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey,
+               "new_key": new_key.pubkey}
+    account_bytes = (
+        memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_account_bytes)
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": (
+                memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_mint_bytes(
+                    model, pubkeys, epoch)),
+            "src": account_bytes(
+                mint, multisig, model["src_amount"],
+                model["src_withheld"],
+                delegate.pubkey
+                if model["delegated_amount"] else None,
+                model["delegated_amount"],
+                model["src_state"],
+                None if model["guard_src"] is None
+                else (11, model["guard_src"])),
+            "dst": account_bytes(
+                mint, multisig, model["dst_amount"],
+                model["dst_withheld"], None, 0,
+                model["dst_state"],
+                None if model["memo_dst"] is None
+                else (8, model["memo_dst"])),
+            "fee_dst": account_bytes(
+                mint, holder.pubkey,
+                model["fee_dst_amount"],
+                model["fee_dst_withheld"], None, 0,
+                ACCOUNT_STATE_INITIALIZED, None),
+            "spare": (None if model["spare_closed"] else
+                      account_bytes(
+                          mint, holder.pubkey, 0, 0,
+                          None, 0,
+                          model["spare_state"],
+                          None if model["guard_spare"]
+                          is None else
+                          (11, model["guard_spare"]))),
+            "holder": b"" if model["spare_closed"] else None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {
+            **rents,
+            "spare": 0 if model["spare_closed"]
+                     else rents["spare"],
+            "holder": rents["spare"]
+                      if model["spare_closed"] else 0,
+            "mallory": 0,
+        }
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst,
+               "fee_dst": fee_dst, "spare": spare,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "delegate": delegate.pubkey,
+        "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "new_key": new_key.pubkey,
+        "payer": payer.pubkey,
+        "helper": helper_kp.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key,
+                  "freeze_key": freeze_key,
+                  "new_key": new_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = (
+        multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_cases(
+            addresses, epoch))
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        clock_before = clock_unix_timestamp(url)
+        instructions = ([instruction]
+                        if isinstance(instruction[0],
+                                      (bytes, bytearray))
+                        else list(instruction))
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            instructions)
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "instruction_count": len(instructions),
+            "via_cpi": any(
+                ix[0] == helper_kp.pubkey
+                for ix in instructions),
+            "cpi_max_depth":
+                evidence["cpi"]["max_depth"],
+            "cpi_inner_program_ids":
+                evidence["cpi"]["inner_program_ids"],
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": None,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = (
+        memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_mint_decode(
+            final["mint"][1]) or {})
+    decode_account = (
+        memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_account_decode)
+    decoded_src = decode_account(final["src"][1]) or {}
+    decoded_dst = decode_account(final["dst"][1]) or {}
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 and Memo bytes "
+                "preloaded; CPI helper pinned; "
+                "multisig pause, both fee and "
+                "multiplier authorities and "
+                "src/dst owner, "
+                "holder permanent delegate "
+                "rotated to the multisig, mint "
+                "420, accounts 195 required 190; "
+                "accounts frozen by default, "
+                "permanent delegate modeled not "
+                "bypassing frozen source 17, "
+                "non-transferable 37, paused 67, "
+                "memo 36 or wrong fee 32, frozen "
+                "destination 37 ahead of 17; "
+                "delegate burn lands direct and "
+                "CPI while locked, pause gates "
+                "delegate burn; approve 45, "
+                "close 44; conversions answer "
+                "gated and locked, multiplier "
+                "update lands gated and locked "
+                "to 4.0, rotated and cleared "
+                "stranded paused update 29; "
+                "double-stranded pause and "
+                "freeze; mint close wrong "
+                "authority 4 ahead of supply "
+                "28, one member threshold, "
+                "supply 28 while paused gated "
+                "and locked, close authority "
+                "rotated to holder and holder "
+                "close still supply 28; "
+                "metadata and group pointers "
+                "repointed to holder at threshold "
+                "while gated, group pointer "
+                "authority rotated to holder "
+                "type 13, group max_size 10 to 11 "
+                "gated and locked, group "
+                "authority rotated to multisig "
+                "while paused and then stuck, "
+                "two members cannot update it, "
+                "name updated gated and locked, "
+                "symbol updated paused gated and "
+                "locked, metadata authority "
+                "rotated to multisig while paused "
+                "and then stuck, two members "
+                "cannot update it; exact "
+                "bytes/"
+                "lamports, refusals unchanged; "
+                "not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "helper_program_id": helper_kp.address,
+        "helper_fixture":
+            "proof/cpi-helper-program/deploy/"
+            "meridian_cpi_helper.so",
+        "helper_elf_bytes": len(helper_elf),
+        "helper_elf_sha256":
+            hashlib.sha256(helper_elf).hexdigest(),
+        "helper_pin_sha256": CGH_HELPER_ELF_SHA256,
+        "helper_fixture_matches_pin":
+            hashlib.sha256(helper_elf).hexdigest()
+            == CGH_HELPER_ELF_SHA256,
+        "helper_sbpf_version":
+            helper_elf[0x30] if len(helper_elf) > 0x30
+            else None,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": MNPCFDPSCMG_MINT_LEN,
+        "account_len": MNPCFDPSCMG_ACCOUNT_LEN,
+        "required_account_len": MNPCFDPSCMG_REQUIRED_ACCOUNT_LEN,
+        "epoch": epoch,
+        "epoch_after": _rpc(url, "getEpochInfo",
+                            [])["epoch"],
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "fee_dst": chain.b58encode(fee_dst),
+        "spare": chain.b58encode(spare),
+        "src_owner": chain.b58encode(multisig),
+        "dst_owner": chain.b58encode(multisig),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "freeze_authority_account":
+            chain.b58encode(freeze_key.pubkey),
+        "pause_authority_before": chain.b58encode(multisig),
+        "pause_authority_after": None,
+        "pause_authority_decoded": b58_or_none(
+            decoded.get("pause_authority")),
+        "config_authority_decoded": b58_or_none(
+            decoded.get("config_authority")),
+        "withdraw_authority_decoded": b58_or_none(
+            decoded.get("withdraw_authority")),
+        "paused_after": final_model["paused"],
+        "paused_decoded": decoded.get("paused"),
+        "default_state_after":
+            final_model["default_state"],
+        "default_state_decoded":
+            decoded.get("default_state"),
+        "permanent_delegate_before":
+            chain.b58encode(holder.pubkey),
+        "permanent_delegate_after":
+            chain.b58encode(multisig),
+        "permanent_delegate_decoded": b58_or_none(
+            decoded.get("permanent_delegate")),
+        "multiplier_authority_before":
+            chain.b58encode(multisig),
+        "multiplier_authority_after":
+            final_model["multiplier_authority"],
+        "multiplier_authority_decoded": b58_or_none(
+            decoded.get("multiplier_authority")),
+        "mint_close_authority_before":
+            chain.b58encode(multisig),
+        "mint_close_authority_after":
+            final_model["mint_close_authority"],
+        "mint_close_authority_decoded": b58_or_none(
+            decoded.get("mint_close_authority")),
+        "pointer_authority_before":
+            chain.b58encode(multisig),
+        "pointer_authority_after":
+            final_model["pointer_authority"],
+        "pointer_authority_decoded": b58_or_none(
+            decoded.get("pointer_authority")),
+        "metadata_address_before":
+            chain.b58encode(mint),
+        "metadata_address_after":
+            final_model["metadata_address"],
+        "metadata_address_decoded": b58_or_none(
+            decoded.get("metadata_address")),
+        "metadata_update_authority_before":
+            chain.b58encode(holder.pubkey),
+        "metadata_update_authority_after":
+            final_model["metadata_update_authority"],
+        "metadata_update_authority_decoded":
+            b58_or_none(decoded.get(
+                "metadata_update_authority")),
+        "metadata_name_after":
+            final_model["metadata_name"],
+        "metadata_name_decoded":
+            decoded.get("metadata_name"),
+        "metadata_symbol_after":
+            final_model["metadata_symbol"],
+        "metadata_symbol_decoded":
+            decoded.get("metadata_symbol"),
+        "metadata_uri_after":
+            final_model["metadata_uri"],
+        "metadata_uri_decoded":
+            decoded.get("metadata_uri"),
+        "group_pointer_authority_before":
+            chain.b58encode(multisig),
+        "group_pointer_authority_after":
+            final_model["group_pointer_authority"],
+        "group_pointer_authority_decoded": b58_or_none(
+            decoded.get("group_pointer_authority")),
+        "group_address_before":
+            chain.b58encode(mint),
+        "group_address_after":
+            final_model["group_address"],
+        "group_address_decoded": b58_or_none(
+            decoded.get("group_address")),
+        "group_update_authority_before":
+            chain.b58encode(holder.pubkey),
+        "group_update_authority_after":
+            final_model["group_update_authority"],
+        "group_update_authority_decoded":
+            b58_or_none(decoded.get(
+                "group_update_authority")),
+        "group_mint_decoded": b58_or_none(
+            decoded.get("group_mint")),
+        "group_size_after": final_model["group_size"],
+        "group_size_decoded":
+            decoded.get("group_size"),
+        "group_max_size_before":
+            MNPCFDPSCMG_GROUP_MAX_SIZE_BEFORE,
+        "group_max_size_after":
+            final_model["group_max_size"],
+        "group_max_size_decoded":
+            decoded.get("group_max_size"),
+        "mint_has_supply_error_code":
+            MNPCFDPSCMG_MINT_HAS_SUPPLY_CODE,
+        "initial_multiplier":
+            MNPCFDPSCMG_INITIAL_MULTIPLIER,
+        "multiplier_after": final_model["multiplier"],
+        "multiplier_decoded": decoded.get("multiplier"),
+        "new_multiplier_decoded":
+            decoded.get("new_multiplier"),
+        "freeze_authority_after":
+            final_model["freeze_authority"],
+        "guard_src_after": final_model["guard_src"],
+        "guard_src_decoded": decoded_src.get("flag"),
+        "memo_dst_after": final_model["memo_dst"],
+        "memo_dst_decoded": decoded_dst.get("flag"),
+        "guard_spare_after": final_model["guard_spare"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": [],
+        "cpi_guard_locked_error_code": MNPCFDPSCMG_GUARD_LOCKED_CODE,
+        "burn_locked_error_code": MNPCFDPSCMG_BURN_LOCKED_CODE,
+        "close_locked_error_code": MNPCFDPSCMG_CLOSE_LOCKED_CODE,
+        "approve_locked_error_code":
+            MNPCFDPSCMG_APPROVE_LOCKED_CODE,
+        "memo_required_error_code": MNPCFDPSCMG_MEMO_CODE,
+        "mint_paused_error_code": MNPCFDPSCMG_PAUSED_CODE,
+        "mint_required_error_code":
+            MNPCFDPSCMG_MINT_REQUIRED_CODE,
+        "fee_mismatch_error_code": MNPCFDPSCMG_FEE_MISMATCH_CODE,
+        "non_transferable_error_code":
+            MNPCFDPSCMG_NON_TRANSFERABLE_CODE,
+        "non_transferable_decoded":
+            decoded.get("non_transferable"),
+        "immutable_owner_error_code":
+            MNPCFDPSCMG_IMMUTABLE_OWNER_CODE,
+        "insufficient_funds_error_code":
+            MNPCFDPSCMG_INSUFFICIENT_FUNDS_CODE,
+        "already_in_use_error_code":
+            MNPCFDPSCMG_ALREADY_IN_USE_CODE,
+        "frozen_error_code": MNPCFDPSCMG_FROZEN_CODE,
+        "owner_mismatch_error_code":
+            MNPCFDPSCMG_OWNER_MISMATCH_CODE,
+        "authority_not_supported_error_code":
+            MNPCFDPSCMG_AUTHORITY_NOT_SUPPORTED_CODE,
+        "mint_cannot_freeze_error_code":
+            MNPCFDPSCMG_MINT_CANNOT_FREEZE_CODE,
+        "no_authority_error_code":
+            MNPCFDPSCMG_NO_AUTHORITY_CODE,
+        "refusal_amount": MNPCFDPSCMG_REFUSAL_AMOUNT,
+        "refusal_fee": MNPCFDPSCMG_REFUSAL_FEE,
+        "refusal_wrong_fee": MNPCFDPSCMG_REFUSAL_WRONG_FEE,
+        "harvested_amount": MNPCFDPSCMG_HARVESTED_AMOUNT,
+        "src_amount_before": MNPCFDPSCMG_SRC_AMOUNT,
+        "dst_amount_before": MNPCFDPSCMG_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "dst_withheld_after": final_model["dst_withheld"],
+        "fee_dst_amount_after":
+            final_model["fee_dst_amount"],
+        "mint_withheld_after": final_model["mint_withheld"],
+        "spare_closed": final["spare"] == (0, None),
+        "spare_lamports_before_close": rents["spare"],
+        "holder_lamports_before": 0,
+        "holder_lamports_after": final["holder"][0],
+        "holder_lamports_delta": final["holder"][0],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and leg["helper_fixture_matches_pin"]
+        and pre_state_match
+        and leg["epoch_after"] == epoch
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["pause_authority"] is None
+        and final_model["paused"] is True
+        and final_model["guard_src"] is True
+        and final_model["memo_dst"] is True
+        and final_model["freeze_authority"] is None
+        and final_model["default_state"]
+            == ACCOUNT_STATE_INITIALIZED
+        and final_model["permanent_delegate"]
+            == "multisig"
+        and final_model["multiplier_authority"] is None
+        and final_model["mint_close_authority"]
+            == "holder"
+        and final_model["pointer_authority"]
+            == "multisig"
+        and final_model["metadata_address"]
+            == "holder"
+        and final_model["metadata_update_authority"]
+            == "multisig"
+        and final_model["metadata_name"]
+            == MNPCFDPSCMG_METADATA_NAME_AFTER
+        and final_model["metadata_symbol"]
+            == MNPCFDPSCMG_METADATA_SYMBOL_AFTER
+        and final_model["metadata_uri"]
+            == MNPCFDPSCMG_METADATA_URI_AFTER
+        and final_model["group_pointer_authority"]
+            == "holder"
+        and final_model["group_address"] == "holder"
+        and final_model["group_update_authority"]
+            == "multisig"
+        and final_model["group_size"] == 0
+        and final_model["group_max_size"]
+            == MNPCFDPSCMG_GROUP_MAX_SIZE_AFTER
+        and final_model["multiplier"]
+            == MNPCFDPSCMG_UPDATED_MULTIPLIER
+        and final_model["delegated_amount"]
+            == MNPCFDPSCMG_APPROVED_AMOUNT
+        and final_model["dst_state"]
+            == ACCOUNT_STATE_FROZEN
+        and final_model["dst_withheld"] == 0
+        and final_model["mint_withheld"] == 0
+        and final_model["spare_closed"]
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["fee_dst_amount"])
+    return leg
+
+
 # --- pinned real Address Lookup Table leg -------------------------
 # Model of the lookup-table program's sampled surface. Table
 # account layout, modeled byte for byte: a 56-byte meta
@@ -85940,6 +87577,22 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                         url, payer)
                 leg98["preload"] = preload
                 multisig_mnpcfdpicm = leg98
+            if "token_2022_multisig_memo" \
+                    "_nontransferable_pausable" \
+                    "_cpi_guard_transfer_fee" \
+                    "_default_state" \
+                    "_permanent_delegate" \
+                    "_scaled_ui_amount" \
+                    "_mint_close_authority" \
+                    "_metadata_pointer" \
+                    "_token_metadata" \
+                    "_group_pointer" \
+                    "_token_group" in selected:
+                leg99 = \
+                    _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_leg(
+                        url, payer)
+                leg99["preload"] = preload
+                multisig_mnpcfdpscmg = leg99
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
                 lookup_table["preload"] = preload
@@ -104061,6 +105714,26 @@ def _run_ok(out):
                         "_mint_close_authority"
                         "_metadata_pointer"
                         "_token_metadata") or {}),
+        "token_2022_multisig_memo_nontransferable"
+        "_pausable_cpi_guard_transfer_fee"
+        "_default_state_permanent_delegate"
+        "_scaled_ui_amount_mint_close_authority"
+        "_metadata_pointer_token_metadata"
+        "_group_pointer_token_group":
+            lambda:
+                _multisig_mnpcfdpscmg_leg_ok(
+                    out.get(
+                        "token_2022_multisig_memo"
+                        "_nontransferable_pausable"
+                        "_cpi_guard_transfer_fee"
+                        "_default_state"
+                        "_permanent_delegate"
+                        "_scaled_ui_amount"
+                        "_mint_close_authority"
+                        "_metadata_pointer"
+                        "_token_metadata"
+                        "_group_pointer"
+                        "_token_group") or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
@@ -108557,6 +110230,426 @@ def _multisig_mnpcfdpicm_leg_ok(
 
 
 
+
+
+def _multisig_mnpcfdpscmg_leg_ok(
+        leg):
+    """Main gate: thirteen-extension group
+    variant, metadata and group writes
+    ungated while
+    gated, locked and paused, pointers
+    repointed at threshold, metadata and
+    group authorities rotated to the
+    multisig and stuck, group max_size
+    10 to 11 gated and locked; gate stack as nine-extension,
+    delegate not bypassing frozen 17,
+    non-transferable 37, paused 67, memo
+    36; mint close supply 28 while paused
+    gated and locked."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("helper_fixture")
+            == "proof/cpi-helper-program/deploy/"
+               "meridian_cpi_helper.so"
+        and leg.get("helper_elf_bytes") == 26016
+        and leg.get("helper_elf_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_fixture_matches_pin") is True
+        and leg.get("helper_sbpf_version") == 3
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == MNPCFDPSCMG_MINT_LEN
+        and leg.get("account_len") == MNPCFDPSCMG_ACCOUNT_LEN
+        and leg.get("required_account_len")
+            == MNPCFDPSCMG_REQUIRED_ACCOUNT_LEN
+        and leg.get("epoch_after") == leg.get("epoch")
+        and leg.get("src_owner")
+            == leg.get("multisig_account")
+        and leg.get("dst_owner")
+            == leg.get("multisig_account")
+        and leg.get("pause_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("pause_authority_after") is None
+        and leg.get("pause_authority_decoded") is None
+        and leg.get("config_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("withdraw_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("paused_after") is True
+        and leg.get("paused_decoded") is True
+        and leg.get("default_state_after")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("default_state_decoded")
+            == ACCOUNT_STATE_INITIALIZED
+        and leg.get("permanent_delegate_before")
+            == leg.get("holder_account")
+        and leg.get("permanent_delegate_after")
+            == leg.get("multisig_account")
+        and leg.get("permanent_delegate_decoded")
+            == leg.get("multisig_account")
+        and leg.get("freeze_authority_after") is None
+        and leg.get("multiplier_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("multiplier_authority_after") is None
+        and leg.get("multiplier_authority_decoded") is None
+        and leg.get("mint_close_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("mint_close_authority_after")
+            == "holder"
+        and leg.get("mint_close_authority_decoded")
+            == leg.get("holder_account")
+        and leg.get("pointer_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("pointer_authority_after")
+            == "multisig"
+        and leg.get("pointer_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("metadata_address_after")
+            == "holder"
+        and leg.get("metadata_address_decoded")
+            == leg.get("holder_account")
+        and leg.get("metadata_update_authority_before")
+            == leg.get("holder_account")
+        and leg.get("metadata_update_authority_after")
+            == "multisig"
+        and leg.get("metadata_update_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("metadata_name_after") == "Mrd99"
+        and leg.get("metadata_name_decoded") == "Mrd99"
+        and leg.get("metadata_symbol_after") == "MRX"
+        and leg.get("metadata_symbol_decoded") == "MRX"
+        and leg.get("metadata_uri_after") == "99x"
+        and leg.get("metadata_uri_decoded") == "99x"
+        and leg.get("group_pointer_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("group_pointer_authority_after")
+            == "holder"
+        and leg.get("group_pointer_authority_decoded")
+            == leg.get("holder_account")
+        and leg.get("group_address_after") == "holder"
+        and leg.get("group_address_decoded")
+            == leg.get("holder_account")
+        and leg.get("group_update_authority_before")
+            == leg.get("holder_account")
+        and leg.get("group_update_authority_after")
+            == "multisig"
+        and leg.get("group_update_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("group_mint_decoded")
+            == leg.get("mint")
+        and leg.get("group_size_after") == 0
+        and leg.get("group_size_decoded") == 0
+        and leg.get("group_max_size_before") == 10
+        and leg.get("group_max_size_after") == 11
+        and leg.get("group_max_size_decoded") == 11
+        and final_model.get("metadata_update_authority")
+            == "multisig"
+        and leg.get("mint_has_supply_error_code")
+            == MNPCFDPSCMG_MINT_HAS_SUPPLY_CODE
+        and final_model.get("mint_close_authority")
+            == "holder"
+        and leg.get("initial_multiplier")
+            == MNPCFDPSCMG_INITIAL_MULTIPLIER
+        and leg.get("multiplier_after")
+            == MNPCFDPSCMG_UPDATED_MULTIPLIER
+        and leg.get("multiplier_decoded")
+            == MNPCFDPSCMG_UPDATED_MULTIPLIER
+        and leg.get("new_multiplier_decoded")
+            == MNPCFDPSCMG_UPDATED_MULTIPLIER
+        and leg.get("mint_cannot_freeze_error_code")
+            == MNPCFDPSCMG_MINT_CANNOT_FREEZE_CODE
+        and leg.get("no_authority_error_code")
+            == MNPCFDPSCMG_NO_AUTHORITY_CODE
+        and leg.get("guard_src_after") is True
+        and leg.get("guard_src_decoded") is True
+        and leg.get("memo_dst_after") is True
+        and leg.get("memo_dst_decoded") is True
+        and leg.get("guard_spare_after") is True
+        and leg.get("delegated_amount_after") == 50000
+        and leg.get("memo_required_error_code")
+            == MNPCFDPSCMG_MEMO_CODE
+        and leg.get("cpi_guard_locked_error_code")
+            == MNPCFDPSCMG_GUARD_LOCKED_CODE
+        and leg.get("burn_locked_error_code")
+            == MNPCFDPSCMG_BURN_LOCKED_CODE
+        and leg.get("close_locked_error_code")
+            == MNPCFDPSCMG_CLOSE_LOCKED_CODE
+        and leg.get("approve_locked_error_code")
+            == MNPCFDPSCMG_APPROVE_LOCKED_CODE
+        and leg.get("mint_paused_error_code")
+            == MNPCFDPSCMG_PAUSED_CODE
+        and leg.get("mint_required_error_code")
+            == MNPCFDPSCMG_MINT_REQUIRED_CODE
+        and leg.get("fee_mismatch_error_code")
+            == MNPCFDPSCMG_FEE_MISMATCH_CODE
+        and leg.get("non_transferable_error_code")
+            == MNPCFDPSCMG_NON_TRANSFERABLE_CODE
+        and leg.get("non_transferable_decoded")
+            is True
+        and leg.get("immutable_owner_error_code")
+            == MNPCFDPSCMG_IMMUTABLE_OWNER_CODE
+        and leg.get("insufficient_funds_error_code")
+            == MNPCFDPSCMG_INSUFFICIENT_FUNDS_CODE
+        and leg.get("frozen_error_code")
+            == MNPCFDPSCMG_FROZEN_CODE
+        and leg.get("owner_mismatch_error_code")
+            == MNPCFDPSCMG_OWNER_MISMATCH_CODE
+        and leg.get("supply_after") == 988017
+        and leg.get("src_amount_after") == 984997
+        and leg.get("dst_amount_after") == 3007
+        and leg.get("dst_withheld_after") == 0
+        and leg.get("fee_dst_amount_after") == 13
+        and leg.get("mint_withheld_after") == 0
+        and leg.get("harvested_amount") == 0
+        and leg.get("spare_closed") is True
+        and leg.get("src_tail_hex") == "020200080000000000000000000d000000070000001b"
+            "0000000b00010001"
+        and leg.get("dst_tail_hex") == "020200080000000000000000000d000000070000001b"
+            "0000000800010001"
+        and final_model.get("paused") is True
+        and final_model.get("pause_authority") is None
+        and final_model.get("memo_dst") is True
+        and final_model.get("guard_src") is True
+        and final_model.get("multiplier_authority") is None
+        and final_model.get("multiplier")
+            == MNPCFDPSCMG_UPDATED_MULTIPLIER
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] ==
+            [
+ 'get-account-data-size',
+ 'reinitialize-mint-close-authority',
+ 'reinitialize-metadata-pointer',
+ 'reinitialize-group-pointer',
+ 'permanent-delegate-correct-fee-frozen-src-by-default',
+ 'update-metadata-pointer-one-member',
+ 'update-group-pointer-one-member',
+ 'update-group-max-size-wrong-authority',
+ 'mint-to-frozen-dst-by-default',
+ 'permanent-delegate-burn-frozen-src-by-default',
+ 'update-default-state-wrong-authority',
+ 'update-default-state-to-initialized',
+ 'direct-correct-fee-frozen-src-after-default-update',
+ 'thaw-src',
+ 'thaw-dst',
+ 'permanent-delegate-correct-fee-thawed-before-gates',
+ 'close-mint-wrong-authority',
+ 'approve-direct-thawed',
+ 'enable-memo-one-member',
+ 'enable-memo-two-members',
+ 'update-pointers-two-members-gated',
+ 'enable-cpi-guard-src-two-members',
+ 'close-mint-one-member',
+ 'permanent-delegate-cpi-correct-fee-gated-and-locked',
+ 'approve-cpi-while-locked',
+ 'permanent-delegate-burn-cpi-while-locked',
+ 'permanent-delegate-burn-direct-while-locked',
+ 'update-metadata-name-and-group-max-size-while-gated-and-locked',
+ 'mint-to-gated-dst-while-locked',
+ 'pause-two-members-while-gated-and-locked',
+ 'update-multiplier-wrong-authority-paused-gated-and-locked',
+ 'mint-to-while-paused-gated-and-locked',
+ 'permanent-delegate-burn-while-paused-gated-and-locked',
+ 'update-metadata-symbol-while-paused-gated-and-locked',
+ 'close-mint-two-members-while-paused-gated-and-locked',
+ 'update-multiplier-two-members-while-paused-gated-and-locked',
+ 'update-metadata-uri-while-paused-gated-and-locked',
+ 'thaw-spare-while-paused',
+ 'enable-cpi-guard-spare-while-paused',
+ 'rotate-metadata-and-group-authorities-to-multisig-while-paused',
+ 'close-spare-direct-while-paused-and-locked',
+ 'resume-two-members-while-gated-and-locked',
+ 'rotate-permanent-delegate-to-multisig',
+ 'set-transfer-fee-two-members',
+ 'rotate-multiplier-authority-to-new-key-while-locked',
+ 'rotate-mint-close-and-group-pointer-authorities-to-holder',
+ 'close-mint-by-holder-with-supply',
+ 'pause-again-two-members-while-gated',
+ 'clear-pause-authority-while-paused',
+ 'resume-after-pause-clear',
+ 'freeze-dst-again-stranded-paused',
+ 'clear-freeze-and-multiplier-authorities-while-dst-frozen',
+ 'update-group-max-size-by-multisig-two-members-stranded-paused',
+ 'update-metadata-by-multisig-two-members-stranded-paused']
+        and [c.get("actual_ok") for c in cases] ==
+            [
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ False,]
+        and [c.get("error_kind") for c in cases] ==
+            [
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ None,
+ None,
+ 'MissingRequiredSignature',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',]
+        and [c.get("error_code") for c in cases] ==
+            [
+ None,
+ 6,
+ 6,
+ 6,
+ 17,
+ None,
+ None,
+ 4,
+ 17,
+ 17,
+ 4,
+ None,
+ 17,
+ None,
+ None,
+ 37,
+ 4,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 37,
+ 45,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ 67,
+ 67,
+ None,
+ 28,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 28,
+ None,
+ None,
+ 15,
+ None,
+ None,
+ None,
+ None,])
 
 
 def _multisig_mnpcgp_leg_ok(leg):
