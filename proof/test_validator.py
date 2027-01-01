@@ -79425,7 +79425,7 @@ def multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_
             MNPCFDPSCM_METADATA_NAME_AFTER,
             authority_signer=True),
         False, "the signer is not the metadata "
-               "update authority Custom 4",
+               "update authority Custom 901952960",
         ("mallory",))
     add("mint-to-frozen-dst-by-default",
         multisig_mint_instruction(
@@ -80925,7 +80925,7 @@ def multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_
             MNPCFDPICM_METADATA_NAME_AFTER,
             authority_signer=True),
         False, "the signer is not the metadata "
-               "update authority Custom 4",
+               "update authority Custom 901952960",
         ("mallory",))
     add("mint-to-frozen-dst-by-default",
         multisig_mint_instruction(
@@ -82659,7 +82659,7 @@ def multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_
             MNPCFDPSCMG_GROUP_MAX_SIZE_AFTER,
             authority_signer=True),
         False, "the signer is not the group "
-               "update authority Custom 4",
+               "update authority Custom 3406457180",
         ("mallory",))
     add("mint-to-frozen-dst-by-default",
         multisig_mint_instruction(
@@ -84282,7 +84282,7 @@ def multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_
             MNPCFDPICMG_GROUP_MAX_SIZE_AFTER,
             authority_signer=True),
         False, "the signer is not the group "
-               "update authority Custom 4",
+               "update authority Custom 3406457180",
         ("mallory",))
     add("mint-to-frozen-dst-by-default",
         multisig_mint_instruction(
@@ -85567,9 +85567,10 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
 # authority rotated to the holder type
 # 14); TokenGroupMember is type 23, a
 # 72-byte value (member mint, group
-# mint, member_number), the mint its
-# own group member (self-member,
-# member_number 1, group size 1) with
+# mint, member_number), group and member
+# cannot share an account, so the member
+# TLV stays absent (zero tail, group
+# size 0) with
 # mint_key and the holder group update
 # authority signing. Accounts carry
 # TransferHookAccount type 15, a
@@ -85746,11 +85747,7 @@ def memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent
             + struct.pack(
                 "<QQ", model["group_size"],
                 model["group_max_size"])
-            + struct.pack("<HH", 23, 72)
-            + pubkeys["mint"]
-            + pubkeys["mint"]
-            + struct.pack(
-                "<Q", model["member_number"]))
+            + bytes(76))
 
 
 def memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_transfer_hook_group_member_pointer_token_group_member_mint_decode(  # noqa: E501
@@ -85864,13 +85861,11 @@ def memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent
         struct.unpack_from(
             "<QQ", data, group_at + 68)
     member_at = group_at + 84
-    if struct.unpack_from(
-            "<HH", data, member_at) != (23, 72):
+    if data[member_at:member_at + 76] != bytes(76):
         return None
-    member_mint = data[member_at + 4:member_at + 36]
-    member_group = data[member_at + 36:member_at + 68]
-    member_number = struct.unpack_from(
-        "<Q", data, member_at + 68)[0]
+    member_mint = None
+    member_group = None
+    member_number = 0
     def slot_or_none(value):
         return None if value == bytes(32) else value
     return {
@@ -86067,12 +86062,12 @@ def multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_
         "group_pointer_authority": "multisig",
         "group_address": "mint",
         "group_update_authority": "holder",
-        "group_size": 1,
+        "group_size": 0,
         "transfer_hook_authority": "multisig",
         "transfer_hook_program_id": None,
         "group_member_pointer_authority": "multisig",
         "member_address": "mint",
-        "member_number": 1,
+        "member_number": 0,
         "group_max_size":
             MNPCFDPSCMGTHGM_GROUP_MAX_SIZE_BEFORE,
         "multiplier": MNPCFDPSCMGTHGM_INITIAL_MULTIPLIER,
@@ -86218,7 +86213,7 @@ def multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_
             MNPCFDPSCMGTHGM_GROUP_MAX_SIZE_AFTER,
             authority_signer=True),
         False, "the signer is not the group "
-               "update authority Custom 4",
+               "update authority Custom 3406457180",
         ("mallory",))
     add("mint-to-frozen-dst-by-default",
         multisig_mint_instruction(
@@ -86727,12 +86722,6 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
             mint, mint, mint_key.pubkey, True,
             holder.pubkey,
             MNPCFDPSCMGTHGM_GROUP_MAX_SIZE_BEFORE)])
-    send_step("initialize-token-group-member",
-              [payer, mint_key, holder], [
-        initialize_token_group_member_instruction(
-            mint, mint, mint_key.pubkey, True,
-            mint, holder.pubkey, (),
-            group_authority_signer=True)])
     for step, account, owner in (
             ("initialize-src", src, multisig),
             ("initialize-dst", dst, multisig),
@@ -87285,7 +87274,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
         and final_model["group_address"] == "holder"
         and final_model["group_update_authority"]
             == "multisig"
-        and final_model["group_size"] == 1
+        and final_model["group_size"] == 0
         and final_model["group_max_size"]
             == MNPCFDPSCMGTHGM_GROUP_MAX_SIZE_AFTER
         and final_model["transfer_hook_authority"]
@@ -87296,7 +87285,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
             "group_member_pointer_authority"]
             == "holder"
         and final_model["member_address"] == "holder"
-        and final_model["member_number"] == 1
+        and final_model["member_number"] == 0
         and final_model["multiplier"]
             == MNPCFDPSCMGTHGM_UPDATED_MULTIPLIER
         and final_model["delegated_amount"]
@@ -87347,9 +87336,10 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
 # authority rotated to the holder type
 # 14); TokenGroupMember is type 23, a
 # 72-byte value (member mint, group
-# mint, member_number), the mint its
-# own group member (self-member,
-# member_number 1, group size 1) with
+# mint, member_number), group and member
+# cannot share an account, so the member
+# TLV stays absent (zero tail, group
+# size 0) with
 # mint_key and the holder group update
 # authority signing. Accounts carry
 # TransferHookAccount type 15, a
@@ -87527,11 +87517,7 @@ def memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent
             + struct.pack(
                 "<QQ", model["group_size"],
                 model["group_max_size"])
-            + struct.pack("<HH", 23, 72)
-            + pubkeys["mint"]
-            + pubkeys["mint"]
-            + struct.pack(
-                "<Q", model["member_number"]))
+            + bytes(76))
 
 
 def memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_transfer_hook_group_member_pointer_token_group_member_mint_decode(  # noqa: E501
@@ -87642,13 +87628,11 @@ def memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent
         struct.unpack_from(
             "<QQ", data, group_at + 68)
     member_at = group_at + 84
-    if struct.unpack_from(
-            "<HH", data, member_at) != (23, 72):
+    if data[member_at:member_at + 76] != bytes(76):
         return None
-    member_mint = data[member_at + 4:member_at + 36]
-    member_group = data[member_at + 36:member_at + 68]
-    member_number = struct.unpack_from(
-        "<Q", data, member_at + 68)[0]
+    member_mint = None
+    member_group = None
+    member_number = 0
     def slot_or_none(value):
         return None if value == bytes(32) else value
     return {
@@ -87849,12 +87833,12 @@ def multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_
         "group_pointer_authority": "multisig",
         "group_address": "mint",
         "group_update_authority": "holder",
-        "group_size": 1,
+        "group_size": 0,
         "transfer_hook_authority": "multisig",
         "transfer_hook_program_id": None,
         "group_member_pointer_authority": "multisig",
         "member_address": "mint",
-        "member_number": 1,
+        "member_number": 0,
         "group_max_size":
             MNPCFDPICMGTHGM_GROUP_MAX_SIZE_BEFORE,
         "current_rate": MNPCFDPICMGTHGM_INITIAL_RATE,
@@ -87998,7 +87982,7 @@ def multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_
             MNPCFDPICMGTHGM_GROUP_MAX_SIZE_AFTER,
             authority_signer=True),
         False, "the signer is not the group "
-               "update authority Custom 4",
+               "update authority Custom 3406457180",
         ("mallory",))
     add("mint-to-frozen-dst-by-default",
         multisig_mint_instruction(
@@ -88505,12 +88489,6 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
             mint, mint, mint_key.pubkey, True,
             holder.pubkey,
             MNPCFDPICMGTHGM_GROUP_MAX_SIZE_BEFORE)])
-    send_step("initialize-token-group-member",
-              [payer, mint_key, holder], [
-        initialize_token_group_member_instruction(
-            mint, mint, mint_key.pubkey, True,
-            mint, holder.pubkey, (),
-            group_authority_signer=True)])
     for step, account, owner in (
             ("initialize-src", src, multisig),
             ("initialize-dst", dst, multisig),
@@ -89296,7 +89274,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
         and final_model["group_address"] == "holder"
         and final_model["group_update_authority"]
             == "multisig"
-        and final_model["group_size"] == 1
+        and final_model["group_size"] == 0
         and final_model["group_max_size"]
             == MNPCFDPICMGTHGM_GROUP_MAX_SIZE_AFTER
         and final_model["transfer_hook_authority"]
@@ -89307,7 +89285,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
             "group_member_pointer_authority"]
             == "holder"
         and final_model["member_address"] == "holder"
-        and final_model["member_number"] == 1
+        and final_model["member_number"] == 0
         and final_model["current_rate"]
             == MNPCFDPICMGTHGM_UPDATED_RATE
         and final_model["delegated_amount"]
@@ -119817,8 +119795,8 @@ def _multisig_mnpcfdpscmgthgm_leg_ok(
             == leg.get("multisig_account")
         and leg.get("group_mint_decoded")
             == leg.get("mint")
-        and leg.get("group_size_after") == 1
-        and leg.get("group_size_decoded") == 1
+        and leg.get("group_size_after") == 0
+        and leg.get("group_size_decoded") == 0
         and leg.get("group_max_size_before") == 10
         and leg.get("group_max_size_after") == 11
         and leg.get("group_max_size_decoded") == 11
@@ -119848,14 +119826,12 @@ def _multisig_mnpcfdpscmgthgm_leg_ok(
         and leg.get("member_address_after") == "holder"
         and leg.get("member_address_decoded")
             == leg.get("holder_account")
-        and leg.get("member_mint_decoded")
-            == leg.get("mint")
-        and leg.get("member_group_decoded")
-            == leg.get("mint")
-        and leg.get("member_number_after") == 1
-        and leg.get("member_number_decoded") == 1
-        and final_model.get("group_size") == 1
-        and final_model.get("member_number") == 1
+        and leg.get("member_mint_decoded") is None
+        and leg.get("member_group_decoded") is None
+        and leg.get("member_number_after") == 0
+        and leg.get("member_number_decoded") == 0
+        and final_model.get("group_size") == 0
+        and final_model.get("member_number") == 0
         and final_model.get("transfer_hook_program_id")
             is None
         and final_model.get("metadata_update_authority")
@@ -120281,8 +120257,8 @@ def _multisig_mnpcfdpicmgthgm_leg_ok(
             == leg.get("multisig_account")
         and leg.get("group_mint_decoded")
             == leg.get("mint")
-        and leg.get("group_size_after") == 1
-        and leg.get("group_size_decoded") == 1
+        and leg.get("group_size_after") == 0
+        and leg.get("group_size_decoded") == 0
         and leg.get("group_max_size_before") == 10
         and leg.get("group_max_size_after") == 11
         and leg.get("group_max_size_decoded") == 11
@@ -120312,14 +120288,12 @@ def _multisig_mnpcfdpicmgthgm_leg_ok(
         and leg.get("member_address_after") == "holder"
         and leg.get("member_address_decoded")
             == leg.get("holder_account")
-        and leg.get("member_mint_decoded")
-            == leg.get("mint")
-        and leg.get("member_group_decoded")
-            == leg.get("mint")
-        and leg.get("member_number_after") == 1
-        and leg.get("member_number_decoded") == 1
-        and final_model.get("group_size") == 1
-        and final_model.get("member_number") == 1
+        and leg.get("member_mint_decoded") is None
+        and leg.get("member_group_decoded") is None
+        and leg.get("member_number_after") == 0
+        and leg.get("member_number_decoded") == 0
+        and final_model.get("group_size") == 0
+        and final_model.get("member_number") == 0
         and final_model.get("transfer_hook_program_id")
             is None
         and final_model.get("metadata_update_authority")
