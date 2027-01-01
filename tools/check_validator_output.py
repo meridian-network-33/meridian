@@ -21377,6 +21377,323 @@ def check_token_2022_multisig_mnpcfdpscmgthgm(
 
 
 
+def check_token_2022_multisig_mnpcfdpicmgthgm(
+        out):
+    cp = out["token_2022_multisig_memo_nontransferable"
+             "_pausable_cpi_guard_transfer_fee"
+             "_default_state_permanent_delegate"
+             "_interest_mint_close_authority"
+             "_metadata_pointer_token_metadata"
+             "_group_pointer_token_group"
+             "_transfer_hook_group_member_pointer"
+             "_token_group_member"]
+    assert cp["preload"] == "agave genesis --bpf-program", cp
+    assert cp["all_agree"] and cp["pre_state_match"], cp
+    assert cp["mint_len"] == 979, cp
+    assert cp["account_len"] == 200, cp
+    assert cp["required_account_len"] == 195, cp
+    assert cp["paused_after"] is True, cp
+    assert cp["default_state_after"] == 1, cp
+    assert cp["permanent_delegate_before"] == cp["holder_account"], cp
+    assert cp["permanent_delegate_after"] == cp["multisig_account"], cp
+    assert cp["permanent_delegate_decoded"] == cp["multisig_account"], cp
+    assert cp["delegated_amount_after"] == 50000, cp
+    assert cp["freeze_authority_after"] is None, cp
+    assert cp["rate_authority_before"] == cp["multisig_account"], cp
+    assert cp["rate_authority_after"] is None, cp
+    assert cp["rate_authority_decoded"] is None, cp
+    assert cp["mint_close_authority_before"] == cp["multisig_account"], cp
+    assert cp["mint_close_authority_after"] == "holder", cp
+    assert cp["mint_close_authority_decoded"] == cp["holder_account"], cp
+    assert cp["mint_has_supply_error_code"] == 28, cp
+    assert cp["pointer_authority_decoded"] == cp["multisig_account"], cp
+    assert cp["metadata_address_after"] == "holder", cp
+    assert cp["metadata_address_decoded"] == cp["holder_account"], cp
+    assert cp["metadata_update_authority_after"] == "multisig", cp
+    assert cp["metadata_update_authority_decoded"] == cp["multisig_account"], cp
+    assert cp["metadata_name_decoded"] == "Mrd02", cp
+    assert cp["metadata_symbol_decoded"] == "MRX", cp
+    assert cp["metadata_uri_decoded"] == "02x", cp
+    assert cp["group_pointer_authority_before"] == cp["multisig_account"], cp
+    assert cp["group_pointer_authority_after"] == "holder", cp
+    assert cp["group_pointer_authority_decoded"] == cp["holder_account"], cp
+    assert cp["group_address_after"] == "holder", cp
+    assert cp["group_address_decoded"] == cp["holder_account"], cp
+    assert cp["group_update_authority_before"] == cp["holder_account"], cp
+    assert cp["group_update_authority_after"] == "multisig", cp
+    assert cp["group_update_authority_decoded"] == cp["multisig_account"], cp
+    assert cp["group_mint_decoded"] == cp["mint"], cp
+    assert cp["group_size_after"] == 1, cp
+    assert cp["group_size_decoded"] == 1, cp
+    assert cp["group_max_size_before"] == 10, cp
+    assert cp["group_max_size_after"] == 11, cp
+    assert cp["group_max_size_decoded"] == 11, cp
+    assert cp["transfer_hook_authority_before"] == cp["multisig_account"], cp
+    assert cp["transfer_hook_authority_after"] == "holder", cp
+    assert cp["transfer_hook_authority_decoded"] == cp["holder_account"], cp
+    assert cp["transfer_hook_program_id_before"] is None, cp
+    assert cp["transfer_hook_program_id_after"] is None, cp
+    assert cp["transfer_hook_program_id_decoded"] is None, cp
+    assert cp["group_member_pointer_authority_before"] == cp["multisig_account"], cp
+    assert cp["group_member_pointer_authority_after"] == "holder", cp
+    assert cp["group_member_pointer_authority_decoded"] == cp["holder_account"], cp
+    assert cp["member_address_before"] == cp["mint"], cp
+    assert cp["member_address_after"] == "holder", cp
+    assert cp["member_address_decoded"] == cp["holder_account"], cp
+    assert cp["member_mint_decoded"] == cp["mint"], cp
+    assert cp["member_group_decoded"] == cp["mint"], cp
+    assert cp["member_number_after"] == 1, cp
+    assert cp["member_number_decoded"] == 1, cp
+    assert cp["initial_rate"] == 500, cp
+    assert cp["rate_after"] == 1000, cp
+    assert cp["rate_decoded"] == 1000, cp
+    assert cp["pre_update_average_rate_decoded"] == 500, cp
+    assert cp["memo_dst_after"] is True, cp
+    assert cp["guard_src_after"] is True, cp
+    assert cp["non_transferable_error_code"] == 37, cp
+    assert cp["memo_required_error_code"] == 36, cp
+    assert cp["cpi_guard_locked_error_code"] == 42, cp
+    assert cp["burn_locked_error_code"] == 43, cp
+    assert cp["close_locked_error_code"] == 44, cp
+    assert cp["approve_locked_error_code"] == 45, cp
+    assert cp["mint_paused_error_code"] == 67, cp
+    assert cp["mint_required_error_code"] == 31, cp
+    assert cp["fee_mismatch_error_code"] == 32, cp
+    assert cp["frozen_error_code"] == 17, cp
+    assert cp["supply_after"] == 988017, cp
+    assert cp["src_amount_after"] == 984997, cp
+    assert cp["dst_amount_after"] == 3007, cp
+    assert cp["fee_dst_amount_after"] == 13, cp
+    assert cp["harvested_amount"] == 0, cp
+    assert cp["spare_closed"] is True, cp
+    assert cp["src_tail_hex"] == (
+        "020200080000000000000000000d000000070000001b"
+        "0000000f000100000b00010001"), cp
+    assert cp["dst_tail_hex"] == (
+        "020200080000000000000000000d000000070000001b"
+        "0000000f000100000800010001"), cp
+    assert [c["label"] for c in cp["cases"]] == [
+ 'get-account-data-size',
+ 'reinitialize-mint-close-authority',
+ 'reinitialize-metadata-and-group-member-pointers',
+ 'reinitialize-group-pointer-and-transfer-hook',
+ 'permanent-delegate-correct-fee-frozen-src-by-default',
+ 'update-metadata-pointer-one-member',
+ 'update-group-member-pointer-one-member',
+ 'update-group-max-size-wrong-authority',
+ 'mint-to-frozen-dst-by-default',
+ 'permanent-delegate-burn-frozen-src-by-default',
+ 'update-default-state-wrong-authority',
+ 'update-default-state-to-initialized',
+ 'direct-correct-fee-frozen-src-after-default-update',
+ 'thaw-src',
+ 'thaw-dst',
+ 'permanent-delegate-correct-fee-thawed-before-gates',
+ 'close-mint-wrong-authority',
+ 'approve-direct-thawed',
+ 'enable-memo-one-member',
+ 'enable-memo-two-members',
+ 'update-pointers-and-transfer-hook-two-members-gated',
+ 'enable-cpi-guard-src-two-members',
+ 'close-mint-one-member',
+ 'permanent-delegate-cpi-correct-fee-gated-and-locked',
+ 'approve-cpi-while-locked',
+ 'permanent-delegate-burn-cpi-while-locked',
+ 'permanent-delegate-burn-direct-while-locked',
+ 'update-metadata-name-and-group-max-size-while-gated-and-locked',
+ 'mint-to-gated-dst-while-locked',
+ 'pause-two-members-while-gated-and-locked',
+ 'update-interest-rate-wrong-authority-paused-gated-and-locked',
+ 'mint-to-while-paused-gated-and-locked',
+ 'permanent-delegate-burn-while-paused-gated-and-locked',
+ 'update-metadata-symbol-while-paused-gated-and-locked',
+ 'close-mint-two-members-while-paused-gated-and-locked',
+ 'update-interest-rate-two-members-while-paused-gated-and-locked',
+ 'update-metadata-uri-while-paused-gated-and-locked',
+ 'thaw-spare-while-paused',
+ 'enable-cpi-guard-spare-while-paused',
+ 'rotate-metadata-and-group-authorities-to-multisig-while-paused',
+ 'close-spare-direct-while-paused-and-locked',
+ 'resume-two-members-while-gated-and-locked',
+ 'rotate-permanent-delegate-to-multisig',
+ 'set-transfer-fee-two-members',
+ 'rotate-interest-rate-authority-to-new-key-while-locked',
+ 'rotate-mint-close-group-pointer-group-member-and-transfer-hook-authorities-to-holder',
+ 'close-mint-by-holder-with-supply',
+ 'pause-again-two-members-while-gated',
+ 'clear-pause-authority-while-paused',
+ 'resume-after-pause-clear',
+ 'freeze-dst-again-stranded-paused',
+ 'clear-freeze-and-interest-rate-authorities-while-dst-frozen',
+ 'update-group-max-size-by-multisig-two-members-stranded-paused',
+ 'update-metadata-by-multisig-two-members-stranded-paused'], cp
+    assert [c["actual_ok"] for c in cp["cases"]] == [
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ False,], cp
+    assert [c["error_kind"] for c in cp["cases"]] == [
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ None,
+ None,
+ 'MissingRequiredSignature',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',], cp
+    assert [c["error_code"] for c in cp["cases"]] == [
+ None,
+ 6,
+ 6,
+ 6,
+ 17,
+ None,
+ None,
+ 4,
+ 17,
+ 17,
+ 4,
+ None,
+ 17,
+ None,
+ None,
+ 37,
+ 4,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 37,
+ 45,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ 67,
+ 67,
+ None,
+ 28,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 28,
+ None,
+ None,
+ 15,
+ None,
+ None,
+ None,
+ None,], cp
+
+
 def check_token_2022_multisig_mnpcgp(out):
     cp = out["token_2022_multisig_memo_nontransferable"
              "_pausable_cpi_guard_permanent_delegate"]
@@ -22371,6 +22688,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_mnpcfdpicmg,
     "token_2022_multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_transfer_hook_group_member_pointer_token_group_member":
         check_token_2022_multisig_mnpcfdpscmgthgm,
+    "token_2022_multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_transfer_hook_group_member_pointer_token_group_member":
+        check_token_2022_multisig_mnpcfdpicmgthgm,
     "token_2022_multisig_nontransferable_pausable":
         check_token_2022_multisig_nontransferable_pausable,
     "token_2022_multisig_nontransferable_cpi_guard":
