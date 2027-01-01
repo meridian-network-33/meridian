@@ -84,7 +84,9 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "memo-slice-guard-"
                  "fibers-2027-01-01.json",
                  "memo-slice-guard-"
-                 "mismatch-2027-01-01.json")
+                 "mismatch-2027-01-01.json",
+                 "memo-slice-guard-"
+                 "joint-image-2027-01-01.json")
 
 NEW_THEOREMS = [
     "memoCompose_correspondence_iff",

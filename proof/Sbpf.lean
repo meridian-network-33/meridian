@@ -39612,6 +39612,182 @@ theorem serEntry_bridge_distance_trichotomy_mismatch
         ix prog)⟩
 
 
+/-- The joint count/code image: the
+    pair (cause count, model code) is
+    exactly one of (0, 0), (1, 1) or
+    (2, 1). No other pair occurs. -/
+theorem memoCountCode_joint_image
+    (signers : List Bool) (data : List Nat) :
+    (memoCauseCount signers data = 0
+      ∧ memoModelCode signers data = 0)
+    ∨ (memoCauseCount signers data = 1
+      ∧ memoModelCode signers data = 1)
+    ∨ (memoCauseCount signers data = 2
+      ∧ memoModelCode signers data = 1) := by
+  rcases memoCountCode_fibers signers data with
+    ⟨hcount, hcode, -⟩ | ⟨hcount, hcode, -⟩
+    | ⟨hcount, hcode, -, -⟩
+  · exact Or.inl ⟨hcount, hcode⟩
+  · exact Or.inr (Or.inl ⟨hcount, hcode⟩)
+  · exact Or.inr (Or.inr ⟨hcount, hcode⟩)
+
+/-- Joint image exclusion: the pairs
+    (0, 1), (1, 0) and (2, 0) never
+    occur; count 0 never pairs with
+    code 1 and a positive count never
+    pairs with code 0. -/
+theorem memoCountCode_image_exclusion
+    (signers : List Bool) (data : List Nat) :
+    ¬ (memoCauseCount signers data = 0
+        ∧ memoModelCode signers data = 1)
+    ∧ ¬ (memoCauseCount signers data = 1
+        ∧ memoModelCode signers data = 0)
+    ∧ ¬ (memoCauseCount signers data = 2
+        ∧ memoModelCode signers data = 0) := by
+  refine ⟨?_, ?_, ?_⟩
+  · rintro ⟨hcount, hcode⟩
+    have h0 :=
+      (memoModelCode_eq_zero_iff_count_eq_zero
+        signers data).2 hcount
+    omega
+  · rintro ⟨hcount, hcode⟩
+    have h1 :=
+      (memoModelCode_eq_one_iff_count_pos
+        signers data).2 (Or.inl hcount)
+    omega
+  · rintro ⟨hcount, hcode⟩
+    have h1 :=
+      (memoModelCode_eq_one_iff_count_pos
+        signers data).2 (Or.inr hcount)
+    omega
+
+/-- Code 0 excludes positive counts:
+    under model code 0 the count is
+    exactly 0, never 1 or 2. -/
+theorem memoCountCode_code_zero_excludes
+    (signers : List Bool) (data : List Nat)
+    (hcode : memoModelCode signers data = 0) :
+    memoCauseCount signers data = 0
+    ∧ memoCauseCount signers data ≠ 1
+    ∧ memoCauseCount signers data ≠ 2 := by
+  have hcount :=
+    (memoModelCode_eq_zero_iff_count_eq_zero
+      signers data).1 hcode
+  exact ⟨hcount, by omega, by omega⟩
+
+/-- A positive count excludes code 0:
+    under count 1 or 2 the model code
+    is exactly 1. -/
+theorem memoCountCode_count_pos_excludes
+    (signers : List Bool) (data : List Nat)
+    (hcount : memoCauseCount signers data = 1
+      ∨ memoCauseCount signers data = 2) :
+    memoModelCode signers data = 1
+    ∧ memoModelCode signers data ≠ 0 := by
+  have hcode :=
+    (memoModelCode_eq_one_iff_count_pos
+      signers data).2 hcount
+  exact ⟨hcode, by omega⟩
+
+/-- Joint bounds with the image: the
+    count is at most 2, the code at
+    most 1, and code 0 exactly when
+    count 0, so the image has no pair
+    outside the three joint cells. -/
+theorem memoCountCode_bounds_image
+    (signers : List Bool) (data : List Nat) :
+    memoCauseCount signers data ≤ 2
+    ∧ memoModelCode signers data ≤ 1
+    ∧ (memoModelCode signers data = 0
+        ↔ memoCauseCount signers data = 0)
+    ∧ (memoModelCode signers data = 1
+        ↔ memoCauseCount signers data = 1
+          ∨ memoCauseCount signers data
+            = 2) := by
+  refine ⟨memoCauseCount_le_two signers data,
+    ?_, memoModelCode_eq_zero_iff_count_eq_zero
+      signers data,
+    memoModelCode_eq_one_iff_count_pos
+      signers data⟩
+  rcases memoCountCode_joint_image
+      signers data with
+    ⟨-, hcode⟩ | ⟨-, hcode⟩ | ⟨-, hcode⟩
+  · omega
+  · omega
+  · omega
+
+/-- Joint image examples, kernel
+    decided: the three image pairs
+    (0, 0), (1, 1) and (2, 1) each
+    occur on concrete inputs. -/
+theorem memoCountCode_joint_examples :
+    (memoCauseCount [true] [0x68, 0x69],
+      memoModelCode [true] [0x68, 0x69])
+      = (0, 0)
+    ∧ (memoCauseCount [false] [0x68, 0x69],
+      memoModelCode [false] [0x68, 0x69])
+      = (1, 1)
+    ∧ (memoCauseCount [true] [0xFF],
+      memoModelCode [true] [0xFF])
+      = (1, 1)
+    ∧ (memoCauseCount [false] [0xFF],
+      memoModelCode [false] [0xFF])
+      = (2, 1) := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    the joint image exclusion:
+    iteration 92 remainder plus the
+    joint count/code image exactly
+    (0, 0), (1, 1) or (2, 1), the
+    pairs (0, 1), (1, 0) and (2, 0)
+    excluded. Correspondence on any
+    particular or unrun execution is
+    not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_joint_image
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ ((memoCauseCount signers data = 0
+            ∧ memoModelCode signers data = 0)
+          ∨ (memoCauseCount signers data = 1
+            ∧ memoModelCode signers data = 1)
+          ∨ (memoCauseCount signers data = 2
+            ∧ memoModelCode signers data = 1))
+      ∧ (¬ (memoCauseCount signers data = 0
+              ∧ memoModelCode signers data = 1)
+          ∧ ¬ (memoCauseCount signers data = 1
+              ∧ memoModelCode signers data = 0)
+          ∧ ¬ (memoCauseCount signers data = 2
+              ∧ memoModelCode signers data
+                = 0)) := by
+  obtain ⟨hbd, hlt, _h1, _h2⟩ :=
+    serEntry_bridge_distance_trichotomy_mismatch
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  exact ⟨hbd, hlt,
+    memoCountCode_joint_image signers data,
+    memoCountCode_image_exclusion signers
+      data⟩
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
