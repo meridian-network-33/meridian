@@ -269,6 +269,9 @@ RECEIPTS = {
     "debridge-dln-destination":
         "proof/receipts/"
         "debridge-dln-destination-2026-12-31.json",
+    "chainlink-ccip-router":
+        "proof/receipts/"
+        "chainlink-ccip-router-2027-01-01.json",
 }
 
 COLORS = {

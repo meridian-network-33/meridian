@@ -5796,6 +5796,116 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_chainlink_ccip_router_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "chainlink-ccip-router-2027-01-01.json")
+        r = json.loads(path.read_text())
+        # Receipt #94. Chainlink CCIP
+        # Router. ID verified at issuance
+        # from official docs.chain.link
+        # CCIP Directory Solana mainnet
+        # Router listing.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "Chainlink CCIP Router")
+        self.assertEqual(
+            r["program_id"],
+            "Ccip842gzYHhvdDkSyi2YVCoAWPbY"
+            "JoApMFzSxQroE9C")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         5242880)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "fbea9e5725e47b876905f99133b61d"
+            "94ac5a84fdcf761edef636643dc8581b05")
+        self.assertEqual(r["elf"]["text_len"], 1176744)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         470542742)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "4TiMyw3HEBuKRVQEC5pkCUQknmhEM"
+            "RTvMFoL5K9urvEB")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_chainlink_ccip_router_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "chainlink-ccip-router-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "GoFoFfEDgALWRTw5dSY3VZQSwbFpv"
+            "BEhDv1sFAWzYpbf")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["deploy_slot_relation"], "equal")
+        self.assertEqual(
+            vb["record"]["recorded_deploy_slot"],
+            470542742)
+        self.assertEqual(
+            vb["address"],
+            "4S93MJGreZYVgsUAdoQEFAvAE3FBV"
+            "bUoaR1x9RyYkREm")
+        self.assertEqual(vb["deployed_slot"], 470542742)
+
+    def test_chainlink_ccip_router_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "chainlink-ccip-router-2027-01-01.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [True, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["88xvFQJuXHhKUggwCFBAad5k666K"
+             "fE7icF9nKqC7uucA",
+             "8apBBmoMnfS9iHr2eqZDecNR5avnm"
+             "VzMi5KhCpgVtumM"])
+        self.assertTrue(pins[0]["mutable"])
+        self.assertIsNone(pins[0]["authority"])
+        self.assertEqual(
+            pins[0]["data_sha256"],
+            "3df1527f00409b52e1e22c72c59a16"
+            "17335dfb07b2210ed94591d667f4f7c31e")
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_chainlink_ccip_router_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "chainlink-ccip-router-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".rodata", ".text", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         140708)
+        self.assertEqual(census["instruction_slots"],
+                         147093)
+        self.assertEqual(census["distinct_opcodes"], 61)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 67)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
     def test_debridge_dln_destination_receipt(self):
         path = (ROOT / "proof" / "receipts"
                 / "debridge-dln-destination-2026-12-31.json")
