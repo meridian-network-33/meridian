@@ -40429,6 +40429,126 @@ theorem serEntry_bridge_distance_trichotomy_monotonicity
   exact ⟨hbd, hlt,
     (memoModelCode_saturates signers data).1⟩
 
+/-- Functional dependency, count to
+    code: equal cause counts give
+    equal model codes. -/
+theorem memoCode_determined_by_count
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (h : memoCauseCount signers data
+      = memoCauseCount signers' data') :
+    memoModelCode signers data
+      = memoModelCode signers' data' := by
+  rw [(memoModelCode_saturates
+        signers data).1,
+    (memoModelCode_saturates
+        signers' data').1, h]
+
+/-- The converse dependency fails:
+    code 1 does not determine the
+    count, since a single cause and
+    both causes share code 1 with
+    counts 1 and 2. -/
+theorem memoCount_not_determined_by_code :
+    memoModelCode [false] [0x68, 0x69]
+      = memoModelCode [false] [0xFF]
+    ∧ memoCauseCount [false] [0x68, 0x69]
+      ≠ memoCauseCount [false] [0xFF]
+    ∧ memoCauseCount [false] [0x68, 0x69] = 1
+    ∧ memoCauseCount [false] [0xFF] = 2 := by
+  decide
+
+/-- Code fibers: code 0 exactly at
+    count 0, code 1 exactly at counts
+    1 and 2. -/
+theorem memoCode_fibers
+    (signers : List Bool) (data : List Nat) :
+    (memoModelCode signers data = 0
+      ↔ memoCauseCount signers data = 0)
+    ∧ (memoModelCode signers data = 1
+      ↔ memoCauseCount signers data = 1
+        ∨ memoCauseCount signers data = 2) := by
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoModelCode,
+      memoAcceptsOk, ha, hv]
+
+/-- The cause pair determines both:
+    equal all-signers and equal
+    valid-UTF-8 verdicts give equal
+    counts and equal codes. -/
+theorem memoCausePair_determines_count_code
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (ha : signers.all id = signers'.all id)
+    (hv : memoValidUtf8 data
+      = memoValidUtf8 data') :
+    memoCauseCount signers data
+      = memoCauseCount signers' data'
+    ∧ memoModelCode signers data
+      = memoModelCode signers' data' := by
+  cases h1 : signers.all id <;>
+    cases h2 : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoModelCode,
+      memoAcceptsOk, ha, hv, h1, h2]
+
+/-- Functional dependency examples,
+    kernel decided: counts 0, 1, 1, 2
+    code 0, 1, 1, 1, so the two
+    single-cause cells and the
+    both-cause cell share code 1. -/
+theorem memoFunctionalDependency_examples :
+    memoCauseCount [true] [0x68, 0x69] = 0
+    ∧ memoCauseCount [false] [0x68, 0x69] = 1
+    ∧ memoCauseCount [true] [0xFF] = 1
+    ∧ memoCauseCount [false] [0xFF] = 2
+    ∧ memoModelCode [true] [0x68, 0x69] = 0
+    ∧ memoModelCode [false] [0x68, 0x69] = 1
+    ∧ memoModelCode [true] [0xFF] = 1
+    ∧ memoModelCode [false] [0xFF] = 1 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    functional dependency: iteration
+    97 remainder plus the code
+    determined by the count.
+    Correspondence on any particular
+    or unrun execution is not
+    claimed. -/
+theorem serEntry_bridge_distance_trichotomy_functional_dependency
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ (memoCauseCount signers data
+          = memoCauseCount signers' data'
+        → memoModelCode signers data
+          = memoModelCode signers' data') := by
+  obtain ⟨hbd, hlt, -⟩ :=
+    serEntry_bridge_distance_trichotomy_monotonicity
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  exact ⟨hbd, hlt,
+    memoCode_determined_by_count
+      signers signers' data data'⟩
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's

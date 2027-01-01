@@ -288,7 +288,10 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
                  "memo-slice-guard-"
                  "partition-2027-01-01.json",
                  "memo-slice-guard-"
-                 "monotonicity-2027-01-01.json"})
+"monotonicity-2027-01-01.json",
+                 "memo-slice-guard-"
+                 "functional-dependency-"
+                 "2027-01-01.json"})
 
 
 def census_data(elf, cases):
