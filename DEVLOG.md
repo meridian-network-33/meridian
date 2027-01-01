@@ -2617,3 +2617,52 @@ IDL and security metadata absent, behavior
 unchecked, fresh, not audit. Vercel wait git
 only.
 1662 tests.
+
+## 2027-01-01 iteration 93
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard + TransferFee +
+DefaultAccountState frozen + PermanentDelegate +
+ScaledUiAmount multisig 54 cases, the
+seven-extension stack beside a scaled display,
+since InterestBearing and ScaledUiAmount cannot
+coexist Custom 51. Modeled: permanent delegate
+does not bypass frozen-by-default source Custom
+17, non-transferable Custom 37 thawed, gated,
+locked, paused Custom 67, memo Custom 36 or
+wrong fee Custom 32, or into a frozen
+destination (37 ahead of 17); delegate burn
+lands direct and through CPI while locked,
+pause gates delegate burn, delegate rotated
+from holder to the multisig and still cannot
+move it; conversions answer thawed before gates
+and gated and locked, multiplier update refuses
+one member and a wrong authority account
+Custom 4 while paused, then lands at threshold
+while paused, gated and locked to 4.0,
+multiplier authority rotated while locked and
+cleared stranded paused (update Custom 29),
+double-stranded pause and freeze at the end.
+Modeled precedence, CI shard verifies; flip
+model, checker and tests together if the
+shard proves opposite.
+Bridge: joint image exclusion in
+BridgeDistance, the joint count/code pair
+exactly (0, 0), (1, 1) or (2, 1), the pairs
+(0, 1), (1, 0) and (2, 0) excluded, code 0
+excludes positive counts, positive count
+excludes code 0, bounds pinned, holds 120
+fails 134 over 254 executions, census 47.8%
+equivalence not proved.
+Iter91 CI: tests and multisig-d cancelled, rest
+green. Iter92 CI: no reds, tests and multisig-d
+still running at ship time, rest green.
+Receipt Nosana Jobs ninety-sixth, official
+nosana-ci/nosana-programs repo program table
+mainnet listing, off-curve PDA authority,
+verified-build record present but recorded
+before the current deployment so it does not
+cover these bytes, canonical IDL metadata
+present mutable under no metadata authority,
+security metadata absent, behavior unchecked,
+fresh, not audit. Vercel wait git only.
+1677 tests.
