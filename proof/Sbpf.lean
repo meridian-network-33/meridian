@@ -40819,6 +40819,178 @@ theorem serEntry_bridge_distance_trichotomy_absorption
     (memoCode_count_absorption
       signers' data').2⟩
 
+
+/-- Hamming distance between cause cells:
+    the number of cause coordinates on
+    which the two cells differ, 0, 1 or
+    2. -/
+def memoCauseHamming (p q : Bool × Bool) :
+    Nat :=
+  (if p.1 = q.1 then 0 else 1)
+    + (if p.2 = q.2 then 0 else 1)
+
+/-- Hamming metric on cause cells: a cell
+    is distance 0 from itself, distance
+    is symmetric, the triangle inequality
+    holds through any third cell, and no
+    distance exceeds two. -/
+theorem memoCauseHamming_metric
+    (p q r : Bool × Bool) :
+    memoCauseHamming p p = 0
+    ∧ memoCauseHamming p q
+        = memoCauseHamming q p
+    ∧ memoCauseHamming p r
+        ≤ memoCauseHamming p q
+          + memoCauseHamming q r
+    ∧ memoCauseHamming p q ≤ 2 := by
+  obtain ⟨a, b⟩ := p
+  obtain ⟨c, d⟩ := q
+  obtain ⟨e, f⟩ := r
+  cases a <;> cases b <;> cases c <;>
+    cases d <;> cases e <;> cases f <;>
+    simp [memoCauseHamming]
+
+/-- Hamming complement: flipping both
+    causes puts the two inputs at the
+    maximum distance two, accept against
+    both or one single-cause cell
+    against the other. -/
+theorem memoCauseHamming_complement
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (ha : signers.all id
+      = !(signers'.all id))
+    (hv : memoValidUtf8 data
+      = !(memoValidUtf8 data')) :
+    memoCauseHamming
+        (memoCausePair signers data)
+        (memoCausePair signers' data')
+      = 2 := by
+  cases h1 : signers.all id <;>
+    cases h2 : memoValidUtf8 data <;>
+    cases h3 : signers'.all id <;>
+    cases h4 : memoValidUtf8 data' <;>
+    simp [memoCausePair, memoCauseHamming,
+      h1, h2, h3, h4] at ha hv ⊢
+
+/-- Hamming count bound: neither cause
+    count, and neither model code, can
+    move by more than the Hamming
+    distance between the cause cells. -/
+theorem memoCauseHamming_count_bound
+    (signers signers' : List Bool)
+    (data data' : List Nat) :
+    memoCauseCount signers data
+      ≤ memoCauseCount signers' data'
+        + memoCauseHamming
+            (memoCausePair signers data)
+            (memoCausePair signers' data')
+    ∧ memoCauseCount signers' data'
+      ≤ memoCauseCount signers data
+        + memoCauseHamming
+            (memoCausePair signers data)
+            (memoCausePair signers' data')
+    ∧ memoModelCode signers data
+      ≤ memoModelCode signers' data'
+        + memoCauseHamming
+            (memoCausePair signers data)
+            (memoCausePair signers' data') := by
+  cases h1 : signers.all id <;>
+    cases h2 : memoValidUtf8 data <;>
+    cases h3 : signers'.all id <;>
+    cases h4 : memoValidUtf8 data' <;>
+    simp [memoCauseCount, memoModelCode,
+      memoAcceptsOk, memoCausePair,
+      memoCauseHamming, h1, h2, h3, h4]
+
+/-- Hamming cells, kernel decided:
+    accept is distance 1 from each
+    single-cause cell and distance 2
+    from both, the single-cause cells
+    are distance 2 from each other, and
+    accept is distance 0 from itself. -/
+theorem memoHammingMetric_examples :
+    memoCauseHamming
+        (memoCausePair [true] [0x68, 0x69])
+        (memoCausePair [false] [0x68, 0x69])
+      = 1
+    ∧ memoCauseHamming
+        (memoCausePair [true] [0x68, 0x69])
+        (memoCausePair [true] [0xFF]) = 1
+    ∧ memoCauseHamming
+        (memoCausePair [true] [0x68, 0x69])
+        (memoCausePair [false] [0xFF]) = 2
+    ∧ memoCauseHamming
+        (memoCausePair [false] [0x68, 0x69])
+        (memoCausePair [true] [0xFF]) = 2
+    ∧ memoCauseHamming
+        (memoCausePair [true] [0x68, 0x69])
+        (memoCausePair [true] [0x68, 0x69])
+      = 0 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    the Hamming metric: iteration 100
+    remainder plus the accepting input
+    and the unsigned invalid input at
+    Hamming distance two, and the
+    accepting cell at distance zero from
+    itself. Correspondence on any
+    particular or unrun execution is
+    not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_hamming_metric
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ memoCauseHamming
+            (memoCausePair signers data)
+            (memoCausePair signers' data')
+          = 2
+      ∧ memoCauseHamming
+            (memoCausePair signers data)
+            (memoCausePair signers data)
+          = 0 := by
+  obtain ⟨hbd, hlt, -⟩ :=
+    serEntry_bridge_distance_trichotomy_absorption
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  have hall' : signers.all id = true :=
+    List.all_eq_true.mpr (fun t ht => hall t ht)
+  have hfalse' : signers'.all id = false := by
+    cases h : signers'.all id with
+    | false => rfl
+    | true =>
+      exfalso
+      have h2 :=
+        List.all_eq_true.mp h false hfalse
+      simp at h2
+  exact ⟨hbd, hlt,
+    memoCauseHamming_complement signers signers'
+      data data' (by simp [hall', hfalse'])
+      (by simp [hvalid, hinvalid]),
+    (memoCauseHamming_metric
+      (memoCausePair signers data)
+      (memoCausePair signers data)
+      (memoCausePair signers data)).1⟩
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
