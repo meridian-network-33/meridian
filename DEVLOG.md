@@ -2425,3 +2425,54 @@ correspondence unchecked, IDL and security
 metadata absent, behavior unchecked, fresh,
 not audit. Vercel wait git only.
 1602 tests.
+
+## 2027-01-01 iteration 89
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard + TransferFee +
+DefaultAccountState frozen multisig 54
+cases, the gate quadruple beside a fee to
+charge with accounts frozen by default.
+Modeled: frozen source Custom 17 ahead of
+non-transferable 37, plain form 31 and
+wrong fee 32, by default and after the
+default updates to initialized; thawed,
+non-transferable 37 ahead of paused 67,
+guard 42, memo 36 and wrong fee 32;
+frozen destination 37 ahead of 17; pause
+gates MintTo and burn at 67 ahead of
+guard burn 43, CPI approve 45, close 44,
+insufficient funds 1 ahead of guard burn
+on an over-balance burn; SetTransferFee
+stamped two epochs out, harvest and
+withdraw of the zero withheld land,
+default back to frozen while paused,
+double-stranded at the end: clearing
+pause while paused strands the mint
+paused (resume 15) and clearing freeze
+while the destination is frozen strands
+it frozen (thaw 16, update-default 29).
+Modeled precedence, CI shard verifies;
+flip model, checker and tests together if
+the shard proves opposite.
+Bridge: cause-count equation in
+BridgeDistance, count exactly unsigned
+plus invalid indicators, failed plus
+satisfied causes exactly two, count two
+minus satisfied, model code exactly the
+count capped at one, correspondence
+exactly code 0 with capped count 0 or a
+nonzero code with capped count 1, holds
+108 fails 134 over 242 executions,
+census 47.8% equivalence not proved.
+Iter87 CI: tests green, validator
+workflow cancelled. Iter88 CI: tests and
+validator both green, no red to fix here.
+Receipt Allbridge Core ninety-second,
+official allbridge-io allbridge-core-docs
+README Solana Bridge listing, on-curve
+keypair authority, no verified build
+record under current authority, IDL and
+security metadata absent, behavior
+unchecked, fresh, not audit. Vercel wait
+git only.
+1617 tests.
