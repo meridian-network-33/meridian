@@ -2149,6 +2149,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
                  "2027-01-01.json",
                  "memo-slice-guard-"
                  "hamming-metric-"
+                 "2027-01-01.json",
+                 "memo-slice-guard-"
+                 "polynomial-"
                  "2027-01-01.json"})
 
 

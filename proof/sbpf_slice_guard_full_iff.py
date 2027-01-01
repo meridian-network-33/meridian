@@ -106,6 +106,9 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "2027-01-01.json",
                  "memo-slice-guard-"
                  "hamming-metric-"
+                 "2027-01-01.json",
+                 "memo-slice-guard-"
+                 "polynomial-"
                  "2027-01-01.json")
 
 NEW_THEOREMS = [
