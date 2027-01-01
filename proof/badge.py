@@ -288,6 +288,9 @@ RECEIPTS = {
         "proof/receipts/"
         "circle-cctp-message-transmitter-v1-"
         "2027-01-01.json",
+    "jupiter-lend-liquidity":
+        "proof/receipts/"
+        "jupiter-lend-liquidity-2027-01-01.json",
 }
 
 COLORS = {
