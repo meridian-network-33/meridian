@@ -41664,6 +41664,178 @@ theorem serEntry_bridge_distance_trichotomy_swap_symmetry
     simp [memoCauseSwap, memoCausePair,
       hall', hfalse', hvalid, hinvalid]
 
+
+/-- De Morgan on cause cells: the
+    disjunction and conjunction of the
+    two causes. Accept is neither cause,
+    rejection is either cause, and both
+    is the conjunction, so negation
+    exchanges the two connectives. -/
+def memoCauseOr (p : Bool × Bool) :
+    Bool :=
+  p.1 || p.2
+
+def memoCauseAnd (p : Bool × Bool) :
+    Bool :=
+  p.1 && p.2
+
+/-- De Morgan laws: not-or is and-not
+    and not-and is or-not on every
+    cause cell, so the complement of
+    the accept condition is the reject
+    condition and conversely. -/
+theorem memoDeMorgan_not_or_and
+    (p : Bool × Bool) :
+    (!memoCauseOr p)
+      = ((!p.1) && (!p.2))
+    ∧ (!memoCauseAnd p)
+      = ((!p.1) || (!p.2))
+    ∧ memoCauseOr p
+      = !((!p.1) && (!p.2))
+    ∧ memoCauseAnd p
+      = !((!p.1) || (!p.2)) := by
+  obtain ⟨a, b⟩ := p
+  cases a <;> cases b <;>
+    exact ⟨rfl, rfl, rfl, rfl⟩
+
+/-- De Morgan accept and reject: the
+    model accepts exactly when neither
+    cause holds, its code is the
+    disjunction as a number, and the
+    conjunction holds exactly on the
+    both cell. -/
+theorem memoDeMorgan_accept_reject
+    (signers : List Bool)
+    (data : List Nat) :
+    memoAcceptsOk signers data
+      = !memoCauseOr
+          (memoCausePair signers data)
+    ∧ memoModelCode signers data
+      = (memoCauseOr
+          (memoCausePair signers data)).toNat
+    ∧ (memoCauseAnd
+        (memoCausePair signers data) = true
+      ↔ memoCausePair signers data
+        = (true, true)) := by
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseOr, memoCauseAnd,
+      memoCausePair, memoModelCode,
+      memoAcceptsOk, ha, hv]
+
+/-- De Morgan complement: flipping
+    both causes exchanges disjunction
+    and conjunction under negation, so
+    the complement cell rejects exactly
+    when the original is not both. -/
+theorem memoDeMorgan_complement
+    (p : Bool × Bool) :
+    memoCauseOr
+        (memoCauseFlip (true, true) p)
+      = !memoCauseAnd p
+    ∧ memoCauseAnd
+        (memoCauseFlip (true, true) p)
+      = !memoCauseOr p := by
+  obtain ⟨a, b⟩ := p
+  cases a <;> cases b <;>
+    exact ⟨rfl, rfl⟩
+
+/-- De Morgan swap invariance: the
+    disjunction and conjunction do not
+    tell the signer cause from the data
+    cause, and a single-cause cell is
+    exactly or without and. -/
+theorem memoDeMorgan_swap
+    (p : Bool × Bool) :
+    memoCauseOr (memoCauseSwap p)
+      = memoCauseOr p
+    ∧ memoCauseAnd (memoCauseSwap p)
+      = memoCauseAnd p
+    ∧ (memoCauseOr p = true
+        ∧ memoCauseAnd p = false
+      ↔ p = (true, false)
+        ∨ p = (false, true)) := by
+  obtain ⟨a, b⟩ := p
+  cases a <;> cases b <;>
+    simp [memoCauseOr, memoCauseAnd,
+      memoCauseSwap]
+
+/-- De Morgan cells, kernel decided:
+    accept is not-or, each single cause
+    is or without and, and both is and. -/
+theorem memoDeMorgan_examples :
+    memoCauseOr
+        (memoCausePair [true] [0x68, 0x69])
+      = false
+    ∧ memoCauseOr
+        (memoCausePair [false] [0x68, 0x69])
+      = true
+    ∧ memoCauseAnd
+        (memoCausePair [false] [0x68, 0x69])
+      = false
+    ∧ memoCauseOr
+        (memoCausePair [true] [0xFF])
+      = true
+    ∧ memoCauseAnd
+        (memoCausePair [false] [0xFF])
+      = true := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    De Morgan: iteration 105 remainder
+    plus the accepting cell neither
+    cause and the unsigned invalid cell
+    both causes. Correspondence on any
+    particular or unrun execution is
+    not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_de_morgan
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ memoCauseOr
+          (memoCausePair signers data)
+        = false
+      ∧ memoCauseAnd
+          (memoCausePair signers' data')
+        = true := by
+  obtain ⟨hbd, hlt, -, -⟩ :=
+    serEntry_bridge_distance_trichotomy_swap_symmetry
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  have hall' : signers.all id = true :=
+    List.all_eq_true.mpr (fun t ht => hall t ht)
+  have hfalse' : signers'.all id = false := by
+    cases h : signers'.all id with
+    | false => rfl
+    | true =>
+      exfalso
+      have h2 :=
+        List.all_eq_true.mp h false hfalse
+      simp at h2
+  refine ⟨hbd, hlt, ?_, ?_⟩ <;>
+    simp [memoCauseOr, memoCauseAnd,
+      memoCausePair, hall', hfalse',
+      hvalid, hinvalid]
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's

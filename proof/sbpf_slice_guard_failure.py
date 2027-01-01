@@ -115,6 +115,9 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "2027-01-01.json",
                  "memo-slice-guard-"
                  "swap-symmetry-"
+                 "2027-01-01.json",
+                 "memo-slice-guard-"
+                 "de-morgan-"
                  "2027-01-01.json")
 
 NEW_THEOREMS = [
