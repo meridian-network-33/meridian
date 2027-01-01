@@ -91,7 +91,10 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "memo-slice-guard-"
                  "partition-2027-01-01.json",
                  "memo-slice-guard-"
-                 "monotonicity-2027-01-01.json")
+"monotonicity-2027-01-01.json",
+                 "memo-slice-guard-"
+                 "functional-dependency-"
+                 "2027-01-01.json")
 
 NEW_THEOREMS = [
     "memoCompose_accept_reject_disjoint",
