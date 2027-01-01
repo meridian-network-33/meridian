@@ -39788,6 +39788,205 @@ theorem serEntry_bridge_distance_trichotomy_joint_image
     memoCountCode_image_exclusion signers
       data⟩
 
+
+/-- The decision table: the two boolean
+    inputs (every account a signer, data
+    well-formed UTF-8) fall in exactly one
+    of four rows, and each row fixes the
+    cause count, the model code and the
+    acceptance verdict. Accept row count
+    0 code 0; unsigned-only and
+    invalid-only rows count 1 code 1;
+    both-cause row count 2 code 1. -/
+theorem memoDecisionTable
+    (signers : List Bool) (data : List Nat) :
+    (signers.all id = true
+      ∧ memoValidUtf8 data = true
+      ∧ memoCauseCount signers data = 0
+      ∧ memoModelCode signers data = 0
+      ∧ memoAcceptsOk signers data = true)
+    ∨ (signers.all id = false
+      ∧ memoValidUtf8 data = true
+      ∧ memoCauseCount signers data = 1
+      ∧ memoModelCode signers data = 1
+      ∧ memoAcceptsOk signers data = false)
+    ∨ (signers.all id = true
+      ∧ memoValidUtf8 data = false
+      ∧ memoCauseCount signers data = 1
+      ∧ memoModelCode signers data = 1
+      ∧ memoAcceptsOk signers data = false)
+    ∨ (signers.all id = false
+      ∧ memoValidUtf8 data = false
+      ∧ memoCauseCount signers data = 2
+      ∧ memoModelCode signers data = 1
+      ∧ memoAcceptsOk signers data = false) := by
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoModelCode,
+      memoAcceptsOk, ha, hv]
+
+/-- Decision table, accept row: count 0
+    and code 0 exactly on the row where
+    every account signs and the data is
+    valid; no other row accepts. -/
+theorem memoDecisionTable_accept_row
+    (signers : List Bool) (data : List Nat) :
+    (memoCauseCount signers data = 0
+      ∧ memoModelCode signers data = 0)
+      ↔ (signers.all id = true
+        ∧ memoValidUtf8 data = true) := by
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoModelCode,
+      memoAcceptsOk, ha, hv]
+
+/-- Decision table, single-cause rows:
+    count 1 exactly on the unsigned-only
+    row or the invalid-only row, and
+    both of those rows code 1. -/
+theorem memoDecisionTable_single_rows
+    (signers : List Bool) (data : List Nat) :
+    (memoCauseCount signers data = 1
+      ↔ (signers.all id = false
+          ∧ memoValidUtf8 data = true)
+        ∨ (signers.all id = true
+          ∧ memoValidUtf8 data = false))
+    ∧ (memoCauseCount signers data = 1
+      → memoModelCode signers data = 1) := by
+  refine ⟨?_, ?_⟩
+  · cases ha : signers.all id <;>
+      cases hv : memoValidUtf8 data <;>
+      simp [memoCauseCount, ha, hv]
+  · intro h
+    cases ha : signers.all id <;>
+      cases hv : memoValidUtf8 data <;>
+      simp [memoCauseCount, memoModelCode,
+        memoAcceptsOk, ha, hv] at h ⊢
+
+/-- Decision table, both-cause row:
+    count 2 exactly when an unsigned
+    account and invalid data coincide,
+    and that row codes 1, the same code
+    as either single-cause row: the
+    second cause moves the count, not
+    the code. -/
+theorem memoDecisionTable_both_row
+    (signers : List Bool) (data : List Nat) :
+    (memoCauseCount signers data = 2
+      ↔ (signers.all id = false
+        ∧ memoValidUtf8 data = false))
+    ∧ (memoCauseCount signers data = 2
+      → memoModelCode signers data = 1) := by
+  refine ⟨?_, ?_⟩
+  · cases ha : signers.all id <;>
+      cases hv : memoValidUtf8 data <;>
+      simp [memoCauseCount, ha, hv]
+  · intro h
+    cases ha : signers.all id <;>
+      cases hv : memoValidUtf8 data <;>
+      simp [memoCauseCount, memoModelCode,
+        memoAcceptsOk, ha, hv] at h ⊢
+
+/-- Decision table determinism: the row
+    inputs determine the outputs by
+    formula, count is the sum of the two
+    cause indicators and code is the
+    capped count, so equal rows give
+    equal count and code. -/
+theorem memoDecisionTable_formula
+    (signers : List Bool) (data : List Nat) :
+    memoCauseCount signers data
+      = (if signers.all id then 0 else 1)
+        + (if memoValidUtf8 data then 0
+          else 1)
+    ∧ memoModelCode signers data
+      = min 1 (memoCauseCount signers data) := by
+  refine ⟨rfl, ?_⟩
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoModelCode,
+      memoAcceptsOk, ha, hv]
+
+/-- Decision table examples, kernel
+    decided: one concrete input per row,
+    accept, unsigned-only, invalid-only
+    and both, with count and code. -/
+theorem memoDecisionTable_examples :
+    (memoCauseCount [true] [0x68, 0x69],
+      memoModelCode [true] [0x68, 0x69])
+      = (0, 0)
+    ∧ (memoCauseCount [false] [0x68, 0x69],
+      memoModelCode [false] [0x68, 0x69])
+      = (1, 1)
+    ∧ (memoCauseCount [true] [0xFF],
+      memoModelCode [true] [0xFF])
+      = (1, 1)
+    ∧ (memoCauseCount [false] [0xFF],
+      memoModelCode [false] [0xFF])
+      = (2, 1) := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    the decision table: iteration 93
+    remainder plus the four-row table
+    over the signer and data inputs
+    fixing count, code and acceptance.
+    Correspondence on any particular or
+    unrun execution is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_decision_table
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ ((signers.all id = true
+            ∧ memoValidUtf8 data = true
+            ∧ memoCauseCount signers data = 0
+            ∧ memoModelCode signers data = 0)
+          ∨ (signers.all id = false
+            ∧ memoValidUtf8 data = true
+            ∧ memoCauseCount signers data = 1
+            ∧ memoModelCode signers data = 1)
+          ∨ (signers.all id = true
+            ∧ memoValidUtf8 data = false
+            ∧ memoCauseCount signers data = 1
+            ∧ memoModelCode signers data = 1)
+          ∨ (signers.all id = false
+            ∧ memoValidUtf8 data = false
+            ∧ memoCauseCount signers data = 2
+            ∧ memoModelCode signers data = 1)) := by
+  obtain ⟨hbd, hlt, _h1, _h2⟩ :=
+    serEntry_bridge_distance_trichotomy_joint_image
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  refine ⟨hbd, hlt, ?_⟩
+  rcases memoDecisionTable signers data with
+    ⟨ha, hv, hc, hm, -⟩ | ⟨ha, hv, hc, hm, -⟩
+    | ⟨ha, hv, hc, hm, -⟩
+    | ⟨ha, hv, hc, hm, -⟩
+  · exact Or.inl ⟨ha, hv, hc, hm⟩
+  · exact Or.inr (Or.inl ⟨ha, hv, hc, hm⟩)
+  · exact Or.inr (Or.inr (Or.inl
+      ⟨ha, hv, hc, hm⟩))
+  · exact Or.inr (Or.inr (Or.inr
+      ⟨ha, hv, hc, hm⟩))
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
