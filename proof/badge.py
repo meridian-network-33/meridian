@@ -291,6 +291,9 @@ RECEIPTS = {
     "jupiter-lend-liquidity":
         "proof/receipts/"
         "jupiter-lend-liquidity-2027-01-01.json",
+    "jupiter-vaults-borrow":
+        "proof/receipts/"
+        "jupiter-vaults-borrow-2027-01-01.json",
 }
 
 COLORS = {
