@@ -218,6 +218,8 @@ class GenerateTest(unittest.TestCase):
                       badge.RECEIPTS)
         self.assertIn("meteora-dlmm-pro",
                       badge.RECEIPTS)
+        self.assertIn("flash-trade",
+                      badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
 
@@ -476,6 +478,21 @@ class GenerateTest(unittest.TestCase):
         payload = json.loads(
             (ROOT / "badges"
              / "meteora-dlmm-pro.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
+
+    def test_flash_trade_badge_registered(self):
+        self.assertEqual(
+            badge.RECEIPTS["flash-trade"],
+            "proof/receipts/"
+            "flash-trade-2027-01-01.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "flash-trade.json").read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")

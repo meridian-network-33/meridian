@@ -315,6 +315,9 @@ RECEIPTS = {
     "meteora-dlmm-pro":
         "proof/receipts/"
         "meteora-dlmm-pro-2027-01-01.json",
+    "flash-trade":
+        "proof/receipts/"
+        "flash-trade-2027-01-01.json",
 }
 
 COLORS = {
