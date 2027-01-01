@@ -14782,7 +14782,7 @@ def check_token_2022_multisig_interest_cpi_guard(out):
         ic["holder_lamports_delta"] ==
         ic["spare_lamports_before_close"] and
         ic["spare_lamports_before_close"] and
-        ic["src_tail_hex"] == "020b000100" + "00" * 5 and
+        ic["src_tail_hex"] == "020b000100000000000000" and
         ic["dst_tail_hex"] == "02" + "00" * 10 and
         ic["mint_tail_hex"].startswith(
             "010a003400" + "00" * 32)

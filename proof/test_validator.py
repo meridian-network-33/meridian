@@ -83386,7 +83386,7 @@ def _multisig_interest_cpi_guard_leg_ok(leg):
             == leg.get("spare_lamports_before_close")
         and leg.get("spare_lamports_before_close")
         and leg.get("src_tail_hex")
-            == "020b000100" + "00" * 5
+            == "020b000100000000000000"
         and leg.get("dst_tail_hex") == "02" + "00" * 10
         and (leg.get("mint_tail_hex") or "").startswith(
             "010a003400" + "00" * 32)

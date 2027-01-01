@@ -21995,7 +21995,7 @@ class TransactionShapeTest(unittest.TestCase):
             "spare_lamports_before_close": 786960,
             "holder_lamports_before": 0,
             "holder_lamports_delta": 786960,
-            "src_tail_hex": "020b000100" + "00" * 5,
+            "src_tail_hex": "020b000100000000000000",
             "dst_tail_hex": "02" + "00" * 10,
             "mint_tail_hex": "010a003400" + "00" * 48,
             "setup": [
