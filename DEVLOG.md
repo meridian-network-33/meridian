@@ -2343,3 +2343,41 @@ mutable under no metadata authority,
 security absent, behavior unchecked, fresh,
 not audit. Vercel wait git only.
 1572 tests.
+
+## 2027-01-01 iteration 87
+Validator: MemoTransfer + Pausable + CpiGuard
++ TransferFee multisig 54 cases, isolating
+wrong-fee Custom 32 ordering. Modeled: wrong
+fee 32 ahead of memo-required 36, guard 42,
+frozen destination 17 and multisig threshold,
+behind paused 67 and frozen source 17; plain
+form 31, owner mismatch 4, burn locked 43,
+close 44, approve 45, harvest and fee-config
+rotation under the multisig, pause authority
+cleared while paused strands the mint paused
+(resume 15). Modeled precedence, CI shard
+verifies; flip model, checker and tests
+together if the shard proves opposite.
+Bridge: cause-count threshold in
+BridgeDistance, memoCauseCount at most two,
+count 0 exactly acceptance and model code 0,
+count at least 1 exactly rejection and model
+code 1, count 1 single-cause cells, count 2
+both causes, correspondence holds 105 fails
+131 over 236 executions, census 47.8%
+equivalence not proved.
+Iter85 CI: tests green, validator red already
+fixed in 86. Iter86 CI: validator red
+multisig-d, the default-state leg reused the
+iteration 85 quadruple throwaway seed prefix
+so its accounts already existed in the same
+shard and setup refused on leftover state;
+seed made unique here. Iter86 tests workflow
+still running at ship time.
+Receipt Mayan Swift v2 ninetieth, official
+Mayan docs Solana Swift v2 program ID,
+off-curve PDA authority, no verified build
+record under current authority, IDL and
+security metadata absent, behavior unchecked,
+fresh, not audit. Vercel wait git only.
+1587 tests.
