@@ -2257,3 +2257,45 @@ verified build record, IDL/security absent,
 behavior unchecked, fresh, not audit.
 Vercel wait git only.
 1541 tests.
+
+## 2027-01-01 iteration 85
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard multisig 54 cases, the
+gate quadruple. Frozen Custom 17 ahead of
+non-transferable 37 ahead of paused 67,
+guard 42, memo 36 and plain form 31, pause
+gates MintTo and burn at 67 ahead of guard
+burn 43, CPI approve 45, close 44, burn 43
+with insufficient funds Custom 1 ahead on
+an over-balance burn, authorities
+independent, clearing pause while paused
+strands mint with memo gate toggleable.
+Modeled precedence, CI shard verifies.
+Bridge: single-cause flip sensitivity in
+BridgeDistance, flipping exactly one cause
+toggles the correspondence for a fixed
+code, with both causes present flipping
+one side alone does not move it,
+correspondence holds 101 fails 129 over
+230 executions, census 47.8% equivalence
+not proved.
+Iter84 CI: tests red on bridge cause,
+full-iff and residual later-receipt
+exclusions (tuple OWN_RECEIPT counted own
+plus later cases) and two validator gate
+fixtures (interest-cpi approve one-member
+threshold ahead of guard, memo-pausable-
+nontransferable burn insufficient funds 1
+ahead of paused); validator red multisig-d
+checker frozen-destination transfers
+non-transferable 37 ahead of frozen 17.
+All fixed here. Iter83 reds already fixed
+in 84.
+Receipt Hyperlane Mailbox eighty-eighth,
+official Hyperlane registry ID, off-curve
+PDA authority, verified build record
+predates current deployment so it does
+not cover current bytes, IDL/security
+absent, behavior unchecked, fresh, not
+audit. Vercel wait git only.
+1557 tests.
