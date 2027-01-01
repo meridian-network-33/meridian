@@ -2391,6 +2391,11 @@ def _run_shape(loaded, program_key, shape, data,
             loaded, program_key, (), (True,), data,
             chunked=chunked, accounts=one,
             buf_override=base1[:9300])
+    if shape == "trunc9350":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:9350])
     if shape == "dupmarkerthird118":
         return ss._run_case(
             loaded, program_key, (),
@@ -2523,7 +2528,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
                  "memo-slice-guard-"
                  "threshold-2026-12-31.json",
                  "memo-slice-guard-"
-                 "composition-2026-12-31.json"})
+                 "composition-2026-12-31.json",
+                 "memo-slice-guard-"
+                 "count-equation-2026-12-31.json"})
 
 
 def census_data(elf, cases):

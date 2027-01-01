@@ -72,7 +72,9 @@ OWN_RECEIPT = ("memo-slice-guard-"
 LATER_RECEIPTS = ("memo-slice-guard-"
                  "threshold-2026-12-31.json",
                  "memo-slice-guard-"
-                 "composition-2026-12-31.json",)
+                 "composition-2026-12-31.json",
+                 "memo-slice-guard-"
+                 "count-equation-2026-12-31.json")
 
 NEW_THEOREMS = [
     "memoParity_signer_then_data",
