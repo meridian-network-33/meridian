@@ -10342,6 +10342,156 @@ def check_token_2022_multisig_confidential_transfer(out):
             cf["cases"], kinds, codes, strict=True)), cf
 
 
+def check_token_2022_multisig_confidential_account(out):
+    ca = out["token_2022_multisig_confidential_account"]
+    assert (
+        ca["preload"] == "agave genesis --bpf-program"
+    ), ca
+    assert ca["all_agree"] and ca["pre_state_match"], ca
+    assert test_validator \
+        ._multisig_confidential_account_leg_ok(ca), ca
+    assert (
+        ca["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), ca
+    assert (
+        ca["multisig_len"] == 355 and
+        len(set(ca["members"])) == 3
+    ), ca
+    assert (
+        ca["mint_len"] == 235 and
+        ca["src_len_before"] == 165 and
+        ca["src_len_after"] == 465 and
+        ca["extension_type"] == 5 and
+        ca["extension_len"] == 295
+    ), ca
+    assert (
+        ca["src_owner"] == ca["multisig_account"] and
+        ca["approved_after"] is True and
+        ca["approved_decoded"] is True and
+        ca["tail_zero_after_approved"] is True
+    ), ca
+    assert (
+        ca["supply_after"] == 961353 and
+        ca["src_amount_after"] == 849337 and
+        ca["dst_amount_after"] == 112016
+    ), ca
+    assert (
+        [c["label"] for c in ca["cases"]] == [
+'reallocate-one-member',
+'reallocate-duplicate-member',
+'reallocate-member-and-nonmember',
+'reallocate-unsigned-beside-one-member',
+'reallocate-wrong-owner',
+'reallocate-two-members',
+'reallocate-again-two-members',
+'configure-one-member-no-proof',
+'configure-duplicate-member-no-proof',
+'configure-member-and-nonmember-no-proof',
+'configure-unsigned-beside-one-no-proof',
+'configure-wrong-authority-no-proof',
+'configure-two-members-no-proof',
+'configure-three-members-no-proof',
+'configure-offset-zero-non-context',
+'configure-offset-negative-no-proof',
+'deposit-one-member',
+'deposit-duplicate-member',
+'deposit-member-and-nonmember',
+'deposit-unsigned-beside-one-member',
+'deposit-wrong-authority',
+'deposit-two-members-unconfigured',
+'deposit-wrong-decimals-two-members',
+'deposit-over-balance-two-members',
+'withdraw-one-member-no-proof',
+'withdraw-duplicate-member-no-proof',
+'withdraw-member-and-nonmember-no-proof',
+'withdraw-unsigned-beside-one-no-proof',
+'withdraw-wrong-authority-no-proof',
+'withdraw-two-members-no-proof',
+'withdraw-wrong-decimals-no-proof',
+'withdraw-offsets-zero-non-context',
+'approve-wrong-authority',
+'approve-unsigned-confidential-authority',
+'approve-by-confidential-authority',
+'approve-again-by-confidential-authority',
+'approve-destination-no-tail',
+'deposit-after-approve-two-members',
+'configure-after-approve-two-members',
+'withdraw-after-approve-two-members',
+'transfer-checked-two-members',
+'transfer-checked-one-member',
+'transfer-plain-two-members',
+'mint-to-destination',
+'burn-checked-two-members',
+'freeze-source',
+'transfer-checked-frozen-two-members',
+'deposit-frozen-two-members',
+'withdraw-frozen-two-members-no-proof',
+'configure-frozen-two-members-no-proof',
+'thaw-source',
+'transfer-checked-after-thaw-two-members',
+'unknown-subdiscriminant-two-members',
+'deposit-after-thaw-two-members']
+    ), ca
+    assert (
+        [c["actual_ok"] for c in ca["cases"]] == [
+False,
+False,
+False,
+False,
+False,
+True,
+True,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+True,
+True,
+False,
+False,
+False,
+False,
+True,
+False,
+True,
+True,
+True,
+True,
+False,
+False,
+False,
+False,
+True,
+True,
+False,
+False]
+    ), ca
+
+
 def check_token_2022_multisig_confidential_fee_mint_burn(out):
     cf = out["token_2022_multisig_confidential_fee_mint_burn"]
     assert (
@@ -23027,6 +23177,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_confidential_transfer,
     "token_2022_multisig_confidential_fee_mint_burn":
         check_token_2022_multisig_confidential_fee_mint_burn,
+    "token_2022_multisig_confidential_account":
+        check_token_2022_multisig_confidential_account,
     "token_2022_multisig_scaled_ui_amount_schedule":
         check_token_2022_multisig_scaled_ui_amount_schedule,
     "token_2022_multisig_scaled_ui_amount_transfer_fee":

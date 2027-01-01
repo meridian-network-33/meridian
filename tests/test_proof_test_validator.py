@@ -11778,6 +11778,307 @@ class TransactionShapeTest(unittest.TestCase):
         self.assertEqual(
             test_validator.CONFIDENTIAL_AUTHORITY_TYPE, 9)
 
+    def _multisig_confidential_account_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "mint_key",
+                 "freeze_key", "new_key", "payer",
+                 "multisig", "mint", "src", "dst")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=221)}
+
+    def test_multisig_confidential_account_shapes(self):
+        addresses = \
+            self._multisig_confidential_account_addresses()
+        cases = test_validator \
+            .multisig_confidential_account_cases(addresses)
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m in cases),
+            11)
+        self.assertEqual([c[0] for c in cases], [
+'reallocate-one-member',
+'reallocate-duplicate-member',
+'reallocate-member-and-nonmember',
+'reallocate-unsigned-beside-one-member',
+'reallocate-wrong-owner',
+'reallocate-two-members',
+'reallocate-again-two-members',
+'configure-one-member-no-proof',
+'configure-duplicate-member-no-proof',
+'configure-member-and-nonmember-no-proof',
+'configure-unsigned-beside-one-no-proof',
+'configure-wrong-authority-no-proof',
+'configure-two-members-no-proof',
+'configure-three-members-no-proof',
+'configure-offset-zero-non-context',
+'configure-offset-negative-no-proof',
+'deposit-one-member',
+'deposit-duplicate-member',
+'deposit-member-and-nonmember',
+'deposit-unsigned-beside-one-member',
+'deposit-wrong-authority',
+'deposit-two-members-unconfigured',
+'deposit-wrong-decimals-two-members',
+'deposit-over-balance-two-members',
+'withdraw-one-member-no-proof',
+'withdraw-duplicate-member-no-proof',
+'withdraw-member-and-nonmember-no-proof',
+'withdraw-unsigned-beside-one-no-proof',
+'withdraw-wrong-authority-no-proof',
+'withdraw-two-members-no-proof',
+'withdraw-wrong-decimals-no-proof',
+'withdraw-offsets-zero-non-context',
+'approve-wrong-authority',
+'approve-unsigned-confidential-authority',
+'approve-by-confidential-authority',
+'approve-again-by-confidential-authority',
+'approve-destination-no-tail',
+'deposit-after-approve-two-members',
+'configure-after-approve-two-members',
+'withdraw-after-approve-two-members',
+'transfer-checked-two-members',
+'transfer-checked-one-member',
+'transfer-plain-two-members',
+'mint-to-destination',
+'burn-checked-two-members',
+'freeze-source',
+'transfer-checked-frozen-two-members',
+'deposit-frozen-two-members',
+'withdraw-frozen-two-members-no-proof',
+'configure-frozen-two-members-no-proof',
+'thaw-source',
+'transfer-checked-after-thaw-two-members',
+'unknown-subdiscriminant-two-members',
+'deposit-after-thaw-two-members'])
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        self.assertTrue(all(
+            ix[0] == token_2022
+            for _l, ix, _ok, _r, _s, _m in cases))
+        for (_l, _ix, ok, _r, _s, model), prev in \
+                zip(cases[1:], cases, strict=False):
+            if not ok:
+                self.assertEqual(model, prev[5])
+        self.assertEqual(
+            [cases[i][5]["src_reallocated"]
+             for i in (0, 5, 53)],
+            [False, True, True])
+        self.assertEqual(
+            [cases[i][5]["approved"]
+             for i in (0, 33, 34, 53)],
+            [False, False, True, True])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 961353)
+        self.assertEqual(final["src_amount"], 849337)
+        self.assertEqual(final["dst_amount"], 112016)
+        self.assertEqual(final["src_state"], 1)
+
+    def test_multisig_confidential_account_layout(self):
+        addresses = \
+            self._multisig_confidential_account_addresses()
+        cases = test_validator \
+            .multisig_confidential_account_cases(addresses)
+        self.assertEqual(cases[5][1][2],
+                         bytes([29])
+                         + struct.pack("<H", 5))
+        self.assertEqual(
+            cases[12][1][2],
+            bytes([27, 2])
+            + test_validator.CONF_ACCT_DECRYPTABLE
+            + struct.pack("<Q", 65536)
+            + struct.pack("<b", 1))
+        self.assertEqual(
+            cases[21][1][2],
+            bytes([27, 5])
+            + struct.pack("<Q", 100003)
+            + bytes([behavior.DECIMALS]))
+        self.assertEqual(
+            cases[29][1][2],
+            bytes([27, 6])
+            + struct.pack("<Q", 5003)
+            + bytes([behavior.DECIMALS])
+            + test_validator.CONF_ACCT_DECRYPTABLE
+            + struct.pack("<bb", 1, 2))
+        self.assertEqual(cases[34][1][2], bytes([27, 3]))
+        self.assertEqual(cases[52][1][2], bytes([27, 99]))
+        pubkeys = {role: addresses[role] for role in
+                   ("multisig", "new_key", "holder",
+                    "mint_key", "freeze_key")}
+        mint_bytes = test_validator \
+            .confidential_account_mint_bytes(
+                cases[-1][5], pubkeys)
+        self.assertEqual(len(mint_bytes), 235)
+        self.assertEqual(mint_bytes[165], 1)
+        self.assertEqual(
+            mint_bytes[166:170],
+            struct.pack("<HH", 4, 65))
+        src_bytes = test_validator \
+            .confidential_account_src_bytes(
+                cases[-1][5], addresses["mint"],
+                addresses["multisig"])
+        self.assertEqual(len(src_bytes), 465)
+        self.assertEqual(src_bytes[165], 2)
+        self.assertEqual(
+            src_bytes[166:170],
+            struct.pack("<HH", 5, 295))
+        decoded = test_validator \
+            .confidential_account_decode(src_bytes)
+        self.assertTrue(decoded["approved"])
+        self.assertTrue(
+            decoded["tail_zero_after_approved"])
+        plain = test_validator \
+            .confidential_account_src_bytes(
+                cases[0][5], addresses["mint"],
+                addresses["multisig"])
+        self.assertEqual(len(plain), 165)
+        self.assertIsNone(test_validator
+                          .confidential_account_decode(plain))
+
+    def _multisig_confidential_account_leg(self):
+        cases = test_validator \
+            .multisig_confidential_account_cases(
+                self
+                ._multisig_confidential_account_addresses())
+        pinned = {
+            "deposit-wrong-decimals-two-members":
+                ("Custom", 18),
+            "transfer-checked-frozen-two-members":
+                ("Custom", 17),
+            "deposit-frozen-two-members":
+                ("Custom", 17),
+            "unknown-subdiscriminant-two-members":
+                ("Custom", 12),
+            "approve-wrong-authority":
+                ("MissingRequiredSignature", None),
+            "approve-unsigned-confidential-authority":
+                ("MissingRequiredSignature", None),
+        }
+        members = ["member-a", "member-b", "member-c"]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "src": "src", "dst": "dst",
+            "mint_len": 235, "src_len_before": 165,
+            "src_len_after": 465, "account_len": 165,
+            "extension_type": 5, "extension_len": 295,
+            "src_owner": "multisig",
+            "dst_owner": "holder",
+            "holder_account": "holder",
+            "confidential_authority_account": "new-key",
+            "freeze_authority_account": "freeze-key",
+            "approved_after": True,
+            "approved_decoded": True,
+            "tail_zero_after_approved": True,
+            "supply_after": 961353,
+            "src_amount_after": 849337,
+            "dst_amount_after": 112016,
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": pinned.get(
+                     label, (None, None))[0]
+                     if not ok else None,
+                 "error_code": pinned.get(
+                     label, (None, None))[1]
+                     if not ok else None,
+                 "signers": list(signers),
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for label, _ix, ok, _r, signers, model
+                in cases]}
+
+    def test_multisig_confidential_account_gate(self):
+        gate = test_validator \
+            ._multisig_confidential_account_leg_ok
+        leg = self._multisig_confidential_account_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "approved_after": False}))
+        self.assertFalse(gate(
+            {**leg, "approved_decoded": False}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1}))
+        self.assertFalse(gate(
+            {**leg, "extension_type": 4}))
+        self.assertFalse(gate(
+            {**leg, "src_len_after": 165}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 680}))
+        self.assertFalse(gate(
+            {**leg, "src_owner": "holder"}))
+
+    def test_multisig_confidential_account_mutations(
+            self):
+        gate = test_validator \
+            ._multisig_confidential_account_leg_ok
+        leg = self._multisig_confidential_account_leg()
+        for index in (0, 7, 12, 16, 21, 24, 29, 32,
+                      36, 41, 46, 52):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index in (5, 6, 34, 35, 40, 42, 43, 44,
+                      45, 50, 51):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 6}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index, kind, code in (
+                (22, "Custom", 17),
+                (32, "Custom", None),
+                (52, "Custom", 18)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 52 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
+    def test_multisig_confidential_account_registry(
+            self):
+        self.assertIn(
+            "token_2022_multisig_confidential_account",
+            test_validator.LEG_NAMES)
+        self.assertEqual(
+            test_validator.LEG_RESULT_VARS[
+                "token_2022_multisig"
+                "_confidential_account"],
+            "multisig_confidential_account")
+        self.assertNotIn(
+            "token_multisig_confidential_account",
+            test_validator.LEG_NAMES)
+        self.assertNotIn(
+            "token_2022_multisig_confidential_account",
+            test_validator.LEG_DEPENDENCIES)
+        self.assertEqual(
+            test_validator.CONF_ACCT_MINT_LEN, 235)
+        self.assertEqual(
+            test_validator.CONF_ACCT_SRC_LEN, 465)
+        self.assertEqual(
+            test_validator.CONF_ACCT_EXTENSION_TYPE, 5)
+
     def _multisig_confidential_fee_mint_burn_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "freeze_key",
