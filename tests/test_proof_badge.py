@@ -212,6 +212,8 @@ class GenerateTest(unittest.TestCase):
             badge.RECEIPTS)
         self.assertIn("jupiter-lend-amm",
                       badge.RECEIPTS)
+        self.assertIn("jupiter-lend-referral",
+                      badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
 
@@ -455,6 +457,21 @@ class GenerateTest(unittest.TestCase):
         payload = json.loads(
             (ROOT / "badges"
              / "jupiter-lend-liquidity.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
+
+    def test_jupiter_lend_referral_badge_registered(self):
+        self.assertEqual(
+            badge.RECEIPTS["jupiter-lend-referral"],
+            "proof/receipts/"
+            "jupiter-lend-referral-2027-01-01.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "jupiter-lend-referral.json").read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")
