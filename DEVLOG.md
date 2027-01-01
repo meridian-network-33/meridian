@@ -2818,3 +2818,63 @@ authority, IDL and security metadata absent,
 behavior unchecked, fresh, not audit.
 Vercel wait git only.
 1722 tests.
+
+
+## 2027-01-01 iteration 97
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard + TransferFee +
+DefaultAccountState frozen + PermanentDelegate +
+ScaledUiAmount + MintCloseAuthority +
+MetadataPointer + TokenMetadata multisig
+54 cases, the eleven-extension metadata
+variant of the nine-extension mint gate stack
+on a 619-byte mint (created 524 funded for
+619, TokenMetadata reallocates), unique seed.
+Modeled metadata writes ungated: pointer
+repointed to the holder at threshold while
+memo-gated (one member refused), name updated
+while gated and locked, symbol and uri
+updated while paused, gated and locked, wrong
+metadata authority Custom 4; metadata update
+authority rotated to the multisig while
+paused and then stuck, two members beside the
+unsigned multisig cannot update it. Permanent
+delegate does not bypass frozen source Custom
+17, non-transferable Custom 37, paused Custom
+67 or memo Custom 36, delegate burn lands
+while locked, pause gates it, multiplier
+update lands while paused, gated and locked
+to 4.0, mint close supply Custom 28 while
+paused, gated and locked, double-stranded
+pause and freeze at the end.
+Modeled precedence, CI shard verifies; flip
+model, checker and tests together if the
+shard proves opposite.
+Bridge: monotonicity and saturation in
+BridgeDistance, adding a cause (unsigned
+prepend or invalid data) never lowers count
+or code, code is the count capped at one so
+the first cause moves code 0 to 1 and the
+second saturates at code 1 with count cap 2,
+diamond chains climb count 0, 1, 2 with code
+0, 1, 1, holds 132 fails 134 over 266
+executions, census 47.8% equivalence not
+proved.
+Monotonicity receipt added to later-receipt
+exclusions in all modules.
+Iter95 CI: tests green, validator cancelled,
+no reds. Iter96 CI: tests red, seven
+slice-guard modules (cause, failure, flip,
+full-iff, parity, residual, surjectivity)
+missing the partition later-receipt
+exclusion, fixed here with partition and
+monotonicity exclusions, validator cancelled.
+Receipt Jupiter Lend Liquidity hundredth,
+official developers.jup.ag program addresses
+main market listing reverified at issuance,
+off-curve PDA authority, no verified build
+record under current authority, IDL and
+security metadata absent, behavior unchecked,
+fresh, not audit.
+Vercel wait git only.
+1737 tests.

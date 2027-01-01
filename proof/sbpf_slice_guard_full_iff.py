@@ -90,7 +90,11 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "memo-slice-guard-"
                  "decision-table-2027-01-01.json",
                  "memo-slice-guard-"
-                 "surjectivity-2027-01-01.json")
+                 "surjectivity-2027-01-01.json",
+                 "memo-slice-guard-"
+                 "partition-2027-01-01.json",
+                 "memo-slice-guard-"
+                 "monotonicity-2027-01-01.json")
 
 NEW_THEOREMS = [
     "memoCompose_correspondence_iff",
