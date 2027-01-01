@@ -6004,6 +6004,114 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_jupiter_lend_amm_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-lend-amm-2027-01-01.json")
+        r = json.loads(path.read_text())
+        # Receipt #105. Jupiter Lend AMM
+        # mainnet, distinct from the
+        # Lending Rewards Rate Model
+        # program receipted at #104, the
+        # Flashloan program at #103, the
+        # Oracle program at #102.
+        # ID reverified at issuance from
+        # official Jupiter developers.jup.ag
+        # program addresses mainnet listing.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "Jupiter Lend AMM")
+        self.assertEqual(
+            r["program_id"],
+            "jupZ4m2GqUCJ5iueMfzQf8khFfH31d4"
+            "XAQt3RzCT9Vd")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         1248304)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "81a37033b308eb4fcc4ec4ebfb644bc5"
+            "cbc1c9f262a2063cb3f38202337e54c7")
+        self.assertEqual(r["elf"]["text_len"],
+                         1109024)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         473720900)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "E4TqU7cqaKuAmpHZt2RZ6W4zPKqbC5K5"
+            "muE3M2T5ZL1S")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_jupiter_lend_amm_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-lend-amm-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "4MsgBB5VPoTrUSp5XnfbViV386C1UnsT"
+            "difLBw33ZMSJ")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "6urotpMkke4eZwEUWzU9GXiBdx8beMzv"
+            "kTXYvxJSpBKJ")
+        self.assertEqual(vb["deployed_slot"],
+                         473720900)
+
+    def test_jupiter_lend_amm_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-lend-amm-2027-01-01.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["GKYmwiomB85Kh6fqptDXJmooe29nRQph"
+             "D7BfHBT9Y7Nb",
+             "7xfxNeDBWMKMsDdzsBxxAkVzrGLZVBt4"
+             "R75Xa48rAjQ6"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_jupiter_lend_amm_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-lend-amm-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         131315)
+        self.assertEqual(census["instruction_slots"],
+                         138628)
+        self.assertEqual(census["distinct_opcodes"],
+                         55)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 5)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
     def test_jupiter_lending_rewards_rate_model_receipt(self):
         path = (ROOT / "proof" / "receipts"
                 / "jupiter-lending-rewards-"
