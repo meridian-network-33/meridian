@@ -2474,6 +2474,21 @@ def _run_shape(loaded, program_key, shape, data,
             loaded, program_key, (), (True,), data,
             chunked=chunked, accounts=one,
             buf_override=base1[:7250])
+    if shape == "trunc7150":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:7150])
+    if shape == "trunc7050":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:7050])
+    if shape == "trunc6950":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:6950])
     if shape == "trunc9400":
         return ss._run_case(
             loaded, program_key, (), (True,), data,
@@ -2649,7 +2664,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
                  "memo-slice-guard-"
                  "surjectivity-2027-01-01.json",
                  "memo-slice-guard-"
-                 "partition-2027-01-01.json"})
+                 "partition-2027-01-01.json",
+                 "memo-slice-guard-"
+                 "monotonicity-2027-01-01.json"})
 
 
 def census_data(elf, cases):

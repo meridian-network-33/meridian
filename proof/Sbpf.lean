@@ -40311,6 +40311,124 @@ theorem serEntry_bridge_distance_trichotomy_partition
   exact ⟨hbd, hlt,
     memoCellPartition signers data⟩
 
+/-- Monotonicity in the signer cause:
+    prepending an unsigned account never
+    lowers the cause count or the model
+    code. -/
+theorem memoCauseCount_mono_unsigned
+    (signers : List Bool) (data : List Nat) :
+    memoCauseCount signers data
+      ≤ memoCauseCount (false :: signers) data
+    ∧ memoModelCode signers data
+      ≤ memoModelCode (false :: signers) data := by
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoModelCode,
+      memoAcceptsOk, ha, hv]
+
+/-- Monotonicity in the data cause:
+    replacing the data with invalid UTF-8
+    never lowers the cause count or the
+    model code. -/
+theorem memoCauseCount_mono_invalid
+    (signers : List Bool) (data data' : List Nat)
+    (hinvalid : memoValidUtf8 data' = false) :
+    memoCauseCount signers data
+      ≤ memoCauseCount signers data'
+    ∧ memoModelCode signers data
+      ≤ memoModelCode signers data' := by
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoModelCode,
+      memoAcceptsOk, ha, hv, hinvalid]
+
+/-- Saturation: the model code is the
+    cause count capped at one, so the
+    first cause moves the code 0 to 1
+    and the second cause leaves it at 1
+    while the count reaches its cap 2. -/
+theorem memoModelCode_saturates
+    (signers : List Bool) (data : List Nat) :
+    memoModelCode signers data
+      = min 1 (memoCauseCount signers data)
+    ∧ memoCauseCount signers data ≤ 2
+    ∧ (1 ≤ memoCauseCount signers data
+        → memoModelCode signers data = 1) := by
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoModelCode,
+      memoAcceptsOk, ha, hv]
+
+/-- Monotonicity along the diamond:
+    below in cause inclusion, count and
+    code do not exceed those above; the
+    atoms share code 1 and the top
+    saturates at code 1. -/
+theorem memoDiamondMonotone :
+    memoCauseCount [true] [0x68, 0x69]
+      ≤ memoCauseCount [false] [0x68, 0x69]
+    ∧ memoCauseCount [true] [0x68, 0x69]
+      ≤ memoCauseCount [true] [0xFF]
+    ∧ memoCauseCount [false] [0x68, 0x69]
+      ≤ memoCauseCount [false] [0xFF]
+    ∧ memoCauseCount [true] [0xFF]
+      ≤ memoCauseCount [false] [0xFF]
+    ∧ memoModelCode [false] [0x68, 0x69]
+      = memoModelCode [false] [0xFF]
+    ∧ memoModelCode [true] [0xFF]
+      = memoModelCode [false] [0xFF] := by
+  decide
+
+/-- Monotonicity and saturation
+    examples, kernel decided: count
+    climbs 0, 1, 2 along either chain
+    while code saturates 0, 1, 1. -/
+theorem memoMonotonicity_examples :
+    memoCauseCount [true] [0x68, 0x69] = 0
+    ∧ memoCauseCount [false] [0x68, 0x69] = 1
+    ∧ memoCauseCount [false] [0xFF] = 2
+    ∧ memoModelCode [true] [0x68, 0x69] = 0
+    ∧ memoModelCode [false] [0x68, 0x69] = 1
+    ∧ memoModelCode [false] [0xFF] = 1 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    monotonicity and saturation:
+    iteration 96 remainder plus the
+    code as the count capped at one.
+    Correspondence on any particular or
+    unrun execution is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_monotonicity
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ memoModelCode signers data
+        = min 1 (memoCauseCount signers data) := by
+  obtain ⟨hbd, hlt, -⟩ :=
+    serEntry_bridge_distance_trichotomy_partition
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  exact ⟨hbd, hlt,
+    (memoModelCode_saturates signers data).1⟩
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
