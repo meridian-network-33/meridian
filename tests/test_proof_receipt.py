@@ -5263,5 +5263,113 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["r0"], 0)
 
 
+    def test_hyperlane_mailbox_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "hyperlane-mailbox-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #88. Hyperlane Mailbox.
+        # ID verified at issuance from the
+        # official hyperlane-xyz
+        # hyperlane-registry solanamainnet
+        # addresses.yaml mailbox. Behavior
+        # unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "Hyperlane Mailbox")
+        self.assertEqual(
+            r["program_id"],
+            "E588QtVUvresuXq2KoNEwAmoifCzYGpRBdH"
+            "ByN9KQMbi")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         211024)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "751c8abb466b9ca3aca48bd1ddaedfc84dd1"
+            "e22e53bada18b779b2b7aa44385c")
+        self.assertEqual(r["elf"]["text_len"], 151520)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         479943291)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "FFicpnbYxbbPE9j91w7DxdybZJ4uPyRe2k7P"
+            "mgQ8RaQk")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_hyperlane_mailbox_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "hyperlane-mailbox-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "3oocunLfAgATEqoRyW7A5zirsQuHJh6YjD4kR"
+            "eiVVKLa")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["address"],
+            "DB4aB1pxshcRG79zSBfbw8vMGWiNbycpvBVP"
+            "TkmWu5it")
+        self.assertEqual(vb["deployed_slot"], 479943291)
+        self.assertEqual(
+            vb["deploy_slot_relation"],
+            "recorded-before-deployment")
+        self.assertEqual(
+            vb["record"]["recorded_deploy_slot"],
+            287360692)
+
+    def test_hyperlane_mailbox_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "hyperlane-mailbox-2026-12-31.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["EQfv68jxCKZJ6QdrLzyw3zWpZzHNR25mfRic"
+             "4sHF69hD",
+             "F7M81PBWSD1Rm4KUSBbjtBphvzk8Jki1fgHVz"
+             "uiSCHM5"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_hyperlane_mailbox_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "hyperlane-mailbox-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         18155)
+        self.assertEqual(census["instruction_slots"],
+                         18940)
+        self.assertEqual(census["distinct_opcodes"], 57)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 31)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

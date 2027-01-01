@@ -67,6 +67,9 @@ FIXTURE = ss.FIXTURE
 OWN_RECEIPT = ("memo-slice-guard-"
                "failure-2026-12-31.json")
 
+LATER_RECEIPTS = ("memo-slice-guard-"
+                 "flip-2026-12-31.json",)
+
 NEW_THEOREMS = [
     "memoCompose_accept_reject_disjoint",
     "memoCompose_cells_disjoint",
@@ -275,7 +278,8 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
     own, each trace tied to its decided
     chunks."""
     return sc.prior_cases(
-        receipts_dir, exclude={OWN_RECEIPT})
+        receipts_dir, exclude={OWN_RECEIPT,
+                             *LATER_RECEIPTS})
 
 
 def census_data(elf, cases):

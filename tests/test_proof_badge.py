@@ -66,7 +66,7 @@ class GenerateTest(unittest.TestCase):
             self.assertEqual(payload["message"], "unknown")
 
     def test_checked_in_receipts_exist(self):
-        self.assertEqual(len(badge.RECEIPTS), 87)
+        self.assertEqual(len(badge.RECEIPTS), 88)
         self.assertIn("tensor-marketplace", badge.RECEIPTS)
         self.assertIn("sanctum-infinity", badge.RECEIPTS)
         self.assertIn("metaplex-bubblegum", badge.RECEIPTS)
@@ -174,6 +174,8 @@ class GenerateTest(unittest.TestCase):
         self.assertIn("debridge-dln-source",
                       badge.RECEIPTS)
         self.assertIn("layerzero-endpoint-v2",
+                      badge.RECEIPTS)
+        self.assertIn("hyperlane-mailbox",
                       badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
@@ -323,6 +325,22 @@ class GenerateTest(unittest.TestCase):
         payload = json.loads(
             (ROOT / "badges"
              / "layerzero-endpoint-v2.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
+
+
+    def test_hyperlane_mailbox_badge_registered(self):
+        self.assertEqual(
+            badge.RECEIPTS["hyperlane-mailbox"],
+            "proof/receipts/"
+            "hyperlane-mailbox-2026-12-31.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "hyperlane-mailbox.json").read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")

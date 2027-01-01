@@ -251,6 +251,9 @@ RECEIPTS = {
     "layerzero-endpoint-v2":
         "proof/receipts/"
         "layerzero-endpoint-v2-2026-12-31.json",
+    "hyperlane-mailbox":
+        "proof/receipts/"
+        "hyperlane-mailbox-2026-12-31.json",
 }
 
 COLORS = {
