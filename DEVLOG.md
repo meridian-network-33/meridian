@@ -2944,3 +2944,69 @@ authority, IDL and security metadata absent,
 behavior unchecked, fresh, not audit.
 Vercel wait git only.
 1752 tests.
+
+## 2027-01-01 iteration 99
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard + TransferFee +
+DefaultAccountState frozen + PermanentDelegate +
+ScaledUiAmount + MintCloseAuthority +
+MetadataPointer + TokenMetadata +
+GroupPointer + TokenGroup multisig
+54 cases, the thirteen-extension group
+variant of the eleven-extension metadata
+mint gate stack on a 771-byte mint (created 592
+funded for 771, TokenMetadata then TokenGroup
+reallocate), unique seed. TokenGroup initialized
+after InitializeMint2 with the mint authority
+signing and the holder as update authority,
+before that authority rotates to the multisig.
+Modeled metadata and group writes ungated:
+both pointers repointed to the holder at
+threshold while memo-gated (one member refused
+on each), group pointer authority rotated to
+the holder type 13, metadata name and group
+max_size 10 to 11 updated while gated and
+locked, symbol and uri updated while paused,
+gated and locked, wrong group authority
+Custom 4; metadata and group update
+authorities rotated to the multisig while
+paused and then stuck, two members beside the
+unsigned multisig cannot update either.
+Permanent delegate does not bypass frozen
+source Custom 17, non-transferable Custom 37,
+paused Custom 67 or memo Custom 36, delegate
+burn lands while locked, pause gates it,
+multiplier update lands while paused, gated
+and locked to 4.0, mint close supply Custom 28
+while paused, gated and locked,
+double-stranded pause and freeze at the end.
+Modeled precedence, CI shard verifies; flip
+model, checker and tests together if the shard
+proves opposite.
+Bridge: complement duality in BridgeDistance,
+flipping both causes (all-signers and
+valid-UTF-8 verdicts) complements the cause
+count to two, accept pairs with both and the
+single-cause cells pair with each other, code
+0 on one side exactly when the complement
+count is 2, count 1 self-complementary with
+code 1 on both sides, complement an
+involution on count and code, holds 138
+fails 134 over 272 executions, census 47.8%
+equivalence not proved.
+Complement-duality receipt added to
+later-receipt exclusions in all modules.
+Iter97 CI: tests and validator multisig-d
+cancelled by the iteration 98 push, rest
+green, no reds. Iter98 CI: validator
+multisig-d cancelled at the 30-minute mark,
+rest green, tests still running at ship
+time, no red to fix here.
+Receipt Jupiter Oracle hundred and second,
+official developers.jup.ag program addresses
+mainnet listing reverified at issuance,
+off-curve PDA authority, no verified build
+record under current authority, IDL and
+security metadata absent, behavior unchecked,
+fresh, not audit. Vercel wait git only.
+1767 tests.
