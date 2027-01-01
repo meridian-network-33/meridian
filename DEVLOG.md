@@ -2716,3 +2716,49 @@ current authority, IDL and security metadata
 absent, behavior unchecked, fresh, not audit.
 Vercel wait git only.
 1692 tests.
+
+## 2027-01-01 iteration 95
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard + TransferFee +
+DefaultAccountState frozen + PermanentDelegate +
+ScaledUiAmount + MintCloseAuthority multisig
+54 cases, the nine-extension mint gate stack
+on a 456-byte mint. Modeled close precedence:
+wrong close authority Custom 4 ahead of
+mint-has-supply Custom 28, one member below
+the 2-of-3 threshold, supply Custom 28 while
+paused, gated and locked (pause, memo and
+non-transferable do not gate mint close),
+close authority rotated from the multisig to
+the holder and the holder still cannot close
+with supply Custom 28; permanent delegate
+does not bypass frozen source Custom 17,
+non-transferable Custom 37, paused Custom 67
+or memo Custom 36, delegate burn lands direct
+and through CPI while locked, pause gates
+delegate burn, multiplier update lands while
+paused, gated and locked to 4.0, double-
+stranded pause and freeze at the end.
+Modeled precedence, CI shard verifies; flip
+model, checker and tests together if the
+shard proves opposite.
+Bridge: joint surjectivity in BridgeDistance,
+every joint count/code pair in the image
+realized by a concrete input, accept (0, 0),
+single-cause (1, 1) and both-cause (2, 1),
+count map surjective onto 0, 1 and 2, code
+map onto 0 and 1, no fourth pair occurs,
+holds 126 fails 134 over 260 executions,
+census 47.8% equivalence not proved.
+Iter93 CI: tests and validator both cancelled
+by the iteration 94 push, no reds. Iter94 CI:
+tests and validator both still running at
+ship time, no red to fix here.
+Receipt Jupiter Lend Earn ninety-eighth,
+official developers.jup.ag program addresses
+main market listing, off-curve PDA authority,
+no verified build record under current
+authority, IDL and security metadata absent,
+behavior unchecked, fresh, not audit.
+Vercel wait git only.
+1707 tests.
