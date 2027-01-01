@@ -272,6 +272,9 @@ RECEIPTS = {
     "chainlink-ccip-router":
         "proof/receipts/"
         "chainlink-ccip-router-2027-01-01.json",
+    "circle-cctp-message-transmitter-v2":
+        "proof/receipts/"
+        "circle-cctp-message-transmitter-v2-2027-01-01.json",
 }
 
 COLORS = {

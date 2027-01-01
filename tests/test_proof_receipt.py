@@ -5796,6 +5796,108 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_circle_cctp_message_transmitter_v2_receipt(self):  # noqa: E501
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-message-transmitter-v2-2027-01-01.json")  # noqa: E501
+        r = json.loads(path.read_text())
+        # Receipt #95. Circle CCTP
+        # MessageTransmitterV2. ID verified
+        # at issuance from official Circle
+        # docs, developers.circle.com CCTP
+        # Solana programs mainnet listing.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(
+            r["label"],
+            "Circle CCTP MessageTransmitterV2")
+        self.assertEqual(
+            r["program_id"],
+            "CCTPV2Sm4AdWt5296sk4P66VBZ7bEhc"
+            "ARwFaaS9YPbeC")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         493512)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "abbe67181ec4edcad11f4a0773d8bf"
+            "658b2e599d6f1365ebfee1ab0f85fe9bb4")
+        self.assertEqual(r["elf"]["text_len"], 429216)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         343321624)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "2w2zCf9f5iyr7qcuWQH4DFNNahBZHg"
+            "YkL4UVU3p5T1iS")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_circle_cctp_message_transmitter_v2_authority_leg(self):  # noqa: E501
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-message-transmitter-v2-2027-01-01.json")  # noqa: E501
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "9SxKDZRge2ianVfwP1MxzwREMHCn28"
+            "gdGbrvhTNRGWRq")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "on-curve keypair")
+        self.assertTrue(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "6mNx8RVpgpQJB5XZD9eXi9Ms6wxKQ6"
+            "htRdioAimrJHpm")
+        self.assertEqual(vb["deployed_slot"], 343321624)
+
+    def test_circle_cctp_message_transmitter_v2_metadata_pins(self):  # noqa: E501
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-message-transmitter-v2-2027-01-01.json")  # noqa: E501
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["3wCfxHZKyYGfspuZzAezy5qeCiJvB"
+             "D9QyYujiMPi7Ce8",
+             "AAWFCfPbHSGiKUzKw5Yna9weJED85"
+             "Ehp5LMistpptz4Z"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_circle_cctp_message_transmitter_v2_elf_and_tie(self):  # noqa: E501
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-message-transmitter-v2-2027-01-01.json")  # noqa: E501
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         51072)
+        self.assertEqual(census["instruction_slots"],
+                         53652)
+        self.assertEqual(census["distinct_opcodes"], 45)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 93)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
     def test_chainlink_ccip_router_receipt(self):
         path = (ROOT / "proof" / "receipts"
                 / "chainlink-ccip-router-2027-01-01.json")
