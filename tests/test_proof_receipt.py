@@ -5899,6 +5899,112 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_circle_cctp_message_transmitter_v1_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-message-transmitter-v1-2027-01-01.json")
+        r = json.loads(path.read_text())
+        # Receipt #99. Circle CCTP V1 (legacy)
+        # MessageTransmitter, distinct from
+        # the V2 transmitter receipted at #95.
+        # ID verified at issuance from
+        # official Circle docs, developers.
+        # circle.com CCTP V1 Solana programs
+        # mainnet listing, legacy labelled.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "Circle CCTP MessageTransmitter V1")
+        self.assertEqual(
+            r["program_id"],
+            "CCTPmbSD7gX1bxKPAmg77w8oFzNFpaQi"
+            "QUWD43TKaecd")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         1228720)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "66b498cef31f8e81d643518ae588bedf"
+            "7f6b41744904030faef2c4fa52ea6c14")
+        self.assertEqual(r["elf"]["text_len"],
+                         541112)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         312515728)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "AqT6GNqtiEpTjYhAeTwA1orjryPiFFTZ"
+            "9REGqE93gpnx")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_circle_cctp_message_transmitter_v1_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-message-transmitter-v1-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "1379k2eqx8wEZpZzY9esCU1aRu9K5t9B"
+            "pRC2tDNueErZ")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "on-curve keypair")
+        self.assertTrue(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "CqcPSnp9VYEwEepMtwP4mKjjh23vKteS"
+            "ZJHwoqGyRXSd")
+        self.assertEqual(vb["deployed_slot"],
+                         312515728)
+
+    def test_circle_cctp_message_transmitter_v1_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-message-transmitter-v1-2027-01-01.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["8uosrLdScsaTEum3yNQxa6bhHELrVp9H"
+            "BJK5SMYdXprf",
+             "wBkKBxcnfwXBWZgTQLXnLz9jqN2C9cDd"
+             "mYgxu5haFiZ"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_circle_cctp_message_transmitter_v1_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "circle-cctp-message-transmitter-v1-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".security.txt", ".dynsym",
+             ".dynstr", ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         65523)
+        self.assertEqual(census["instruction_slots"],
+                         67639)
+        self.assertEqual(census["distinct_opcodes"],
+                         45)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 85)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
     def test_streamflow_receipt(self):
         path = (ROOT / "proof" / "receipts"
                 / "streamflow-2027-01-01.json")

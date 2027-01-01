@@ -66,7 +66,7 @@ class GenerateTest(unittest.TestCase):
             self.assertEqual(payload["message"], "unknown")
 
     def test_checked_in_receipts_exist(self):
-        self.assertEqual(len(badge.RECEIPTS), 98)
+        self.assertEqual(len(badge.RECEIPTS), 99)
         self.assertIn("tensor-marketplace", badge.RECEIPTS)
         self.assertIn("sanctum-infinity", badge.RECEIPTS)
         self.assertIn("metaplex-bubblegum", badge.RECEIPTS)
@@ -196,6 +196,9 @@ class GenerateTest(unittest.TestCase):
         self.assertIn("streamflow", badge.RECEIPTS)
         self.assertIn("jupiter-lend-earn",
                       badge.RECEIPTS)
+        self.assertIn(
+            "circle-cctp-message-transmitter-v1",
+            badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
 
@@ -424,6 +427,24 @@ class GenerateTest(unittest.TestCase):
         payload = json.loads(
             (ROOT / "badges"
              / "jupiter-lend-earn.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
+
+    def test_circle_cctp_message_transmitter_v1_badge_registered(self):
+        self.assertEqual(
+            badge.RECEIPTS[
+                "circle-cctp-message-transmitter-v1"],
+            "proof/receipts/"
+            "circle-cctp-message-transmitter-v1-"
+            "2027-01-01.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "circle-cctp-message-transmitter-v1.json"
+             ).read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")
