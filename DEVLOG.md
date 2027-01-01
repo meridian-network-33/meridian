@@ -2188,3 +2188,35 @@ docs ID, on-curve keypair authority, no verified
 build record, IDL/security absent, behavior
 unchecked, fresh, not audit. Vercel wait git only.
 1509 tests.
+
+## 2026-12-31 iteration 83
+Validator: MemoTransfer + Pausable + CpiGuard
+multisig 54 cases, the third triple. Paused
+Custom 67 ahead of guard 42, memo 36 and
+plain-form 31, guard 42 ahead of memo 36 for
+owner CPI, top-level memo does not reach CPI
+transfer, delegate CPI memo-gated not guard-
+gated, pause gates MintTo and burn at 67 ahead
+of guard burn 43, guard gates CPI approve 45
+and close 44 while paused, authorities
+independent, clearing pause while paused
+strands mint with memo gate toggleable.
+Modeled precedence, CI shard verifies.
+Bridge: cause split and residual closure
+composed into full correspondence iff in
+BridgeDistance, holds exactly code 0 with all
+signers and valid data or code 1, 2, 3 with
+unsigned or invalid, fails exactly mismatch
+sides, correspondence holds 97 fails 127 over
+224 executions, census 47.8% equivalence not
+proved.
+Iter82 CI: validator red multisig-d on
+interest-cpi src tail hex one zero byte short
+in gate, checker and fixture (leg all_agree
+true); fixed here. Tests still running at ship.
+Receipt deBridge DLN Source eighty-sixth,
+official deBridge docs ID, off-curve PDA
+authority, no verified build record,
+IDL/security absent, behavior unchecked,
+fresh, not audit. Vercel wait git only.
+1525 tests.
