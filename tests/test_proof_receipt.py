@@ -5162,5 +5162,106 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["r0"], 0)
 
 
+    def test_layerzero_endpoint_v2_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "layerzero-endpoint-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #87. LayerZero Endpoint V2.
+        # ID verified at issuance from the
+        # official LayerZero-Labs/LayerZero-v2
+        # repo endpoint declare_id. Behavior
+        # unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "LayerZero Endpoint V2")
+        self.assertEqual(
+            r["program_id"],
+            "76y77prsiCMvXMjuoZ5VRrhG5qYBrUMYTE5Wg"
+            "HqgjEn6")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         819944)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "caa868d80b000c488e60e99828e366e773dde8"
+            "77ccc92b67f81df03b608639d4")
+        self.assertEqual(r["elf"]["text_len"], 737360)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         268607546)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "9RJbAS28AVA4WamkGMHBA3eymx4AsoPWAbJkN"
+            "28CqJCz")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_layerzero_endpoint_v2_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "layerzero-endpoint-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "4QMpxbFQpupw6QzteuYnjgnfaP6BGZx4fW3PZT"
+            "fBzTuY")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "J9bKyybzRMrk99SqUCxwfe5iRZ9vcb8MPGG3af"
+            "Ar1S5W")
+        self.assertEqual(vb["deployed_slot"], 268607546)
+
+    def test_layerzero_endpoint_v2_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "layerzero-endpoint-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["BrpxrCzQdbvAYdjRzGVX3vdw2L2JgNdosLeT"
+             "g9tT82L",
+             "9mksGfeJsVAWS24G9RQbHgJUMWhJGemTfDpp"
+             "aJQnaAzi"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_layerzero_endpoint_v2_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "layerzero-endpoint-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         89882)
+        self.assertEqual(census["instruction_slots"],
+                         92170)
+        self.assertEqual(census["distinct_opcodes"], 44)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 24)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

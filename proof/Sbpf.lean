@@ -37744,6 +37744,228 @@ theorem serEntry_bridge_distance_trichotomy_compose
         prog)⟩
 
 
+/-- Accepting and rejecting causes are
+    disjoint: all signers and valid data
+    cannot also present an unsigned
+    account or invalid data. -/
+theorem memoCompose_accept_reject_disjoint
+    (signers : List Bool) (data : List Nat) :
+    ¬ ((∀ t ∈ signers, t = true)
+        ∧ memoValidUtf8 data = true
+        ∧ ((false ∈ signers)
+          ∨ memoValidUtf8 data = false)) := by
+  intro h
+  cases h.2.2 with
+  | inl hf =>
+    have := h.1 false hf
+    simp at this
+  | inr hv => simp [h.2.1] at hv
+
+/-- Cell disjointness: the composed holds
+    cell and the composed failure cell
+    never both obtain. The iteration 83
+    failure iff and dichotomy are
+    standalone; this is the disjointness
+    of their cells. -/
+theorem memoCompose_cells_disjoint
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    ¬ ((((trichotomyExecCode prog n s = 0
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)
+        ∨ ((trichotomyExecCode prog n s = 1
+            ∨ trichotomyExecCode prog n s = 2
+            ∨ trichotomyExecCode prog n s = 3)
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false))))
+      ∧ (((trichotomyExecCode prog n s = 0
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false))
+        ∨ ((trichotomyExecCode prog n s = 1
+            ∨ trichotomyExecCode prog n s = 2
+            ∨ trichotomyExecCode prog n s = 3)
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)))) := by
+  intro h
+  cases h.1 with
+  | inl ha =>
+    cases h.2 with
+    | inl hc =>
+      exact memoCompose_accept_reject_disjoint
+        signers data ⟨ha.2.1, ha.2.2, hc.2⟩
+    | inr hd =>
+      cases hd.1 with
+      | inl h1 => omega
+      | inr h23 =>
+        cases h23 with
+        | inl h2 => omega
+        | inr h3 => omega
+  | inr hb =>
+    cases h.2 with
+    | inl hc =>
+      cases hb.1 with
+      | inl h1 => omega
+      | inr h23 =>
+        cases h23 with
+        | inl h2 => omega
+        | inr h3 => omega
+    | inr hd =>
+      exact memoCompose_accept_reject_disjoint
+        signers data ⟨hd.2.1, hd.2.2, hb.2⟩
+
+/-- Composed failure dichotomy: every
+    execution is exactly one side, the
+    holds cell with correspondence or
+    the failure cell without it, and
+    the cells are disjoint. -/
+theorem memoCompose_failure_dichotomy
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    ((memoExecCorresponds signers data
+        prog n s
+      ∧ (((trichotomyExecCode prog n s = 0
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)
+        ∨ ((trichotomyExecCode prog n s = 1
+            ∨ trichotomyExecCode prog n s = 2
+            ∨ trichotomyExecCode prog n s = 3)
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false)))))
+    ∨ (¬ memoExecCorresponds signers
+          data prog n s
+      ∧ (((trichotomyExecCode prog n s = 0
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false))
+        ∨ ((trichotomyExecCode prog n s = 1
+            ∨ trichotomyExecCode prog n s = 2
+            ∨ trichotomyExecCode prog n s = 3)
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)))))
+    ∧ ¬ ((((trichotomyExecCode prog n s = 0
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)
+        ∨ ((trichotomyExecCode prog n s = 1
+            ∨ trichotomyExecCode prog n s = 2
+            ∨ trichotomyExecCode prog n s = 3)
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false))))
+      ∧ (((trichotomyExecCode prog n s = 0
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false))
+        ∨ ((trichotomyExecCode prog n s = 1
+            ∨ trichotomyExecCode prog n s = 2
+            ∨ trichotomyExecCode prog n s = 3)
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)))) := by
+  refine ⟨?_, memoCompose_cells_disjoint
+    signers data prog n s⟩
+  by_cases h : memoExecCorresponds signers
+      data prog n s
+  · exact Or.inl ⟨h,
+      (memoCompose_correspondence_iff
+        signers data prog n s).mp h⟩
+  · exact Or.inr ⟨h,
+      (memoCompose_fails_iff
+        signers data prog n s).mp h⟩
+
+/-- Failure-dichotomy boundary examples,
+    kernel decided across succeeding,
+    witness, residual and running codes
+    against accepting and rejecting
+    causes. -/
+theorem memoCompose_failure_examples :
+    trichotomyOutcomeOk [282, 803, 7232]
+        .fault = 0
+    ∧ memoModelCode [true] [0x68, 0x69] = 0
+    ∧ trichotomyOutcomeOk [282, 46, 0]
+        .halted = 1
+    ∧ memoModelCode [true] [0x68, 0x69] = 0
+    ∧ trichotomyOutcomeOk [282, 7, 0]
+        .halted = 2
+    ∧ memoModelCode [false] [0xFF] = 1
+    ∧ trichotomyOutcomeOk [282]
+        .running = 3
+    ∧ memoModelCode [true, true]
+        [0x68, 0x69] = 0 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    the composed failure dichotomy:
+    iteration 83 remainder plus code
+    below four, the holds/failure
+    dichotomy and cell disjointness.
+    Correspondence on any particular
+    or unrun execution is not claimed;
+    over the decided set it holds and
+    fails in both mismatch directions. -/
+theorem serEntry_bridge_distance_trichotomy_failure
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers : List Bool) (data : List Nat)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ ((memoExecCorresponds signers data
+            (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)
+          ∧ (((trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 0
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)
+        ∨ ((trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 1
+            ∨ trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 2
+            ∨ trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 3)
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false)))))
+        ∨ (¬ memoExecCorresponds signers
+              data (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog)
+          ∧ (((trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 0
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false))
+        ∨ ((trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 1
+            ∨ trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 2
+            ∨ trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 3)
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)))))
+      ∧ ¬ ((((trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 0
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)
+        ∨ ((trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 1
+            ∨ trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 2
+            ∨ trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 3)
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false))))
+        ∧ (((trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 0
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false))
+        ∨ ((trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 1
+            ∨ trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 2
+            ∨ trichotomyExecCode (absProg fp) n (serAbsEntry imageLen 282 entries ix prog) = 3)
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)))) := by
+  obtain ⟨hbd, hlt, _hh, _hf⟩ :=
+    serEntry_bridge_distance_trichotomy_compose
+      signers data hbound hWF hcount hix hprog
+  obtain ⟨hd, hdis⟩ :=
+    memoCompose_failure_dichotomy
+      signers data (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog)
+  exact ⟨hbd, hlt, hd, hdis⟩
+
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's

@@ -30027,6 +30027,362 @@ class TransactionShapeTest(unittest.TestCase):
             self.assertTrue(by_label[label][2], label)
 
 
+    def _multisig_memo_nontransferable_cpi_guard_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "freeze_key", "new_key",
+                 "payer", "multisig", "mint", "src",
+                 "dst", "spare", "helper")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=200)}
+
+    def _multisig_memo_nontransferable_cpi_guard_cases(self):
+        addresses = self \
+            ._multisig_memo_nontransferable_cpi_guard_addresses()
+        return list(test_validator
+            .multisig_memo_nontransferable_cpi_guard_cases(
+                addresses))
+
+    def _multisig_memo_nontransferable_cpi_guard_leg(self):
+        cases = self \
+            ._multisig_memo_nontransferable_cpi_guard_cases()
+        codes = [ None,
+ 6,
+ 37,
+ 37,
+ 37,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ 37,
+ 37,
+ 37,
+ None,
+ 4,
+ None,
+ 37,
+ 37,
+ 37,
+ 37,
+ 45,
+ None,
+ None,
+ None,
+ None,
+ 43,
+ 1,
+ None,
+ None,
+ 17,
+ 17,
+ None,
+ None,
+ 17,
+ None,
+ None,
+ 44,
+ None,
+ 34,
+ None,
+ None,
+ 37,
+ None,
+ None,
+ None,
+ None,
+ 5,
+ None,
+ None,
+ None,
+ 16,
+ 17,
+ None]
+        kinds = [ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'MissingRequiredSignature',
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ None,
+ 'Custom',
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None]
+        via = [ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False]
+        rows = []
+        for i, case in enumerate(cases):
+            rows.append({
+                "label": case[0], "actual_ok": case[2],
+                "error_kind": kinds[i],
+                "error_code": codes[i],
+                "signers": list(case[4]),
+                "via_cpi": via[i],
+                "cpi_max_depth": 2 if via[i] else 1,
+                "return_data_hex": (
+                    "ae00000000000000" if i == 0
+                    else None),
+                "state_match": True,
+                "lamports_match": True,
+                "return_match": True,
+                "unchanged": True, "model": case[5]})
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "helper_fixture":
+                "proof/cpi-helper-program/deploy/"
+                "meridian_cpi_helper.so",
+            "helper_elf_bytes": 26016,
+            "helper_elf_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_fixture_matches_pin": True,
+            "helper_sbpf_version": 3,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": test_validator.MULTISIG_M,
+            "multisig_n": 3,
+            "members": ["a", "b", "c"],
+            "multisig_account": "multisig",
+            "mint_len": 170, "account_len": 179,
+            "required_account_len": 174,
+            "src_owner_before": "multisig",
+            "src_owner_after": "multisig",
+            "dst_owner": "multisig",
+            "new_key_account": "new_key",
+            "mint_authority_after": None,
+            "freeze_authority_after": None,
+            "non_transferable_decoded": True,
+            "guard_src_after": False,
+            "memo_dst_after": False,
+            "memo_dst_decoded": False,
+            "guard_spare_after": True,
+            "delegated_amount_after": 0,
+            "non_transferable_error_code": 37,
+            "memo_required_error_code": 36,
+            "cpi_guard_locked_error_code": 42,
+            "burn_locked_error_code": 43,
+            "close_locked_error_code": 44,
+            "approve_locked_error_code": 45,
+            "mint_required_error_code": 31,
+            "frozen_error_code": 17,
+            "insufficient_funds_error_code": 1,
+            "owner_mismatch_error_code": 4,
+            "supply_after": 988780,
+            "src_amount_after": 977996,
+            "dst_amount_after": 10784,
+            "dst_state_after": 2,
+            "spare_closed": True,
+            "src_tail_hex": "020d000000070000000b00010000",
+            "dst_tail_hex": "020d000000070000000800010000",
+            "mint_tail_hex": "0109000000",
+            "cases": rows}
+
+    def test_multisig_memo_nontransferable_cpi_guard_shapes(self):
+        cases = self \
+            ._multisig_memo_nontransferable_cpi_guard_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 24)
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+        self.assertEqual(
+            cases[0][6], struct.pack("<Q", 174))
+        final = cases[-1][5]
+        self.assertEqual(final["src_amount"], 977996)
+        self.assertEqual(final["dst_amount"], 10784)
+        self.assertEqual(final["dst_state"], 2)
+        self.assertFalse(final["memo_dst"])
+        self.assertFalse(final["guard_src"])
+
+    def test_multisig_memo_nontransferable_cpi_guard_layout(self):
+        addresses = self \
+            ._multisig_memo_nontransferable_cpi_guard_addresses()
+        src = test_validator \
+            .memo_nontransferable_cpi_guard_account_bytes(
+                addresses["mint"], addresses["multisig"],
+                977996, 1, None, 0, (11, False))
+        self.assertEqual(len(src), 179)
+        self.assertEqual(
+            src[165:].hex(),
+            "020d000000070000000b00010000")
+        dst = test_validator \
+            .memo_nontransferable_cpi_guard_account_bytes(
+                addresses["mint"], addresses["multisig"],
+                10784, 2, None, 0, (8, False))
+        self.assertEqual(
+            dst[165:].hex(),
+            "020d000000070000000800010000")
+        dec = test_validator \
+            .memo_nontransferable_cpi_guard_account_decode(dst)
+        self.assertEqual(dec["extension_type"], 8)
+        self.assertFalse(dec["flag"])
+        self.assertIsNone(test_validator
+            .memo_nontransferable_cpi_guard_account_decode(
+                bytes(179)))
+
+    def test_multisig_memo_nontransferable_cpi_guard_gate(self):
+        leg = self \
+            ._multisig_memo_nontransferable_cpi_guard_leg()
+        self.assertTrue(test_validator
+            ._multisig_memo_nontransferable_cpi_guard_leg_ok(leg))
+
+    def test_multisig_memo_nontransferable_cpi_guard_mutations(self):
+        import copy
+        base = self \
+            ._multisig_memo_nontransferable_cpi_guard_leg()
+        gate = test_validator \
+            ._multisig_memo_nontransferable_cpi_guard_leg_ok
+        for mutate in (
+                lambda leg: leg.update(all_agree=False),
+                lambda leg: leg.update(mint_len=203),
+                lambda leg: leg.update(memo_dst_after=True),
+                lambda leg: leg["cases"][17].update(
+                    error_code=42),
+                lambda leg: leg["cases"][27].update(
+                    error_code=43),
+                lambda leg: leg.update(supply_after=1),
+        ):
+            leg = copy.deepcopy(base)
+            mutate(leg)
+            self.assertFalse(gate(leg))
+
+    def test_multisig_memo_nontransferable_cpi_guard_precedence(self):
+        self.assertEqual(
+            test_validator.LEG_NAMES.count(
+                "token_2022_multisig_memo"
+                "_nontransferable_cpi_guard"), 1)
+        self.assertEqual(
+            test_validator.MNCG_NON_TRANSFERABLE_CODE, 37)
+        self.assertEqual(
+            test_validator.MNCG_GUARD_LOCKED_CODE, 42)
+        self.assertEqual(test_validator.MNCG_MEMO_CODE, 36)
+        self.assertEqual(
+            test_validator.MNCG_MINT_REQUIRED_CODE, 31)
+        self.assertEqual(test_validator.MNCG_FROZEN_CODE, 17)
+        cases = self \
+            ._multisig_memo_nontransferable_cpi_guard_cases()
+        by_label = {case[0]: case for case in cases}
+        for label in (
+                "cpi-transfer-owner-gated-and-locked",
+                "transfer-plain-gated-and-locked",
+                "direct-transfer-no-memo-gated",
+                "cpi-transfer-from-frozen-src-gated-and-locked",
+                "burn-cpi-owner-while-locked",
+                "burn-cpi-owner-insufficient-while-locked",
+                "approve-cpi-while-locked",
+                "close-spare-cpi-while-locked",
+                "cpi-transfer-owner-unlocked-and-gated"):
+            self.assertFalse(by_label[label][2], label)
+        for label in (
+                "approve-direct-while-locked",
+                "revoke-cpi-while-locked",
+                "burn-direct-owner-while-locked",
+                "disable-memo-two-members-stranded-frozen"):
+            self.assertTrue(by_label[label][2], label)
+
+
+
 class LegFilterTest(unittest.TestCase):
     def test_unset_env_runs_all_legs(self):
         with unittest.mock.patch.dict(os.environ):
