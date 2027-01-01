@@ -285,6 +285,9 @@ LATER_RECEIPTS = {"memo-deserialize-2026-12-27.json",
                  "2027-01-01.json",
                  "memo-slice-guard-"
                  "de-morgan-"
+                 "2027-01-01.json",
+                 "memo-slice-guard-"
+                 "gray-code-"
                  "2027-01-01.json"}
 
 NEW_THEOREMS = [
