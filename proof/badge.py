@@ -318,6 +318,9 @@ RECEIPTS = {
     "flash-trade":
         "proof/receipts/"
         "flash-trade-2027-01-01.json",
+    "adrena":
+        "proof/receipts/"
+        "adrena-2027-01-01.json",
 }
 
 COLORS = {
