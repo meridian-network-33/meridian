@@ -66510,7 +66510,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_default_state_leg(url, pay
 
     def throwaway(name):
         return Keypair(hashlib.sha256(
-            f"meridian-multisig-memo-nontransferable-pausable-cpi-guard-{name}"
+            f"meridian-multisig-memo-nontransferable-pausable-cpi-guard-default-state-{name}"
             .encode()).digest())
 
     member_kps = {role: throwaway(role.replace("_", "-"))
