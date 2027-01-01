@@ -66,7 +66,7 @@ class GenerateTest(unittest.TestCase):
             self.assertEqual(payload["message"], "unknown")
 
     def test_checked_in_receipts_exist(self):
-        self.assertEqual(len(badge.RECEIPTS), 91)
+        self.assertEqual(len(badge.RECEIPTS), 92)
         self.assertIn("tensor-marketplace", badge.RECEIPTS)
         self.assertIn("sanctum-infinity", badge.RECEIPTS)
         self.assertIn("metaplex-bubblegum", badge.RECEIPTS)
@@ -182,6 +182,8 @@ class GenerateTest(unittest.TestCase):
         self.assertIn("mayan-swift-v2",
                       badge.RECEIPTS)
         self.assertIn("across-svm-spoke",
+                      badge.RECEIPTS)
+        self.assertIn("allbridge-core",
                       badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
@@ -395,6 +397,22 @@ class GenerateTest(unittest.TestCase):
         payload = json.loads(
             (ROOT / "badges"
              / "across-svm-spoke.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
+
+
+    def test_allbridge_core_badge_registered(self):
+        self.assertEqual(
+            badge.RECEIPTS["allbridge-core"],
+            "proof/receipts/"
+            "allbridge-core-2026-12-31.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "allbridge-core.json").read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")

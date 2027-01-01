@@ -263,6 +263,9 @@ RECEIPTS = {
     "across-svm-spoke":
         "proof/receipts/"
         "across-svm-spoke-2026-12-31.json",
+    "allbridge-core":
+        "proof/receipts/"
+        "allbridge-core-2026-12-31.json",
 }
 
 COLORS = {
