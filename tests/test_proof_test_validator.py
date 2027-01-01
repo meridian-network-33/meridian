@@ -31542,6 +31542,424 @@ class TransactionShapeTest(unittest.TestCase):
                 "clear-pause-authority-while-paused"):
             self.assertTrue(by_label[label][2], label)
 
+    def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "freeze_key", "new_key", "payer",
+                 "multisig", "mint", "src", "dst",
+                 "fee_dst", "spare", "helper")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=210)}
+
+    def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_cases(self):
+        addresses = self \
+            ._multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_addresses()
+        return list(test_validator
+            .multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_cases(
+                addresses, 900))
+
+    def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_leg(self):
+        cases = self \
+            ._multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_cases()
+        codes = [
+ None,
+ 6,
+ 6,
+ 37,
+ 37,
+ 37,
+ 37,
+ None,
+ None,
+ None,
+ 37,
+ 37,
+ None,
+ 37,
+ 37,
+ 37,
+ 45,
+ None,
+ None,
+ None,
+ 43,
+ 1,
+ None,
+ None,
+ None,
+ 37,
+ 37,
+ 37,
+ 67,
+ 67,
+ 67,
+ None,
+ 37,
+ None,
+ None,
+ 44,
+ None,
+ None,
+ None,
+ 17,
+ None,
+ 34,
+ None,
+ None,
+ None,
+ 37,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 15,
+ 37,
+ None]
+        kinds = [
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None]
+        via = [
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False]
+        rows = []
+        for i, case in enumerate(cases):
+            rows.append({
+                "label": case[0], "actual_ok": case[2],
+                "error_kind": kinds[i],
+                "error_code": codes[i],
+                "signers": list(case[4]),
+                "via_cpi": via[i],
+                "cpi_max_depth": 2 if via[i] else 1,
+                "return_data_hex": (
+                    "be00000000000000" if i == 0
+                    else None),
+                "state_match": True,
+                "lamports_match": True,
+                "return_match": True,
+                "unchanged": True, "model": case[5]})
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "helper_fixture":
+                "proof/cpi-helper-program/deploy/"
+                "meridian_cpi_helper.so",
+            "helper_elf_bytes": 26016,
+            "helper_elf_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_fixture_matches_pin": True,
+            "helper_sbpf_version": 3,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": test_validator.MULTISIG_M,
+            "multisig_n": 3,
+            "members": ["a", "b", "c"],
+            "multisig_account": "multisig",
+            "mint_len": 319, "account_len": 195,
+            "required_account_len": 190,
+            "epoch": 900, "epoch_after": 900,
+            "src_owner": "multisig",
+            "dst_owner": "multisig",
+            "pause_authority_before": "multisig",
+            "pause_authority_after": None,
+            "pause_authority_decoded": None,
+            "config_authority_decoded": "multisig",
+            "withdraw_authority_decoded": "multisig",
+            "paused_after": True,
+            "paused_decoded": True,
+            "guard_src_after": False,
+            "guard_src_decoded": False,
+            "memo_dst_after": False,
+            "memo_dst_decoded": False,
+            "guard_spare_after": True,
+            "delegated_amount_after": 0,
+            "memo_required_error_code": 36,
+            "cpi_guard_locked_error_code": 42,
+            "burn_locked_error_code": 43,
+            "close_locked_error_code": 44,
+            "approve_locked_error_code": 45,
+            "mint_required_error_code": 31,
+            "fee_mismatch_error_code": 32,
+            "non_transferable_error_code": 37,
+            "non_transferable_decoded": True,
+            "immutable_owner_error_code": 34,
+            "insufficient_funds_error_code": 1,
+            "frozen_error_code": 17,
+            "owner_mismatch_error_code": 4,
+            "mint_paused_error_code": 67,
+            "supply_after": 988017,
+            "src_amount_after": 984997,
+            "dst_amount_after": 3007,
+            "dst_withheld_after": 0,
+            "fee_dst_amount_after": 13,
+            "mint_withheld_after": 0,
+            "harvested_amount": 0,
+            "spare_closed": True,
+            "src_tail_hex": "020200080000000000000000000d000000070000001b"
+            "0000000b00010000",
+            "dst_tail_hex": "020200080000000000000000000d000000070000001b"
+            "0000000800010000",
+            "cases": rows}
+
+    def test_multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_shapes(
+            self):
+        cases = self \
+            ._multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 24)
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+        self.assertEqual(
+            cases[0][6], struct.pack("<Q", 190))
+        final = cases[-1][5]
+        self.assertEqual(final["src_amount"], 984997)
+        self.assertEqual(final["dst_amount"], 3007)
+        self.assertEqual(final["fee_dst_amount"], 13)
+        self.assertEqual(final["dst_withheld"], 0)
+        self.assertEqual(final["newer"], (902, 9000, 500))
+        self.assertFalse(final["memo_dst"])
+        self.assertFalse(final["guard_src"])
+        self.assertTrue(final["paused"])
+        self.assertIsNone(final["pause_authority"])
+
+    def test_multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_layout(
+            self):
+        addresses = self \
+            ._multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_addresses()
+        src = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_account_bytes(
+                addresses["mint"], addresses["multisig"],
+                984997, 0, None, 0, 1, (11, False))
+        self.assertEqual(len(src), 195)
+        self.assertEqual(
+            src[165:].hex(),
+            "020200080000000000000000000d000000070000001b"
+            "0000000b00010000")
+        dst = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_account_bytes(
+                addresses["mint"], addresses["multisig"],
+                3007, 0, None, 0, 1, (8, False))
+        self.assertEqual(
+            dst[165:].hex(),
+            "020200080000000000000000000d000000070000001b"
+            "0000000800010000")
+        dec = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_account_decode(dst)
+        self.assertEqual(dec["extension_type"], 8)
+        self.assertFalse(dec["flag"])
+        self.assertEqual(dec["withheld"], 0)
+        self.assertIsNone(test_validator
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_account_decode(
+                bytes(195)))
+        cases = self \
+            ._multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "mint_key": addresses["mint_key"],
+                   "freeze_key": addresses["freeze_key"],
+                   "new_key": addresses["new_key"]}
+        mint = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_mint_bytes(
+                cases[-1][5], pubkeys, 900)
+        self.assertEqual(len(mint), 319)
+        mdec = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_mint_decode(mint)
+        self.assertEqual(mdec["older"], (900, 4000, 250))
+        self.assertEqual(mdec["newer"], (902, 9000, 500))
+        self.assertIsNone(mdec["pause_authority"])
+        self.assertTrue(mdec["paused"])
+        self.assertTrue(mdec["non_transferable"])
+
+    def test_multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_gate(
+            self):
+        leg = self \
+            ._multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_leg()
+        self.assertTrue(test_validator
+            ._multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_leg_ok(leg))
+
+    def test_multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_mutations(
+            self):
+        import copy
+        base = self \
+            ._multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_leg()
+        gate = test_validator \
+            ._multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_leg_ok
+        for mutate in (
+                lambda leg: leg.update(all_agree=False),
+                lambda leg: leg.update(mint_len=278),
+                lambda leg: leg.update(memo_dst_after=True),
+                lambda leg: leg["cases"][10].update(
+                    error_code=36),
+                lambda leg: leg["cases"][13].update(
+                    error_code=42),
+                lambda leg: leg["cases"][25].update(
+                    error_code=67),
+                lambda leg: leg["cases"][39].update(
+                    error_code=37),
+                lambda leg: leg.update(supply_after=1),
+        ):
+            leg = copy.deepcopy(base)
+            mutate(leg)
+            self.assertFalse(gate(leg))
+
+    def test_multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_precedence(
+            self):
+        self.assertEqual(
+            test_validator.LEG_NAMES.count(
+                "token_2022_multisig_memo"
+                "_nontransferable_pausable"
+                "_cpi_guard_transfer_fee"), 1)
+        self.assertEqual(
+            test_validator.MNPCF_NON_TRANSFERABLE_CODE,
+            37)
+        self.assertEqual(
+            test_validator.MNPCF_FEE_MISMATCH_CODE, 32)
+        self.assertEqual(test_validator.MNPCF_MEMO_CODE, 36)
+        self.assertEqual(
+            test_validator.MNPCF_GUARD_LOCKED_CODE, 42)
+        self.assertEqual(test_validator.MNPCF_PAUSED_CODE, 67)
+        self.assertEqual(test_validator.MNPCF_FROZEN_CODE, 17)
+        self.assertEqual(
+            test_validator.MNPCF_MINT_REQUIRED_CODE, 31)
+        cases = self \
+            ._multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_cases()
+        by_label = {case[0]: case for case in cases}
+        # Non-transferable 37 ahead of paused 67,
+        # guard 42, memo 36, plain 31 and wrong
+        # fee 32; frozen source 17 first, frozen
+        # destination 37 ahead of 17.
+        for label in (
+                "direct-wrong-fee-before-gates",
+                "transfer-plain-before-gates",
+                "direct-wrong-fee-no-memo-gated",
+                "cpi-wrong-fee-gated-and-locked",
+                "cpi-wrong-fee-paused-gated-and-locked",
+                "transfer-plain-paused-gated-and-locked",
+                "direct-wrong-fee-with-memo-into-frozen-dst"
+                "-while-paused",
+                "direct-wrong-fee-with-memo-from-frozen-src",
+                "direct-newer-fee-stated-with-memo",
+                "direct-wrong-fee-no-memo-stranded-paused"
+                "-gated"):
+            self.assertFalse(by_label[label][2], label)
+        for label in (
+                "approve-direct-before-gates",
+                "burn-cpi-delegate-while-locked",
+                "mint-to-gated-dst-while-locked",
+                "set-transfer-fee-two-members",
+                "harvest-dst-withheld-to-mint-no-memo",
+                "withdraw-from-mint-to-fee-dst-two-members",
+                "clear-pause-authority-while-paused",
+                "disable-memo-two-members-stranded-paused"):
+            self.assertTrue(by_label[label][2], label)
+
 
 
 class LegFilterTest(unittest.TestCase):
