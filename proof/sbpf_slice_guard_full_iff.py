@@ -67,7 +67,9 @@ import sbpf_whole_text as wt  # noqa: E402
 
 FIXTURE = ss.FIXTURE
 OWN_RECEIPT = ("memo-slice-guard-"
-               "full-iff-2026-12-31.json")
+               "full-iff-2026-12-31.json",
+               "memo-slice-guard-"
+               "failure-2026-12-31.json")
 
 NEW_THEOREMS = [
     "memoCompose_correspondence_iff",
