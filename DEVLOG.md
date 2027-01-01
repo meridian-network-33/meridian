@@ -3303,3 +3303,84 @@ authority, IDL and security metadata
 absent, behavior unchecked, fresh, not
 audit. Vercel wait git only.
 1827 tests.
+
+## 2027-01-01 iteration 104
+Validator: standalone confidential fee
+and confidential mint/burn multisig
+leg, 54 cases on a 680-byte mint with
+TransferFeeConfig, ConfidentialTransfer
+Mint, ConfidentialTransferFeeConfig
+and ConfidentialMintBurn extensions.
+One 2-of-3 multisig is mint,
+confidential and confidential-fee
+authority beside holder transfer-fee
+authorities, holder accounts 178-byte
+with only the required TransferFee
+Amount tail, spare 499-byte mint
+samples fee and mint/burn
+initialization overwriting in place,
+then InitializeMint2 on the spare
+refuses the invalid combination
+Custom 51. Re-initializing the live
+mint Custom 6, unknown
+subdiscriminants Custom 12. Standard
+MintTo and MintToChecked refuse
+conversion Custom 65 before decimals,
+BurnChecked checks decimals Custom 18
+first, freeze gates Custom 17.
+Permissionless harvest skips the
+source, disabling takes the threshold,
+harvest then refuses Custom 56,
+enabling restores it. SetAuthority
+type 11 rotates the fee authority to
+a plain key and back, clearing it at
+threshold strands the toggle: enable
+and disable Custom 29, rotate and
+clear again Custom 15, harvest keeps
+landing. UpdateDecryptableSupply and
+ApplyPendingBurn take the
+mint-authority threshold, zero
+pending burn modeled applied to zero
+supply. ZK proofs and confidential
+transfer, mint and burn operations
+not exercised. Modeled precedence, CI
+lookup shard verifies; flip model,
+checker and tests together if the
+shard proves opposite.
+Bridge: entropy dyadic in
+BridgeDistance, every cause cell code
+length two and weight one quarter,
+four lengths exactly fill the Kraft
+budget scaled by four, count weights
+1, 2, 1 quarters symmetric under
+complement, joint entropy at most two
+bits with the uniform dyadic code
+attaining it, holds 153 fails 134
+over 287 executions, census 47.8%
+equivalence not proved. Entropy
+receipt added to later-receipt
+exclusions in all modules.
+Iter102 CI: validator and tests
+cancelled, no reds. Iter103 CI:
+validator core, token-ata and lookup
+shards failed, tests failed; the
+rebalance exposed stack legs hidden
+behind multisig-d timeouts. Fixed in
+this push: interest stack leg used
+the shorter group-only mint decoder
+(KeyError), decoded dicts spread raw
+pubkey bytes into JSON output, and a
+cloned constants block defined 37
+names twice. Rerun pending at ship.
+Receipt Nosana Staking hundred and
+seventh, official nosana-programs
+README mainnet listing reverified at
+issuance, off-curve PDA authority,
+verified build record predates the
+current deployment so it does not
+cover the current bytes, IDL present
+and mutable under no metadata
+authority, security metadata absent,
+behavior unchecked, fresh, not
+audit. Vercel wait git only.
+1842 tests.
