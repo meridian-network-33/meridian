@@ -274,7 +274,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
     own, each trace tied to its decided
     chunks."""
     return sc.prior_cases(
-        receipts_dir, exclude={OWN_RECEIPT})
+        receipts_dir, exclude={OWN_RECEIPT,
+                 "memo-slice-guard-"
+                 "fibers-2027-01-01.json"})
 
 
 def census_data(elf, cases):
@@ -350,7 +352,9 @@ def decided_rows(cases, receipts_dir=sc.RECEIPTS):
     recorded = {}
     for path in sorted(
             Path(receipts_dir).glob("*.json")):
-        if path.name == OWN_RECEIPT:
+        if path.name in (OWN_RECEIPT,
+                         "memo-slice-guard-"
+                         "fibers-2027-01-01.json"):
             continue
         receipt = json.loads(path.read_text())
         for case in receipt.get("cases") or []:
