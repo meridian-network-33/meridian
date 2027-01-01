@@ -41836,6 +41836,162 @@ theorem serEntry_bridge_distance_trichotomy_de_morgan
       hvalid, hinvalid]
 
 
+/-- Gray code on cause cells: keep the
+    signer cause and xor it into the
+    data cause. Accept and invalid-only
+    are fixed, unsigned-only and both
+    exchange, and the four cells cycle
+    accept, invalid-only, both,
+    unsigned-only by one coordinate at
+    a time. -/
+def memoCauseGray (p : Bool × Bool) :
+    Bool × Bool :=
+  (p.1, xor p.1 p.2)
+
+/-- Gray involution and fixed cells:
+    the map is its own inverse, so
+    decoding is encoding, and a cell
+    is fixed exactly when the signer
+    cause is absent. -/
+theorem memoGrayCode_involution_fixed
+    (p : Bool × Bool) :
+    memoCauseGray (memoCauseGray p) = p
+    ∧ (memoCauseGray p = p ↔ p.1 = false)
+    ∧ (memoCauseGray p ≠ p ↔ p.1 = true) := by
+  obtain ⟨a, b⟩ := p
+  cases a <;> cases b <;>
+    simp [memoCauseGray]
+
+/-- Gray code and distance: the model
+    code is invariant, the conjunction
+    of the Gray cell holds exactly on
+    unsigned-only, and Hamming distance
+    from a cell to its Gray image is
+    one exactly on signer-cause
+    cells. -/
+theorem memoGrayCode_code_distance
+    (p : Bool × Bool) :
+    memoCauseOr (memoCauseGray p)
+      = memoCauseOr p
+    ∧ (memoCauseAnd (memoCauseGray p)
+        = true ↔ p = (true, false))
+    ∧ memoCauseHamming p
+        (memoCauseGray p)
+      = (if p.1 then 1 else 0) := by
+  obtain ⟨a, b⟩ := p
+  cases a <;> cases b <;>
+    simp [memoCauseGray, memoCauseOr,
+      memoCauseAnd, memoCauseHamming]
+
+/-- Gray cycle: accept, invalid-only,
+    both and unsigned-only in that
+    order, consecutive cells at Hamming
+    distance one, wrap included, and
+    the Gray map exchanges the last
+    two while fixing the first
+    two. -/
+theorem memoGrayCode_cycle :
+    memoCauseHamming (false, false)
+        (false, true) = 1
+    ∧ memoCauseHamming (false, true)
+        (true, true) = 1
+    ∧ memoCauseHamming (true, true)
+        (true, false) = 1
+    ∧ memoCauseHamming (true, false)
+        (false, false) = 1
+    ∧ memoCauseGray (true, true)
+        = (true, false)
+    ∧ memoCauseGray (true, false)
+        = (true, true) := by
+  decide
+
+/-- Gray complement: flipping both
+    causes before the Gray map flips
+    only the signer coordinate of the
+    Gray image, the xor coordinate is
+    unchanged. -/
+theorem memoGrayCode_complement
+    (p : Bool × Bool) :
+    memoCauseGray
+        (memoCauseFlip (true, true) p)
+      = memoCauseFlip (true, false)
+          (memoCauseGray p) := by
+  obtain ⟨a, b⟩ := p
+  cases a <;> cases b <;>
+    rfl
+
+/-- Gray cells, kernel decided: accept
+    and invalid-only fixed, unsigned-
+    only and both exchanged. -/
+theorem memoGrayCode_examples :
+    memoCauseGray
+        (memoCausePair [true] [0x68, 0x69])
+      = (false, false)
+    ∧ memoCauseGray
+        (memoCausePair [true] [0xFF])
+      = (false, true)
+    ∧ memoCauseGray
+        (memoCausePair [false] [0x68, 0x69])
+      = (true, true)
+    ∧ memoCauseGray
+        (memoCausePair [false] [0xFF])
+      = (true, false) := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    Gray code: iteration 106 remainder
+    plus the accepting cell fixed and
+    the both cell exchanged with
+    unsigned-only. Correspondence on
+    any particular or unrun execution
+    is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_gray_code
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ memoCauseGray
+          (memoCausePair signers data)
+        = (false, false)
+      ∧ memoCauseGray
+          (memoCausePair signers' data')
+        = (true, false) := by
+  obtain ⟨hbd, hlt, -, -⟩ :=
+    serEntry_bridge_distance_trichotomy_de_morgan
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  have hall' : signers.all id = true :=
+    List.all_eq_true.mpr (fun t ht => hall t ht)
+  have hfalse' : signers'.all id = false := by
+    cases h : signers'.all id with
+    | false => rfl
+    | true =>
+      exfalso
+      have h2 :=
+        List.all_eq_true.mp h false hfalse
+      simp at h2
+  refine ⟨hbd, hlt, ?_, ?_⟩ <;>
+    simp [memoCauseGray, memoCausePair,
+      hall', hfalse', hvalid, hinvalid]
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
