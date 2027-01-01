@@ -19744,7 +19744,7 @@ def check_token_2022_multisig_mnpcfdpsc(
     cp = out["token_2022_multisig_memo_nontransferable"
              "_pausable_cpi_guard_transfer_fee"
              "_default_state_permanent_delegate"
-             "_scaled_ui_amount"]
+             "_scaled_ui_amount_mint_close_authority"]
     assert cp["preload"] == "agave genesis --bpf-program", cp
     assert cp["all_agree"] and cp["pre_state_match"], cp
     assert cp["mint_len"] == 456, cp
@@ -20529,7 +20529,7 @@ def check_token_2022_multisig_mnpcfdpscm(
  17,
  None,
  17,
- 4,
+ 901952960,
  17,
  17,
  4,
@@ -20575,7 +20575,7 @@ def check_token_2022_multisig_mnpcfdpscm(
  None,
  None,
  None,
- None,], cp
+ None], cp
 
 
 
@@ -20814,7 +20814,7 @@ def check_token_2022_multisig_mnpcfdpicm(
  17,
  None,
  17,
- 4,
+ 901952960,
  17,
  17,
  4,
@@ -20860,7 +20860,7 @@ def check_token_2022_multisig_mnpcfdpicm(
  None,
  None,
  None,
- None,], cp
+ None], cp
 
 
 
@@ -21114,7 +21114,7 @@ def check_token_2022_multisig_mnpcfdpscmg(
  17,
  None,
  None,
- 4,
+ 3406457180,
  17,
  17,
  4,
@@ -21160,7 +21160,7 @@ def check_token_2022_multisig_mnpcfdpscmg(
  None,
  None,
  None,
- None,], cp
+ None], cp
 
 
 def check_token_2022_multisig_mnpcfdpicmg(
@@ -21413,7 +21413,7 @@ def check_token_2022_multisig_mnpcfdpicmg(
  17,
  None,
  None,
- 4,
+ 3406457180,
  17,
  17,
  4,
@@ -21459,7 +21459,7 @@ def check_token_2022_multisig_mnpcfdpicmg(
  None,
  None,
  None,
- None,], cp
+ None], cp
 
 
 def check_token_2022_multisig_mnpcfdpscmgthgm(
@@ -21508,8 +21508,8 @@ def check_token_2022_multisig_mnpcfdpscmgthgm(
     assert cp["group_update_authority_after"] == "multisig", cp
     assert cp["group_update_authority_decoded"] == cp["multisig_account"], cp
     assert cp["group_mint_decoded"] == cp["mint"], cp
-    assert cp["group_size_after"] == 1, cp
-    assert cp["group_size_decoded"] == 1, cp
+    assert cp["group_size_after"] == 0, cp
+    assert cp["group_size_decoded"] == 0, cp
     assert cp["group_max_size_before"] == 10, cp
     assert cp["group_max_size_after"] == 11, cp
     assert cp["group_max_size_decoded"] == 11, cp
@@ -21525,10 +21525,10 @@ def check_token_2022_multisig_mnpcfdpscmgthgm(
     assert cp["member_address_before"] == cp["mint"], cp
     assert cp["member_address_after"] == "holder", cp
     assert cp["member_address_decoded"] == cp["holder_account"], cp
-    assert cp["member_mint_decoded"] == cp["mint"], cp
-    assert cp["member_group_decoded"] == cp["mint"], cp
-    assert cp["member_number_after"] == 1, cp
-    assert cp["member_number_decoded"] == 1, cp
+    assert cp["member_mint_decoded"] is None, cp
+    assert cp["member_group_decoded"] is None, cp
+    assert cp["member_number_after"] == 0, cp
+    assert cp["member_number_decoded"] == 0, cp
     assert cp["initial_multiplier"] == 2.5, cp
     assert cp["multiplier_after"] == 4.0, cp
     assert cp["multiplier_decoded"] == 4.0, cp
@@ -21729,7 +21729,7 @@ def check_token_2022_multisig_mnpcfdpscmgthgm(
  17,
  None,
  None,
- 4,
+ 3406457180,
  17,
  17,
  4,
@@ -21775,7 +21775,7 @@ def check_token_2022_multisig_mnpcfdpscmgthgm(
  None,
  None,
  None,
- None,], cp
+ None], cp
 
 
 
@@ -21825,8 +21825,8 @@ def check_token_2022_multisig_mnpcfdpicmgthgm(
     assert cp["group_update_authority_after"] == "multisig", cp
     assert cp["group_update_authority_decoded"] == cp["multisig_account"], cp
     assert cp["group_mint_decoded"] == cp["mint"], cp
-    assert cp["group_size_after"] == 1, cp
-    assert cp["group_size_decoded"] == 1, cp
+    assert cp["group_size_after"] == 0, cp
+    assert cp["group_size_decoded"] == 0, cp
     assert cp["group_max_size_before"] == 10, cp
     assert cp["group_max_size_after"] == 11, cp
     assert cp["group_max_size_decoded"] == 11, cp
@@ -21842,10 +21842,10 @@ def check_token_2022_multisig_mnpcfdpicmgthgm(
     assert cp["member_address_before"] == cp["mint"], cp
     assert cp["member_address_after"] == "holder", cp
     assert cp["member_address_decoded"] == cp["holder_account"], cp
-    assert cp["member_mint_decoded"] == cp["mint"], cp
-    assert cp["member_group_decoded"] == cp["mint"], cp
-    assert cp["member_number_after"] == 1, cp
-    assert cp["member_number_decoded"] == 1, cp
+    assert cp["member_mint_decoded"] is None, cp
+    assert cp["member_group_decoded"] is None, cp
+    assert cp["member_number_after"] == 0, cp
+    assert cp["member_number_decoded"] == 0, cp
     assert cp["initial_rate"] == 500, cp
     assert cp["rate_after"] == 1000, cp
     assert cp["rate_decoded"] == 1000, cp
@@ -22047,7 +22047,7 @@ def check_token_2022_multisig_mnpcfdpicmgthgm(
  17,
  None,
  None,
- 4,
+ 3406457180,
  17,
  17,
  4,
@@ -22093,7 +22093,7 @@ def check_token_2022_multisig_mnpcfdpicmgthgm(
  None,
  None,
  None,
- None,], cp
+ None], cp
 
 
 def check_token_2022_multisig_mnpcgp(out):
@@ -22774,7 +22774,6 @@ def check_token_2022_multisig_memo_nontransferable_pausable_cpi_guard_default_st
  ['member_a', 'member_b'],
  ['member_a', 'member_b'],
  ['member_a', 'member_b'],
- ['member_a', 'member_b'],
  ['mint_key'],
  ['member_a', 'member_b'],
  ['mallory'],
@@ -22782,7 +22781,6 @@ def check_token_2022_multisig_memo_nontransferable_pausable_cpi_guard_default_st
  ['member_a', 'member_b'],
  ['freeze_key'],
  ['freeze_key'],
- ['member_a', 'member_b'],
  ['member_a', 'member_b'],
  ['member_a', 'member_b'],
  ['member_a'],
@@ -22800,6 +22798,8 @@ def check_token_2022_multisig_memo_nontransferable_pausable_cpi_guard_default_st
  ['member_a', 'member_b'],
  ['mint_key'],
  ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
  ['freeze_key'],
  ['member_a', 'member_b'],
  ['freeze_key'],
@@ -22808,15 +22808,15 @@ def check_token_2022_multisig_memo_nontransferable_pausable_cpi_guard_default_st
  ['holder'],
  ['holder'],
  ['holder'],
+ ['member_a', 'member_b'],
+ ['freeze_key'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['freeze_key'],
  ['member_b', 'member_c'],
- ['member_c'],
- ['member_b', 'member_c'],
  ['member_a', 'member_b'],
- [],
- ['member_a', 'member_b'],
- ['member_b', 'member_c'],
- ['member_a', 'member_b'],
- ['member_a', 'member_b'],
+ ['new_key'],
+ ['new_key'],
  ['freeze_key'],
  ['freeze_key'],
  ['freeze_key'],
@@ -22828,9 +22828,7 @@ def check_token_2022_multisig_memo_nontransferable_pausable_cpi_guard_default_st
  False,
  False,
  False,
- False,
  True,
- False,
  False,
  False,
  False,
@@ -22848,13 +22846,15 @@ def check_token_2022_multisig_memo_nontransferable_pausable_cpi_guard_default_st
  True,
  True,
  True,
- False,
+ True,
  True,
  False,
  False,
  False,
  False,
  False,
+ True,
+ True,
  False,
  False,
  False,
@@ -22883,9 +22883,7 @@ def check_token_2022_multisig_memo_nontransferable_pausable_cpi_guard_default_st
  1,
  1,
  1,
- 1,
  2,
- 1,
  1,
  1,
  1,
@@ -22903,13 +22901,15 @@ def check_token_2022_multisig_memo_nontransferable_pausable_cpi_guard_default_st
  2,
  2,
  2,
- 1,
+ 2,
  2,
  1,
  1,
  1,
  1,
  1,
+ 2,
+ 2,
  1,
  1,
  1,

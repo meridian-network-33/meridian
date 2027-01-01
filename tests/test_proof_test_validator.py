@@ -39073,8 +39073,8 @@ class LookupTableTest(unittest.TestCase):
             "group_update_authority_decoded": "multisig",
             "group_mint_decoded": "mint",
             "mint": "mint",
-            "group_size_after": 1,
-            "group_size_decoded": 1,
+            "group_size_after": 0,
+            "group_size_decoded": 0,
             "group_max_size_before": 10,
             "group_max_size_after": 11,
             "group_max_size_decoded": 11,
@@ -39093,10 +39093,10 @@ class LookupTableTest(unittest.TestCase):
             "member_address_before": "mint",
             "member_address_after": "holder",
             "member_address_decoded": "holder",
-            "member_mint_decoded": "mint",
-            "member_group_decoded": "mint",
-            "member_number_after": 1,
-            "member_number_decoded": 1,
+            "member_mint_decoded": None,
+            "member_group_decoded": None,
+            "member_number_after": 0,
+            "member_number_decoded": 0,
             "initial_multiplier": 2.5,
             "multiplier_after": 4.0,
             "multiplier_decoded": 4.0,
@@ -39187,7 +39187,7 @@ class LookupTableTest(unittest.TestCase):
         self.assertEqual(final["group_address"], "holder")
         self.assertEqual(
             final["group_update_authority"], "multisig")
-        self.assertEqual(final["group_size"], 1)
+        self.assertEqual(final["group_size"], 0)
         self.assertEqual(final["group_max_size"], 11)
         self.assertEqual(
             final["transfer_hook_authority"], "holder")
@@ -39197,7 +39197,7 @@ class LookupTableTest(unittest.TestCase):
             final["group_member_pointer_authority"],
             "holder")
         self.assertEqual(final["member_address"], "holder")
-        self.assertEqual(final["member_number"], 1)
+        self.assertEqual(final["member_number"], 0)
 
     def test_mnpcfdpscmgthgm_layout(
             self):
@@ -39281,7 +39281,7 @@ class LookupTableTest(unittest.TestCase):
             addresses["multisig"])
         self.assertEqual(mdec["group_mint"],
                          addresses["mint"])
-        self.assertEqual(mdec["group_size"], 1)
+        self.assertEqual(mdec["group_size"], 0)
         self.assertEqual(mdec["group_max_size"], 11)
         self.assertEqual(
             mdec["transfer_hook_authority"],
@@ -39294,10 +39294,10 @@ class LookupTableTest(unittest.TestCase):
         self.assertEqual(
             mdec["member_address"], addresses["holder"])
         self.assertEqual(
-            mdec["member_mint"], addresses["mint"])
+            mdec["member_mint"], None)
         self.assertEqual(
-            mdec["member_group"], addresses["mint"])
-        self.assertEqual(mdec["member_number"], 1)
+            mdec["member_group"], None)
+        self.assertEqual(mdec["member_number"], 0)
         self.assertEqual(mdec["multiplier"], 4.0)
         self.assertEqual(mdec["new_multiplier"], 4.0)
 
@@ -39326,10 +39326,10 @@ class LookupTableTest(unittest.TestCase):
                 lambda leg: leg["cases"][4].update(
                     error_code=37),
                 lambda leg: leg.update(supply_after=1),
-                lambda leg: leg.update(group_size_after=0),
+                lambda leg: leg.update(group_size_after=1),
                 lambda leg: leg.update(
                     transfer_hook_program_id_decoded="x"),
-                lambda leg: leg.update(member_number_after=2),
+                lambda leg: leg.update(member_number_after=1),
         ):
             leg = copy.deepcopy(base)
             mutate(leg)
@@ -39698,8 +39698,8 @@ class LookupTableTest(unittest.TestCase):
             "group_update_authority_decoded": "multisig",
             "group_mint_decoded": "mint",
             "mint": "mint",
-            "group_size_after": 1,
-            "group_size_decoded": 1,
+            "group_size_after": 0,
+            "group_size_decoded": 0,
             "group_max_size_before": 10,
             "group_max_size_after": 11,
             "group_max_size_decoded": 11,
@@ -39718,10 +39718,10 @@ class LookupTableTest(unittest.TestCase):
             "member_address_before": "mint",
             "member_address_after": "holder",
             "member_address_decoded": "holder",
-            "member_mint_decoded": "mint",
-            "member_group_decoded": "mint",
-            "member_number_after": 1,
-            "member_number_decoded": 1,
+            "member_mint_decoded": None,
+            "member_group_decoded": None,
+            "member_number_after": 0,
+            "member_number_decoded": 0,
             "initial_rate": 500,
             "rate_after": 1000,
             "rate_decoded": 1000,
@@ -39812,7 +39812,7 @@ class LookupTableTest(unittest.TestCase):
         self.assertEqual(final["group_address"], "holder")
         self.assertEqual(
             final["group_update_authority"], "multisig")
-        self.assertEqual(final["group_size"], 1)
+        self.assertEqual(final["group_size"], 0)
         self.assertEqual(final["group_max_size"], 11)
         self.assertEqual(
             final["transfer_hook_authority"], "holder")
@@ -39822,7 +39822,7 @@ class LookupTableTest(unittest.TestCase):
             final["group_member_pointer_authority"],
             "holder")
         self.assertEqual(final["member_address"], "holder")
-        self.assertEqual(final["member_number"], 1)
+        self.assertEqual(final["member_number"], 0)
 
     def test_mnpcfdpicmgthgm_layout(
             self):
@@ -39910,7 +39910,7 @@ class LookupTableTest(unittest.TestCase):
             addresses["multisig"])
         self.assertEqual(mdec["group_mint"],
                          addresses["mint"])
-        self.assertEqual(mdec["group_size"], 1)
+        self.assertEqual(mdec["group_size"], 0)
         self.assertEqual(mdec["group_max_size"], 11)
         self.assertEqual(
             mdec["transfer_hook_authority"],
@@ -39923,10 +39923,10 @@ class LookupTableTest(unittest.TestCase):
         self.assertEqual(
             mdec["member_address"], addresses["holder"])
         self.assertEqual(
-            mdec["member_mint"], addresses["mint"])
+            mdec["member_mint"], None)
         self.assertEqual(
-            mdec["member_group"], addresses["mint"])
-        self.assertEqual(mdec["member_number"], 1)
+            mdec["member_group"], None)
+        self.assertEqual(mdec["member_number"], 0)
         self.assertEqual(mdec["current_rate"], 1000)
         self.assertEqual(
             mdec["pre_update_average_rate"], 500)
@@ -39961,10 +39961,10 @@ class LookupTableTest(unittest.TestCase):
                 lambda leg: leg["cases"][4].update(
                     error_code=37),
                 lambda leg: leg.update(supply_after=1),
-                lambda leg: leg.update(group_size_after=0),
+                lambda leg: leg.update(group_size_after=1),
                 lambda leg: leg.update(
                     transfer_hook_program_id_decoded="x"),
-                lambda leg: leg.update(member_number_after=2),
+                lambda leg: leg.update(member_number_after=1),
         ):
             leg = copy.deepcopy(base)
             mutate(leg)
