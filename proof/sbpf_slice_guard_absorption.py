@@ -302,6 +302,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
         receipts_dir, exclude={OWN_RECEIPT,
                              "memo-slice-guard-"
                              "hamming-metric-"
+                             "2027-01-01.json",
+                             "memo-slice-guard-"
+                             "polynomial-"
                              "2027-01-01.json"})
 
 

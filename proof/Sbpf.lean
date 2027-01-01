@@ -40991,6 +40991,147 @@ theorem serEntry_bridge_distance_trichotomy_hamming_metric
       (memoCausePair signers data)
       (memoCausePair signers data)).1⟩
 
+/-- The quadratic polynomial in the cause
+    count: count times three minus count,
+    halved. On the reachable counts it
+    gives 0, 1 and 1. -/
+def memoCodePolynomial (n : Nat) : Nat :=
+  n * (3 - n) / 2
+
+/-- Polynomial code: the model code is
+    the quadratic polynomial in the cause
+    count, code equals count times three
+    minus count over two. -/
+theorem memoCode_eq_polynomial
+    (signers : List Bool)
+    (data : List Nat) :
+    memoModelCode signers data
+      = memoCodePolynomial
+          (memoCauseCount signers data) := by
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoModelCode, memoAcceptsOk,
+      memoCauseCount, memoCodePolynomial,
+      ha, hv]
+
+/-- Polynomial values: the polynomial is
+    0 at count 0, 1 at counts 1 and 2,
+    and 0 again at the unreachable
+    count 3, with twice the code equal
+    to count times three minus count on
+    every reachable count. -/
+theorem memoCodePolynomial_values
+    (signers : List Bool)
+    (data : List Nat) :
+    memoCodePolynomial 0 = 0
+    ∧ memoCodePolynomial 1 = 1
+    ∧ memoCodePolynomial 2 = 1
+    ∧ memoCodePolynomial 3 = 0
+    ∧ 2 * memoModelCode signers data
+        = memoCauseCount signers data
+          * (3 - memoCauseCount signers data) := by
+  refine ⟨rfl, rfl, rfl, rfl, ?_⟩
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoModelCode, memoAcceptsOk,
+      memoCauseCount, ha, hv]
+
+/-- Polynomial symmetry: on a reachable
+    count the polynomial agrees with its
+    reflection three minus count, so the
+    single-cause counts 1 and 2 share
+    code 1 and count 0 pairs with the
+    unreachable count 3 at code 0. -/
+theorem memoCodePolynomial_symmetry
+    (signers : List Bool)
+    (data : List Nat) :
+    memoCodePolynomial
+        (memoCauseCount signers data)
+      = memoCodePolynomial
+          (3 - memoCauseCount signers data)
+    ∧ (memoCauseCount signers data = 0
+        ↔ memoModelCode signers data = 0)
+    ∧ ((memoCauseCount signers data = 1
+          ∨ memoCauseCount signers data = 2)
+        ↔ memoModelCode signers data = 1) := by
+  refine ⟨?_, (memoCauseCount_eq_zero_iff
+    signers data).2, ?_⟩
+  · cases ha : signers.all id <;>
+      cases hv : memoValidUtf8 data <;>
+      simp [memoCauseCount,
+        memoCodePolynomial, ha, hv]
+  · cases ha : signers.all id <;>
+      cases hv : memoValidUtf8 data <;>
+      simp [memoCauseCount, memoModelCode,
+        memoAcceptsOk, ha, hv]
+
+/-- Polynomial cells, kernel decided:
+    accept has count 0 and code 0, each
+    single cause has count 1 and code 1,
+    and both causes have count 2 and
+    code 1, each code the polynomial in
+    its count. -/
+theorem memoPolynomial_examples :
+    memoModelCode [true] [0x68, 0x69]
+      = memoCodePolynomial
+          (memoCauseCount [true] [0x68, 0x69])
+    ∧ memoModelCode [false] [0x68, 0x69]
+      = memoCodePolynomial
+          (memoCauseCount [false] [0x68, 0x69])
+    ∧ memoModelCode [true] [0xFF]
+      = memoCodePolynomial
+          (memoCauseCount [true] [0xFF])
+    ∧ memoModelCode [false] [0xFF]
+      = memoCodePolynomial
+          (memoCauseCount [false] [0xFF])
+    ∧ memoCauseCount [false] [0xFF] = 2 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    the polynomial code: iteration 101
+    remainder plus the accepting input
+    at count 0 code 0 and the unsigned
+    invalid input at count 2 code 1,
+    each code the polynomial in its
+    count. Correspondence on any
+    particular or unrun execution is
+    not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_polynomial
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ memoModelCode signers data
+          = memoCodePolynomial
+              (memoCauseCount signers data)
+      ∧ memoModelCode signers' data'
+          = memoCodePolynomial
+              (memoCauseCount signers' data') := by
+  obtain ⟨hbd, hlt, -, -⟩ :=
+    serEntry_bridge_distance_trichotomy_hamming_metric
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  exact ⟨hbd, hlt,
+    memoCode_eq_polynomial signers data,
+    memoCode_eq_polynomial signers' data'⟩
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
