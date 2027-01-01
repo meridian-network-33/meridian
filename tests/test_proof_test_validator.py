@@ -37362,6 +37362,588 @@ class LookupTableTest(unittest.TestCase):
                 "-while-paused"):
             self.assertTrue(by_label[label][2], label)
 
+    def _mnpcfdpicmg_addresses(
+            self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "freeze_key", "new_key", "payer",
+                 "multisig", "mint", "src", "dst",
+                 "fee_dst", "spare", "helper")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=210)}
+
+    def _mnpcfdpicmg_cases(
+            self):
+        addresses = self \
+            ._mnpcfdpicmg_addresses()
+        return list(test_validator
+            .multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_cases(
+                addresses, 900))
+
+    def _mnpcfdpicmg_leg(
+            self):
+        cases = self \
+            ._mnpcfdpicmg_cases()
+        codes = [
+ None,
+ 6,
+ 6,
+ 6,
+ 17,
+ None,
+ None,
+ 4,
+ 17,
+ 17,
+ 4,
+ None,
+ 17,
+ None,
+ None,
+ 37,
+ 4,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 37,
+ 45,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ 67,
+ 67,
+ None,
+ 28,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 28,
+ None,
+ None,
+ 15,
+ None,
+ None,
+ None,
+ None,]
+        kinds = [
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ None,
+ None,
+ 'MissingRequiredSignature',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',]
+        via = [
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,]
+        rows = []
+        for i, case in enumerate(cases):
+            rows.append({
+                "label": case[0], "actual_ok": case[2],
+                "error_kind": kinds[i],
+                "error_code": codes[i],
+                "signers": list(case[4]),
+                "via_cpi": via[i],
+                "cpi_max_depth": 2 if via[i] else 1,
+                "return_data_hex": (
+                    "be00000000000000" if i == 0
+                    else None),
+                "state_match": True,
+                "lamports_match": True,
+                "return_match": True,
+                "unchanged": True, "model": case[5]})
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "helper_fixture":
+                "proof/cpi-helper-program/deploy/"
+                "meridian_cpi_helper.so",
+            "helper_elf_bytes": 26016,
+            "helper_elf_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_fixture_matches_pin": True,
+            "helper_sbpf_version": 3,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": test_validator.MULTISIG_M,
+            "multisig_n": 3,
+            "members": ["a", "b", "c"],
+            "multisig_account": "multisig",
+            "mint_len": 767, "account_len": 195,
+            "required_account_len": 190,
+            "epoch": 900, "epoch_after": 900,
+            "src_owner": "multisig",
+            "dst_owner": "multisig",
+            "pause_authority_before": "multisig",
+            "pause_authority_after": None,
+            "pause_authority_decoded": None,
+            "config_authority_decoded": "multisig",
+            "withdraw_authority_decoded": "multisig",
+            "paused_after": True,
+            "paused_decoded": True,
+            "default_state_after": 1,
+            "default_state_decoded": 1,
+            "holder_account": "holder",
+            "permanent_delegate_before": "holder",
+            "permanent_delegate_after": "multisig",
+            "permanent_delegate_decoded": "multisig",
+            "freeze_authority_after": None,
+            "rate_authority_before": "multisig",
+            "rate_authority_after": None,
+            "rate_authority_decoded": None,
+            "mint_close_authority_before": "multisig",
+            "mint_close_authority_after": "holder",
+            "mint_close_authority_decoded": "holder",
+            "mint_has_supply_error_code": 28,
+            "pointer_authority_before": "multisig",
+            "pointer_authority_after": "multisig",
+            "pointer_authority_decoded": "multisig",
+            "metadata_address_before": "mint",
+            "metadata_address_after": "holder",
+            "metadata_address_decoded": "holder",
+            "metadata_update_authority_before": "holder",
+            "metadata_update_authority_after": "multisig",
+            "metadata_update_authority_decoded": "multisig",
+            "metadata_name_after": "Mrd00",
+            "metadata_name_decoded": "Mrd00",
+            "metadata_symbol_after": "MRX",
+            "metadata_symbol_decoded": "MRX",
+            "metadata_uri_after": "00x",
+            "metadata_uri_decoded": "00x",
+            "group_pointer_authority_before": "multisig",
+            "group_pointer_authority_after": "holder",
+            "group_pointer_authority_decoded": "holder",
+            "group_address_before": "mint",
+            "group_address_after": "holder",
+            "group_address_decoded": "holder",
+            "group_update_authority_before": "holder",
+            "group_update_authority_after": "multisig",
+            "group_update_authority_decoded": "multisig",
+            "group_mint_decoded": "mint",
+            "mint": "mint",
+            "group_size_after": 0,
+            "group_size_decoded": 0,
+            "group_max_size_before": 10,
+            "group_max_size_after": 11,
+            "group_max_size_decoded": 11,
+            "initial_rate": 500,
+            "rate_after": 1000,
+            "rate_decoded": 1000,
+            "pre_update_average_rate_decoded": 500,
+            "mint_cannot_freeze_error_code": 16,
+            "no_authority_error_code": 29,
+            "guard_src_after": True,
+            "guard_src_decoded": True,
+            "memo_dst_after": True,
+            "memo_dst_decoded": True,
+            "guard_spare_after": True,
+            "delegated_amount_after": 50000,
+            "memo_required_error_code": 36,
+            "cpi_guard_locked_error_code": 42,
+            "burn_locked_error_code": 43,
+            "close_locked_error_code": 44,
+            "approve_locked_error_code": 45,
+            "mint_required_error_code": 31,
+            "fee_mismatch_error_code": 32,
+            "non_transferable_error_code": 37,
+            "non_transferable_decoded": True,
+            "immutable_owner_error_code": 34,
+            "insufficient_funds_error_code": 1,
+            "frozen_error_code": 17,
+            "owner_mismatch_error_code": 4,
+            "mint_paused_error_code": 67,
+            "supply_after": 988017,
+            "src_amount_after": 984997,
+            "dst_amount_after": 3007,
+            "dst_withheld_after": 0,
+            "fee_dst_amount_after": 13,
+            "mint_withheld_after": 0,
+            "harvested_amount": 0,
+            "spare_closed": True,
+            "src_tail_hex": "020200080000000000000000000d000000070000001b"
+            "0000000b00010001",
+            "dst_tail_hex": "020200080000000000000000000d000000070000001b"
+            "0000000800010001",
+            "cases": rows}
+
+    def test_mnpcfdpicmg_shapes(
+            self):
+        cases = self \
+            ._mnpcfdpicmg_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 29)
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+        self.assertEqual(
+            cases[0][6], struct.pack("<Q", 190))
+        final = cases[-1][5]
+        self.assertEqual(final["src_amount"], 984997)
+        self.assertEqual(final["dst_amount"], 3007)
+        self.assertEqual(final["fee_dst_amount"], 13)
+        self.assertEqual(final["dst_withheld"], 0)
+        self.assertEqual(final["newer"], (902, 9000, 500))
+        self.assertTrue(final["memo_dst"])
+        self.assertTrue(final["guard_src"])
+        self.assertTrue(final["paused"])
+        self.assertIsNone(final["pause_authority"])
+        self.assertIsNone(final["freeze_authority"])
+        self.assertEqual(final["default_state"], 1)
+        self.assertEqual(
+            final["permanent_delegate"], "multisig")
+        self.assertIsNone(final["rate_authority"])
+        self.assertEqual(
+            final["mint_close_authority"], "holder")
+        self.assertEqual(final["current_rate"], 1000)
+        self.assertEqual(
+            final["delegated_amount"], 50000)
+        self.assertEqual(final["dst_state"], 2)
+        self.assertEqual(
+            final["pointer_authority"], "multisig")
+        self.assertEqual(
+            final["metadata_address"], "holder")
+        self.assertEqual(
+            final["metadata_update_authority"],
+            "multisig")
+        self.assertEqual(final["metadata_name"], "Mrd00")
+        self.assertEqual(final["metadata_symbol"], "MRX")
+        self.assertEqual(final["metadata_uri"], "00x")
+        self.assertEqual(
+            final["group_pointer_authority"], "holder")
+        self.assertEqual(final["group_address"], "holder")
+        self.assertEqual(
+            final["group_update_authority"], "multisig")
+        self.assertEqual(final["group_size"], 0)
+        self.assertEqual(final["group_max_size"], 11)
+
+    def test_mnpcfdpicmg_layout(
+            self):
+        addresses = self \
+            ._mnpcfdpicmg_addresses()
+        src = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_account_bytes(
+                addresses["mint"], addresses["multisig"],
+                984997, 0, None, 0, 1, (11, True))
+        self.assertEqual(len(src), 195)
+        self.assertEqual(
+            src[165:].hex(),
+            "020200080000000000000000000d000000070000001b"
+            "0000000b00010001")
+        dst = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_account_bytes(
+                addresses["mint"], addresses["multisig"],
+                3007, 0, None, 0, 2, (8, True))
+        self.assertEqual(
+            dst[165:].hex(),
+            "020200080000000000000000000d000000070000001b"
+            "0000000800010001")
+        dec = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_account_decode(dst)
+        self.assertEqual(dec["extension_type"], 8)
+        self.assertTrue(dec["flag"])
+        self.assertEqual(dec["withheld"], 0)
+        self.assertIsNone(test_validator
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_account_decode(
+                bytes(195)))
+        cases = self \
+            ._mnpcfdpicmg_cases()
+        pubkeys = {"multisig": addresses["multisig"],
+                   "mint": addresses["mint"],
+                   "holder": addresses["holder"],
+                   "mint_key": addresses["mint_key"],
+                   "freeze_key": addresses["freeze_key"],
+                   "new_key": addresses["new_key"]}
+        mint = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_mint_bytes(
+                cases[-1][5], pubkeys, 900,
+                {"initialization_timestamp": 1700000000,
+                 "pre_update_average_rate": 500,
+                 "last_update_timestamp": 1700000100,
+                 "current_rate": 1000})
+        self.assertEqual(len(mint), 767)
+        mdec = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_mint_decode(mint)
+        self.assertEqual(mdec["older"], (900, 4000, 250))
+        self.assertEqual(mdec["newer"], (902, 9000, 500))
+        self.assertIsNone(mdec["pause_authority"])
+        self.assertTrue(mdec["paused"])
+        self.assertTrue(mdec["non_transferable"])
+        self.assertEqual(mdec["default_state"], 1)
+        self.assertEqual(
+            mdec["permanent_delegate"],
+            addresses["multisig"])
+        self.assertIsNone(mdec["rate_authority"])
+        self.assertEqual(
+            mdec["mint_close_authority"],
+            addresses["holder"])
+        self.assertEqual(
+            mdec["pointer_authority"],
+            addresses["multisig"])
+        self.assertEqual(
+            mdec["metadata_address"],
+            addresses["holder"])
+        self.assertEqual(
+            mdec["metadata_update_authority"],
+            addresses["multisig"])
+        self.assertEqual(mdec["metadata_mint"],
+                         addresses["mint"])
+        self.assertEqual(mdec["metadata_name"], "Mrd00")
+        self.assertEqual(mdec["metadata_symbol"], "MRX")
+        self.assertEqual(mdec["metadata_uri"], "00x")
+        self.assertEqual(
+            mdec["group_pointer_authority"],
+            addresses["holder"])
+        self.assertEqual(
+            mdec["group_address"], addresses["holder"])
+        self.assertEqual(
+            mdec["group_update_authority"],
+            addresses["multisig"])
+        self.assertEqual(mdec["group_mint"],
+                         addresses["mint"])
+        self.assertEqual(mdec["group_size"], 0)
+        self.assertEqual(mdec["group_max_size"], 11)
+        self.assertEqual(mdec["current_rate"], 1000)
+        self.assertEqual(
+            mdec["pre_update_average_rate"], 500)
+        self.assertEqual(
+            mdec["initialization_timestamp"],
+            1700000000)
+        self.assertEqual(
+            mdec["last_update_timestamp"], 1700000100)
+
+    def test_mnpcfdpicmg_gate(
+            self):
+        leg = self \
+            ._mnpcfdpicmg_leg()
+        self.assertTrue(test_validator
+            ._multisig_mnpcfdpicmg_leg_ok(leg))
+
+    def test_mnpcfdpicmg_mutations(
+            self):
+        import copy
+        base = self \
+            ._mnpcfdpicmg_leg()
+        gate = test_validator \
+            ._multisig_mnpcfdpicmg_leg_ok
+        for mutate in (
+                lambda leg: leg.update(all_agree=False),
+                lambda leg: leg.update(mint_len=278),
+                lambda leg: leg.update(memo_dst_after=False),
+                lambda leg: leg["cases"][20].update(
+                    error_code=37),
+                lambda leg: leg["cases"][30].update(
+                    error_code=67),
+                lambda leg: leg["cases"][4].update(
+                    error_code=37),
+                lambda leg: leg.update(supply_after=1),
+        ):
+            leg = copy.deepcopy(base)
+            mutate(leg)
+            self.assertFalse(gate(leg))
+
+    def test_mnpcfdpicmg_precedence(
+            self):
+        self.assertEqual(
+            test_validator.LEG_NAMES.count(
+                "token_2022_multisig_memo"
+                "_nontransferable_pausable"
+                "_cpi_guard_transfer_fee"
+                "_default_state"
+                "_permanent_delegate"
+                "_interest"
+                "_mint_close_authority"
+                "_metadata_pointer"
+                "_token_metadata"
+                "_group_pointer"
+                "_token_group"), 1)
+        self.assertEqual(
+            test_validator.MNPCFDPICMG_NON_TRANSFERABLE_CODE,
+            37)
+        self.assertEqual(
+            test_validator.MNPCFDPICMG_FEE_MISMATCH_CODE, 32)
+        self.assertEqual(test_validator.MNPCFDPICMG_MEMO_CODE, 36)
+        self.assertEqual(
+            test_validator.MNPCFDPICMG_GUARD_LOCKED_CODE, 42)
+        self.assertEqual(test_validator.MNPCFDPICMG_PAUSED_CODE, 67)
+        self.assertEqual(test_validator.MNPCFDPICMG_FROZEN_CODE, 17)
+        self.assertEqual(
+            test_validator.MNPCFDPICMG_MINT_REQUIRED_CODE, 31)
+        self.assertEqual(
+            test_validator.MNPCFDPICMG_MINT_HAS_SUPPLY_CODE,
+            28)
+        cases = self \
+            ._mnpcfdpicmg_cases()
+        by_label = {case[0]: case for case in cases}
+        # Frozen source 17 ahead of
+        # non-transferable 37, plain 31 and
+        # wrong fee 32 by default; thawed, 37
+        # ahead of paused 67, guard 42, memo
+        # 36 and wrong fee 32; frozen
+        # destination 37 ahead of 17.
+        for label in (
+                "permanent-delegate-correct-fee-frozen-src-by-default",
+                "update-metadata-pointer-one-member",
+                "update-group-pointer-one-member",
+                "update-group-max-size-wrong-authority",
+                "update-group-max-size-by-multisig"
+                "-two-members-stranded-paused",
+                "reinitialize-metadata-pointer",
+                "update-metadata-by-multisig-two-members"
+                "-stranded-paused",
+                "update-interest-rate-wrong-authority"
+                "-paused-gated-and-locked",
+                "permanent-delegate-cpi-correct-fee"
+                "-gated-and-locked",
+                "close-mint-wrong-authority",
+                "close-mint-one-member",
+                "close-mint-two-members-while-paused-gated-and-locked",
+                "close-mint-by-holder-with-supply",
+                "reinitialize-group-pointer",
+                "enable-memo-one-member",
+                "approve-cpi-while-locked"):
+            self.assertFalse(by_label[label][2], label)
+        for label in (
+                "update-default-state-to-initialized",
+                "thaw-src",
+                "approve-direct-thawed",
+                "permanent-delegate-burn-cpi-while-locked",
+                "mint-to-gated-dst-while-locked",
+                "update-interest-rate-two-members"
+                "-while-paused-gated-and-locked",
+
+                "rotate-permanent-delegate-to-multisig",
+                "set-transfer-fee-two-members",
+                "rotate-mint-close-and-group-pointer-authorities-to-holder",
+                "rotate-interest-rate-authority-to-new-key"
+                "-while-locked",
+                "clear-pause-authority-while-paused",
+                "clear-freeze-and-interest-rate-authorities-while-dst-frozen",
+                "update-pointers-two-members-gated",
+                "update-metadata-name-and-group-max-size-while-gated-and-locked",
+                "update-metadata-symbol-while-paused"
+                "-gated-and-locked",
+                "update-metadata-uri-while-paused"
+                "-gated-and-locked",
+                "rotate-metadata-and-group-authorities-to-multisig"
+                "-while-paused"):
+            self.assertTrue(by_label[label][2], label)
+
     def _v0_parts(self):
         payer = test_validator.Keypair(bytes([1]) * 32)
         table = bytes([9]) * 32
