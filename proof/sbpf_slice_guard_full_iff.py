@@ -109,6 +109,9 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "2027-01-01.json",
                  "memo-slice-guard-"
                  "polynomial-"
+                 "2027-01-01.json",
+                 "memo-slice-guard-"
+                 "orbit-klein-"
                  "2027-01-01.json")
 
 NEW_THEOREMS = [
