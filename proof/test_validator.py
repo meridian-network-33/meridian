@@ -3383,6 +3383,31 @@ def parse_leg_filter(value=None):
 
 
 
+def _jsonable_decoded(fields):
+    """Decoded extension fields as JSON-safe
+    values: 32-byte pubkeys base58, other
+    bytes hex, tuples and lists recursed.
+    Pure. Decoders return raw pubkey bytes;
+    leg output is printed as JSON, so any
+    spread of a decoded dict goes through
+    here first."""
+    out = {}
+    for key, value in (fields or {}).items():
+        if isinstance(value, (bytes, bytearray)):
+            out[key] = (chain.b58encode(bytes(value))
+                        if len(value) == 32
+                        else bytes(value).hex())
+        elif isinstance(value, (list, tuple)):
+            out[key] = [
+                _jsonable_decoded({"v": item})["v"]
+                if isinstance(item, (bytes, bytearray))
+                else item
+                for item in value]
+        else:
+            out[key] = value
+    return out
+
+
 def fixture_pin_mismatches():
     """Preloaded fixtures whose bytes are not the pinned
     deployed bytes. Empty list means every fixture may be
@@ -43554,7 +43579,7 @@ def _multisig_interest_default_state_leg(url, payer):
         "mint_decoded": behavior.decode_mint(
             final["mint"][1]),
         "interest_decoded": {
-            **decoded,
+            **_jsonable_decoded(decoded),
             "rate_authority": b58_or_none(
                 decoded.get("rate_authority"))},
         "src_decoded": behavior.decode_account(
@@ -45767,7 +45792,7 @@ def _multisig_pausable_interest_leg(url, payer):
             final["mint"][1]),
         "alt_mint_decoded": alt_mint_decoded,
         "interest_decoded": {
-            **decoded,
+            **_jsonable_decoded(decoded),
             "rate_authority": b58_or_none(
                 decoded.get("rate_authority")),
             "pause_authority": b58_or_none(
@@ -47037,7 +47062,7 @@ def _multisig_interest_transfer_fee_leg(url, payer):
             final["mint"][1]),
         "alt_mint_decoded": alt_mint_decoded,
         "interest_decoded": {
-            **decoded,
+            **_jsonable_decoded(decoded),
             "rate_authority": b58_or_none(
                 decoded.get("rate_authority")),
             "config_authority": b58_or_none(
@@ -51465,7 +51490,7 @@ def _multisig_nontransferable_pausable_leg(url, payer):
             final["mint"][1]),
         "alt_mint_decoded": alt_mint_decoded,
         "extension_decoded": {
-            **decoded,
+            **_jsonable_decoded(decoded),
             "pause_authority": b58_or_none(
                 decoded.get("pause_authority"))},
         "alt_extension_decoded": {
@@ -59835,7 +59860,7 @@ def _multisig_memo_pausable_nontransferable_leg(url, payer):
         "mint_decoded": behavior.decode_mint(
             final["mint"][1]),
         "extension_decoded": {
-            **decoded,
+            **_jsonable_decoded(decoded),
             "pause_authority": b58_or_none(
                 decoded.get("pause_authority"))},
         "alt_extension_decoded": {
@@ -78685,7 +78710,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
         "pre_update_average_rate_decoded":
             decoded.get("pre_update_average_rate"),
         "initial_interest": {
-            **initial_interest,
+            **_jsonable_decoded(initial_interest),
             "rate_authority": b58_or_none(
                 initial_interest.get(
                     "rate_authority")),
@@ -78699,7 +78724,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
                 initial_interest.get(
                     "mint_close_authority"))},
         "interest_decoded": {
-            **decoded,
+            **_jsonable_decoded(decoded),
             "rate_authority": b58_or_none(
                 decoded.get("rate_authority")),
             "pause_authority": b58_or_none(
@@ -78712,7 +78737,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
                     "mint_close_authority"))},
         "interest_after_update": {
             label: {
-                **value,
+                **_jsonable_decoded(value),
                 "rate_authority": b58_or_none(
                     value.get("rate_authority")),
                 "pause_authority": b58_or_none(
@@ -81812,7 +81837,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
         "pre_update_average_rate_decoded":
             decoded.get("pre_update_average_rate"),
         "initial_interest": {
-            **initial_interest,
+            **_jsonable_decoded(initial_interest),
             "rate_authority": b58_or_none(
                 initial_interest.get(
                     "rate_authority")),
@@ -81838,7 +81863,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
                 initial_interest.get(
                     "metadata_mint"))},
         "interest_decoded": {
-            **decoded,
+            **_jsonable_decoded(decoded),
             "rate_authority": b58_or_none(
                 decoded.get("rate_authority")),
             "pause_authority": b58_or_none(
@@ -81863,7 +81888,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
                     "metadata_mint"))},
         "interest_after_update": {
             label: {
-                **value,
+                **_jsonable_decoded(value),
                 "rate_authority": b58_or_none(
                     value.get("rate_authority")),
                 "pause_authority": b58_or_none(
@@ -85248,7 +85273,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
         "pre_update_average_rate_decoded":
             decoded.get("pre_update_average_rate"),
         "initial_interest": {
-            **initial_interest,
+            **_jsonable_decoded(initial_interest),
             "rate_authority": b58_or_none(
                 initial_interest.get(
                     "rate_authority")),
@@ -85286,7 +85311,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
                 initial_interest.get(
                     "group_mint"))},
         "interest_decoded": {
-            **decoded,
+            **_jsonable_decoded(decoded),
             "rate_authority": b58_or_none(
                 decoded.get(
                     "rate_authority")),
@@ -85325,7 +85350,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
                     "group_mint"))},
         "interest_after_update": {
             label: {
-                **value,
+                **_jsonable_decoded(value),
                 "rate_authority": b58_or_none(
                     value.get(
                         "rate_authority")),
@@ -88713,7 +88738,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
     pre_model = cases[0][5]
     previous = snapshot()
     interest = \
-        memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_mint_decode(
+        memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_transfer_hook_group_member_pointer_token_group_member_mint_decode(
             previous["mint"][1]) or {}
     initial_interest = dict(interest)
     pre_state_match = bool(
@@ -88768,7 +88793,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
         err = status.get("err")
         after = snapshot()
         decoded_now = \
-            memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_mint_decode(
+            memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_transfer_hook_group_member_pointer_token_group_member_mint_decode(
                 after["mint"][1]) or {}
         authority_match = bool(
             decoded_now.get("permanent_delegate") == (
@@ -89130,7 +89155,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
         "pre_update_average_rate_decoded":
             decoded.get("pre_update_average_rate"),
         "initial_interest": {
-            **initial_interest,
+            **_jsonable_decoded(initial_interest),
             "rate_authority": b58_or_none(
                 initial_interest.get(
                     "rate_authority")),
@@ -89168,7 +89193,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
                 initial_interest.get(
                     "group_mint"))},
         "interest_decoded": {
-            **decoded,
+            **_jsonable_decoded(decoded),
             "rate_authority": b58_or_none(
                 decoded.get(
                     "rate_authority")),
@@ -89207,7 +89232,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state
                     "group_mint"))},
         "interest_after_update": {
             label: {
-                **value,
+                **_jsonable_decoded(value),
                 "rate_authority": b58_or_none(
                     value.get(
                         "rate_authority")),
@@ -90488,7 +90513,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_interest_leg(url, payer):
         "current_rate_decoded":
             decoded.get("current_rate"),
         "initial_interest": {
-            **initial_interest,
+            **_jsonable_decoded(initial_interest),
             "rate_authority": b58_or_none(
                 initial_interest.get(
                     "rate_authority")),
@@ -90496,14 +90521,14 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_interest_leg(url, payer):
                 initial_interest.get(
                     "pause_authority"))},
         "interest_decoded": {
-            **decoded,
+            **_jsonable_decoded(decoded),
             "rate_authority": b58_or_none(
                 decoded.get("rate_authority")),
             "pause_authority": b58_or_none(
                 decoded.get("pause_authority"))},
         "interest_after_update": {
             label: {
-                **value,
+                **_jsonable_decoded(value),
                 "rate_authority": b58_or_none(
                     value.get("rate_authority")),
                 "pause_authority": b58_or_none(
@@ -91709,7 +91734,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_interest_permanent_delegat
         "current_rate_decoded":
             decoded.get("current_rate"),
         "initial_interest": {
-            **initial_interest,
+            **_jsonable_decoded(initial_interest),
             "rate_authority": b58_or_none(
                 initial_interest.get(
                     "rate_authority")),
@@ -91720,7 +91745,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_interest_permanent_delegat
                 initial_interest.get(
                     "permanent_delegate"))},
         "interest_decoded": {
-            **decoded,
+            **_jsonable_decoded(decoded),
             "rate_authority": b58_or_none(
                 decoded.get("rate_authority")),
             "pause_authority": b58_or_none(
@@ -91730,7 +91755,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_interest_permanent_delegat
                     "permanent_delegate"))},
         "interest_after_update": {
             label: {
-                **value,
+                **_jsonable_decoded(value),
                 "rate_authority": b58_or_none(
                     value.get("rate_authority")),
                 "pause_authority": b58_or_none(
