@@ -37491,6 +37491,258 @@ theorem serEntry_bridge_distance_trichotomy_residual
         prog)⟩
 
 
+/-- Full correspondence iff, composed from
+    the cause split and the residual
+    closure: correspondence holds exactly
+    code 0 with all signers and valid
+    data, or a nonzero code (1, 2, or 3)
+    with an unsigned account or invalid
+    data. No cell is left open. -/
+theorem memoCompose_correspondence_iff
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    memoExecCorresponds signers data prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true)
+        ∨ ((trichotomyExecCode prog n s = 1
+            ∨ trichotomyExecCode prog n s = 2
+            ∨ trichotomyExecCode prog n s = 3)
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false)) := by
+  have hlt := memoResidual_code_lt_four
+    prog n s
+  have h := memoCause_corresponds signers
+    data prog n s
+  rw [h]
+  constructor
+  · intro hc
+    cases hc with
+    | inl hc => exact Or.inl hc
+    | inr hc =>
+      exact Or.inr ⟨by omega, hc.2⟩
+  · intro hc
+    cases hc with
+    | inl hc => exact Or.inl hc
+    | inr hc =>
+      exact Or.inr ⟨by omega, hc.2⟩
+
+/-- Full failure iff: correspondence fails
+    exactly code 0 with an unsigned
+    account or invalid data, or a nonzero
+    code (1, 2, or 3) with all signers
+    and valid data. -/
+theorem memoCompose_fails_iff
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    ¬ memoExecCorresponds signers data
+        prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ∧ ((false ∈ signers)
+            ∨ memoValidUtf8 data = false))
+        ∨ ((trichotomyExecCode prog n s = 1
+            ∨ trichotomyExecCode prog n s = 2
+            ∨ trichotomyExecCode prog n s = 3)
+          ∧ (∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = true) := by
+  have hlt := memoResidual_code_lt_four
+    prog n s
+  have h := memoCause_fails signers
+    data prog n s
+  rw [h]
+  constructor
+  · intro hc
+    cases hc with
+    | inl hc => exact Or.inl hc
+    | inr hc =>
+      exact Or.inr ⟨by omega, hc.2⟩
+  · intro hc
+    cases hc with
+    | inl hc => exact Or.inl hc
+    | inr hc =>
+      exact Or.inr ⟨by omega, hc.2⟩
+
+/-- The by-code form and the composed full
+    iff state the same correspondence:
+    composing the cause split with the
+    residual closure loses no cell. -/
+theorem memoCompose_by_code_iff_full
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    ((trichotomyExecCode prog n s = 0
+        ∧ (∀ t ∈ signers, t = true)
+        ∧ memoValidUtf8 data = true)
+      ∨ (trichotomyExecCode prog n s = 1
+        ∧ ((false ∈ signers)
+          ∨ memoValidUtf8 data = false))
+      ∨ (trichotomyExecCode prog n s = 2
+        ∧ ((false ∈ signers)
+          ∨ memoValidUtf8 data = false))
+      ∨ (trichotomyExecCode prog n s = 3
+        ∧ ((false ∈ signers)
+          ∨ memoValidUtf8 data = false)))
+    ↔ (trichotomyExecCode prog n s = 0
+        ∧ (∀ t ∈ signers, t = true)
+        ∧ memoValidUtf8 data = true)
+      ∨ ((trichotomyExecCode prog n s = 1
+          ∨ trichotomyExecCode prog n s = 2
+          ∨ trichotomyExecCode prog n s = 3)
+        ∧ ((false ∈ signers)
+          ∨ memoValidUtf8 data = false)) := by
+  constructor
+  · intro hc
+    cases hc with
+    | inl hc => exact Or.inl hc
+    | inr hc =>
+      cases hc with
+      | inl hc =>
+        exact Or.inr ⟨Or.inl hc.1, hc.2⟩
+      | inr hc =>
+        cases hc with
+        | inl hc =>
+          exact Or.inr
+            ⟨Or.inr (Or.inl hc.1), hc.2⟩
+        | inr hc =>
+          exact Or.inr
+            ⟨Or.inr (Or.inr hc.1), hc.2⟩
+  · intro hc
+    cases hc with
+    | inl hc => exact Or.inl hc
+    | inr hc =>
+      cases hc.1 with
+      | inl h1 =>
+        exact Or.inr (Or.inl ⟨h1, hc.2⟩)
+      | inr h23 =>
+        cases h23 with
+        | inl h2 =>
+          exact Or.inr (Or.inr
+            (Or.inl ⟨h2, hc.2⟩))
+        | inr h3 =>
+          exact Or.inr (Or.inr
+            (Or.inr ⟨h3, hc.2⟩))
+
+/-- Dichotomy: every execution either
+    corresponds or fails, never both, with
+    the full iff on each side. -/
+theorem memoCompose_dichotomy
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    (memoExecCorresponds signers data
+        prog n s
+      ∨ ¬ memoExecCorresponds signers
+          data prog n s)
+    ∧ ¬ (memoExecCorresponds signers
+          data prog n s
+        ∧ ¬ memoExecCorresponds signers
+            data prog n s) := by
+  constructor
+  · by_cases h : memoExecCorresponds
+        signers data prog n s
+    · exact Or.inl h
+    · exact Or.inr h
+  · intro h
+    exact h.2 h.1
+
+/-- Composed boundary examples, kernel
+    decided across succeeding, witness,
+    residual and running outcome codes
+    against accepting and rejecting
+    causes. -/
+theorem memoCompose_examples :
+    trichotomyOutcomeOk [282, 46, 0]
+        .halted = 1
+    ∧ memoModelCode [true] [0x68, 0x69] = 0
+    ∧ trichotomyOutcomeOk [282, 7, 0]
+        .halted = 2
+    ∧ memoModelCode [false] [0x68, 0x69] = 1
+    ∧ trichotomyOutcomeOk [282]
+        .running = 3
+    ∧ memoModelCode [true, true]
+        [0x68, 0x69] = 0
+    ∧ trichotomyOutcomeOk [282, 803, 7232]
+        .fault = 0
+    ∧ memoModelCode [false] [0xFF] = 1 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    the full correspondence iff composed:
+    the iteration 82 remainder plus code
+    below four, the composed holds iff
+    and fails iff over codes 0 to 3 and
+    both causes. That the correspondence
+    holds on any particular or unrun
+    execution is not claimed; over the
+    decided set it holds and fails in
+    both mismatch directions. -/
+theorem serEntry_bridge_distance_trichotomy_compose
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers : List Bool) (data : List Nat)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ (memoExecCorresponds signers data
+          (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog)
+        ↔ (trichotomyExecCode (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog) = 0
+            ∧ (∀ t ∈ signers, t = true)
+            ∧ memoValidUtf8 data = true)
+          ∨ ((trichotomyExecCode (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog) = 1
+              ∨ trichotomyExecCode (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 2
+              ∨ trichotomyExecCode (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 3)
+            ∧ ((false ∈ signers)
+              ∨ memoValidUtf8 data = false)))
+      ∧ (¬ memoExecCorresponds signers data
+          (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog)
+        ↔ (trichotomyExecCode (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog) = 0
+            ∧ ((false ∈ signers)
+              ∨ memoValidUtf8 data = false))
+          ∨ ((trichotomyExecCode (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog) = 1
+              ∨ trichotomyExecCode (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 2
+              ∨ trichotomyExecCode (absProg fp) n
+                  (serAbsEntry imageLen 282
+                    entries ix prog) = 3)
+            ∧ (∀ t ∈ signers, t = true)
+            ∧ memoValidUtf8 data = true)) := by
+  obtain ⟨hbd, hlt, _hby⟩ :=
+    serEntry_bridge_distance_trichotomy_residual
+      signers data hbound hWF hcount hix hprog
+  exact ⟨hbd, hlt,
+    memoCompose_correspondence_iff
+      signers data (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog),
+    memoCompose_fails_iff
+      signers data (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog)⟩
+
 
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
