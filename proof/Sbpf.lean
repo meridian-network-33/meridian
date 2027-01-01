@@ -41305,6 +41305,189 @@ theorem serEntry_bridge_distance_trichotomy_orbit_klein
     hall', hfalse', hvalid, hinvalid]
 
 
+/-- Dyadic weight of a cause count, in
+    quarters: the two cause bits give
+    count 0 and count 2 one cell each
+    and count 1 two cells, so the
+    binomial weights are 1, 2, 1 over
+    four, and unreachable counts weigh
+    nothing. -/
+def memoDyadicWeight (n : Nat) : Nat :=
+  match n with
+  | 0 => 1
+  | 1 => 2
+  | 2 => 1
+  | _ => 0
+
+/-- Dyadic code length of a cause cell:
+    two bits name the two causes, so
+    every cell has length two and
+    dyadic weight one quarter. -/
+def memoDyadicLength (p : Bool × Bool) :
+    Nat :=
+  2
+
+/-- Dyadic weights: the count weights
+    are 1, 2, 1 quarters summing to
+    four quarters, the single-cause
+    count carries half the weight, and
+    complement counts weigh the same,
+    so entropy over the count is
+    symmetric under the double flip. -/
+theorem memoDyadicWeight_values
+    (signers : List Bool)
+    (data : List Nat) :
+    memoDyadicWeight 0 = 1
+    ∧ memoDyadicWeight 1 = 2
+    ∧ memoDyadicWeight 2 = 1
+    ∧ memoDyadicWeight 0
+        + memoDyadicWeight 1
+        + memoDyadicWeight 2 = 4
+    ∧ memoDyadicWeight
+        (memoCauseCount signers data)
+      = memoDyadicWeight
+          (2 - memoCauseCount signers data)
+    ∧ memoDyadicWeight
+        (memoCauseCount signers data) ≤ 2 := by
+  refine ⟨rfl, rfl, rfl, rfl, ?_, ?_⟩ <;>
+    cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoDyadicWeight,
+      ha, hv]
+
+/-- Dyadic Kraft equality: four cells
+    at code length two exactly fill
+    the dyadic budget, each cell one
+    quarter, scaled by four, and no
+    cell is shorter or longer, so the
+    joint entropy of the two cause
+    bits is at most two bits with the
+    uniform dyadic code attaining the
+    bound. -/
+theorem memoDyadicLength_kraft
+    (p q r s : Bool × Bool) :
+    memoDyadicLength p = 2
+    ∧ 2 ^ (2 - memoDyadicLength p)
+        + 2 ^ (2 - memoDyadicLength q)
+        + 2 ^ (2 - memoDyadicLength r)
+        + 2 ^ (2 - memoDyadicLength s) = 4
+    ∧ memoDyadicLength p
+        + memoDyadicLength q = 4 := by
+  simp [memoDyadicLength]
+
+/-- Dyadic weight of a cell against its
+    count: accept and both weigh one
+    quarter, each single-cause cell
+    weighs one quarter while their
+    shared count weighs two quarters,
+    and the code length is the count
+    bound two on every cell. -/
+theorem memoDyadic_cell_weight
+    (signers : List Bool)
+    (data : List Nat) :
+    memoDyadicLength
+        (memoCausePair signers data) = 2
+    ∧ memoDyadicWeight
+        (memoCauseCount signers data)
+      = (match memoCauseCount signers data with
+        | 1 => 2
+        | _ => 1)
+    ∧ memoModelCode signers data
+        ≤ memoDyadicLength
+            (memoCausePair signers data) := by
+  refine ⟨rfl, ?_, by
+    cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoModelCode, memoAcceptsOk,
+      memoDyadicLength, ha, hv]⟩
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoDyadicWeight,
+      ha, hv]
+
+/-- Entropy dyadic cells, kernel
+    decided: accept and both have
+    dyadic weight one quarter at code
+    length two, the single-cause cells
+    share count weight two quarters,
+    and the four lengths sum to eight
+    bits over the cell space. -/
+theorem memoEntropyDyadic_examples :
+    memoDyadicWeight
+        (memoCauseCount [true] [0x68, 0x69])
+      = 1
+    ∧ memoDyadicWeight
+        (memoCauseCount [false] [0x68, 0x69])
+      = 2
+    ∧ memoDyadicWeight
+        (memoCauseCount [true] [0xFF]) = 2
+    ∧ memoDyadicWeight
+        (memoCauseCount [false] [0xFF]) = 1
+    ∧ memoDyadicLength
+        (memoCausePair [true] [0x68, 0x69])
+      + memoDyadicLength
+          (memoCausePair [false] [0x68, 0x69])
+      + memoDyadicLength
+          (memoCausePair [true] [0xFF])
+      + memoDyadicLength
+          (memoCausePair [false] [0xFF]) = 8 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    dyadic entropy: iteration 103
+    remainder plus the accepting input
+    at dyadic weight one quarter and
+    the unsigned invalid input at the
+    same weight, both at code length
+    two. Correspondence on any
+    particular or unrun execution is
+    not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_entropy_dyadic
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ memoDyadicWeight
+            (memoCauseCount signers data) = 1
+      ∧ memoDyadicWeight
+            (memoCauseCount signers' data') = 1
+      ∧ memoDyadicLength
+            (memoCausePair signers data) = 2 := by
+  obtain ⟨hbd, hlt, -, -⟩ :=
+    serEntry_bridge_distance_trichotomy_orbit_klein
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  have hall' : signers.all id = true :=
+    List.all_eq_true.mpr (fun t ht => hall t ht)
+  have hfalse' : signers'.all id = false := by
+    cases h : signers'.all id with
+    | false => rfl
+    | true =>
+      exfalso
+      have h2 :=
+        List.all_eq_true.mp h false hfalse
+      simp at h2
+  refine ⟨hbd, hlt, ?_, ?_, rfl⟩ <;>
+    simp [memoCauseCount, memoDyadicWeight,
+      hall', hfalse', hvalid, hinvalid]
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's

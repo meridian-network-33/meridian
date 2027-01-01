@@ -112,6 +112,9 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "2027-01-01.json",
                  "memo-slice-guard-"
                  "orbit-klein-"
+                 "2027-01-01.json",
+                 "memo-slice-guard-"
+                 "entropy-dyadic-"
                  "2027-01-01.json")
 
 NEW_THEOREMS = [
