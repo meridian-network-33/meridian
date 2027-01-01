@@ -5585,5 +5585,116 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["r0"], 0)
 
 
+    def test_across_svm_spoke_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "across-svm-spoke-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #91. Across SVM Spoke. ID
+        # verified at issuance from the
+        # official across-protocol contracts
+        # repo svm-spoke declare_id.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "Across SVM Spoke")
+        self.assertEqual(
+            r["program_id"],
+            "DLv3NggMiSaef97YCkew5xKUHDh13t"
+            "VGZ7tydt3ZeAru")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         1470592)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "df48f0bcb0a416ba0b401d18db1152"
+            "30d94834a5ca147ff8d08e7ff6d697a201")
+        self.assertEqual(r["elf"]["text_len"], 647448)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         422799440)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "CpeZE3BmR9wTPZMTpwqqWmW1Gybz9H"
+            "ghzemVa1JAQejy")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_across_svm_spoke_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "across-svm-spoke-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "DpfNVXiFJ8qKMXYqBaNVxUyS6gvwe8"
+            "LYs8td7XJchKki")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["address"],
+            "8r8iWRBFWZXN5K9ELfBAvPgej5RrF3"
+            "XDp2qudSmhzsGY")
+        self.assertEqual(vb["deployed_slot"], 422799440)
+        self.assertEqual(vb["deploy_slot_relation"],
+                         "equal")
+        self.assertEqual(
+            vb["record"]["git_url"],
+            "https://github.com/across-protocol/"
+            "contracts")
+        self.assertEqual(
+            vb["record"]["commit"],
+            "d8da3000f1aba2593e712a9942a324"
+            "9bf8e8205b")
+
+    def test_across_svm_spoke_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "across-svm-spoke-2026-12-31.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["3gyFMiVwmzrasMyQVzR2e4VRvMgRL"
+             "Y1ciNf8op6hqqnp",
+             "2tQJ8nEuoJssmeQHCFCMEups1FQohX"
+             "6uBxpsR143BZn1"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_across_svm_spoke_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "across-svm-spoke-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         77676)
+        self.assertEqual(census["instruction_slots"],
+                         80931)
+        self.assertEqual(census["distinct_opcodes"], 52)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 14)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
