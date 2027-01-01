@@ -66,7 +66,7 @@ class GenerateTest(unittest.TestCase):
             self.assertEqual(payload["message"], "unknown")
 
     def test_checked_in_receipts_exist(self):
-        self.assertEqual(len(badge.RECEIPTS), 85)
+        self.assertEqual(len(badge.RECEIPTS), 86)
         self.assertIn("tensor-marketplace", badge.RECEIPTS)
         self.assertIn("sanctum-infinity", badge.RECEIPTS)
         self.assertIn("metaplex-bubblegum", badge.RECEIPTS)
@@ -171,6 +171,8 @@ class GenerateTest(unittest.TestCase):
         self.assertIn(
             "circle-cctp-token-messenger-minter-v1",
             badge.RECEIPTS)
+        self.assertIn("debridge-dln-source",
+                      badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
 
@@ -289,6 +291,21 @@ class GenerateTest(unittest.TestCase):
             (ROOT / "badges"
              / "circle-cctp-token-messenger-"
                "minter-v1.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
+
+    def test_debridge_dln_source_badge_registered(self):
+        self.assertEqual(
+            badge.RECEIPTS["debridge-dln-source"],
+            "proof/receipts/"
+            "debridge-dln-source-2026-12-31.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "debridge-dln-source.json").read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")
