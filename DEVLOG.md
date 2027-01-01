@@ -3508,3 +3508,74 @@ behavior unchecked, fresh, not
 audit. Flash badge fresh at issue.
 Vercel wait git only.
 1872 tests.
+
+## 2027-01-01 iteration 107
+Validator: confidential credits
+toggles, ApplyPendingBalance and
+EmptyAccount multisig leg, 54
+cases, 2-of-3 multisig source
+reallocated 165 to 465 bytes,
+account type 2 then 299 zero
+bytes, no ConfidentialTransfer
+Account TLV because Configure
+Account never runs. Toggles
+(subdiscriminants 9 to 12) and
+ApplyPending (8) validate owner
+first, below threshold missing
+signature, wrong authority
+Custom 4, at threshold Extension
+NotFound Custom 48. ApplyPending
+frozen Custom 17 before the
+extension lookup, toggle frozen
+still Custom 48. EmptyAccount
+(4) refuses at proof extraction,
+no valid proof, no ZK success,
+no pending balance applied, no
+credit flag lands. Raw movement
+lands, freeze Custom 17, thaw.
+Modeled precedence; lookup shard
+verifies.
+CI fixes: iter105 lookup and
+core reds and iter106 core and
+lookup reds were the sixteen
+extension mints modeled with a
+76 byte member tail that is
+never written (scaled 907,
+interest 903, no tail) and the
+confidential account tail
+modeled as a TLV when reallocate
+writes only zeros, so approve
+and deposit refuse Custom 48
+and over balance deposit is
+Overflow Custom 14. Fixed here.
+Iter106 CI: validator core and
+lookup failed, other shards
+green, tests still running at
+ship. Iter105 tests cancelled.
+Bridge: Gray code in
+BridgeDistance, keep signer
+cause, xor into data cause,
+accept and invalid only fixed,
+unsigned only and both exchange,
+involution, code invariant,
+cycle steps one coordinate,
+holds 162 fails 134 over 296
+executions, census 47.8%,
+equivalence not proved. Gray
+code receipt added to later
+receipt exclusions in all
+modules.
+Receipt Adrena hundred and
+tenth, official AdrenaFoundation
+GitHub org reverified at
+issuance (adrena-abi declare_id
+and ADRENA_PROGRAM_ID), off
+curve PDA authority, no verified
+build record under the current
+authority, canonical IDL and
+security metadata absent,
+behavior unchecked, fresh, not
+audit. Adrena badge fresh at
+issue.
+Vercel wait git only.
+1887 tests.
