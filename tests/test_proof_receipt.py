@@ -5695,6 +5695,108 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_allbridge_core_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "allbridge-core-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #92. Allbridge Core. ID
+        # verified at issuance from the
+        # official allbridge-io
+        # allbridge-core-docs README Solana
+        # Bridge listing.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "Allbridge Core")
+        self.assertEqual(
+            r["program_id"],
+            "BrdgN2RPzEMWF96ZbnnJaUtQDQx7V"
+            "RXYaHHbYCBvceWB")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         1770736)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "bc762262bc7d78b454af62e627e33b"
+            "38c53f9ba6b68f1a4d85021bc7189c2d13")
+        self.assertEqual(r["elf"]["text_len"], 76984)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         441900190)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "GMztYKwP1HktGVArjhkEQUYbteqy9Q"
+            "MU8A9etUC5R4KT")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_allbridge_core_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "allbridge-core-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "tempg6Y1TeRAYm5aHG43yGAtV5UYCN"
+            "uHFpC17hmYAWz")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "on-curve keypair")
+        self.assertTrue(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "6go63qxwu4xZo2eX3nZ6wapMCUwyEP"
+            "6k5xLYhJE5y25N")
+        self.assertEqual(vb["deployed_slot"], 441900190)
+
+    def test_allbridge_core_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "allbridge-core-2026-12-31.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["JBYknXpzCrUfG577BxPjr5zcK7jto8"
+             "jXgxiZfumM816k",
+             "3t5dciWWdWCGGkz1i2WMEgjvkEY7J"
+             "DuEHs7UWMMVTzcH"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_allbridge_core_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "allbridge-core-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         9191)
+        self.assertEqual(census["instruction_slots"],
+                         9623)
+        self.assertEqual(census["distinct_opcodes"], 54)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 14)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
+
 
 if __name__ == "__main__":
     unittest.main()
