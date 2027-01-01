@@ -111,7 +111,9 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "memo-slice-guard-"
                  "joint-image-2027-01-01.json",
                  "memo-slice-guard-"
-                 "decision-table-2027-01-01.json")
+                 "decision-table-2027-01-01.json",
+                 "memo-slice-guard-"
+                 "surjectivity-2027-01-01.json")
 
 NEW_THEOREMS = [
     "memoResidual_code_lt_four",
