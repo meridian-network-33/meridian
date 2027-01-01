@@ -2299,3 +2299,47 @@ not cover current bytes, IDL/security
 absent, behavior unchecked, fresh, not
 audit. Vercel wait git only.
 1557 tests.
+
+## 2027-01-01 iteration 86
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard + DefaultAccountState
+frozen multisig 54 cases, the gate quadruple
+plus default-frozen accounts. Frozen source
+Custom 17 ahead of non-transferable 37,
+paused 67, guard 42, memo 36 and plain form
+31, frozen destination 37 ahead of 17,
+default update does not thaw standing
+accounts, thawed-to-frozen with default back
+to frozen while paused, pause gates MintTo
+and burn at 67 ahead of guard burn 43, CPI
+approve 45, close 44, burn 43 with
+insufficient funds Custom 1 ahead on an
+over-balance burn, double-strand authorities:
+clearing pause while paused strands the mint
+paused (resume 15) and clearing freeze while
+the destination is frozen strands it frozen
+(thaw 16, update-default 29). Modeled
+precedence, CI shard verifies.
+Bridge: flip-parity composition in
+BridgeDistance, either order of the composed
+both-cause flip toggles the correspondence
+exactly once, path independent, reverse
+composed flip and round trip, correspondence
+holds 103 fails 130 over 233 executions,
+census 47.8% equivalence not proved.
+Iter85 CI: tests green, validator red
+multisig-d on quadruple frozen-destination
+transfer code (checker, leg_ok and fixture
+17, actual non-transferable 37, frozen
+source stays 17); fixed here. Iter84 reds
+already fixed in 85.
+Receipt Axelar Gateway eighty-ninth,
+official axelarnetwork mainnet declare_id,
+on-curve keypair authority, verified build
+record deploy slot equals current
+deployment, no rebuild so source
+correspondence unchecked, IDL present
+mutable under no metadata authority,
+security absent, behavior unchecked, fresh,
+not audit. Vercel wait git only.
+1572 tests.
