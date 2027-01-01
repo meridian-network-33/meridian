@@ -604,7 +604,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
                "memo-slice-guard-"
                "parity-2026-12-31.json",
                  "memo-slice-guard-"
-                 "threshold-2026-12-31.json"})
+                 "threshold-2026-12-31.json",
+                 "memo-slice-guard-"
+                 "composition-2026-12-31.json"})
 
 
 def census_data(elf, cases):
