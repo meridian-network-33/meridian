@@ -2762,3 +2762,59 @@ authority, IDL and security metadata absent,
 behavior unchecked, fresh, not audit.
 Vercel wait git only.
 1707 tests.
+
+
+## 2027-01-01 iteration 96
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard + TransferFee +
+DefaultAccountState frozen + PermanentDelegate +
+InterestBearingConfig + MintCloseAuthority
+multisig 54 cases, the interest variant of the
+nine-extension mint gate stack on a 452-byte
+mint, unique MNPCFDPIC seed. Modeled close
+precedence: wrong close authority Custom 4
+ahead of mint-has-supply Custom 28, one member
+below the 2-of-3 threshold, supply Custom 28
+while paused, gated and locked (pause, memo and
+non-transferable do not gate mint close),
+close authority rotated from the multisig to
+the holder and the holder still cannot close
+with supply Custom 28; permanent delegate
+does not bypass frozen source Custom 17,
+non-transferable Custom 37, paused Custom 67
+or memo Custom 36, delegate burn lands direct
+and through CPI while locked, pause gates
+delegate burn, rate update lands while
+paused, gated and locked to 1000 with the
+pre-update average folded in by the
+time-weighted formula over read-back
+timestamps, rate authority rotated type 7 and
+cleared stranded paused (update Custom 29),
+double-stranded pause and freeze at the end.
+Modeled precedence, CI shard verifies; flip
+model, checker and tests together if the
+shard proves opposite.
+Bridge: partition and order diamond lattice
+in BridgeDistance, the four cause cells
+partition the input space, pairwise disjoint,
+counts accept 179, unsigned-only 56,
+invalid-only 27 and both 1 summing to 263,
+diamond bottom accept, incomparable
+single-cause atoms, top both, join of the
+atoms both and meet accept, cause count the
+rank, holds 129 fails 134 over 263 executions,
+census 47.8% equivalence not proved.
+Partition receipt added to later-receipt
+exclusions in all modules.
+Iter94 CI: tests and validator both cancelled
+by the iteration 95 push, no reds. Iter95 CI:
+tests green, validator cancelled, no reds.
+Receipt Circle CCTP MessageTransmitter V1
+ninety-ninth, official Circle docs CCTP V1
+Solana programs mainnet listing, legacy
+labelled, on-curve keypair authority, no
+verified build record under current
+authority, IDL and security metadata absent,
+behavior unchecked, fresh, not audit.
+Vercel wait git only.
+1722 tests.
