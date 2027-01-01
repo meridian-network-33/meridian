@@ -40139,6 +40139,178 @@ theorem serEntry_bridge_distance_trichotomy_surjectivity
   exact ⟨hbd, hlt, h0, h1, h2,
     memoJointImageExact signers data⟩
 
+/-- The cause pair of an input: whether
+    some account did not sign, and
+    whether the data is invalid UTF-8.
+    The four values are the four cause
+    cells. -/
+def memoCausePair (signers : List Bool)
+    (data : List Nat) : Bool × Bool :=
+  (!signers.all id, !memoValidUtf8 data)
+
+/-- The cause count is the rank of the
+    cause pair: the sum of its two
+    coordinates. -/
+theorem memoCausePair_count
+    (signers : List Bool) (data : List Nat) :
+    memoCauseCount signers data
+      = (memoCausePair signers data).1.toNat
+        + (memoCausePair signers data).2.toNat := by
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoCausePair,
+      ha, hv]
+
+/-- Partition: every input lies in
+    exactly one cause cell, accept
+    (false, false), unsigned-only
+    (true, false), invalid-only
+    (false, true) or both (true, true),
+    with the cell fixing count and code. -/
+theorem memoCellPartition
+    (signers : List Bool) (data : List Nat) :
+    (memoCausePair signers data = (false, false)
+      ∧ memoCauseCount signers data = 0
+      ∧ memoModelCode signers data = 0)
+    ∨ (memoCausePair signers data = (true, false)
+      ∧ memoCauseCount signers data = 1
+      ∧ memoModelCode signers data = 1)
+    ∨ (memoCausePair signers data = (false, true)
+      ∧ memoCauseCount signers data = 1
+      ∧ memoModelCode signers data = 1)
+    ∨ (memoCausePair signers data = (true, true)
+      ∧ memoCauseCount signers data = 2
+      ∧ memoModelCode signers data = 1) := by
+  cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCausePair, memoCauseCount,
+      memoModelCode, memoAcceptsOk, ha, hv]
+
+/-- The cells are pairwise disjoint: no
+    input is in two cells, so the four
+    cell counts sum to the total. -/
+theorem memoCellDisjoint
+    (signers : List Bool) (data : List Nat) :
+    ¬ (memoCausePair signers data = (false, false)
+      ∧ memoCausePair signers data = (true, false))
+    ∧ ¬ (memoCausePair signers data = (false, false)
+      ∧ memoCausePair signers data = (false, true))
+    ∧ ¬ (memoCausePair signers data = (false, false)
+      ∧ memoCausePair signers data = (true, true))
+    ∧ ¬ (memoCausePair signers data = (true, false)
+      ∧ memoCausePair signers data = (false, true))
+    ∧ ¬ (memoCausePair signers data = (true, false)
+      ∧ memoCausePair signers data = (true, true))
+    ∧ ¬ (memoCausePair signers data = (false, true)
+      ∧ memoCausePair signers data = (true, true)) := by
+  cases h : memoCausePair signers data with
+  | mk a b => cases a <;> cases b <;> simp
+
+/-- Cause inclusion order on cells:
+    componentwise, a cause present in
+    the lower cell is present above. -/
+def memoPairLe (p q : Bool × Bool) : Prop :=
+  (p.1 = true → q.1 = true)
+    ∧ (p.2 = true → q.2 = true)
+
+/-- Diamond order: accept is the bottom,
+    both is the top, and each
+    single-cause cell sits between. -/
+theorem memoDiamondOrder :
+    memoPairLe (false, false) (true, false)
+    ∧ memoPairLe (false, false) (false, true)
+    ∧ memoPairLe (true, false) (true, true)
+    ∧ memoPairLe (false, true) (true, true)
+    ∧ memoPairLe (false, false) (true, true) := by
+  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩,
+    ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩ <;> simp
+
+/-- The two atoms are incomparable:
+    neither single-cause cell is below
+    the other. -/
+theorem memoDiamondAtomsIncomparable :
+    ¬ memoPairLe (true, false) (false, true)
+    ∧ ¬ memoPairLe (false, true)
+        (true, false) := by
+  constructor <;> intro h
+  · exact Bool.noConfusion (h.1 rfl)
+  · exact Bool.noConfusion (h.2 rfl)
+
+/-- Join and meet of the atoms: joining
+    unsigned-only with invalid-only is
+    both, meeting them is accept. -/
+theorem memoDiamondJoinMeet :
+    ((true || false), (false || true))
+        = (true, true)
+    ∧ ((true && false), (false && true))
+        = (false, false) := by
+  decide
+
+/-- Partition examples, kernel decided:
+    one input per cell with its pair,
+    count and code. -/
+theorem memoPartition_examples :
+    memoCausePair [true] [0x68, 0x69]
+        = (false, false)
+    ∧ memoCausePair [false] [0x68, 0x69]
+        = (true, false)
+    ∧ memoCausePair [true] [0xFF]
+        = (false, true)
+    ∧ memoCausePair [false] [0xFF]
+        = (true, true) := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    the partition diamond: iteration 95
+    remainder plus every input in
+    exactly one cause cell. Correspondence
+    on any particular or unrun execution
+    is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_partition
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ ((memoCausePair signers data
+            = (false, false)
+          ∧ memoCauseCount signers data = 0
+          ∧ memoModelCode signers data = 0)
+        ∨ (memoCausePair signers data
+            = (true, false)
+          ∧ memoCauseCount signers data = 1
+          ∧ memoModelCode signers data = 1)
+        ∨ (memoCausePair signers data
+            = (false, true)
+          ∧ memoCauseCount signers data = 1
+          ∧ memoModelCode signers data = 1)
+        ∨ (memoCausePair signers data
+            = (true, true)
+          ∧ memoCauseCount signers data = 2
+          ∧ memoModelCode signers data = 1)) := by
+  obtain ⟨hbd, hlt, -⟩ :=
+    serEntry_bridge_distance_trichotomy_surjectivity
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  exact ⟨hbd, hlt,
+    memoCellPartition signers data⟩
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
