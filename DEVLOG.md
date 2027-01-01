@@ -3453,3 +3453,58 @@ errors: 106 fresh, kamino-lend
 and save-solend stale.
 Vercel wait git only.
 1857 tests.
+
+## 2027-01-01 iteration 106
+Validator: invalid extension-
+combination InitializeMint2
+matrix multisig leg, 54 cases,
+five uninitialized spare mints,
+one per invalid-combination rule,
+extensions initialized naming a
+2-of-3 multisig as authority where
+applicable. Every InitializeMint2
+and legacy InitializeMint shape
+modeled Custom 51 unchanged across
+authority, freeze and decimals
+variants. Reinitializing one
+extension in place lands and
+overwrites to holder form, and
+InitializeMint2 still refuses
+Custom 51. Live plain control mint
+with multisig mint authority:
+MintTo refuses below threshold,
+lands at threshold, wrong
+decimals Custom 18, holder
+transfer and checked burn land,
+freeze, frozen transfer Custom 17,
+thaw and authority rotation at
+threshold land. Modeled
+precedence; lookup shard verifies.
+Bridge: De Morgan in
+BridgeDistance, not-or and not-and
+characterizations, accept is
+not-or, reject is or, both is and,
+single-cause is or-not-and,
+complement and swap invariant,
+holds 159 fails 134 over 293
+executions, census 47.8%,
+equivalence not proved. De Morgan
+receipt added to later-receipt
+exclusions in all modules.
+Iter104 CI reds fixed in 105.
+Iter105 CI: tests and validator
+still running at ship.
+Receipt Flash Trade hundred and
+ninth, official flash-trade GitHub
+org reverified at issuance
+(flash-sdk-rust declare_id,
+flash-sdk-v2 mainnet-beta
+constant), off-curve PDA
+authority, no verified build
+record under the current
+authority, canonical IDL and
+security metadata absent,
+behavior unchecked, fresh, not
+audit. Flash badge fresh at issue.
+Vercel wait git only.
+1872 tests.
