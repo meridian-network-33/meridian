@@ -41488,6 +41488,182 @@ theorem serEntry_bridge_distance_trichotomy_entropy_dyadic
     simp [memoCauseCount, memoDyadicWeight,
       hall', hfalse', hvalid, hinvalid]
 
+/-- Swap symmetry on cause cells:
+    exchanging the signer cause and the
+    data cause. Accept and both are the
+    fixed cells, the two single-cause
+    cells exchange, and every quantity
+    that depends only on the cause
+    count is unchanged. -/
+def memoCauseSwap (p : Bool × Bool) :
+    Bool × Bool :=
+  (p.2, p.1)
+
+/-- Swap involution and fixed cells:
+    swapping twice returns the cell,
+    accept and both are fixed, and the
+    single-cause cells exchange, so the
+    swap is the transposition of the
+    two causes with exactly two fixed
+    points. -/
+theorem memoCauseSwap_involution_fixed
+    (p : Bool × Bool) :
+    memoCauseSwap (memoCauseSwap p) = p
+    ∧ memoCauseSwap (false, false)
+        = (false, false)
+    ∧ memoCauseSwap (true, true)
+        = (true, true)
+    ∧ memoCauseSwap (true, false)
+        = (false, true)
+    ∧ memoCauseSwap (false, true)
+        = (true, false) := by
+  obtain ⟨a, b⟩ := p
+  cases a <;> cases b <;>
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Swap count and code invariance: the
+    swapped cell has the same coordinate
+    sum as the cause count, the same
+    dyadic weight, and the model code
+    is the capped count either way, so
+    no count or code quantity tells the
+    signer cause from the data cause. -/
+theorem memoCauseSwap_count_code
+    (signers : List Bool)
+    (data : List Nat) :
+    (memoCauseSwap
+        (memoCausePair signers data)).1.toNat
+      + (memoCauseSwap
+          (memoCausePair signers data)).2.toNat
+      = memoCauseCount signers data
+    ∧ memoDyadicWeight
+        ((memoCauseSwap
+            (memoCausePair signers data)).1.toNat
+          + (memoCauseSwap
+              (memoCausePair signers
+                data)).2.toNat)
+      = memoDyadicWeight
+          (memoCauseCount signers data)
+    ∧ memoModelCode signers data
+      = min (memoCauseCount signers data) 1 := by
+  refine ⟨?_, ?_, ?_⟩ <;>
+    cases ha : signers.all id <;>
+    cases hv : memoValidUtf8 data <;>
+    simp [memoCauseSwap, memoCausePair,
+      memoCauseCount, memoModelCode,
+      memoAcceptsOk, ha, hv]
+
+/-- Swap Hamming isometry: swapping both
+    cells preserves their Hamming
+    distance, and a cell and its swap
+    are at distance zero on the fixed
+    cells and distance two on the
+    single-cause cells. -/
+theorem memoCauseSwap_hamming
+    (p q : Bool × Bool) :
+    memoCauseHamming (memoCauseSwap p)
+        (memoCauseSwap q)
+      = memoCauseHamming p q
+    ∧ memoCauseHamming p (memoCauseSwap p)
+      = (if p.1 = p.2 then 0 else 2) := by
+  obtain ⟨a, b⟩ := p
+  obtain ⟨c, d⟩ := q
+  cases a <;> cases b <;> cases c <;>
+    cases d <;>
+    simp [memoCauseSwap, memoCauseHamming]
+
+/-- Swap commutes with complement: the
+    double flip and the swap commute,
+    so together they generate the
+    symmetry group of the diamond that
+    fixes the accept-both diagonal. -/
+theorem memoCauseSwap_complement
+    (p : Bool × Bool) :
+    memoCauseSwap
+        (memoCauseFlip (true, true) p)
+      = memoCauseFlip (true, true)
+          (memoCauseSwap p)
+    ∧ memoCauseSwap
+        (memoCauseFlip (true, false) p)
+      = memoCauseFlip (false, true)
+          (memoCauseSwap p) := by
+  obtain ⟨a, b⟩ := p
+  cases a <;> cases b <;> exact ⟨rfl, rfl⟩
+
+/-- Swap symmetry cells, kernel
+    decided: accept and both swap to
+    themselves, unsigned-only and
+    invalid-only swap to each other,
+    and the swapped single-cause cells
+    stay at count one. -/
+theorem memoSwapSymmetry_examples :
+    memoCauseSwap
+        (memoCausePair [true] [0x68, 0x69])
+      = memoCausePair [true] [0x68, 0x69]
+    ∧ memoCauseSwap
+        (memoCausePair [false] [0x68, 0x69])
+      = memoCausePair [true] [0xFF]
+    ∧ memoCauseSwap
+        (memoCausePair [true] [0xFF])
+      = memoCausePair [false] [0x68, 0x69]
+    ∧ memoCauseSwap
+        (memoCausePair [false] [0xFF])
+      = memoCausePair [false] [0xFF] := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    swap symmetry: iteration 104
+    remainder plus the accepting cell
+    fixed by the swap and the unsigned
+    invalid cell fixed by the swap.
+    Correspondence on any particular
+    or unrun execution is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_swap_symmetry
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ memoCauseSwap
+          (memoCausePair signers data)
+        = memoCausePair signers data
+      ∧ memoCauseSwap
+          (memoCausePair signers' data')
+        = memoCausePair signers' data' := by
+  obtain ⟨hbd, hlt, -, -, -⟩ :=
+    serEntry_bridge_distance_trichotomy_entropy_dyadic
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  have hall' : signers.all id = true :=
+    List.all_eq_true.mpr (fun t ht => hall t ht)
+  have hfalse' : signers'.all id = false := by
+    cases h : signers'.all id with
+    | false => rfl
+    | true =>
+      exfalso
+      have h2 :=
+        List.all_eq_true.mp h false hfalse
+      simp at h2
+  refine ⟨hbd, hlt, ?_, ?_⟩ <;>
+    simp [memoCauseSwap, memoCausePair,
+      hall', hfalse', hvalid, hinvalid]
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's

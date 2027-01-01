@@ -279,6 +279,9 @@ LATER_RECEIPTS = {"memo-deserialize-2026-12-27.json",
                  "2027-01-01.json",
                  "memo-slice-guard-"
                  "entropy-dyadic-"
+                 "2027-01-01.json",
+                 "memo-slice-guard-"
+                 "swap-symmetry-"
                  "2027-01-01.json"}
 
 NEW_THEOREMS = [
