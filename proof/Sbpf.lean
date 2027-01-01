@@ -37965,6 +37965,182 @@ theorem serEntry_bridge_distance_trichotomy_failure
   exact ⟨hbd, hlt, hd, hdis⟩
 
 
+/-- Single-cause signer flip sensitivity:
+    with valid data, flipping the signer
+    side alone from all-signers to an
+    unsigned account toggles the
+    correspondence for a fixed execution
+    code. -/
+theorem memoFlip_signer_single_cause
+    (signers signers' : List Bool)
+    (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true) :
+    memoExecCorresponds signers data prog n s
+      ↔ ¬ memoExecCorresponds signers' data
+          prog n s := by
+  have ha : memoAcceptsOk signers data
+      = true :=
+    (memoAcceptsOk_iff signers data).2
+      ⟨hall, hvalid⟩
+  have hb : memoAcceptsOk signers' data
+      = false :=
+    (memoModelCode_eq_one_iff signers'
+      data).1
+      (memoModelCode_unsigned signers' data
+        hfalse)
+  simp [memoExecCorresponds, ha, hb]
+
+/-- Single-cause data flip sensitivity:
+    with all signers, flipping the data
+    side alone from valid to invalid
+    UTF-8 toggles the correspondence for
+    a fixed execution code. -/
+theorem memoFlip_data_single_cause
+    (signers : List Bool)
+    (data data' : List Nat)
+    (prog : Prog) (n : Nat) (s : State)
+    (hall : ∀ t ∈ signers, t = true)
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false) :
+    memoExecCorresponds signers data prog n s
+      ↔ ¬ memoExecCorresponds signers data'
+          prog n s := by
+  have ha : memoAcceptsOk signers data
+      = true :=
+    (memoAcceptsOk_iff signers data).2
+      ⟨hall, hvalid⟩
+  have hb : memoAcceptsOk signers data'
+      = false :=
+    (memoModelCode_eq_one_iff signers
+      data').1
+      (memoModelCode_invalid_data signers
+        data' hinvalid)
+  simp [memoExecCorresponds, ha, hb]
+
+/-- Both-cause signer flip insensitivity:
+    with invalid data already present,
+    flipping the signer side alone does
+    not move the correspondence; both
+    sides reject. -/
+theorem memoFlip_both_cause_signer_stays
+    (signers signers' : List Bool)
+    (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State)
+    (hinvalid : memoValidUtf8 data = false) :
+    memoExecCorresponds signers data prog n s
+      ↔ memoExecCorresponds signers' data
+          prog n s := by
+  have ha : memoAcceptsOk signers data
+      = false :=
+    (memoModelCode_eq_one_iff signers
+      data).1
+      (memoModelCode_invalid_data signers
+        data hinvalid)
+  have hb : memoAcceptsOk signers' data
+      = false :=
+    (memoModelCode_eq_one_iff signers'
+      data).1
+      (memoModelCode_invalid_data signers'
+        data hinvalid)
+  simp [memoExecCorresponds, ha, hb]
+
+/-- Both-cause data flip insensitivity:
+    with an unsigned account already
+    present, flipping the data side
+    alone does not move the
+    correspondence; both sides reject. -/
+theorem memoFlip_both_cause_data_stays
+    (signers : List Bool)
+    (data data' : List Nat)
+    (prog : Prog) (n : Nat) (s : State)
+    (hfalse : false ∈ signers) :
+    memoExecCorresponds signers data prog n s
+      ↔ memoExecCorresponds signers data'
+          prog n s := by
+  have ha : memoAcceptsOk signers data
+      = false :=
+    (memoModelCode_eq_one_iff signers
+      data).1
+      (memoModelCode_unsigned signers data
+        hfalse)
+  have hb : memoAcceptsOk signers data'
+      = false :=
+    (memoModelCode_eq_one_iff signers
+      data').1
+      (memoModelCode_unsigned signers data'
+        hfalse)
+  simp [memoExecCorresponds, ha, hb]
+
+/-- Flip boundary examples, kernel
+    decided: accept, unsigned-only,
+    invalid-only and both causes. -/
+theorem memoFlip_examples :
+    memoModelCode [true] [0x68, 0x69] = 0
+    ∧ memoModelCode [false] [0x68, 0x69] = 1
+    ∧ memoModelCode [true] [0xFF] = 1
+    ∧ memoModelCode [false] [0xFF] = 1 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    single-cause flip sensitivity:
+    iteration 84 remainder plus code
+    below four, and both single-cause
+    flips toggling the correspondence.
+    Correspondence on any particular or
+    unrun execution is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_flip
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ (memoExecCorresponds signers data
+            (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)
+        ↔ ¬ memoExecCorresponds signers' data
+            (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog))
+      ∧ (memoExecCorresponds signers data
+            (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)
+        ↔ ¬ memoExecCorresponds signers data'
+            (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)) := by
+  obtain ⟨hbd, hlt, _hd, _hdis⟩ :=
+    serEntry_bridge_distance_trichotomy_failure
+      signers data hbound hWF hcount hix hprog
+  exact ⟨hbd, hlt,
+    memoFlip_signer_single_cause signers
+      signers' data (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog) hall hfalse hvalid,
+    memoFlip_data_single_cause signers data
+      data' (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog) hall hvalid hinvalid⟩
+
 
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can

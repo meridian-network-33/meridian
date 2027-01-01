@@ -91,6 +91,11 @@ FIXTURE = ss.FIXTURE
 OWN_RECEIPT = ("memo-slice-guard-"
                "residual-2026-12-31.json")
 
+LATER_RECEIPTS = ("memo-slice-guard-"
+                 "full-iff-2026-12-31.json", "memo-slice-guard-"
+                 "failure-2026-12-31.json", "memo-slice-guard-"
+                 "flip-2026-12-31.json")
+
 NEW_THEOREMS = [
     "memoResidual_code_lt_four",
     "memoResidual_code_two_corresponds",
@@ -317,7 +322,8 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
     own, each trace tied to its decided
     chunks."""
     return sc.prior_cases(
-        receipts_dir, exclude={OWN_RECEIPT})
+        receipts_dir, exclude={OWN_RECEIPT,
+                             *LATER_RECEIPTS})
 
 
 def census_data(elf, cases):
