@@ -2220,3 +2220,40 @@ authority, no verified build record,
 IDL/security absent, behavior unchecked,
 fresh, not audit. Vercel wait git only.
 1525 tests.
+
+## 2026-12-31 iteration 84
+Validator: MemoTransfer + NonTransferable +
+CpiGuard multisig 54 cases, the last gate
+triple. Every transfer form refuses
+non-transferable Custom 37 ahead of guard
+42, memo 36 and plain-form 31, before gates,
+gated, locked and after clearing the guard,
+frozen source or destination Custom 17
+first, CPI approve 45, close 44, burn 43
+with insufficient funds Custom 1 ahead on
+an over-balance burn, authorities
+independent, clearing freeze while frozen
+strands destination with memo gate
+toggleable. Modeled precedence, CI shard
+verifies.
+Bridge: composed failure iff and dichotomy
+in BridgeDistance, iteration 83 lemmas
+standalone so cell disjointness is the new
+fact, holds and failure cells never both
+obtain, correspondence holds 99 fails 128
+over 227 executions, census 47.8%
+equivalence not proved.
+Iter83 CI: validator red multisig-d on
+interest-cpi approve-cpi one-member
+(threshold ahead of guard, not Custom 45)
+and memo-pausable-cpi delegate CPI
+(insufficient funds Custom 1 ahead of memo
+36); both fixed here. Tests still running
+at ship.
+Receipt LayerZero Endpoint V2
+eighty-seventh, official LayerZero repo
+declare_id, off-curve PDA authority, no
+verified build record, IDL/security absent,
+behavior unchecked, fresh, not audit.
+Vercel wait git only.
+1541 tests.
