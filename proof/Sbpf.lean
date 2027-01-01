@@ -39002,6 +39002,161 @@ theorem serEntry_bridge_distance_trichotomy_count_equation
         prog)⟩
 
 
+
+/-- Model code 0 exactly when the cause
+    count is 0. -/
+theorem memoModelCode_eq_zero_iff_count_eq_zero
+    (signers : List Bool) (data : List Nat) :
+    memoModelCode signers data = 0
+      ↔ memoCauseCount signers data = 0 := by
+  rw [memoModelCode_eq_min_count]
+  have hle := memoCauseCount_le_two signers data
+  omega
+
+/-- Model code 1 exactly when the cause
+    count is positive, count 1 or 2. -/
+theorem memoModelCode_eq_one_iff_count_pos
+    (signers : List Bool) (data : List Nat) :
+    memoModelCode signers data = 1
+      ↔ memoCauseCount signers data = 1
+        ∨ memoCauseCount signers data = 2 := by
+  rw [memoModelCode_eq_min_count]
+  have hle := memoCauseCount_le_two signers data
+  omega
+
+/-- The model code is determined by the
+    count alone: equal cause counts give
+    equal model codes, whatever the
+    signers and data. -/
+theorem memoModelCode_determined_by_count
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (h : memoCauseCount signers data
+      = memoCauseCount signers' data') :
+    memoModelCode signers data
+      = memoModelCode signers' data' := by
+  rw [memoModelCode_eq_min_count,
+    memoModelCode_eq_min_count, h]
+
+/-- The code-by-count table: count 0
+    codes 0, counts 1 and 2 code 1, and
+    no other count occurs. -/
+theorem memoCodeByCount_table
+    (signers : List Bool) (data : List Nat) :
+    (memoCauseCount signers data = 0
+      ∧ memoModelCode signers data = 0)
+    ∨ (memoCauseCount signers data = 1
+      ∧ memoModelCode signers data = 1)
+    ∨ (memoCauseCount signers data = 2
+      ∧ memoModelCode signers data = 1) := by
+  have hle := memoCauseCount_le_two signers data
+  have hcode := memoModelCode_eq_min_count
+    signers data
+  omega
+
+/-- Correspondence by count: exactly
+    code 0 with count 0, or a nonzero
+    code with count 1 or 2. -/
+theorem memoCodeByCount_corresponds
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    memoExecCorresponds signers data prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ∧ memoCauseCount signers data = 0)
+        ∨ (trichotomyExecCode prog n s ≠ 0
+          ∧ (memoCauseCount signers data = 1
+            ∨ memoCauseCount signers data
+              = 2)) := by
+  have hle := memoCauseCount_le_two
+    signers data
+  have hc := memoCountEquation_corresponds
+    signers data prog n s
+  rw [hc]
+  have hcases : memoCauseCount signers data = 0
+      ∨ memoCauseCount signers data = 1
+      ∨ memoCauseCount signers data = 2 := by
+    omega
+  rcases hcases with h | h | h <;> simp [h]
+
+/-- Code-by-count examples, kernel
+    decided: counts 0, 1, 1, 2 code
+    0, 1, 1, 1 across the four cause
+    cells. -/
+theorem memoCodeByCount_examples :
+    memoModelCode [true] [0x68, 0x69] = 0
+    ∧ memoModelCode [false] [0x68, 0x69] = 1
+    ∧ memoModelCode [true] [0xFF] = 1
+    ∧ memoModelCode [false] [0xFF] = 1
+    ∧ memoCauseCount [true] [0x68, 0x69] = 0
+    ∧ memoCauseCount [false] [0xFF] = 2 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    code-by-count determination:
+    iteration 89 remainder plus code
+    below four, code 0 exactly count 0,
+    code 1 exactly count 1 or 2, and
+    correspondence exactly code 0 with
+    count 0 or a nonzero code with
+    count 1 or 2. Correspondence on
+    any particular or unrun execution
+    is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_code_by_count
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ (memoModelCode signers data = 0
+        ↔ memoCauseCount signers data = 0)
+      ∧ (memoModelCode signers data = 1
+        ↔ memoCauseCount signers data = 1
+          ∨ memoCauseCount signers data = 2)
+      ∧ (memoExecCorresponds signers data
+            (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)
+        ↔ (trichotomyExecCode (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog) = 0
+            ∧ memoCauseCount signers data = 0)
+          ∨ (trichotomyExecCode (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog) ≠ 0
+            ∧ (memoCauseCount signers data = 1
+              ∨ memoCauseCount signers data
+                = 2))) := by
+  obtain ⟨hbd, hlt, _heq, _hcode, _hcorr⟩ :=
+    serEntry_bridge_distance_trichotomy_count_equation
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  exact ⟨hbd, hlt,
+    memoModelCode_eq_zero_iff_count_eq_zero
+      signers data,
+    memoModelCode_eq_one_iff_count_pos
+      signers data,
+    memoCodeByCount_corresponds signers data
+      (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog)⟩
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
