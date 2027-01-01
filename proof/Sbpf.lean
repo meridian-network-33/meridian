@@ -41132,6 +41132,179 @@ theorem serEntry_bridge_distance_trichotomy_polynomial
     memoCode_eq_polynomial signers data,
     memoCode_eq_polynomial signers' data'⟩
 
+
+/-- Klein four-group action on cause
+    cells: a mask flips each cause
+    coordinate it marks, so the four
+    masks are identity, flip the signer
+    cause, flip the data cause, and flip
+    both. -/
+def memoCauseFlip (mask p : Bool × Bool) :
+    Bool × Bool :=
+  (xor p.1 mask.1, xor p.2 mask.2)
+
+/-- Klein identity and involution: the
+    empty mask fixes every cell, and
+    applying any mask twice returns the
+    cell, so every non-identity element
+    has order two. -/
+theorem memoCauseFlip_identity_involution
+    (mask p : Bool × Bool) :
+    memoCauseFlip (false, false) p = p
+    ∧ memoCauseFlip mask
+        (memoCauseFlip mask p) = p := by
+  obtain ⟨a, b⟩ := mask
+  obtain ⟨c, d⟩ := p
+  cases a <;> cases b <;> cases c <;>
+    cases d <;> exact ⟨rfl, rfl⟩
+
+/-- Klein composition: flipping by one
+    mask then another is flipping by
+    their coordinatewise xor, and the
+    order does not matter, so the four
+    masks form an abelian group under
+    composition. -/
+theorem memoCauseFlip_compose
+    (mask mask' p : Bool × Bool) :
+    memoCauseFlip mask'
+        (memoCauseFlip mask p)
+      = memoCauseFlip
+          (xor mask.1 mask'.1,
+           xor mask.2 mask'.2) p
+    ∧ memoCauseFlip mask'
+        (memoCauseFlip mask p)
+      = memoCauseFlip mask
+          (memoCauseFlip mask' p) := by
+  obtain ⟨a, b⟩ := mask
+  obtain ⟨c, d⟩ := mask'
+  obtain ⟨e, f⟩ := p
+  cases a <;> cases b <;> cases c <;>
+    cases d <;> cases e <;> cases f <;>
+    exact ⟨rfl, rfl⟩
+
+/-- Klein orbit: the orbit of any cause
+    cell under the four masks is the
+    whole four-cell space, each cell
+    reached exactly once, so the action
+    is transitive and free: only the
+    empty mask fixes a cell. -/
+theorem memoCauseFlip_orbit
+    (p q : Bool × Bool) :
+    (q = memoCauseFlip (false, false) p
+      ∨ q = memoCauseFlip (true, false) p
+      ∨ q = memoCauseFlip (false, true) p
+      ∨ q = memoCauseFlip (true, true) p)
+    ∧ memoCauseFlip (false, false) p
+        ≠ memoCauseFlip (true, false) p
+    ∧ memoCauseFlip (false, false) p
+        ≠ memoCauseFlip (false, true) p
+    ∧ memoCauseFlip (false, false) p
+        ≠ memoCauseFlip (true, true) p
+    ∧ memoCauseFlip (true, false) p
+        ≠ memoCauseFlip (false, true) p
+    ∧ memoCauseFlip (true, false) p
+        ≠ memoCauseFlip (true, true) p
+    ∧ memoCauseFlip (false, true) p
+        ≠ memoCauseFlip (true, true) p := by
+  obtain ⟨a, b⟩ := p
+  obtain ⟨c, d⟩ := q
+  cases a <;> cases b <;> cases c <;>
+    cases d <;> simp [memoCauseFlip]
+
+/-- Klein free action: a mask that fixes
+    a cause cell is the empty mask. -/
+theorem memoCauseFlip_free
+    (mask p : Bool × Bool)
+    (h : memoCauseFlip mask p = p) :
+    mask = (false, false) := by
+  obtain ⟨a, b⟩ := mask
+  obtain ⟨c, d⟩ := p
+  cases a <;> cases b <;> cases c <;>
+    cases d <;> simp [memoCauseFlip] at h ⊢
+
+/-- Orbit cells, kernel decided: the
+    orbit of accept under the four masks
+    is accept, unsigned-only,
+    invalid-only and both, in mask
+    order, and flipping both causes of
+    a single-cause cell gives the other
+    single-cause cell. -/
+theorem memoOrbitKlein_examples :
+    memoCauseFlip (false, false)
+        (memoCausePair [true] [0x68, 0x69])
+      = (false, false)
+    ∧ memoCauseFlip (true, false)
+        (memoCausePair [true] [0x68, 0x69])
+      = (true, false)
+    ∧ memoCauseFlip (false, true)
+        (memoCausePair [true] [0x68, 0x69])
+      = (false, true)
+    ∧ memoCauseFlip (true, true)
+        (memoCausePair [true] [0x68, 0x69])
+      = (true, true)
+    ∧ memoCauseFlip (true, true)
+        (memoCausePair [false] [0x68, 0x69])
+      = memoCausePair [true] [0xFF] := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    the Klein orbit: iteration 102
+    remainder plus the accepting input
+    and the unsigned invalid input in
+    one orbit, reached from accept by
+    flipping both causes.
+    Correspondence on any particular or
+    unrun execution is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_orbit_klein
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ memoCausePair signers' data'
+          = memoCauseFlip (true, true)
+              (memoCausePair signers data)
+      ∧ memoCauseFlip (false, false)
+            (memoCausePair signers data)
+          = memoCausePair signers data := by
+  obtain ⟨hbd, hlt, -, -⟩ :=
+    serEntry_bridge_distance_trichotomy_polynomial
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  have hall' : signers.all id = true :=
+    List.all_eq_true.mpr (fun t ht => hall t ht)
+  have hfalse' : signers'.all id = false := by
+    cases h : signers'.all id with
+    | false => rfl
+    | true =>
+      exfalso
+      have h2 :=
+        List.all_eq_true.mp h false hfalse
+      simp at h2
+  refine ⟨hbd, hlt, ?_,
+    (memoCauseFlip_identity_involution
+      (false, false)
+      (memoCausePair signers data)).1⟩
+  simp [memoCausePair, memoCauseFlip,
+    hall', hfalse', hvalid, hinvalid]
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's

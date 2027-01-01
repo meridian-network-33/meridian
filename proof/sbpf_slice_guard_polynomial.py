@@ -317,7 +317,10 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
     own, each trace tied to its decided
     chunks."""
     return sc.prior_cases(
-        receipts_dir, exclude={OWN_RECEIPT})
+        receipts_dir, exclude={OWN_RECEIPT,
+                             "memo-slice-guard-"
+                             "orbit-klein-"
+                             "2027-01-01.json"})
 
 
 def census_data(elf, cases):
