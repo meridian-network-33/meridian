@@ -10342,6 +10342,124 @@ def check_token_2022_multisig_confidential_transfer(out):
             cf["cases"], kinds, codes, strict=True)), cf
 
 
+def check_token_2022_multisig_confidential_fee_mint_burn(out):
+    cf = out["token_2022_multisig_confidential_fee_mint_burn"]
+    assert (
+        cf["preload"] == "agave genesis --bpf-program"
+    ), cf
+    assert cf["all_agree"] and cf["pre_state_match"], cf
+    assert test_validator \
+        ._multisig_confidential_fee_mint_burn_leg_ok(cf), cf
+    assert (
+        cf["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), cf
+    assert (
+        cf["multisig_len"] == 355 and
+        len(set(cf["members"])) == 3
+    ), cf
+    assert (
+        cf["mint_len"] == 680 and
+        cf["spare_len"] == 499 and
+        cf["account_len"] == 178
+    ), cf
+    assert (
+        cf["fee_authority_before"] ==
+        cf["multisig_account"] and
+        cf["fee_authority_rotated_to"] !=
+        cf["multisig_account"] and
+        cf["fee_authority_after"] is None and
+        cf["fee_authority_decoded"] is None
+    ), cf
+    assert (
+        cf["harvest_enabled_after"] is True and
+        cf["harvest_enabled_decoded"] is True and
+        cf["fee_elgamal_after_hex"] ==
+        cf["fee_elgamal_decoded_hex"] and
+        cf["decryptable_after_hex"] ==
+        cf["decryptable_decoded_hex"] and
+        cf["spare_fee_authority_after"] ==
+        cf["multisig_account"]
+    ), cf
+    assert (
+        cf["authority_type"] == 11 and
+        cf["harvest_disabled_error_code"] == 56 and
+        cf["invalid_combination_error_code"] == 51 and
+        cf["illegal_conversion_error_code"] == 65
+    ), cf
+    assert (
+        cf["supply_after"] == 0 and
+        cf["src_amount_after"] == 0 and
+        cf["dst_amount_after"] == 0 and
+        cf["fee_epoch"] == cf["epoch_after"]
+    ), cf
+    assert (
+        [c["label"] for c in cf["cases"]] == [
+'initialize-spare-fee-no-authority',
+'initialize-spare-fee-again-overwrites',
+'initialize-spare-mint-burn',
+'initialize-spare-mint-burn-overwrites',
+'initialize-mint-spare-invalid-combination',
+'initialize-again-fee-on-mint',
+'initialize-again-mint-burn-on-mint',
+'fee-unknown-subdiscriminant',
+'mint-burn-unknown-subdiscriminant',
+'mint-to-plain-conversion',
+'mint-to-checked-wrong-decimals-conversion',
+'burn-plain-zero-conversion',
+'burn-checked-wrong-decimals',
+'burn-checked-zero-conversion',
+'freeze-source',
+'mint-to-frozen',
+'burn-zero-frozen',
+'thaw-source',
+'harvest-enabled-source-skipped',
+'disable-one-member',
+'disable-duplicate-member',
+'disable-member-and-nonmember',
+'disable-unsigned-beside-one-member',
+'disable-wrong-authority',
+'disable-two-members',
+'harvest-disabled-source',
+'harvest-disabled-no-sources',
+'enable-two-members',
+'harvest-enabled-no-sources',
+'update-decryptable-one-member',
+'update-decryptable-duplicate-member',
+'update-decryptable-member-and-nonmember',
+'update-decryptable-unsigned-beside-one',
+'update-decryptable-wrong-authority',
+'update-decryptable-two-members',
+'apply-pending-burn-one-member',
+'apply-pending-burn-wrong-authority',
+'apply-pending-burn-two-members',
+'rotate-fee-one-member',
+'rotate-fee-wrong-authority',
+'rotate-fee-two-members-to-new-key',
+'disable-by-former-multisig',
+'disable-by-new-key',
+'harvest-disabled-by-new-key',
+'rotate-back-by-new-key-to-multisig',
+'enable-two-members-again',
+'clear-fee-one-member',
+'clear-fee-wrong-authority',
+'clear-fee-two-members',
+'disable-after-clear',
+'enable-after-clear',
+'rotate-after-clear',
+'clear-again-after-clear',
+'harvest-after-clear']
+    ), cf
+    assert all(
+        c["state_match"] and c["lamports_match"]
+        for c in cf["cases"]
+    ), cf
+    assert all(
+        c["unchanged"] for c in cf["cases"]
+        if not c["actual_ok"]
+    ), cf
+
+
 def check_token_2022_multisig_scaled_ui_amount_schedule(out):
     su = out[
         "token_2022_multisig_scaled_ui_amount_schedule"]
@@ -22907,6 +23025,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_scaled_ui_amount,
     "token_2022_multisig_confidential_transfer":
         check_token_2022_multisig_confidential_transfer,
+    "token_2022_multisig_confidential_fee_mint_burn":
+        check_token_2022_multisig_confidential_fee_mint_burn,
     "token_2022_multisig_scaled_ui_amount_schedule":
         check_token_2022_multisig_scaled_ui_amount_schedule,
     "token_2022_multisig_scaled_ui_amount_transfer_fee":

@@ -11778,6 +11778,432 @@ class TransactionShapeTest(unittest.TestCase):
         self.assertEqual(
             test_validator.CONFIDENTIAL_AUTHORITY_TYPE, 9)
 
+    def _multisig_confidential_fee_mint_burn_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "freeze_key",
+                 "new_key", "multisig", "mint", "spare",
+                 "src", "dst")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=201)}
+
+    def test_multisig_confidential_fee_mint_burn_shapes(self):
+        addresses = \
+            self._multisig_confidential_fee_mint_burn_addresses()
+        cases = test_validator \
+            .multisig_confidential_fee_mint_burn_cases(
+                addresses, 7)
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m in cases),
+            18)
+        self.assertEqual([c[0] for c in cases], [
+'initialize-spare-fee-no-authority',
+'initialize-spare-fee-again-overwrites',
+'initialize-spare-mint-burn',
+'initialize-spare-mint-burn-overwrites',
+'initialize-mint-spare-invalid-combination',
+'initialize-again-fee-on-mint',
+'initialize-again-mint-burn-on-mint',
+'fee-unknown-subdiscriminant',
+'mint-burn-unknown-subdiscriminant',
+'mint-to-plain-conversion',
+'mint-to-checked-wrong-decimals-conversion',
+'burn-plain-zero-conversion',
+'burn-checked-wrong-decimals',
+'burn-checked-zero-conversion',
+'freeze-source',
+'mint-to-frozen',
+'burn-zero-frozen',
+'thaw-source',
+'harvest-enabled-source-skipped',
+'disable-one-member',
+'disable-duplicate-member',
+'disable-member-and-nonmember',
+'disable-unsigned-beside-one-member',
+'disable-wrong-authority',
+'disable-two-members',
+'harvest-disabled-source',
+'harvest-disabled-no-sources',
+'enable-two-members',
+'harvest-enabled-no-sources',
+'update-decryptable-one-member',
+'update-decryptable-duplicate-member',
+'update-decryptable-member-and-nonmember',
+'update-decryptable-unsigned-beside-one',
+'update-decryptable-wrong-authority',
+'update-decryptable-two-members',
+'apply-pending-burn-one-member',
+'apply-pending-burn-wrong-authority',
+'apply-pending-burn-two-members',
+'rotate-fee-one-member',
+'rotate-fee-wrong-authority',
+'rotate-fee-two-members-to-new-key',
+'disable-by-former-multisig',
+'disable-by-new-key',
+'harvest-disabled-by-new-key',
+'rotate-back-by-new-key-to-multisig',
+'enable-two-members-again',
+'clear-fee-one-member',
+'clear-fee-wrong-authority',
+'clear-fee-two-members',
+'disable-after-clear',
+'enable-after-clear',
+'rotate-after-clear',
+'clear-again-after-clear',
+'harvest-after-clear'])
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        self.assertTrue(all(
+            ix[0] == token_2022
+            for _l, ix, _ok, _r, _s, _m in cases))
+        for (_l, _ix, ok, _r, _s, model), prev in \
+                zip(cases[1:], cases, strict=False):
+            if not ok:
+                self.assertEqual(model, prev[5])
+        self.assertEqual(
+            [cases[i][5]["fee_authority"]
+             for i in (0, 40, 44, 48, 53)],
+            ["multisig", "new_key", "multisig",
+             None, None])
+        self.assertEqual(
+            [cases[i][5]["harvest_enabled"]
+             for i in (0, 24, 27, 42, 45, 53)],
+            [True, False, True, False, True, True])
+        self.assertEqual(
+            [cases[i][5]["decryptable"]
+             for i in (0, 34, 53)],
+            ["decryptable_1", "decryptable_2",
+             "decryptable_2"])
+        final = cases[-1][5]
+        self.assertEqual(final["src_state"], 1)
+        self.assertEqual(final["spare_fee_authority"],
+                         "multisig")
+        self.assertEqual(final["spare_supply_elgamal"],
+                         "supply_elgamal_2")
+
+    def test_multisig_confidential_fee_mint_burn_layout(self):
+        addresses = \
+            self._multisig_confidential_fee_mint_burn_addresses()
+        cases = test_validator \
+            .multisig_confidential_fee_mint_burn_cases(
+                addresses, 7)
+        self.assertEqual(
+            cases[0][1][2],
+            bytes([37, 0]) + bytes(32)
+            + test_validator.CFMB_FEE_ELGAMAL_1)
+        self.assertEqual(
+            cases[2][1][2],
+            bytes([42, 0])
+            + test_validator.CFMB_SUPPLY_ELGAMAL_1
+            + test_validator.CFMB_DECRYPTABLE_1)
+        self.assertEqual(cases[18][1][2], bytes([37, 3]))
+        self.assertEqual(
+            cases[24][1][2], bytes([37, 5]))
+        self.assertEqual(
+            cases[27][1][2], bytes([37, 4]))
+        self.assertEqual(
+            cases[34][1][2],
+            bytes([42, 2])
+            + test_validator.CFMB_DECRYPTABLE_2)
+        self.assertEqual(cases[37][1][2], bytes([42, 5]))
+        self.assertEqual(
+            cases[40][1][2],
+            bytes([6, 11, 1]) + addresses["new_key"])
+        self.assertEqual(cases[48][1][2],
+                         bytes([6, 11, 0]))
+        pubkeys = {role: addresses[role] for role in
+                   ("multisig", "new_key", "holder",
+                    "freeze_key")}
+        mint_bytes = test_validator \
+            .confidential_fee_mint_burn_mint_bytes(
+                cases[-1][5], pubkeys, 7)
+        self.assertEqual(len(mint_bytes), 680)
+        decoded = test_validator \
+            .confidential_fee_mint_burn_decode(mint_bytes)
+        self.assertIsNone(decoded["fee_authority"])
+        self.assertTrue(decoded["harvest_enabled"])
+        self.assertEqual(
+            decoded["fee_elgamal"],
+            test_validator.CFMB_FEE_ELGAMAL_1)
+        self.assertEqual(
+            decoded["decryptable"],
+            test_validator.CFMB_DECRYPTABLE_2)
+        self.assertEqual(decoded["withheld"], bytes(64))
+        self.assertEqual(
+            decoded["confidential_supply"], bytes(64))
+        self.assertEqual(decoded["pending_burn"],
+                         bytes(64))
+        spare_bytes = test_validator \
+            .confidential_fee_mint_burn_spare_bytes(
+                cases[-1][5], pubkeys)
+        self.assertEqual(len(spare_bytes), 499)
+        self.assertEqual(spare_bytes[165], 0)
+        self.assertEqual(
+            spare_bytes[166:170],
+            struct.pack("<HH", 16, 129))
+        self.assertIsNone(test_validator
+                          .confidential_fee_mint_burn_decode(
+                              spare_bytes))
+
+    def _multisig_confidential_fee_mint_burn_leg(self):
+        cases = test_validator \
+            .multisig_confidential_fee_mint_burn_cases(
+                self
+                ._multisig_confidential_fee_mint_burn_addresses(),
+                7)
+        kinds = [
+None,
+None,
+None,
+None,
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+None,
+'Custom',
+'Custom',
+None,
+None,
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'Custom',
+None,
+'Custom',
+'Custom',
+None,
+None,
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'Custom',
+None,
+'MissingRequiredSignature',
+'Custom',
+None,
+'MissingRequiredSignature',
+'Custom',
+None,
+'Custom',
+None,
+'Custom',
+None,
+None,
+'MissingRequiredSignature',
+'Custom',
+None,
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+None]
+        codes = [
+None,
+None,
+None,
+None,
+51,
+6,
+6,
+12,
+12,
+65,
+65,
+65,
+18,
+65,
+None,
+17,
+17,
+None,
+None,
+None,
+None,
+None,
+None,
+4,
+None,
+56,
+56,
+None,
+None,
+None,
+None,
+None,
+None,
+4,
+None,
+None,
+4,
+None,
+None,
+4,
+None,
+4,
+None,
+56,
+None,
+None,
+None,
+4,
+None,
+29,
+29,
+15,
+15,
+None]
+        members = ["member-a", "member-b", "member-c"]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "spare_mint": "spare",
+            "src": "src", "dst": "dst",
+            "mint_len": 680, "spare_len": 499,
+            "account_len": 178,
+            "src_owner": "holder", "dst_owner": "holder",
+            "holder_account": "holder",
+            "freeze_authority_account": "freeze-key",
+            "fee_authority_before": "multisig",
+            "fee_authority_rotated_to": "new-key",
+            "fee_authority_after": None,
+            "fee_authority_decoded": None,
+            "harvest_enabled_after": True,
+            "harvest_enabled_decoded": True,
+            "fee_elgamal_after_hex":
+                test_validator.CFMB_FEE_ELGAMAL_1.hex(),
+            "fee_elgamal_decoded_hex":
+                test_validator.CFMB_FEE_ELGAMAL_1.hex(),
+            "decryptable_after_hex":
+                test_validator.CFMB_DECRYPTABLE_2.hex(),
+            "decryptable_decoded_hex":
+                test_validator.CFMB_DECRYPTABLE_2.hex(),
+            "supply_elgamal_after_hex":
+                test_validator.CFMB_SUPPLY_ELGAMAL_1.hex(),
+            "supply_elgamal_decoded_hex":
+                test_validator.CFMB_SUPPLY_ELGAMAL_1.hex(),
+            "spare_fee_authority_after": "multisig",
+            "spare_fee_elgamal_after_hex":
+                test_validator.CFMB_FEE_ELGAMAL_2.hex(),
+            "spare_supply_elgamal_after_hex":
+                test_validator.CFMB_SUPPLY_ELGAMAL_2.hex(),
+            "authority_type": 11,
+            "harvest_disabled_error_code": 56,
+            "invalid_combination_error_code": 51,
+            "illegal_conversion_error_code": 65,
+            "fee_epoch": 7, "epoch_after": 7,
+            "supply_after": 0,
+            "src_amount_after": 0,
+            "dst_amount_after": 0,
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model),
+                    kind, code in zip(
+                    cases, kinds, codes, strict=True)]}
+
+    def test_multisig_confidential_fee_mint_burn_gate(self):
+        gate = test_validator \
+            ._multisig_confidential_fee_mint_burn_leg_ok
+        leg = self._multisig_confidential_fee_mint_burn_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "harvest_enabled_after": False}))
+        self.assertFalse(gate(
+            {**leg, "fee_authority_decoded": "multisig"}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1}))
+        self.assertFalse(gate(
+            {**leg, "authority_type": 9}))
+        self.assertFalse(gate(
+            {**leg, "harvest_disabled_error_code": 29}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 235}))
+        self.assertFalse(gate(
+            {**leg, "epoch_after": 8}))
+
+    def test_multisig_confidential_fee_mint_burn_mutations(
+            self):
+        gate = test_validator \
+            ._multisig_confidential_fee_mint_burn_leg_ok
+        leg = self._multisig_confidential_fee_mint_burn_leg()
+        for index in (4, 5, 9, 12, 15, 19, 23, 25, 29,
+                      33, 35, 38, 41, 43, 46, 49, 51):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index in (0, 2, 14, 18, 24, 27, 34, 37, 40,
+                      42, 44, 48, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 6}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index, kind, code in (
+                (9, "Custom", 18),
+                (25, "MissingRequiredSignature", None),
+                (49, "Custom", 15)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 49 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
+    def test_multisig_confidential_fee_mint_burn_registry(
+            self):
+        self.assertIn(
+            "token_2022_multisig_confidential_fee_mint_burn",
+            test_validator.LEG_NAMES)
+        self.assertEqual(
+            test_validator.LEG_RESULT_VARS[
+                "token_2022_multisig"
+                "_confidential_fee_mint_burn"],
+            "multisig_confidential_fee_mint_burn")
+        self.assertNotIn(
+            "token_multisig_confidential_fee_mint_burn",
+            test_validator.LEG_NAMES)
+        self.assertNotIn(
+            "token_2022_multisig_confidential_fee_mint_burn",
+            test_validator.LEG_DEPENDENCIES)
+        self.assertEqual(
+            test_validator.CFMB_MINT_LEN, 680)
+        self.assertEqual(
+            test_validator.CFMB_FEE_AUTHORITY_TYPE, 11)
+
     def _multisig_scaled_ui_amount_schedule_addresses(
             self):
         roles = ("member_a", "member_b", "member_c",
