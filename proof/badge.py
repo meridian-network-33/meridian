@@ -248,6 +248,9 @@ RECEIPTS = {
     "debridge-dln-source":
         "proof/receipts/"
         "debridge-dln-source-2026-12-31.json",
+    "layerzero-endpoint-v2":
+        "proof/receipts/"
+        "layerzero-endpoint-v2-2026-12-31.json",
 }
 
 COLORS = {

@@ -66,7 +66,7 @@ class GenerateTest(unittest.TestCase):
             self.assertEqual(payload["message"], "unknown")
 
     def test_checked_in_receipts_exist(self):
-        self.assertEqual(len(badge.RECEIPTS), 86)
+        self.assertEqual(len(badge.RECEIPTS), 87)
         self.assertIn("tensor-marketplace", badge.RECEIPTS)
         self.assertIn("sanctum-infinity", badge.RECEIPTS)
         self.assertIn("metaplex-bubblegum", badge.RECEIPTS)
@@ -172,6 +172,8 @@ class GenerateTest(unittest.TestCase):
             "circle-cctp-token-messenger-minter-v1",
             badge.RECEIPTS)
         self.assertIn("debridge-dln-source",
+                      badge.RECEIPTS)
+        self.assertIn("layerzero-endpoint-v2",
                       badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
@@ -306,6 +308,21 @@ class GenerateTest(unittest.TestCase):
         payload = json.loads(
             (ROOT / "badges"
              / "debridge-dln-source.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
+
+    def test_layerzero_endpoint_v2_badge_registered(self):
+        self.assertEqual(
+            badge.RECEIPTS["layerzero-endpoint-v2"],
+            "proof/receipts/"
+            "layerzero-endpoint-v2-2026-12-31.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "layerzero-endpoint-v2.json").read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")
