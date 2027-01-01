@@ -11794,7 +11794,7 @@ class TransactionShapeTest(unittest.TestCase):
         self.assertEqual(len(cases), 54)
         self.assertEqual(
             sum(ok for _l, _ix, ok, _r, _s, _m in cases),
-            11)
+            9)
         self.assertEqual([c[0] for c in cases], [
 'reallocate-one-member',
 'reallocate-duplicate-member',
@@ -11866,7 +11866,7 @@ class TransactionShapeTest(unittest.TestCase):
         self.assertEqual(
             [cases[i][5]["approved"]
              for i in (0, 33, 34, 53)],
-            [False, False, True, True])
+            [False, False, False, False])
         final = cases[-1][5]
         self.assertEqual(final["supply"], 961353)
         self.assertEqual(final["src_amount"], 849337)
@@ -11918,14 +11918,10 @@ class TransactionShapeTest(unittest.TestCase):
                 addresses["multisig"])
         self.assertEqual(len(src_bytes), 465)
         self.assertEqual(src_bytes[165], 2)
-        self.assertEqual(
-            src_bytes[166:170],
-            struct.pack("<HH", 5, 295))
-        decoded = test_validator \
-            .confidential_account_decode(src_bytes)
-        self.assertTrue(decoded["approved"])
-        self.assertTrue(
-            decoded["tail_zero_after_approved"])
+        self.assertEqual(src_bytes[166:], bytes(299))
+        self.assertIsNone(test_validator
+                          .confidential_account_decode(
+                              src_bytes))
         plain = test_validator \
             .confidential_account_src_bytes(
                 cases[0][5], addresses["mint"],
@@ -11952,6 +11948,16 @@ class TransactionShapeTest(unittest.TestCase):
                 ("MissingRequiredSignature", None),
             "approve-unsigned-confidential-authority":
                 ("MissingRequiredSignature", None),
+            "approve-by-confidential-authority":
+                ("Custom", 48),
+            "approve-again-by-confidential-authority":
+                ("Custom", 48),
+            "deposit-two-members-unconfigured":
+                ("Custom", 48),
+            "deposit-over-balance-two-members":
+                ("Custom", 14),
+            "approve-destination-no-tail":
+                ("InvalidAccountData", None),
         }
         members = ["member-a", "member-b", "member-c"]
         return {
@@ -11971,9 +11977,9 @@ class TransactionShapeTest(unittest.TestCase):
             "holder_account": "holder",
             "confidential_authority_account": "new-key",
             "freeze_authority_account": "freeze-key",
-            "approved_after": True,
-            "approved_decoded": True,
-            "tail_zero_after_approved": True,
+            "approved_after": False,
+            "approved_decoded": None,
+            "tail_zero_after_approved": None,
             "supply_after": 961353,
             "src_amount_after": 849337,
             "dst_amount_after": 112016,
@@ -11999,9 +12005,9 @@ class TransactionShapeTest(unittest.TestCase):
         leg = self._multisig_confidential_account_leg()
         self.assertTrue(gate(leg))
         self.assertFalse(gate(
-            {**leg, "approved_after": False}))
+            {**leg, "approved_after": True}))
         self.assertFalse(gate(
-            {**leg, "approved_decoded": False}))
+            {**leg, "approved_decoded": True}))
         self.assertFalse(gate(
             {**leg, "supply_after": 1}))
         self.assertFalse(gate(
@@ -12019,7 +12025,7 @@ class TransactionShapeTest(unittest.TestCase):
             ._multisig_confidential_account_leg_ok
         leg = self._multisig_confidential_account_leg()
         for index in (0, 7, 12, 16, 21, 24, 29, 32,
-                      36, 41, 46, 52):
+                      34, 35, 36, 41, 46, 52):
             self.assertFalse(gate(
                 {**leg, "cases": [
                     {**case, "actual_ok": True,
@@ -12028,7 +12034,7 @@ class TransactionShapeTest(unittest.TestCase):
                     if i == index else case
                     for i, case in enumerate(leg["cases"])]}
             ))
-        for index in (5, 6, 34, 35, 40, 42, 43, 44,
+        for index in (5, 6, 40, 42, 43, 44,
                       45, 50, 51):
             self.assertFalse(gate(
                 {**leg, "cases": [
@@ -12078,6 +12084,331 @@ class TransactionShapeTest(unittest.TestCase):
             test_validator.CONF_ACCT_SRC_LEN, 465)
         self.assertEqual(
             test_validator.CONF_ACCT_EXTENSION_TYPE, 5)
+
+
+
+    def _multisig_confidential_credits_addresses(self):
+        return self._multisig_confidential_account_addresses()
+
+    def test_multisig_confidential_credits_shapes(self):
+        addresses = \
+            self._multisig_confidential_credits_addresses()
+        cases = test_validator \
+            .multisig_confidential_credits_cases(addresses)
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m in cases),
+            9)
+        self.assertEqual([c[0] for c in cases],
+                         [
+'reallocate-one-member',
+'reallocate-duplicate-member',
+'reallocate-member-and-nonmember',
+'reallocate-unsigned-beside-one-member',
+'reallocate-wrong-owner',
+'reallocate-two-members',
+'reallocate-again-two-members',
+'enable-confidential-credits-one-member',
+'enable-confidential-credits-duplicate-member',
+'enable-confidential-credits-member-and-nonmember',
+'enable-confidential-credits-unsigned-beside-one',
+'enable-confidential-credits-wrong-authority',
+'enable-confidential-credits-two-members',
+'enable-confidential-credits-three-members',
+'disable-confidential-credits-one-member',
+'disable-confidential-credits-wrong-authority',
+'disable-confidential-credits-two-members',
+'enable-non-confidential-credits-one-member',
+'enable-non-confidential-credits-wrong-authority',
+'enable-non-confidential-credits-two-members',
+'disable-non-confidential-credits-one-member',
+'disable-non-confidential-credits-duplicate',
+'disable-non-confidential-credits-wrong-authority',
+'disable-non-confidential-credits-two-members',
+'disable-non-confidential-credits-three-members',
+'apply-pending-one-member',
+'apply-pending-duplicate-member',
+'apply-pending-member-and-nonmember',
+'apply-pending-unsigned-beside-one-member',
+'apply-pending-wrong-authority',
+'apply-pending-two-members',
+'apply-pending-three-members',
+'apply-pending-counter-seven-two-members',
+'empty-account-one-member-no-proof',
+'empty-account-duplicate-member-no-proof',
+'empty-account-member-and-nonmember-no-proof',
+'empty-account-unsigned-beside-one-no-proof',
+'empty-account-wrong-authority-no-proof',
+'empty-account-two-members-no-proof',
+'empty-account-three-members-no-proof',
+'empty-account-offset-zero-non-context',
+'empty-account-offset-negative-no-proof',
+'transfer-checked-two-members',
+'transfer-checked-one-member',
+'transfer-plain-two-members',
+'mint-to-destination',
+'burn-checked-two-members',
+'freeze-source',
+'transfer-checked-frozen-two-members',
+'apply-pending-frozen-two-members',
+'enable-confidential-credits-frozen-two-members',
+'empty-account-frozen-two-members-no-proof',
+'thaw-source',
+'transfer-checked-after-thaw-two-members'])
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        self.assertTrue(all(
+            ix[0] == token_2022
+            for _l, ix, _ok, _r, _s, _m in cases))
+        for (_l, _ix, ok, _r, _s, model), prev in \
+                zip(cases[1:], cases, strict=False):
+            if not ok:
+                self.assertEqual(model, prev[5])
+        self.assertEqual(
+            [cases[i][5]["src_reallocated"]
+             for i in (0, 5, 53)],
+            [False, True, True])
+        self.assertTrue(all(
+            not c[5]["approved"]
+            and not c[5]["allow_confidential_credits"]
+            and not c[5][
+                "allow_non_confidential_credits"]
+            and c[5]["pending_counter"] == 0
+            for c in cases))
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 961353)
+        self.assertEqual(final["src_amount"], 849337)
+        self.assertEqual(final["dst_amount"], 112016)
+        self.assertEqual(final["src_state"], 1)
+
+    def test_multisig_confidential_credits_layout(self):
+        addresses = \
+            self._multisig_confidential_credits_addresses()
+        cases = test_validator \
+            .multisig_confidential_credits_cases(addresses)
+        self.assertEqual(cases[5][1][2],
+                         bytes([29])
+                         + struct.pack("<H", 5))
+        # Toggle data is exactly [27, subdiscriminant].
+        for index, sub in ((12, 9), (16, 10), (19, 11),
+                           (23, 12), (50, 9)):
+            self.assertEqual(cases[index][1][2],
+                             bytes([27, sub]))
+        self.assertEqual(
+            cases[30][1][2],
+            bytes([27, 8]) + struct.pack("<Q", 0)
+            + test_validator.CONF_ACCT_DECRYPTABLE)
+        self.assertEqual(
+            cases[32][1][2],
+            bytes([27, 8]) + struct.pack("<Q", 7)
+            + test_validator.CONF_ACCT_DECRYPTABLE)
+        self.assertEqual(cases[38][1][2],
+                         bytes([27, 4])
+                         + struct.pack("<b", 1))
+        self.assertEqual(cases[40][1][2],
+                         bytes([27, 4])
+                         + struct.pack("<b", 0))
+        self.assertEqual(cases[41][1][2],
+                         bytes([27, 4])
+                         + struct.pack("<b", -1))
+        pubkeys = {role: addresses[role] for role in
+                   ("multisig", "new_key", "holder",
+                    "mint_key", "freeze_key")}
+        mint_bytes = test_validator \
+            .confidential_account_mint_bytes(
+                cases[-1][5], pubkeys)
+        self.assertEqual(len(mint_bytes), 235)
+        src_bytes = test_validator \
+            .confidential_account_src_bytes(
+                cases[-1][5], addresses["mint"],
+                addresses["multisig"])
+        self.assertEqual(len(src_bytes), 465)
+        self.assertEqual(src_bytes[165], 2)
+        self.assertEqual(src_bytes[166:], bytes(299))
+        self.assertIsNone(test_validator
+                          .confidential_account_decode(
+                              src_bytes))
+
+    def _multisig_confidential_credits_leg(self):
+        cases = test_validator \
+            .multisig_confidential_credits_cases(
+                self
+                ._multisig_confidential_credits_addresses())
+        pinned = {
+            'enable-confidential-credits-one-member':
+                ('MissingRequiredSignature', None),
+            'enable-confidential-credits-wrong-authority':
+                ('Custom', 4),
+            'enable-confidential-credits-two-members':
+                ('Custom', 48),
+            'enable-confidential-credits-three-members':
+                ('Custom', 48),
+            'disable-confidential-credits-two-members':
+                ('Custom', 48),
+            'enable-non-confidential-credits-two-members':
+                ('Custom', 48),
+            'disable-non-confidential-credits-two-members':
+                ('Custom', 48),
+            'disable-non-confidential-credits-three-members':
+                ('Custom', 48),
+            'apply-pending-one-member':
+                ('MissingRequiredSignature', None),
+            'apply-pending-wrong-authority':
+                ('Custom', 4),
+            'apply-pending-two-members':
+                ('Custom', 48),
+            'apply-pending-three-members':
+                ('Custom', 48),
+            'apply-pending-counter-seven-two-members':
+                ('Custom', 48),
+            'transfer-checked-frozen-two-members':
+                ('Custom', 17),
+            'apply-pending-frozen-two-members':
+                ('Custom', 17),
+            'enable-confidential-credits-frozen-two-members':
+                ('Custom', 48),
+        }
+        members = ["member-a", "member-b", "member-c"]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "src": "src", "dst": "dst",
+            "mint_len": 235, "src_len_before": 165,
+            "src_len_after": 465, "account_len": 165,
+            "extension_type": 5, "extension_len": 295,
+            "src_owner": "multisig",
+            "dst_owner": "holder",
+            "holder_account": "holder",
+            "confidential_authority_account": "new-key",
+            "freeze_authority_account": "freeze-key",
+            "approved_after": False,
+            "approved_decoded": None,
+            "tail_zero_after_approved": None,
+            "tail_zero_after_reallocate": True,
+            "toggle_subdiscriminants": [9, 10, 11, 12],
+            "apply_pending_subdiscriminant": 8,
+            "empty_account_subdiscriminant": 4,
+            "extension_not_found_error_code": 48,
+            "allow_confidential_credits_after": False,
+            "allow_non_confidential_credits_after": False,
+            "pending_counter_after": 0,
+            "supply_after": 961353,
+            "src_amount_after": 849337,
+            "dst_amount_after": 112016,
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": pinned.get(
+                     label, (None, None))[0]
+                     if not ok else None,
+                 "error_code": pinned.get(
+                     label, (None, None))[1]
+                     if not ok else None,
+                 "signers": list(signers),
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for label, _ix, ok, _r, signers, model
+                in cases]}
+
+    def test_multisig_confidential_credits_gate(self):
+        gate = test_validator \
+            ._multisig_confidential_credits_leg_ok
+        leg = self._multisig_confidential_credits_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "approved_after": True}))
+        self.assertFalse(gate(
+            {**leg,
+              "allow_confidential_credits_after": True}))
+        self.assertFalse(gate(
+            {**leg, "pending_counter_after": 1}))
+        self.assertFalse(gate(
+            {**leg, "toggle_subdiscriminants": [9]}))
+        self.assertFalse(gate(
+            {**leg, "extension_not_found_error_code": 47}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1}))
+        self.assertFalse(gate(
+            {**leg, "src_len_after": 165}))
+
+    def test_multisig_confidential_credits_mutations(
+            self):
+        gate = test_validator \
+            ._multisig_confidential_credits_leg_ok
+        leg = self._multisig_confidential_credits_leg()
+        for index in (0, 4, 10, 14, 18, 22, 26, 30, 34, 38, 43, 51):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index in (5, 6, 42, 44, 45, 46, 47, 52, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 6}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index, kind, code in (
+                (12, "Custom", 47),
+                (30, "Custom", None),
+                (48, "Custom", 48)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 12 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
+    def test_multisig_confidential_credits_registry(
+            self):
+        self.assertIn(
+            "token_2022_multisig_confidential_credits",
+            test_validator.LEG_NAMES)
+        self.assertEqual(
+            test_validator.LEG_RESULT_VARS[
+                "token_2022_multisig"
+                "_confidential_credits"],
+            "multisig_confidential_credits")
+        self.assertNotIn(
+            "token_multisig_confidential_credits",
+            test_validator.LEG_NAMES)
+        self.assertNotIn(
+            "token_2022_multisig_confidential_credits",
+            test_validator.LEG_DEPENDENCIES)
+        self.assertEqual(
+            test_validator
+            .CONF_CREDITS_TOGGLE_SUBDISCRIMINANTS,
+            (9, 10, 11, 12))
+        self.assertEqual(
+            test_validator
+            .CONF_CREDITS_APPLY_PENDING_SUBDISCRIMINANT,
+            8)
+        self.assertEqual(
+            test_validator
+            .CONF_CREDITS_EMPTY_ACCOUNT_SUBDISCRIMINANT,
+            4)
+        self.assertEqual(
+            test_validator
+            .CONF_CREDITS_EXTENSION_NOT_FOUND_CODE, 48)
 
 
     def _multisig_invalid_combination_addresses(self):
@@ -39600,7 +39931,7 @@ class LookupTableTest(unittest.TestCase):
             "multisig_n": 3,
             "members": ["a", "b", "c"],
             "multisig_account": "multisig",
-            "mint_len": 983, "account_len": 200,
+            "mint_len": 907, "account_len": 200,
             "required_account_len": 195,
             "epoch": 900, "epoch_after": 900,
             "src_owner": "multisig",
@@ -39820,7 +40151,7 @@ class LookupTableTest(unittest.TestCase):
         mint = test_validator \
             .memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_transfer_hook_group_member_pointer_token_group_member_mint_bytes(
                 cases[-1][5], pubkeys, 900)
-        self.assertEqual(len(mint), 983)
+        self.assertEqual(len(mint), 907)
         mdec = test_validator \
             .memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_transfer_hook_group_member_pointer_token_group_member_mint_decode(mint)
         self.assertEqual(mdec["older"], (900, 4000, 250))
@@ -40225,7 +40556,7 @@ class LookupTableTest(unittest.TestCase):
             "multisig_n": 3,
             "members": ["a", "b", "c"],
             "multisig_account": "multisig",
-            "mint_len": 979, "account_len": 200,
+            "mint_len": 903, "account_len": 200,
             "required_account_len": 195,
             "epoch": 900, "epoch_after": 900,
             "src_owner": "multisig",
@@ -40449,7 +40780,7 @@ class LookupTableTest(unittest.TestCase):
                  "pre_update_average_rate": 500,
                  "last_update_timestamp": 1700000100,
                  "current_rate": 1000})
-        self.assertEqual(len(mint), 979)
+        self.assertEqual(len(mint), 903)
         mdec = test_validator \
             .memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_interest_mint_close_authority_metadata_pointer_token_metadata_group_pointer_token_group_transfer_hook_group_member_pointer_token_group_member_mint_decode(mint)
         self.assertEqual(mdec["older"], (900, 4000, 250))
