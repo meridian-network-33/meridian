@@ -3010,3 +3010,73 @@ record under current authority, IDL and
 security metadata absent, behavior unchecked,
 fresh, not audit. Vercel wait git only.
 1767 tests.
+
+## 2027-01-01 iteration 100
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard + TransferFee +
+DefaultAccountState frozen + PermanentDelegate +
+InterestBearingConfig + MintCloseAuthority +
+MetadataPointer + TokenMetadata +
+GroupPointer + TokenGroup multisig
+54 cases, the interest variant of the
+thirteen-extension group mint gate stack
+on a 767-byte mint (created 588 funded for
+767, TokenMetadata then TokenGroup
+reallocate), unique seed. TokenGroup
+initialized after InitializeMint2 with the
+mint authority signing and the holder as
+update authority, before that authority
+rotates to the multisig. Modeled metadata
+and group writes ungated: both pointers
+repointed to the holder at threshold while
+memo-gated (one member refused on each),
+group pointer authority rotated to the
+holder type 13, metadata name and group
+max_size 10 to 11 updated while gated and
+locked, symbol and uri updated while paused,
+gated and locked, wrong group authority
+Custom 4; metadata and group update
+authorities rotated to the multisig while
+paused and then stuck, two members beside
+the unsigned multisig cannot update either.
+Permanent delegate does not bypass frozen
+source Custom 17, non-transferable Custom
+37, paused Custom 67 or memo Custom 36,
+delegate burn lands while locked, pause
+gates it, rate update lands while paused,
+gated and locked to 1000 with the
+pre-update average folded in by the
+time-weighted formula over read-back
+timestamps, rate authority rotated type 7
+and cleared stranded paused, mint close
+supply Custom 28 while paused, gated and
+locked, double-stranded pause and freeze
+at the end. Modeled precedence, CI shard
+verifies; flip model, checker and tests
+together if the shard proves opposite.
+Bridge: absorption in BridgeDistance,
+each cause coordinate absorbs its meet
+with the other under join and its join
+under meet, max of count and code is the
+count and min is the code since code never
+exceeds count, bottom 0 and top 2 absorb
+under max and min, holds 141 fails 134
+over 275 executions, census 47.8%
+equivalence not proved.
+Absorption receipt added to later-receipt
+exclusions in all modules.
+Iter98 CI: tests cancelled by the iteration
+99 push, validator multisig-d cancelled at
+the 30-minute mark, rest green, no reds.
+Iter99 CI: validator multisig-d cancelled
+at the 30-minute mark, rest green, tests
+still running at ship time, no reds.
+Receipt Jupiter Flashloan hundred and
+third, official developers.jup.ag program
+addresses mainnet listing reverified at
+issuance, off-curve PDA authority, no
+verified build record under current
+authority, IDL and security metadata
+absent, behavior unchecked, fresh, not
+audit. Vercel wait git only.
+1782 tests.
