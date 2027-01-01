@@ -260,6 +260,9 @@ RECEIPTS = {
     "mayan-swift-v2":
         "proof/receipts/"
         "mayan-swift-v2-2026-12-31.json",
+    "across-svm-spoke":
+        "proof/receipts/"
+        "across-svm-spoke-2026-12-31.json",
 }
 
 COLORS = {

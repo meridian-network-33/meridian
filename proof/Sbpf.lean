@@ -38585,6 +38585,250 @@ theorem serEntry_bridge_distance_trichotomy_threshold
         prog)).1⟩
 
 
+/-- Cause-count parity, even side:
+    an even count is count 0 or count 2,
+    acceptance or both causes together.
+    Parity alone does not separate
+    acceptance from both-cause
+    rejection. -/
+theorem memoCauseCount_even_iff
+    (signers : List Bool) (data : List Nat) :
+    (memoCauseCount signers data % 2 = 0
+      ↔ memoCauseCount signers data = 0
+        ∨ memoCauseCount signers data = 2)
+    ∧ (memoCauseCount signers data % 2 = 0
+      ↔ memoAcceptsOk signers data = true
+        ∨ ((false ∈ signers)
+          ∧ memoValidUtf8 data = false)) := by
+  have hle := memoCauseCount_le_two
+    signers data
+  constructor
+  · constructor
+    · intro h
+      omega
+    · intro h
+      cases h with
+      | inl h => rw [h]
+      | inr h => rw [h]
+  · constructor
+    · intro h
+      have h02 : memoCauseCount signers
+          data = 0
+          ∨ memoCauseCount signers data
+            = 2 := by omega
+      cases h02 with
+      | inl h =>
+        exact Or.inl
+          ((memoCauseCount_eq_zero_iff
+            signers data).1.1 h)
+      | inr h =>
+        exact Or.inr
+          ((memoCauseCount_eq_two_iff
+            signers data).1 h)
+    · intro h
+      cases h with
+      | inl h =>
+        rw [(memoCauseCount_eq_zero_iff
+          signers data).1.2 h]
+      | inr h =>
+        rw [(memoCauseCount_eq_two_iff
+          signers data).2 h]
+
+/-- Cause-count parity, odd side:
+    an odd count is exactly count 1,
+    the single-cause cells, and so
+    always rejection. -/
+theorem memoCauseCount_odd_iff
+    (signers : List Bool) (data : List Nat) :
+    (memoCauseCount signers data % 2 = 1
+      ↔ memoCauseCount signers data = 1)
+    ∧ (memoCauseCount signers data % 2 = 1
+      ↔ ((false ∈ signers)
+          ∧ memoValidUtf8 data = true)
+        ∨ ((∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = false))
+    ∧ (memoCauseCount signers data % 2 = 1
+      → memoAcceptsOk signers data
+        = false) := by
+  have hle := memoCauseCount_le_two
+    signers data
+  refine ⟨⟨fun h => by omega,
+    fun h => by rw [h]⟩, ?_, ?_⟩
+  · constructor
+    · intro h
+      exact (memoCauseCount_eq_one_iff
+        signers data).1 (by omega)
+    · intro h
+      rw [(memoCauseCount_eq_one_iff
+        signers data).2 h]
+  · intro h
+    exact (memoCauseCount_pos_iff
+      signers data).1.1 (by omega)
+
+/-- Parity is not the threshold: even
+    counts occur with acceptance and
+    with both-cause rejection, so no
+    even-count claim is acceptance, and
+    no even-count claim is rejection.
+    The threshold of iteration 87, not
+    parity, is the correspondence
+    boundary. -/
+theorem memoCauseParity_not_threshold :
+    (∃ signers data,
+      memoCauseCount signers data % 2 = 0
+      ∧ memoAcceptsOk signers data = true)
+    ∧ (∃ signers data,
+      memoCauseCount signers data % 2 = 0
+      ∧ memoAcceptsOk signers data = false)
+    ∧ ¬ (∀ signers data,
+      memoCauseCount signers data % 2 = 0
+      → memoAcceptsOk signers data = true)
+    ∧ ¬ (∀ signers data,
+      memoCauseCount signers data % 2 = 0
+      → memoAcceptsOk signers data
+        = false) := by
+  refine ⟨⟨[true], [0x68, 0x69], by decide⟩,
+    ⟨[false], [0xFF], by decide⟩, ?_, ?_⟩
+  · intro h
+    have h1 := h [false] [0xFF] (by decide)
+    have h2 : memoAcceptsOk [false] [0xFF]
+        = false := by decide
+    rw [h2] at h1
+    exact absurd h1 (by decide)
+  · intro h
+    have h1 := h [true] [0x68, 0x69] (by decide)
+    have h2 : memoAcceptsOk [true] [0x68, 0x69]
+        = true := by decide
+    rw [h2] at h1
+    exact absurd h1 (by decide)
+
+/-- Correspondence by cause-count
+    composition: exactly code 0 with
+    an even count that is not both
+    causes, or a nonzero code with an
+    odd count or both causes. Parity
+    composed with the threshold, not
+    parity alone. -/
+theorem memoComposition_corresponds
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    memoExecCorresponds signers data prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ∧ memoCauseCount signers data
+              % 2 = 0
+          ∧ memoCauseCount signers data
+              ≠ 2)
+        ∨ (trichotomyExecCode prog n s ≠ 0
+          ∧ (memoCauseCount signers data
+              % 2 = 1
+            ∨ memoCauseCount signers data
+              = 2)) := by
+  have hle := memoCauseCount_le_two
+    signers data
+  have hc := (memoThreshold_corresponds
+    signers data prog n s).1
+  rw [hc]
+  constructor
+  · intro h
+    cases h with
+    | inl h =>
+      exact Or.inl ⟨h.1, by omega, by omega⟩
+    | inr h =>
+      refine Or.inr ⟨h.1, ?_⟩
+      omega
+  · intro h
+    cases h with
+    | inl h =>
+      exact Or.inl ⟨h.1, by omega⟩
+    | inr h =>
+      refine Or.inr ⟨h.1, ?_⟩
+      cases h.2 with
+      | inl h => omega
+      | inr h => omega
+
+/-- Cause-count composition examples,
+    kernel decided: parities 0, 1, 1, 0
+    across the four cause cells, with
+    model codes 0, 1, 1, 1, so the even
+    cells split acceptance from
+    both-cause rejection. -/
+theorem memoComposition_examples :
+    memoCauseCount [true] [0x68, 0x69] % 2 = 0
+    ∧ memoCauseCount [false] [0x68, 0x69] % 2
+      = 1
+    ∧ memoCauseCount [true] [0xFF] % 2 = 1
+    ∧ memoCauseCount [false] [0xFF] % 2 = 0
+    ∧ memoModelCode [true] [0x68, 0x69] = 0
+    ∧ memoModelCode [false] [0xFF] = 1 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    cause-count composition: iteration
+    87 remainder plus code below four,
+    even count exactly acceptance or
+    both causes, odd count exactly the
+    single-cause cells, and
+    correspondence exactly code 0 with
+    even non-both count or a nonzero
+    code with odd or both count.
+    Correspondence on any particular or
+    unrun execution is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_composition
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ (memoCauseCount signers data % 2 = 0
+        ↔ memoAcceptsOk signers data = true
+          ∨ ((false ∈ signers)
+            ∧ memoValidUtf8 data = false))
+      ∧ (memoExecCorresponds signers data
+            (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)
+        ↔ (trichotomyExecCode (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog) = 0
+            ∧ memoCauseCount signers data
+                % 2 = 0
+            ∧ memoCauseCount signers data
+                ≠ 2)
+          ∨ (trichotomyExecCode (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog) ≠ 0
+            ∧ (memoCauseCount signers data
+                % 2 = 1
+              ∨ memoCauseCount signers data
+                = 2))) := by
+  obtain ⟨hbd, hlt, _hcount, _hcorr⟩ :=
+    serEntry_bridge_distance_trichotomy_threshold
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  exact ⟨hbd, hlt,
+    (memoCauseCount_even_iff signers data).2,
+    memoComposition_corresponds signers data
+      (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog)⟩
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's

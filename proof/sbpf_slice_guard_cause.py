@@ -97,7 +97,9 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "flip-2026-12-31.json", "memo-slice-guard-"
                  "parity-2026-12-31.json",
                  "memo-slice-guard-"
-                 "threshold-2026-12-31.json")
+                 "threshold-2026-12-31.json",
+                 "memo-slice-guard-"
+                 "composition-2026-12-31.json")
 
 NEW_THEOREMS = [
     "memoCause_cells_exhaustive",
