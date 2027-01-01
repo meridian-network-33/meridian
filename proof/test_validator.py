@@ -3053,6 +3053,7 @@ LEG_NAMES = (
     "_transfer_hook_group_member_pointer"
     "_token_group_member",
     "token_2022_multisig_confidential_transfer",
+    "token_2022_multisig_confidential_fee_mint_burn",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3330,6 +3331,8 @@ LEG_RESULT_VARS = {
         "multisig_mnpcfdpicmgthgm",
     "token_2022_multisig_confidential_transfer":
         "multisig_confidential_transfer",
+    "token_2022_multisig_confidential_fee_mint_burn":
+        "multisig_confidential_fee_mint_burn",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -33161,6 +33164,1006 @@ def _multisig_confidential_transfer_leg(url, payer):
         and final_model["supply"]
             == final_model["src_amount"]
             + final_model["dst_amount"])
+    return leg
+
+
+# --- pinned Token-2022 confidential fee + mint/burn leg ---
+# The next confidential layer, standalone: one 680-byte
+# mint carrying TransferFeeConfig (type 1, 108-byte
+# value), ConfidentialTransferMint (type 4, 65),
+# ConfidentialTransferFeeConfig (type 16, 129:
+# authority, withdraw-withheld ElGamal pubkey,
+# harvest-to-mint flag, withheld ciphertext) and
+# ConfidentialMintBurn (type 24, 196: confidential
+# supply ciphertext, decryptable supply, supply
+# ElGamal pubkey, pending-burn ciphertext), in that
+# initialization order before InitializeMint2. That
+# combination is the one the sixteen-extension stack
+# cannot take: TransferFeeConfig plus
+# ConfidentialTransferMint requires the confidential
+# fee config, and ConfidentialMintBurn rejects the
+# standard MintTo and Burn conversion paths. One
+# 2-of-3 multisig is the mint authority, the
+# confidential authority and the confidential fee
+# authority; the holder is both plain transfer-fee
+# authorities and owns 178-byte source and
+# destination accounts (TransferFeeAmount tail only,
+# no confidential account tail, zero balance: nothing
+# can fund them through the standard paths). A spare
+# 499-byte mint samples fee-config and mint/burn
+# initialization overwriting in place while the base
+# mint is uninitialized, then InitializeMint2 on it
+# refuses the invalid combination (Custom 51: fee
+# config without TransferFeeConfig and
+# ConfidentialTransferMint, mint/burn without
+# ConfidentialTransferMint). Standard MintTo and
+# MintToChecked refuse IllegalMintBurnConversion
+# (Custom 65) before the decimals check and before
+# authority validation; BurnChecked checks decimals
+# first (Custom 18), then conversion; a frozen
+# source refuses Custom 17 before either. Harvest to
+# mint is permissionless and skips the source, which
+# carries no ConfidentialTransferFeeAmount tail;
+# disabling it takes the multisig threshold
+# (Enable/DisableHarvestToMint, subdiscriminants 4
+# and 5 under prefix 37), harvest then refuses
+# Custom 56 with or without sources, and clearing
+# the fee authority (SetAuthority type 11) strands
+# the toggle: enable and disable afterwards are
+# Custom 29, rotating and clearing again Custom 15,
+# while permissionless harvest keeps landing.
+# UpdateDecryptableSupply and ApplyPendingBurn
+# (subdiscriminants 2 and 5 under prefix 42) take
+# the mint-authority multisig threshold; the
+# decryptable supply bytes are opaque modeled
+# patterns replaced whole, and applying a zero
+# pending burn to a zero confidential supply leaves
+# both ciphertexts zeroed. Unknown subdiscriminants
+# under either prefix are Custom 12, re-initializing
+# either extension on the live mint Custom 6. Every
+# refusal leaves every watched account's bytes and
+# lamports unchanged, exact modeled bytes after
+# every case. Configuring a confidential account,
+# deposit, withdraw, confidential transfer and
+# transfer-with-fee, confidential mint and burn,
+# supply-key rotation, and withdrawing withheld
+# confidential fees with their ZK proofs are not
+# exercised; the ElGamal and decryptable bytes are
+# opaque modeled patterns, no secret is claimed.
+CFMB_MINT_LEN = 680
+CFMB_SPARE_LEN = 499
+CFMB_ACCOUNT_LEN = 178
+CFMB_FEE_AUTHORITY_TYPE = 11
+CFMB_HARVEST_DISABLED_CODE = 56
+CFMB_INVALID_COMBINATION_CODE = 51
+CFMB_ILLEGAL_CONVERSION_CODE = 65
+CFMB_FEE_ELGAMAL_1 = bytes(range(65, 97))
+CFMB_FEE_ELGAMAL_2 = bytes(range(97, 129))
+CFMB_SUPPLY_ELGAMAL_1 = bytes(range(129, 161))
+CFMB_SUPPLY_ELGAMAL_2 = bytes(range(161, 193))
+CFMB_DECRYPTABLE_1 = bytes(range(193, 229))
+CFMB_DECRYPTABLE_2 = bytes(range(229, 256)) + bytes(range(1, 10))
+CFMB_FEE_ELGAMALS = {
+    "fee_elgamal_1": CFMB_FEE_ELGAMAL_1,
+    "fee_elgamal_2": CFMB_FEE_ELGAMAL_2,
+}
+CFMB_SUPPLY_ELGAMALS = {
+    "supply_elgamal_1": CFMB_SUPPLY_ELGAMAL_1,
+    "supply_elgamal_2": CFMB_SUPPLY_ELGAMAL_2,
+}
+CFMB_DECRYPTABLES = {
+    "decryptable_1": CFMB_DECRYPTABLE_1,
+    "decryptable_2": CFMB_DECRYPTABLE_2,
+}
+
+
+def initialize_confidential_fee_instruction(
+        mint, authority, elgamal):
+    """ConfidentialTransferFee Initialize tuple. Pure.
+    Data [37, 0] plus the authority as a plain
+    OptionalNonZeroPubkey (zero bytes for None) and
+    the withdraw-withheld ElGamal pubkey; the mint
+    alone, writable, before InitializeMint."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(mint, False, True)],
+            bytes([37, 0])
+            + (authority if authority else bytes(32))
+            + elgamal)
+
+
+def confidential_fee_harvest_instruction(
+        mint, sources, subdiscriminant=3):
+    """ConfidentialTransferFee Harvest tuple. Pure.
+    Data [37, 3]; accounts are the mint writable then
+    any source accounts writable. Permissionless.
+    subdiscriminant overrides the second byte, for
+    the unknown-subdiscriminant refusal."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(mint, False, True)]
+            + [(source, False, True) for source in sources],
+            bytes([37, subdiscriminant]))
+
+
+def confidential_fee_toggle_instruction(
+        mint, authority, signer_accounts, enable,
+        authority_signer=False):
+    """Enable/DisableHarvestToMint tuple. Pure.
+    Data [37, 4] to enable, [37, 5] to disable;
+    accounts are the mint writable, the authority,
+    then any signer accounts listed beside it.
+    authority_signer is the single-key form."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(mint, False, True),
+             (authority, authority_signer, False)]
+            + [(pubkey, signer, False)
+               for pubkey, signer in signer_accounts],
+            bytes([37, 4 if enable else 5]))
+
+
+def initialize_confidential_mint_burn_instruction(
+        mint, supply_elgamal, decryptable):
+    """ConfidentialMintBurn InitializeMint tuple.
+    Pure. Data [42, 0] plus the supply ElGamal
+    pubkey and the decryptable supply; the mint
+    alone, writable, before InitializeMint."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(mint, False, True)],
+            bytes([42, 0]) + supply_elgamal + decryptable)
+
+
+def confidential_mint_burn_instruction(
+        mint, authority, signer_accounts,
+        subdiscriminant, decryptable=None,
+        authority_signer=False):
+    """ConfidentialMintBurn authority tuple. Pure.
+    Data [42, subdiscriminant] plus the decryptable
+    supply for UpdateDecryptableSupply (2), nothing
+    for ApplyPendingBurn (5); accounts are the mint
+    writable, the authority, then any signer
+    accounts listed beside it. authority_signer is
+    the single-key form; an unknown subdiscriminant
+    samples the refusal."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(mint, False, True),
+             (authority, authority_signer, False)]
+            + [(pubkey, signer, False)
+               for pubkey, signer in signer_accounts],
+            bytes([42, subdiscriminant])
+            + (decryptable if decryptable else b""))
+
+
+def _cfmb_fee_tlv(authority_pubkey, elgamal, harvest):
+    return (struct.pack("<HH", 16, 129)
+            + (authority_pubkey if authority_pubkey
+               else bytes(32))
+            + elgamal
+            + bytes([1 if harvest else 0])
+            + bytes(64))
+
+
+def _cfmb_mint_burn_tlv(supply_elgamal, decryptable):
+    return (struct.pack("<HH", 24, 196)
+            + bytes(64)
+            + decryptable
+            + supply_elgamal
+            + bytes(64))
+
+
+def confidential_fee_mint_burn_mint_bytes(
+        model, pubkeys, epoch):
+    """Exact modeled bytes of the 680-byte mint.
+    Pure. The 82-byte base mint (multisig mint
+    authority, plain freeze authority, zero supply)
+    zero-padded to 165 bytes, account type 1, then
+    the TransferFeeConfig, ConfidentialTransferMint,
+    ConfidentialTransferFeeConfig and
+    ConfidentialMintBurn TLVs in initialization
+    order; both transfer fees stamped with the
+    initialization epoch, nothing withheld."""
+    fee = struct.pack("<QQH", epoch,
+                      EXT_FEE_MAXIMUM,
+                      EXT_FEE_BASIS_POINTS)
+    authority = model["fee_authority"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": 0,
+                "mint_authority": pubkeys["multisig"],
+                "freeze_authority":
+                    pubkeys["freeze_key"]})
+            + bytes(165 - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 1, 108)
+            + pubkeys["holder"] + pubkeys["holder"]
+            + struct.pack("<Q", 0) + fee + fee
+            + struct.pack("<HH", 4, 65)
+            + pubkeys["multisig"] + bytes([0])
+            + CONFIDENTIAL_AUDITOR_1
+            + _cfmb_fee_tlv(
+                pubkeys[authority] if authority
+                else None,
+                CFMB_FEE_ELGAMAL_1,
+                model["harvest_enabled"])
+            + _cfmb_mint_burn_tlv(
+                CFMB_SUPPLY_ELGAMAL_1,
+                CFMB_DECRYPTABLES[
+                    model["decryptable"]]))
+
+
+def confidential_fee_mint_burn_spare_bytes(model, pubkeys):
+    """Exact modeled bytes of the spare 499-byte
+    mint. Pure. Blank until an extension initializes;
+    then the zero base mint and padding, account
+    type 0 (the base mint never initializes), the
+    fee-config TLV once initialized, the mint/burn
+    TLV once initialized, and zero padding to the
+    spare length."""
+    if model["spare_fee_elgamal"] is None:
+        return bytes(CFMB_SPARE_LEN)
+    authority = model["spare_fee_authority"]
+    body = (bytes(behavior.ACCOUNT_LEN)
+            + bytes([0])
+            + _cfmb_fee_tlv(
+                pubkeys[authority] if authority
+                else None,
+                CFMB_FEE_ELGAMALS[
+                    model["spare_fee_elgamal"]],
+                model["spare_harvest_enabled"]))
+    if model["spare_supply_elgamal"] is not None:
+        body += _cfmb_mint_burn_tlv(
+            CFMB_SUPPLY_ELGAMALS[
+                model["spare_supply_elgamal"]],
+            CFMB_DECRYPTABLES[
+                model["spare_decryptable"]])
+    return body + bytes(CFMB_SPARE_LEN - len(body))
+
+
+def confidential_fee_mint_burn_decode(data):
+    """Decoded fee-config and mint/burn fields of a
+    modeled 680-byte mint, or None if the tail is
+    not the four modeled TLVs in order. Pure.
+    Authority decodes as a raw pubkey, None once
+    cleared."""
+    if not data or len(data) != CFMB_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    pos = behavior.ACCOUNT_LEN + 1
+    kinds = []
+    values = {}
+    while pos < len(data):
+        kind, size = struct.unpack_from(
+            "<HH", data, pos)
+        kinds.append((kind, size))
+        values[kind] = data[pos + 4:pos + 4 + size]
+        pos += 4 + size
+    if kinds != [(1, 108), (4, 65), (16, 129),
+                 (24, 196)]:
+        return None
+    fee = values[16]
+    mint_burn = values[24]
+    authority = fee[:32]
+    return {
+        "fee_authority": (
+            None if authority == bytes(32)
+            else authority),
+        "fee_elgamal": fee[32:64],
+        "harvest_enabled": bool(fee[64]),
+        "withheld": fee[65:129],
+        "confidential_supply": mint_burn[:64],
+        "decryptable": mint_burn[64:100],
+        "supply_elgamal": mint_burn[100:132],
+        "pending_burn": mint_burn[132:196],
+    }
+
+
+def multisig_confidential_fee_mint_burn_cases(
+        addresses, epoch):
+    """(label, instruction, expect_ok, reason,
+    signers, model) rows. Pure. addresses carries
+    member_a..c, mallory, holder, freeze_key,
+    new_key, multisig, mint, spare, src, and dst;
+    epoch is the epoch the mint initialized in,
+    which the leg does not cross. The multisig is
+    already initialized 2-of-3 and is the mint,
+    confidential and confidential-fee authority;
+    the holder is both transfer-fee authorities and
+    owns zero-balance 178-byte source and
+    destination accounts; the spare mint is blank.
+    Model is the exact state after the case: source
+    state, whether harvest to mint is enabled,
+    which role holds the fee authority (None once
+    cleared), which decryptable-supply pattern is
+    set, and the spare mint's fee authority,
+    ElGamal pattern, harvest flag, supply ElGamal
+    pattern and decryptable pattern. Each refusal
+    differs from a succeeding instruction in one
+    respect -- signer set, repetition, authority
+    account, frozen state, decimals byte, harvest
+    flag, or a cleared authority -- so the refusal
+    is attributable to that one difference."""
+    members = [addresses[role] for role in
+               ("member_a", "member_b", "member_c")]
+    a, b, c = members
+    multisig = addresses["multisig"]
+    mint, spare = addresses["mint"], addresses["spare"]
+    src, dst = addresses["src"], addresses["dst"]
+    mallory = addresses["mallory"]
+    holder = addresses["holder"]
+    freeze_key = addresses["freeze_key"]
+    new_key = addresses["new_key"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    state = {
+        "src_state": 1,
+        "harvest_enabled": True,
+        "fee_authority": "multisig",
+        "decryptable": "decryptable_1",
+        "spare_fee_authority": None,
+        "spare_fee_elgamal": None,
+        "spare_harvest_enabled": None,
+        "spare_supply_elgamal": None,
+        "spare_decryptable": None,
+    }
+    rows = []
+
+    def add(label, instruction, expect_ok, reason,
+            signers, **changes):
+        state.update(changes)
+        rows.append((label, instruction, expect_ok,
+                     reason, signers, dict(state)))
+
+    def init_fee(target, authority, elgamal):
+        return initialize_confidential_fee_instruction(
+            target, authority,
+            CFMB_FEE_ELGAMALS[elgamal])
+
+    def init_mint_burn(target, supply, decryptable):
+        return initialize_confidential_mint_burn_instruction(
+            target, CFMB_SUPPLY_ELGAMALS[supply],
+            CFMB_DECRYPTABLES[decryptable])
+
+    def toggle(authority, signer_accounts, enable,
+               authority_signer=False):
+        return confidential_fee_toggle_instruction(
+            mint, authority, signer_accounts, enable,
+            authority_signer=authority_signer)
+
+    def mint_burn(authority, signer_accounts,
+                  subdiscriminant, decryptable=None,
+                  authority_signer=False):
+        return confidential_mint_burn_instruction(
+            mint, authority, signer_accounts,
+            subdiscriminant,
+            CFMB_DECRYPTABLES.get(decryptable),
+            authority_signer=authority_signer)
+
+    def rotate(authority, signer_accounts,
+               new_authority, authority_signer=False):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts,
+            CFMB_FEE_AUTHORITY_TYPE, new_authority,
+            token_2022,
+            authority_signer=authority_signer)
+
+    threshold = ("below the 2-of-3 threshold, a "
+                 "duplicate, a nonmember, or an "
+                 "unsigned member does not act "
+                 "for the multisig authority")
+    wrong = ("the authority account is not the "
+             "authority the instruction requires")
+    conversion = ("ConfidentialMintBurn rejects the "
+                  "standard mint/burn conversion")
+    cleared = ("the confidential fee authority was "
+               "cleared; no account can toggle, "
+               "rotate, or clear it")
+    disabled = "harvest to mint is disabled"
+    frozen = "the source account is frozen"
+
+    # Initialization shapes on the spare mint, the
+    # invalid combination, the live mint refusing,
+    # and unknown subdiscriminants.
+    add("initialize-spare-fee-no-authority",
+        init_fee(spare, None, "fee_elgamal_1"),
+        True, None, (),
+        spare_fee_authority=None,
+        spare_fee_elgamal="fee_elgamal_1",
+        spare_harvest_enabled=True)
+    add("initialize-spare-fee-again-overwrites",
+        init_fee(spare, multisig, "fee_elgamal_2"),
+        True, None, (),
+        spare_fee_authority="multisig",
+        spare_fee_elgamal="fee_elgamal_2")
+    add("initialize-spare-mint-burn",
+        init_mint_burn(spare, "supply_elgamal_1",
+                       "decryptable_1"),
+        True, None, (),
+        spare_supply_elgamal="supply_elgamal_1",
+        spare_decryptable="decryptable_1")
+    add("initialize-spare-mint-burn-overwrites",
+        init_mint_burn(spare, "supply_elgamal_2",
+                       "decryptable_2"),
+        True, None, (),
+        spare_supply_elgamal="supply_elgamal_2",
+        spare_decryptable="decryptable_2")
+    add("initialize-mint-spare-invalid-combination",
+        initialize_mint2_instruction(
+            spare, behavior.DECIMALS, multisig,
+            freeze_key, token_2022),
+        False, "fee config and mint/burn without "
+               "their required extensions", ())
+    add("initialize-again-fee-on-mint",
+        init_fee(mint, multisig, "fee_elgamal_2"),
+        False, "the mint is already initialized", ())
+    add("initialize-again-mint-burn-on-mint",
+        init_mint_burn(mint, "supply_elgamal_2",
+                       "decryptable_2"),
+        False, "the mint is already initialized", ())
+    add("fee-unknown-subdiscriminant",
+        confidential_fee_harvest_instruction(
+            mint, [], subdiscriminant=99),
+        False, "unknown confidential fee "
+               "subdiscriminant", ())
+    add("mint-burn-unknown-subdiscriminant",
+        mint_burn(multisig, [(a, True), (b, True)], 99),
+        False, "unknown confidential mint/burn "
+               "subdiscriminant",
+        ("member_a", "member_b"))
+    # Standard conversion paths refuse, with the
+    # modeled precedence against decimals and freeze.
+    add("mint-to-plain-conversion",
+        multisig_mint_instruction(
+            mint, dst, multisig,
+            [(a, True), (b, True)], 7000, token_2022),
+        False, conversion, ("member_a", "member_b"))
+    add("mint-to-checked-wrong-decimals-conversion",
+        multisig_mint_checked_instruction(
+            mint, dst, multisig,
+            [(a, True), (b, True)], 7000, token_2022,
+            decimals=behavior.DECIMALS + 1),
+        False, conversion, ("member_a", "member_b"))
+    add("burn-plain-zero-conversion",
+        multisig_burn_instruction(
+            src, mint, holder, [], 0, token_2022,
+            authority_signer=True),
+        False, conversion, ("holder",))
+    add("burn-checked-wrong-decimals",
+        multisig_burn_instruction(
+            src, mint, holder, [], 0, token_2022,
+            authority_signer=True, checked=True,
+            decimals=behavior.DECIMALS + 1),
+        False, "the decimals byte does not match "
+               "the mint", ("holder",))
+    add("burn-checked-zero-conversion",
+        multisig_burn_instruction(
+            src, mint, holder, [], 0, token_2022,
+            authority_signer=True, checked=True),
+        False, conversion, ("holder",))
+    add("freeze-source",
+        multisig_freeze_instruction(
+            src, mint, freeze_key, [], token_2022,
+            authority_signer=True),
+        True, None, ("freeze_key",), src_state=2)
+    add("mint-to-frozen",
+        multisig_mint_instruction(
+            mint, src, multisig,
+            [(a, True), (b, True)], 7000, token_2022),
+        False, frozen, ("member_a", "member_b"))
+    add("burn-zero-frozen",
+        multisig_burn_instruction(
+            src, mint, holder, [], 0, token_2022,
+            authority_signer=True, checked=True),
+        False, frozen, ("holder",))
+    add("thaw-source",
+        multisig_freeze_instruction(
+            src, mint, freeze_key, [], token_2022,
+            thaw=True, authority_signer=True),
+        True, None, ("freeze_key",), src_state=1)
+    # Harvest toggle under the multisig fee authority.
+    add("harvest-enabled-source-skipped",
+        confidential_fee_harvest_instruction(
+            mint, [src]),
+        True, None, ())
+    add("disable-one-member",
+        toggle(multisig, [(a, True)], False),
+        False, threshold, ("member_a",))
+    add("disable-duplicate-member",
+        toggle(multisig, [(a, True), (a, True)], False),
+        False, threshold, ("member_a",))
+    add("disable-member-and-nonmember",
+        toggle(multisig, [(a, True), (mallory, True)],
+               False),
+        False, threshold, ("member_a", "mallory"))
+    add("disable-unsigned-beside-one-member",
+        toggle(multisig, [(a, False), (b, True)], False),
+        False, threshold, ("member_b",))
+    add("disable-wrong-authority",
+        toggle(holder, [], False,
+               authority_signer=True),
+        False, wrong, ("holder",))
+    add("disable-two-members",
+        toggle(multisig, [(a, True), (b, True)], False),
+        True, None, ("member_a", "member_b"),
+        harvest_enabled=False)
+    add("harvest-disabled-source",
+        confidential_fee_harvest_instruction(
+            mint, [src]),
+        False, disabled, ())
+    add("harvest-disabled-no-sources",
+        confidential_fee_harvest_instruction(mint, []),
+        False, disabled, ())
+    add("enable-two-members",
+        toggle(multisig, [(b, True), (c, True)], True),
+        True, None, ("member_b", "member_c"),
+        harvest_enabled=True)
+    add("harvest-enabled-no-sources",
+        confidential_fee_harvest_instruction(mint, []),
+        True, None, ())
+    # Decryptable supply and pending burn under the
+    # multisig mint authority.
+    add("update-decryptable-one-member",
+        mint_burn(multisig, [(a, True)], 2,
+                  "decryptable_2"),
+        False, threshold, ("member_a",))
+    add("update-decryptable-duplicate-member",
+        mint_burn(multisig, [(a, True), (a, True)], 2,
+                  "decryptable_2"),
+        False, threshold, ("member_a",))
+    add("update-decryptable-member-and-nonmember",
+        mint_burn(multisig,
+                  [(a, True), (mallory, True)], 2,
+                  "decryptable_2"),
+        False, threshold, ("member_a", "mallory"))
+    add("update-decryptable-unsigned-beside-one",
+        mint_burn(multisig, [(a, False), (b, True)], 2,
+                  "decryptable_2"),
+        False, threshold, ("member_b",))
+    add("update-decryptable-wrong-authority",
+        mint_burn(holder, [], 2, "decryptable_2",
+                  authority_signer=True),
+        False, wrong, ("holder",))
+    add("update-decryptable-two-members",
+        mint_burn(multisig, [(a, True), (b, True)], 2,
+                  "decryptable_2"),
+        True, None, ("member_a", "member_b"),
+        decryptable="decryptable_2")
+    add("apply-pending-burn-one-member",
+        mint_burn(multisig, [(a, True)], 5),
+        False, threshold, ("member_a",))
+    add("apply-pending-burn-wrong-authority",
+        mint_burn(holder, [], 5,
+                  authority_signer=True),
+        False, wrong, ("holder",))
+    add("apply-pending-burn-two-members",
+        mint_burn(multisig, [(b, True), (c, True)], 5),
+        True, None, ("member_b", "member_c"))
+    # Rotating the fee authority to a plain key and
+    # back, then clearing it strands the toggle.
+    add("rotate-fee-one-member",
+        rotate(multisig, [(a, True)], new_key),
+        False, threshold, ("member_a",))
+    add("rotate-fee-wrong-authority",
+        rotate(holder, [], new_key,
+               authority_signer=True),
+        False, wrong, ("holder",))
+    add("rotate-fee-two-members-to-new-key",
+        rotate(multisig, [(a, True), (b, True)],
+               new_key),
+        True, None, ("member_a", "member_b"),
+        fee_authority="new_key")
+    add("disable-by-former-multisig",
+        toggle(multisig, [(a, True), (b, True)], False),
+        False, wrong, ("member_a", "member_b"))
+    add("disable-by-new-key",
+        toggle(new_key, [], False,
+               authority_signer=True),
+        True, None, ("new_key",),
+        harvest_enabled=False)
+    add("harvest-disabled-by-new-key",
+        confidential_fee_harvest_instruction(
+            mint, [src]),
+        False, disabled, ())
+    add("rotate-back-by-new-key-to-multisig",
+        rotate(new_key, [], multisig,
+               authority_signer=True),
+        True, None, ("new_key",),
+        fee_authority="multisig")
+    add("enable-two-members-again",
+        toggle(multisig, [(a, True), (c, True)], True),
+        True, None, ("member_a", "member_c"),
+        harvest_enabled=True)
+    add("clear-fee-one-member",
+        rotate(multisig, [(a, True)], None),
+        False, threshold, ("member_a",))
+    add("clear-fee-wrong-authority",
+        rotate(holder, [], None,
+               authority_signer=True),
+        False, wrong, ("holder",))
+    add("clear-fee-two-members",
+        rotate(multisig, [(a, True), (b, True)], None),
+        True, None, ("member_a", "member_b"),
+        fee_authority=None)
+    add("disable-after-clear",
+        toggle(multisig, [(a, True), (b, True)], False),
+        False, cleared, ("member_a", "member_b"))
+    add("enable-after-clear",
+        toggle(multisig, [(a, True), (b, True)], True),
+        False, cleared, ("member_a", "member_b"))
+    add("rotate-after-clear",
+        rotate(multisig, [(a, True), (b, True)],
+               new_key),
+        False, cleared, ("member_a", "member_b"))
+    add("clear-again-after-clear",
+        rotate(multisig, [(b, True), (c, True)], None),
+        False, cleared, ("member_b", "member_c"))
+    add("harvest-after-clear",
+        confidential_fee_harvest_instruction(
+            mint, [src]),
+        True, None, ())
+    return rows
+
+
+def _multisig_confidential_fee_mint_burn_leg(url, payer):
+    """Confidential fee + mint/burn multisig leg on
+    the validator.
+
+    Setup creates a 355-byte 2-of-3 multisig, a
+    680-byte mint carrying TransferFeeConfig,
+    ConfidentialTransferMint,
+    ConfidentialTransferFeeConfig and
+    ConfidentialMintBurn (initialized in that order
+    before InitializeMint2, which names the multisig
+    mint authority and a plain freeze authority; the
+    multisig is also the confidential and
+    confidential-fee authority, the holder both
+    transfer-fee authorities), a blank spare
+    499-byte mint, and zero-balance 178-byte source
+    and destination accounts owned by the holder.
+    The multisig_confidential_fee_mint_burn_cases
+    sequence then runs as signed transactions with
+    the validator payer as fee payer only; bytes and
+    lamports of the multisig, the mint, the spare
+    mint, the source, and the destination are read
+    back after every case and compared to the exact
+    modeled state, refusals included. Configuring a
+    confidential account, deposit, withdraw,
+    confidential transfer and transfer-with-fee,
+    confidential mint and burn, supply-key rotation,
+    and withdrawing withheld confidential fees with
+    their ZK proofs are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-confidential-fee-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    freeze_key = throwaway("freeze-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "spare",
+                     "src", "dst")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers,
+                            instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    epoch = _rpc(url, "getEpochInfo", [])["epoch"]
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": CFMB_MINT_LEN,
+              "spare": CFMB_SPARE_LEN,
+              "src": CFMB_ACCOUNT_LEN,
+              "dst": CFMB_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url,
+                    "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    spare = account_kps["spare"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-transfer-fee", [payer], [
+        initialize_transfer_fee_config_instruction(
+            mint, holder.pubkey, holder.pubkey)])
+    send_step("initialize-confidential-transfer",
+              [payer], [
+                  initialize_confidential_transfer_instruction(
+                      mint, multisig, False,
+                      CONFIDENTIAL_AUDITOR_1)])
+    send_step("initialize-confidential-fee", [payer], [
+        initialize_confidential_fee_instruction(
+            mint, multisig, CFMB_FEE_ELGAMAL_1)])
+    send_step("initialize-confidential-mint-burn",
+              [payer], [
+                  initialize_confidential_mint_burn_instruction(
+                      mint, CFMB_SUPPLY_ELGAMAL_1,
+                      CFMB_DECRYPTABLE_1)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, multisig,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+
+    pubkeys = {"multisig": multisig,
+               "new_key": new_key.pubkey,
+               "holder": holder.pubkey,
+               "freeze_key": freeze_key.pubkey}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M,
+                                       members),
+            "mint": confidential_fee_mint_burn_mint_bytes(
+                model, pubkeys, epoch),
+            "spare": confidential_fee_mint_burn_spare_bytes(
+                model, pubkeys),
+            "src": extension_account_bytes(
+                mint, holder.pubkey, 0, 0,
+                state=model["src_state"]),
+            "dst": extension_account_bytes(
+                mint, holder.pubkey, 0, 0),
+        }
+
+    def modeled_lamports(model):
+        return {role: rents[role] for role in spaces}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "spare": spare, "src": src, "dst": dst}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mallory": mallory.pubkey,
+        "holder": holder.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "new_key": new_key.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder,
+                  "freeze_key": freeze_key,
+                  "new_key": new_key}
+    cases = multisig_confidential_fee_mint_burn_cases(
+        addresses, epoch)
+    # The first case initializes the spare fee
+    # config, so the pre-state is its model with the
+    # spare blank.
+    pre_model = {**cases[0][5],
+                 "spare_fee_authority": None,
+                 "spare_fee_elgamal": None,
+                 "spare_harvest_enabled": None,
+                 "spare_supply_elgamal": None,
+                 "spare_decryptable": None}
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "model": model,
+            "evidence": _tx_evidence(url, sig),
+        })
+        previous = after
+        final_model = model
+    final = previous
+    epoch_after = _rpc(url, "getEpochInfo", [])["epoch"]
+    decoded = confidential_fee_mint_burn_decode(
+        final["mint"][1]) or {}
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; standalone confidential fee "
+                "and mint/burn leg, not stacked on "
+                "the sixteen-extension mint. One "
+                "2-of-3 multisig is the 680-byte "
+                "mint's mint, confidential and "
+                "confidential-fee authority "
+                "(TransferFeeConfig type 1, "
+                "ConfidentialTransferMint type 4, "
+                "ConfidentialTransferFeeConfig "
+                "type 16 and ConfidentialMintBurn "
+                "type 24, initialized in that "
+                "order before InitializeMint2), "
+                "the holder is both transfer-fee "
+                "authorities and owns zero-balance "
+                "178-byte source and destination "
+                "accounts, and a spare 499-byte "
+                "mint samples initialization "
+                "overwriting in place, then "
+                "InitializeMint2 on it refuses "
+                "the invalid combination Custom "
+                "51. Standard MintTo and "
+                "MintToChecked refuse conversion "
+                "Custom 65 before decimals and "
+                "authority, BurnChecked checks "
+                "decimals Custom 18 first, freeze "
+                "gates Custom 17 before either. "
+                "Harvest to mint is permissionless "
+                "and skips the source with no "
+                "confidential fee tail; disabling "
+                "takes the multisig threshold, "
+                "harvest then refuses Custom 56, "
+                "and clearing the fee authority "
+                "(SetAuthority type 11) strands "
+                "the toggle Custom 29 / 15 while "
+                "harvest keeps landing. "
+                "UpdateDecryptableSupply and "
+                "ApplyPendingBurn take the "
+                "mint-authority multisig "
+                "threshold, decryptable bytes "
+                "replaced whole, zero pending "
+                "burn applied to zero supply. "
+                "The fee payer is a separate key "
+                "and signs no case as a member. "
+                "Configuring a confidential "
+                "account, deposit, withdraw, "
+                "confidential transfer and "
+                "transfer-with-fee, confidential "
+                "mint and burn, supply-key "
+                "rotation, and withdrawing "
+                "withheld confidential fees with "
+                "their ZK proofs are not "
+                "exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": CFMB_MINT_LEN,
+        "spare_len": CFMB_SPARE_LEN,
+        "account_len": CFMB_ACCOUNT_LEN,
+        "spare_mint": chain.b58encode(spare),
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "freeze_authority_account":
+            chain.b58encode(freeze_key.pubkey),
+        "fee_authority_before":
+            chain.b58encode(multisig),
+        "fee_authority_rotated_to":
+            chain.b58encode(new_key.pubkey),
+        "fee_authority_after": None,
+        "fee_authority_decoded": (
+            chain.b58encode(decoded["fee_authority"])
+            if decoded.get("fee_authority")
+            else None),
+        "harvest_enabled_after":
+            final_model["harvest_enabled"],
+        "harvest_enabled_decoded":
+            decoded.get("harvest_enabled"),
+        "fee_elgamal_after_hex":
+            CFMB_FEE_ELGAMAL_1.hex(),
+        "fee_elgamal_decoded_hex": (
+            decoded["fee_elgamal"].hex()
+            if decoded.get("fee_elgamal") else None),
+        "decryptable_after_hex":
+            CFMB_DECRYPTABLE_2.hex(),
+        "decryptable_decoded_hex": (
+            decoded["decryptable"].hex()
+            if decoded.get("decryptable") else None),
+        "supply_elgamal_after_hex":
+            CFMB_SUPPLY_ELGAMAL_1.hex(),
+        "supply_elgamal_decoded_hex": (
+            decoded["supply_elgamal"].hex()
+            if decoded.get("supply_elgamal") else None),
+        "spare_fee_authority_after":
+            chain.b58encode(multisig),
+        "spare_fee_elgamal_after_hex":
+            CFMB_FEE_ELGAMAL_2.hex(),
+        "spare_supply_elgamal_after_hex":
+            CFMB_SUPPLY_ELGAMAL_2.hex(),
+        "authority_type": CFMB_FEE_AUTHORITY_TYPE,
+        "harvest_disabled_error_code":
+            CFMB_HARVEST_DISABLED_CODE,
+        "invalid_combination_error_code":
+            CFMB_INVALID_COMBINATION_CODE,
+        "illegal_conversion_error_code":
+            CFMB_ILLEGAL_CONVERSION_CODE,
+        "fee_epoch": epoch,
+        "epoch_after": epoch_after,
+        "supply_after": 0,
+        "src_amount_after": 0,
+        "dst_amount_after": 0,
+        "mint_tail_hex": final["mint"][1][165:].hex(),
+        "spare_tail_hex": final["spare"][1][165:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and epoch_after == epoch
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["fee_authority"] is None
+        and final_model["harvest_enabled"] is True
+        and final_model["decryptable"]
+            == "decryptable_2")
     return leg
 
 
@@ -94430,6 +95433,14 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                         url, payer)
                 multisig_confidential_transfer[
                     "preload"] = preload
+            if "token_2022_multisig" \
+                    "_confidential_fee_mint_burn" \
+                    in selected:
+                multisig_confidential_fee_mint_burn = \
+                    _multisig_confidential_fee_mint_burn_leg(
+                        url, payer)
+                multisig_confidential_fee_mint_burn[
+                    "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
                 lookup_table["preload"] = preload
@@ -101426,6 +102437,386 @@ def _multisig_confidential_transfer_leg_ok(leg):
  ['holder'],
  [],
  ['member_a', 'member_b']])
+
+
+def _multisig_confidential_fee_mint_burn_leg_ok(leg):
+    """Main-gate shape for the confidential fee and
+    mint/burn multisig leg. Pure. One 2-of-3
+    multisig is the 680-byte mint's mint,
+    confidential and confidential-fee authority
+    beside holder transfer-fee authorities; the
+    holder owns zero-balance 178-byte accounts and
+    a spare 499-byte mint samples initialization,
+    then InitializeMint2 on it refuses the invalid
+    combination Custom 51. Standard MintTo and
+    MintToChecked refuse conversion Custom 65
+    before decimals, BurnChecked checks decimals
+    Custom 18 first, freeze gates Custom 17.
+    Harvest is permissionless, disabling takes the
+    threshold, harvest then refuses Custom 56, and
+    clearing the fee authority strands the toggle:
+    enable and disable afterwards Custom 29,
+    rotating and clearing again Custom 15, harvest
+    keeps landing. UpdateDecryptableSupply and
+    ApplyPendingBurn take the mint-authority
+    threshold. Unknown subdiscriminants Custom 12,
+    re-initializing the live mint Custom 6."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    kinds = [
+None,
+None,
+None,
+None,
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+None,
+'Custom',
+'Custom',
+None,
+None,
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'Custom',
+None,
+'Custom',
+'Custom',
+None,
+None,
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'MissingRequiredSignature',
+'Custom',
+None,
+'MissingRequiredSignature',
+'Custom',
+None,
+'MissingRequiredSignature',
+'Custom',
+None,
+'Custom',
+None,
+'Custom',
+None,
+None,
+'MissingRequiredSignature',
+'Custom',
+None,
+'Custom',
+'Custom',
+'Custom',
+'Custom',
+None]
+    codes = [
+None,
+None,
+None,
+None,
+51,
+6,
+6,
+12,
+12,
+65,
+65,
+65,
+18,
+65,
+None,
+17,
+17,
+None,
+None,
+None,
+None,
+None,
+None,
+4,
+None,
+56,
+56,
+None,
+None,
+None,
+None,
+None,
+None,
+4,
+None,
+None,
+4,
+None,
+None,
+4,
+None,
+4,
+None,
+56,
+None,
+None,
+None,
+4,
+None,
+29,
+29,
+15,
+15,
+None]
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == CFMB_MINT_LEN
+        and leg.get("spare_len") == CFMB_SPARE_LEN
+        and leg.get("account_len") == CFMB_ACCOUNT_LEN
+        and leg.get("spare_mint")
+            not in (leg.get("mint"), leg.get("src"),
+                    leg.get("dst"))
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("freeze_authority_account")
+            not in members
+        and leg.get("fee_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("fee_authority_rotated_to")
+            not in members
+        and leg.get("fee_authority_rotated_to")
+            != leg.get("multisig_account")
+        and leg.get("fee_authority_after") is None
+        and leg.get("fee_authority_decoded") is None
+        and leg.get("harvest_enabled_after") is True
+        and leg.get("harvest_enabled_decoded") is True
+        and leg.get("fee_elgamal_after_hex")
+            == CFMB_FEE_ELGAMAL_1.hex()
+        and leg.get("fee_elgamal_decoded_hex")
+            == CFMB_FEE_ELGAMAL_1.hex()
+        and leg.get("decryptable_after_hex")
+            == CFMB_DECRYPTABLE_2.hex()
+        and leg.get("decryptable_decoded_hex")
+            == CFMB_DECRYPTABLE_2.hex()
+        and leg.get("supply_elgamal_after_hex")
+            == CFMB_SUPPLY_ELGAMAL_1.hex()
+        and leg.get("supply_elgamal_decoded_hex")
+            == CFMB_SUPPLY_ELGAMAL_1.hex()
+        and leg.get("spare_fee_authority_after")
+            == leg.get("multisig_account")
+        and leg.get("spare_fee_elgamal_after_hex")
+            == CFMB_FEE_ELGAMAL_2.hex()
+        and leg.get("spare_supply_elgamal_after_hex")
+            == CFMB_SUPPLY_ELGAMAL_2.hex()
+        and leg.get("authority_type")
+            == CFMB_FEE_AUTHORITY_TYPE
+        and leg.get("harvest_disabled_error_code")
+            == CFMB_HARVEST_DISABLED_CODE
+        and leg.get("invalid_combination_error_code")
+            == CFMB_INVALID_COMBINATION_CODE
+        and leg.get("illegal_conversion_error_code")
+            == CFMB_ILLEGAL_CONVERSION_CODE
+        and leg.get("fee_epoch") == leg.get("epoch_after")
+        and leg.get("supply_after") == 0
+        and leg.get("src_amount_after") == 0
+        and leg.get("dst_amount_after") == 0
+        and final_model.get("fee_authority") is None
+        and final_model.get("harvest_enabled") is True
+        and final_model.get("decryptable")
+            == "decryptable_2"
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases]
+            == [
+'initialize-spare-fee-no-authority',
+'initialize-spare-fee-again-overwrites',
+'initialize-spare-mint-burn',
+'initialize-spare-mint-burn-overwrites',
+'initialize-mint-spare-invalid-combination',
+'initialize-again-fee-on-mint',
+'initialize-again-mint-burn-on-mint',
+'fee-unknown-subdiscriminant',
+'mint-burn-unknown-subdiscriminant',
+'mint-to-plain-conversion',
+'mint-to-checked-wrong-decimals-conversion',
+'burn-plain-zero-conversion',
+'burn-checked-wrong-decimals',
+'burn-checked-zero-conversion',
+'freeze-source',
+'mint-to-frozen',
+'burn-zero-frozen',
+'thaw-source',
+'harvest-enabled-source-skipped',
+'disable-one-member',
+'disable-duplicate-member',
+'disable-member-and-nonmember',
+'disable-unsigned-beside-one-member',
+'disable-wrong-authority',
+'disable-two-members',
+'harvest-disabled-source',
+'harvest-disabled-no-sources',
+'enable-two-members',
+'harvest-enabled-no-sources',
+'update-decryptable-one-member',
+'update-decryptable-duplicate-member',
+'update-decryptable-member-and-nonmember',
+'update-decryptable-unsigned-beside-one',
+'update-decryptable-wrong-authority',
+'update-decryptable-two-members',
+'apply-pending-burn-one-member',
+'apply-pending-burn-wrong-authority',
+'apply-pending-burn-two-members',
+'rotate-fee-one-member',
+'rotate-fee-wrong-authority',
+'rotate-fee-two-members-to-new-key',
+'disable-by-former-multisig',
+'disable-by-new-key',
+'harvest-disabled-by-new-key',
+'rotate-back-by-new-key-to-multisig',
+'enable-two-members-again',
+'clear-fee-one-member',
+'clear-fee-wrong-authority',
+'clear-fee-two-members',
+'disable-after-clear',
+'enable-after-clear',
+'rotate-after-clear',
+'clear-again-after-clear',
+'harvest-after-clear']
+        and [c.get("actual_ok") for c in cases]
+            == [
+True,
+True,
+True,
+True,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+True,
+False,
+False,
+True,
+True,
+False,
+False,
+False,
+False,
+False,
+True,
+False,
+False,
+True,
+True,
+False,
+False,
+False,
+False,
+False,
+True,
+False,
+False,
+True,
+False,
+False,
+True,
+False,
+True,
+False,
+True,
+True,
+False,
+False,
+True,
+False,
+False,
+False,
+False,
+True]
+        and [c.get("error_kind") for c in cases]
+            == kinds
+        and [c.get("error_code") for c in cases]
+            == codes
+        and [c.get("signers") for c in cases]
+            == [
+[],
+[],
+[],
+[],
+[],
+[],
+[],
+[],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['holder'],
+['holder'],
+['holder'],
+['freeze_key'],
+['member_a', 'member_b'],
+['holder'],
+['freeze_key'],
+[],
+['member_a'],
+['member_a'],
+['member_a', 'mallory'],
+['member_b'],
+['holder'],
+['member_a', 'member_b'],
+[],
+[],
+['member_b', 'member_c'],
+[],
+['member_a'],
+['member_a'],
+['member_a', 'mallory'],
+['member_b'],
+['holder'],
+['member_a', 'member_b'],
+['member_a'],
+['holder'],
+['member_b', 'member_c'],
+['member_a'],
+['holder'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['new_key'],
+[],
+['new_key'],
+['member_a', 'member_c'],
+['member_a'],
+['holder'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_a', 'member_b'],
+['member_b', 'member_c'],
+[]])
 
 
 def _multisig_scaled_ui_amount_schedule_leg_ok(leg):
@@ -113038,6 +114429,13 @@ def _run_ok(out):
                     out.get(
                         "token_2022_multisig"
                         "_confidential_transfer") or {}),
+        "token_2022_multisig_confidential_fee_mint_burn":
+            lambda:
+                _multisig_confidential_fee_mint_burn_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_confidential_fee_mint_burn")
+                    or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
