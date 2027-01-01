@@ -68,7 +68,8 @@ OWN_RECEIPT = ("memo-slice-guard-"
                "failure-2026-12-31.json")
 
 LATER_RECEIPTS = ("memo-slice-guard-"
-                 "flip-2026-12-31.json",)
+                 "flip-2026-12-31.json", "memo-slice-guard-"
+                 "parity-2026-12-31.json",)
 
 NEW_THEOREMS = [
     "memoCompose_accept_reject_disjoint",

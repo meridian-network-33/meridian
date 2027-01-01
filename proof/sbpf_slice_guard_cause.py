@@ -94,7 +94,8 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "residual-2026-12-31.json", "memo-slice-guard-"
                  "full-iff-2026-12-31.json", "memo-slice-guard-"
                  "failure-2026-12-31.json", "memo-slice-guard-"
-                 "flip-2026-12-31.json")
+                 "flip-2026-12-31.json", "memo-slice-guard-"
+                 "parity-2026-12-31.json")
 
 NEW_THEOREMS = [
     "memoCause_cells_exhaustive",
