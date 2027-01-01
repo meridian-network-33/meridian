@@ -254,6 +254,9 @@ RECEIPTS = {
     "hyperlane-mailbox":
         "proof/receipts/"
         "hyperlane-mailbox-2026-12-31.json",
+    "axelar-gateway":
+        "proof/receipts/"
+        "axelar-gateway-2026-12-31.json",
 }
 
 COLORS = {

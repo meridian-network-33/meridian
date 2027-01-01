@@ -66,7 +66,7 @@ class GenerateTest(unittest.TestCase):
             self.assertEqual(payload["message"], "unknown")
 
     def test_checked_in_receipts_exist(self):
-        self.assertEqual(len(badge.RECEIPTS), 88)
+        self.assertEqual(len(badge.RECEIPTS), 89)
         self.assertIn("tensor-marketplace", badge.RECEIPTS)
         self.assertIn("sanctum-infinity", badge.RECEIPTS)
         self.assertIn("metaplex-bubblegum", badge.RECEIPTS)
@@ -176,6 +176,8 @@ class GenerateTest(unittest.TestCase):
         self.assertIn("layerzero-endpoint-v2",
                       badge.RECEIPTS)
         self.assertIn("hyperlane-mailbox",
+                      badge.RECEIPTS)
+        self.assertIn("axelar-gateway",
                       badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
@@ -341,6 +343,22 @@ class GenerateTest(unittest.TestCase):
         payload = json.loads(
             (ROOT / "badges"
              / "hyperlane-mailbox.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
+
+
+    def test_axelar_gateway_badge_registered(self):
+        self.assertEqual(
+            badge.RECEIPTS["axelar-gateway"],
+            "proof/receipts/"
+            "axelar-gateway-2026-12-31.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "axelar-gateway.json").read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")

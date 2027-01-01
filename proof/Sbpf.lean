@@ -38142,6 +38142,184 @@ theorem serEntry_bridge_distance_trichotomy_flip
         prog) hall hvalid hinvalid⟩
 
 
+/-- Flip-parity composition, signer
+    then data: from acceptance, flipping
+    the signer side toggles the
+    correspondence and flipping the data
+    side second, with the unsigned cause
+    already present, does not move it, so
+    the composed both-cause flip toggles
+    exactly once. -/
+theorem memoParity_signer_then_data
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (prog : Prog) (n : Nat) (s : State)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (_hinvalid : memoValidUtf8 data' = false) :
+    memoExecCorresponds signers data prog n s
+      ↔ ¬ memoExecCorresponds signers' data'
+          prog n s := by
+  have h1 := memoFlip_signer_single_cause
+    signers signers' data prog n s hall
+    hfalse hvalid
+  have h2 := memoFlip_both_cause_data_stays
+    signers' data data' prog n s hfalse
+  exact h1.trans (not_congr h2)
+
+/-- Flip-parity composition, data then
+    signer: the other order reaches the
+    same both-cause cell and also toggles
+    exactly once, so the composed flip is
+    path independent. -/
+theorem memoParity_data_then_signer
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (prog : Prog) (n : Nat) (s : State)
+    (hall : ∀ t ∈ signers, t = true)
+    (_hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false) :
+    memoExecCorresponds signers data prog n s
+      ↔ ¬ memoExecCorresponds signers' data'
+          prog n s := by
+  have h1 := memoFlip_data_single_cause
+    signers data data' prog n s hall
+    hvalid hinvalid
+  have h2 := memoFlip_both_cause_signer_stays
+    signers signers' data' prog n s hinvalid
+  exact h1.trans (not_congr h2)
+
+/-- Flip-parity return: from the
+    both-cause cell, flipping both sides
+    back to acceptance toggles the
+    correspondence, the reverse composed
+    flip. -/
+theorem memoParity_both_to_accept
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (prog : Prog) (n : Nat) (s : State)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false) :
+    memoExecCorresponds signers' data' prog n s
+      ↔ ¬ memoExecCorresponds signers data
+          prog n s := by
+  have h := memoParity_signer_then_data
+    signers signers' data data' prog n s
+    hall hfalse hvalid hinvalid
+  constructor
+  · intro hc ha
+    exact h.mp ha hc
+  · intro hna
+    exact Classical.byContradiction
+      (fun hc => hna (h.mpr hc))
+
+/-- Flip-parity round trip: flipping
+    one side away from acceptance and
+    back preserves the correspondence;
+    two toggles cancel. -/
+theorem memoParity_round_trip
+    (signers signers' signers'' : List Bool)
+    (data data' : List Nat)
+    (prog : Prog) (n : Nat) (s : State)
+    (hall : ∀ t ∈ signers, t = true)
+    (hall'' : ∀ t ∈ signers'', t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true) :
+    (memoExecCorresponds signers data prog n s
+      ↔ memoExecCorresponds signers'' data
+          prog n s)
+    ∧ ((memoExecCorresponds signers data
+          prog n s
+        ↔ memoExecCorresponds signers data'
+            prog n s)
+        ∨ memoValidUtf8 data' = false) := by
+  constructor
+  · have h1 := memoFlip_signer_single_cause
+      signers signers' data prog n s hall
+      hfalse hvalid
+    have h2 := memoFlip_signer_single_cause
+      signers'' signers' data prog n s
+      hall'' hfalse hvalid
+    exact h1.trans h2.symm
+  · by_cases hv : memoValidUtf8 data' = true
+    · left
+      have ha : memoAcceptsOk signers data
+          = true :=
+        (memoAcceptsOk_iff signers data).2
+          ⟨hall, hvalid⟩
+      have hb : memoAcceptsOk signers data'
+          = true :=
+        (memoAcceptsOk_iff signers data').2
+          ⟨hall, hv⟩
+      simp [memoExecCorresponds, ha, hb]
+    · right
+      cases h : memoValidUtf8 data' with
+      | false => rfl
+      | true => exact absurd h hv
+
+/-- Parity boundary examples, kernel
+    decided: the four cause cells the
+    composed flips move between. -/
+theorem memoParity_examples :
+    memoModelCode [true] [0x68, 0x69] = 0
+    ∧ memoModelCode [false] [0x68, 0x69] = 1
+    ∧ memoModelCode [true] [0xFF] = 1
+    ∧ memoModelCode [false] [0xFF] = 1 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    flip-parity composition: iteration
+    85 remainder plus code below four,
+    and both orders of the composed
+    both-cause flip toggling the
+    correspondence. Correspondence on
+    any particular or unrun execution is
+    not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_parity
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ (memoExecCorresponds signers data
+            (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)
+        ↔ ¬ memoExecCorresponds signers' data'
+            (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)) := by
+  obtain ⟨hbd, hlt, _h1, _h2⟩ :=
+    serEntry_bridge_distance_trichotomy_flip
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  exact ⟨hbd, hlt,
+    memoParity_signer_then_data signers
+      signers' data data' (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog) hall hfalse hvalid hinvalid⟩
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
