@@ -281,6 +281,9 @@ RECEIPTS = {
     "streamflow":
         "proof/receipts/"
         "streamflow-2027-01-01.json",
+    "jupiter-lend-earn":
+        "proof/receipts/"
+        "jupiter-lend-earn-2027-01-01.json",
 }
 
 COLORS = {

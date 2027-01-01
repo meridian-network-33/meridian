@@ -5796,6 +5796,109 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_jupiter_lend_earn_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-lend-earn-2027-01-01.json")
+        r = json.loads(path.read_text())
+        # Receipt #98. Jupiter Lend Earn main
+        # market program. ID from official
+        # developers.jup.ag program addresses,
+        # Jupiter Lend main market listing.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "Jupiter Lend Earn")
+        self.assertEqual(
+            r["program_id"],
+            "jup3YeL8QhtSx1e253b2FDvsMNC87fDr"
+            "gQZivbrndc9")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         660660)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "ff22d78619055ea05ebee369cab72f07"
+            "656efb209974c2bbf2ce384afd91386c")
+        self.assertEqual(r["elf"]["text_len"],
+                         553304)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         453954884)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "3zB5SLYJoqDPN21s54MCkLeDPuMKQH9v"
+            "NCSaZKSWTZZd")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_jupiter_lend_earn_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-lend-earn-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "4MsgBB5VPoTrUSp5XnfbViV386C1UnsT"
+            "difLBw33ZMSJ")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "8xCZaGPyF2N1Q51LPqAZJrjwhomHqDBz"
+            "grQD3Goi16zu")
+        self.assertEqual(vb["deployed_slot"],
+                         453954884)
+
+    def test_jupiter_lend_earn_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-lend-earn-2027-01-01.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["2dqrzUvnqyA9NFGbvga6Fhv3bwmzGQcm"
+            "sAQWwr2jQvND",
+             "3kGxQU7grnkpqujV4LF7YbSZHELnGj9T"
+            "77pbejmYQh9P"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_jupiter_lend_earn_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "jupiter-lend-earn-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         65621)
+        self.assertEqual(census["instruction_slots"],
+                         69163)
+        self.assertEqual(census["distinct_opcodes"],
+                         54)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 14)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
     def test_streamflow_receipt(self):
         path = (ROOT / "proof" / "receipts"
                 / "streamflow-2027-01-01.json")
