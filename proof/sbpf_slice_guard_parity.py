@@ -69,6 +69,9 @@ FIXTURE = ss.FIXTURE
 OWN_RECEIPT = ("memo-slice-guard-"
                "parity-2026-12-31.json")
 
+LATER_RECEIPTS = ("memo-slice-guard-"
+                 "threshold-2026-12-31.json",)
+
 NEW_THEOREMS = [
     "memoParity_signer_then_data",
     "memoParity_data_then_signer",
@@ -272,7 +275,8 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
     own, each trace tied to its decided
     chunks."""
     return sc.prior_cases(
-        receipts_dir, exclude={OWN_RECEIPT})
+        receipts_dir, exclude={OWN_RECEIPT,
+                             *LATER_RECEIPTS})
 
 
 def census_data(elf, cases):

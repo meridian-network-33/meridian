@@ -71,7 +71,9 @@ OWN_RECEIPT = ("memo-slice-guard-"
                "flip-2026-12-31.json")
 
 LATER_RECEIPTS = ("memo-slice-guard-"
-                 "parity-2026-12-31.json",)
+                 "parity-2026-12-31.json",
+                 "memo-slice-guard-"
+                 "threshold-2026-12-31.json")
 
 NEW_THEOREMS = [
     "memoFlip_signer_single_cause",
