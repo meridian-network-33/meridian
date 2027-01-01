@@ -2519,6 +2519,21 @@ def _run_shape(loaded, program_key, shape, data,
             loaded, program_key, (), (True,), data,
             chunked=chunked, accounts=one,
             buf_override=base1[:6350])
+    if shape == "trunc6250":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:6250])
+    if shape == "trunc6150":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:6150])
+    if shape == "trunc6050":
+        return ss._run_case(
+            loaded, program_key, (), (True,), data,
+            chunked=chunked, accounts=one,
+            buf_override=base1[:6050])
     if shape == "trunc9400":
         return ss._run_case(
             loaded, program_key, (), (True,), data,
@@ -2702,6 +2717,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
                  "2027-01-01.json",
                  "memo-slice-guard-"
                  "complement-duality-"
+                 "2027-01-01.json",
+                 "memo-slice-guard-"
+                 "absorption-"
                  "2027-01-01.json"})
 
 
