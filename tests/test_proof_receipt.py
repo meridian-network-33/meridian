@@ -5371,5 +5371,119 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["r0"], 0)
 
 
+    def test_axelar_gateway_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "axelar-gateway-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #89. Axelar Gateway. ID
+        # verified at issuance from the
+        # official axelarnetwork
+        # axelar-amplifier-solana gateway
+        # lib.rs mainnet declare_id.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "Axelar Gateway")
+        self.assertEqual(
+            r["program_id"],
+            "gtwqvLL93XK7pC2eMvfGamqokvs19AytzaV"
+            "hrL2iKiz")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         493848)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "4e15f4c3683c0ba1c2b34a1ebb4831c1966"
+            "3457e29c2784c10df27d7d2aa3141")
+        self.assertEqual(r["elf"]["text_len"], 428880)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         414500148)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "6mBX5sfLLdXeUseKzcTQi5v2cuWLTGawzvs"
+            "2bzBCftfL")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_axelar_gateway_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "axelar-gateway-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "upasKKwjeYapRCgP98S4zmUJmPRi9qcmRyr"
+            "6ji8xHQd")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "on-curve keypair")
+        self.assertTrue(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["address"],
+            "3YFL6B6CtECC5z3UGmj8FvzYjYKmPWD7SPc"
+            "i8F79idDa")
+        self.assertEqual(vb["deployed_slot"], 414500148)
+        self.assertEqual(
+            vb["deploy_slot_relation"], "equal")
+        self.assertEqual(
+            vb["record"]["recorded_deploy_slot"],
+            414500148)
+        self.assertEqual(
+            vb["record"]["git_url"],
+            "https://github.com/axelarnetwork/"
+            "axelar-amplifier-solana")
+
+    def test_axelar_gateway_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "axelar-gateway-2026-12-31.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [True, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["8WQ2WRHGpzzqeVyCALh7otms14kdUttA3EJ"
+             "vfxk8qTrD",
+             "B7u2YLBrU6YftmaBr4Jqy48ogUEy7Hn2mbF"
+             "fpD2WWB88"])
+        self.assertIsNone(pins[0]["authority"])
+        self.assertTrue(pins[0]["mutable"])
+        self.assertEqual(pins[0]["data_length"], 4357)
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_axelar_gateway_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "axelar-gateway-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         50827)
+        self.assertEqual(census["instruction_slots"],
+                         53610)
+        self.assertEqual(census["distinct_opcodes"], 59)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 14)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
