@@ -14842,7 +14842,7 @@ def check_token_2022_multisig_interest_cpi_guard(out):
         [c["error_kind"] for c in ic["cases"]] ==
         [None, 'Custom', None, None, None, 'MissingRequiredSignature',
         'MissingRequiredSignature', 'Custom', None, 'Custom', 'Custom',
-        'Custom', None, 'Custom', 'Custom', 'Custom', 'Custom', None,
+        'Custom', None, 'Custom', 'MissingRequiredSignature', 'Custom', 'Custom', None,
         'Custom', None, None, None, None, None, None,
         'MissingRequiredSignature', 'MissingRequiredSignature',
         'MissingRequiredSignature', 'Custom', None, 'Custom', None, 'Custom',
@@ -14853,7 +14853,7 @@ def check_token_2022_multisig_interest_cpi_guard(out):
     assert (
         [c["error_code"] for c in ic["cases"]] ==
         [None, 6, None, None, None, None, None, 4, None, 42, 42, 42, None,
-        45, 45, 43, 43, None, 44, None, None, None, None, None, None, None,
+        45, None, 43, 43, None, 44, None, None, None, None, None, None, None,
         None, None, 4, None, 42, None, 17, None, None, None, None, None,
         None, 4, None, 42, None, 4, None, 16, 47, None, None, None, 4, None,
         None, None, 29, 15, None]
@@ -16355,7 +16355,7 @@ def check_token_2022_multisig_memo_pausable_cpi_guard(out):
  42,
  36,
  None,
- 36,
+ 1,
  None,
  None,
  67,

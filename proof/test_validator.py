@@ -55889,10 +55889,10 @@ def multisig_interest_cpi_guard_cases(addresses):
             helper, "approve", src, mint, delegate,
             multisig, [(a, True)],
             amount=ICG_APPROVE_CPI_AMOUNT),),
-        False, "the source is CPI-guard locked; "
-               "approving through CPI by the owner is "
-               "refused ahead of the threshold check, "
-               "one member being below it",
+        False, "one member is below the 2-of-3 "
+               "threshold; for approve the "
+               "threshold refusal precedes the "
+               "guard refusal",
         ("member_a",))
     add("burn-cpi-while-locked",
         (cpi_helper_op_instruction(
@@ -63465,10 +63465,12 @@ def multisig_memo_pausable_cpi_guard_cases(addresses):
     add("cpi-transfer-delegate-no-memo-gated-and-locked",
         cpi_out(refusal, [], authority=delegate,
                 authority_signer=True),
-        False, memo_reason + "; the lock refuses "
-               "the owner through CPI, not a "
-               "delegate, so the memo gate is "
-               "the refusal",
+        False, "the refusal amount exceeds the "
+               "remaining delegated allowance, so "
+               "insufficient funds Custom 1 "
+               "precedes the memo gate; the lock "
+               "refuses the owner through CPI, "
+               "not a delegate",
         ("delegate",))
     add("pause-one-member-while-gated-and-locked",
         pause(multisig, [(a, True)]),
@@ -84381,7 +84383,7 @@ def _multisig_interest_cpi_guard_leg_ok(leg):
             [None, 'Custom', None, None, None,
             'MissingRequiredSignature',
             'MissingRequiredSignature', 'Custom', None, 'Custom',
-            'Custom', 'Custom', None, 'Custom', 'Custom',
+            'Custom', 'Custom', None, 'Custom', 'MissingRequiredSignature',
             'Custom', 'Custom', None, 'Custom', None, None, None,
             None, None, None, 'MissingRequiredSignature',
             'MissingRequiredSignature',
@@ -84392,7 +84394,7 @@ def _multisig_interest_cpi_guard_leg_ok(leg):
             None, None, None, 'Custom', 'Custom', None]
         and [c.get("error_code") for c in cases] ==
             [None, 6, None, None, None, None, None, 4, None, 42,
-            42, 42, None, 45, 45, 43, 43, None, 44, None, None,
+            42, 42, None, 45, None, 43, 43, None, 44, None, None,
             None, None, None, None, None, None, None, 4, None,
             42, None, 17, None, None, None, None, None, None, 4,
             None, 42, None, 4, None, 16, 47, None, None, None,
@@ -86596,7 +86598,7 @@ def _multisig_memo_pausable_cpi_guard_leg_ok(leg):
  42,
  36,
  None,
- 36,
+ 1,
  None,
  None,
  67,
