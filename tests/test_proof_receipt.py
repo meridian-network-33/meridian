@@ -6004,6 +6004,129 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_nosana_staking_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "nosana-staking-2027-01-01.json")
+        r = json.loads(path.read_text())
+        # Receipt #107. Nosana Staking
+        # mainnet, ID reverified at
+        # issuance from the official
+        # nosana-ci/nosana-programs README
+        # program table. Behavior
+        # unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "Nosana Staking")
+        self.assertEqual(
+            r["program_id"],
+            "nosScmHY2uR24Zh751PmGj9ww9QRNHewh"
+            "9H59AfrTJE")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         706496)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "5d7f5f3c53cdb3d20dba6e5497e0b7460"
+            "3d87d2c94f1b774eae4c6da8aeb66e8")
+        self.assertEqual(r["elf"]["text_len"],
+                         262408)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         433074263)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "FB9Am2Zg3AgvQaAy3gwBK8h1J8ryixjex"
+            "V3jhLbcP2i8")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_nosana_staking_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "nosana-staking-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "GXs53JMXbgdMDhtmjE9iNgSmC1gu8f3ad"
+            "ZhXuCEq1Bx9")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["address"],
+            "CmjQRyjprpaxLX62zkjduRWY4GRWHriGB"
+            "mAq7iJDc7o3")
+        self.assertEqual(vb["deployed_slot"],
+                         433074263)
+        self.assertEqual(
+            vb["deploy_slot_relation"],
+            "recorded-before-deployment")
+        self.assertEqual(
+            vb["record"]["recorded_deploy_slot"],
+            235321297)
+        self.assertEqual(
+            vb["record"]["git_url"],
+            "https://github.com/nosana-ci/"
+            "nosana-programs.git")
+        self.assertEqual(vb["record"]["commit"],
+                         "v2.2.8")
+
+    def test_nosana_staking_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "nosana-staking-2027-01-01.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [True, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["7eKmvirydj1RFuNAnwgU2maEBqPwwefPJ"
+             "SwUzwxjoRx9",
+             "8KrBncC6gcyDN9vJrKbeQZSCPiGz93XTy"
+             "g9PQmX5q4qm"])
+        self.assertIsNone(pins[0]["authority"])
+        self.assertTrue(pins[0]["mutable"])
+        self.assertEqual(pins[0]["data_length"], 1935)
+        self.assertEqual(
+            pins[0]["data_sha256"],
+            "e649cc74a3a55e8886bdd000ee413ee32"
+            "a38b652df04f7323710bc0da4df593b")
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_nosana_staking_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "nosana-staking-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         30951)
+        self.assertEqual(census["instruction_slots"],
+                         32801)
+        self.assertEqual(census["distinct_opcodes"],
+                         58)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 37)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
     def test_jupiter_lend_referral_receipt(self):
         path = (ROOT / "proof" / "receipts"
                 / "jupiter-lend-referral-2027-01-01.json")
