@@ -2519,3 +2519,55 @@ under current authority, IDL and security
 metadata absent, behavior unchecked,
 fresh, not audit. Vercel wait git only.
 1632 tests.
+
+## 2027-01-01 iteration 91
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard + TransferFee +
+DefaultAccountState frozen +
+PermanentDelegate multisig 54 cases, the
+gate quadruple beside a fee, frozen by
+default accounts and a permanent delegate.
+Modeled bypass precedence: the delegate
+does not bypass frozen by default source
+Custom 17, non-transferable Custom 37
+thawed, memo-gated, guard-locked, paused
+Custom 67, memo Custom 36 or wrong fee
+Custom 32, or into a frozen destination
+(37 ahead of 17); delegate burn lands
+direct and through CPI while locked,
+pause gates delegate burn, delegate
+rotated from holder to the multisig and
+still cannot move it, double-stranded
+pause and freeze at the end. Modeled
+precedence, CI shard verifies; flip
+model, checker and tests together if the
+shard proves opposite.
+Bridge: count/code fibers and
+non-injectivity in BridgeDistance, the
+count-1 fiber exactly the unsigned-only
+and invalid-only cells, the code-1 fiber
+spanning counts 1 and 2, neither map
+injective on signer/data pairs, joint
+fibers count 0/code 0 accept, count
+1/code 1 single-cause, count 2/code 1
+both, correspondence holds 114 fails 134
+over 248 executions, census 47.8%
+equivalence not proved.
+Iter89 CI: tests green, validator workflow
+cancelled. Iter90 CI: tests red, six
+slice-guard modules missing the
+code-by-count later receipt exclusion,
+fixed here with the fibers exclusion
+alongside, validator workflow cancelled.
+Receipt Chainlink CCIP Router
+ninety-fourth, official docs.chain.link
+CCIP Directory Solana mainnet Router
+listing, off-curve PDA authority,
+verified-build record present with
+recorded deploy slot equal to the
+current deployment, no rebuild run,
+canonical IDL metadata present mutable
+under no metadata authority, security
+metadata absent, behavior unchecked,
+fresh, not audit. Vercel wait git only.
+1647 tests.
