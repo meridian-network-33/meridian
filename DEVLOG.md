@@ -3384,3 +3384,72 @@ authority, security metadata absent,
 behavior unchecked, fresh, not
 audit. Vercel wait git only.
 1842 tests.
+
+## 2027-01-01 iteration 105
+Validator: standalone confidential
+account configure, deposit and
+withdraw multisig leg, 54 cases,
+2-of-3 multisig source reallocated
+to 465 bytes with a zeroed
+ConfidentialTransferAccount tail,
+plain confidential authority
+approves, configure and withdraw
+refuse at proof extraction with no
+valid proof, deposit refuses the
+unconfigured tail even after
+approve, wrong decimals Custom 18
+ahead of owner, frozen deposit
+Custom 17, unknown subdiscriminant
+Custom 12, raw transfer, mint and
+burn land at threshold. ZK validity
+and confidential transfer success
+not claimed, modeled precedence,
+lookup shard verifies; flip model,
+checker and tests together if the
+shard proves opposite.
+Bridge: swap symmetry in
+BridgeDistance, exchanging signer
+cause and data cause is an
+involution over 290 executions,
+207 fixed cells and 83 exchanged,
+count and code invariant, Hamming
+isometry, commutes with complement,
+accept cells fixed, holds 156
+fails 134, census 47.8%,
+equivalence not proved. Swap
+receipt added to later-receipt
+exclusions in all modules.
+Iter104 CI: validator core, lookup
+and token-ata shards failed, tests
+still running at ship. Core crashed
+KeyError initialization_timestamp
+and lookup scaled sixteen-extension
+leg disagreed because TokenGroup
+and TokenGroupMember cannot share
+an account: initialize-member
+refused and the member TLV stayed
+absent. Fixed in this push: zero
+tail modeled, group size 0, setup
+step dropped in both sixteen legs,
+checker scaled mint-close key and
+default-state lists corrected,
+metadata and group wrong-authority
+interface codes 901952960 and
+3406457180 pinned instead of
+Custom 4. Rerun pending at ship.
+Receipt Meteora DLMM Pro hundred
+and eighth, official Meteora docs
+reverified at issuance, off-curve
+PDA authority, no verified build
+record under the current authority,
+IDL present and mutable under no
+metadata authority, security
+metadata absent, behavior
+unchecked, fresh, not audit.
+Badges regenerated live in this
+push after the daily run flipped
+recent badges unknown on RPC
+errors: 106 fresh, kamino-lend
+and save-solend stale.
+Vercel wait git only.
+1857 tests.
