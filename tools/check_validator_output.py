@@ -10367,9 +10367,9 @@ def check_token_2022_multisig_confidential_account(out):
     ), ca
     assert (
         ca["src_owner"] == ca["multisig_account"] and
-        ca["approved_after"] is True and
-        ca["approved_decoded"] is True and
-        ca["tail_zero_after_approved"] is True
+        ca["approved_after"] is False and
+        ca["approved_decoded"] is None and
+        ca["tail_zero_after_approved"] is None
     ), ca
     assert (
         ca["supply_after"] == 961353 and
@@ -10469,8 +10469,8 @@ False,
 False,
 False,
 False,
-True,
-True,
+False,
+False,
 False,
 False,
 False,
@@ -10489,6 +10489,166 @@ True,
 True,
 False,
 False]
+    ), ca
+
+
+
+def check_token_2022_multisig_confidential_credits(out):
+    ca = out["token_2022_multisig_confidential_credits"]
+    assert (
+        ca["preload"] == "agave genesis --bpf-program"
+    ), ca
+    assert ca["all_agree"] and ca["pre_state_match"], ca
+    assert test_validator \
+        ._multisig_confidential_credits_leg_ok(ca), ca
+    assert (
+        ca["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), ca
+    assert (
+        ca["multisig_len"] == 355 and
+        len(set(ca["members"])) == 3
+    ), ca
+    assert (
+        ca["mint_len"] == 235 and
+        ca["src_len_before"] == 165 and
+        ca["src_len_after"] == 465 and
+        ca["extension_type"] == 5 and
+        ca["extension_len"] == 295
+    ), ca
+    assert (
+        ca["src_owner"] == ca["multisig_account"] and
+        ca["approved_after"] is False and
+        ca["approved_decoded"] is None and
+        ca["tail_zero_after_approved"] is None and
+        ca["tail_zero_after_reallocate"] is True and
+        ca["toggle_subdiscriminants"] == [9, 10, 11, 12] and
+        ca["apply_pending_subdiscriminant"] == 8 and
+        ca["empty_account_subdiscriminant"] == 4 and
+        ca["extension_not_found_error_code"] == 48 and
+        ca["allow_confidential_credits_after"] is False and
+        ca["allow_non_confidential_credits_after"]
+        is False and
+        ca["pending_counter_after"] == 0
+    ), ca
+    assert (
+        ca["supply_after"] == 961353 and
+        ca["src_amount_after"] == 849337 and
+        ca["dst_amount_after"] == 112016
+    ), ca
+    assert (
+        [c["label"] for c in ca["cases"]] == [
+'reallocate-one-member',
+'reallocate-duplicate-member',
+'reallocate-member-and-nonmember',
+'reallocate-unsigned-beside-one-member',
+'reallocate-wrong-owner',
+'reallocate-two-members',
+'reallocate-again-two-members',
+'enable-confidential-credits-one-member',
+'enable-confidential-credits-duplicate-member',
+'enable-confidential-credits-member-and-nonmember',
+'enable-confidential-credits-unsigned-beside-one',
+'enable-confidential-credits-wrong-authority',
+'enable-confidential-credits-two-members',
+'enable-confidential-credits-three-members',
+'disable-confidential-credits-one-member',
+'disable-confidential-credits-wrong-authority',
+'disable-confidential-credits-two-members',
+'enable-non-confidential-credits-one-member',
+'enable-non-confidential-credits-wrong-authority',
+'enable-non-confidential-credits-two-members',
+'disable-non-confidential-credits-one-member',
+'disable-non-confidential-credits-duplicate',
+'disable-non-confidential-credits-wrong-authority',
+'disable-non-confidential-credits-two-members',
+'disable-non-confidential-credits-three-members',
+'apply-pending-one-member',
+'apply-pending-duplicate-member',
+'apply-pending-member-and-nonmember',
+'apply-pending-unsigned-beside-one-member',
+'apply-pending-wrong-authority',
+'apply-pending-two-members',
+'apply-pending-three-members',
+'apply-pending-counter-seven-two-members',
+'empty-account-one-member-no-proof',
+'empty-account-duplicate-member-no-proof',
+'empty-account-member-and-nonmember-no-proof',
+'empty-account-unsigned-beside-one-no-proof',
+'empty-account-wrong-authority-no-proof',
+'empty-account-two-members-no-proof',
+'empty-account-three-members-no-proof',
+'empty-account-offset-zero-non-context',
+'empty-account-offset-negative-no-proof',
+'transfer-checked-two-members',
+'transfer-checked-one-member',
+'transfer-plain-two-members',
+'mint-to-destination',
+'burn-checked-two-members',
+'freeze-source',
+'transfer-checked-frozen-two-members',
+'apply-pending-frozen-two-members',
+'enable-confidential-credits-frozen-two-members',
+'empty-account-frozen-two-members-no-proof',
+'thaw-source',
+'transfer-checked-after-thaw-two-members']
+    ), ca
+    assert (
+        [c["actual_ok"] for c in ca["cases"]] == [
+False,
+False,
+False,
+False,
+False,
+True,
+True,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+False,
+True,
+False,
+True,
+True,
+True,
+True,
+False,
+False,
+False,
+False,
+True,
+True]
     ), ca
 
 
@@ -21624,7 +21784,7 @@ def check_token_2022_multisig_mnpcfdpscmgthgm(
              "_token_group_member"]
     assert cp["preload"] == "agave genesis --bpf-program", cp
     assert cp["all_agree"] and cp["pre_state_match"], cp
-    assert cp["mint_len"] == 983, cp
+    assert cp["mint_len"] == 907, cp
     assert cp["account_len"] == 200, cp
     assert cp["required_account_len"] == 195, cp
     assert cp["paused_after"] is True, cp
@@ -21941,7 +22101,7 @@ def check_token_2022_multisig_mnpcfdpicmgthgm(
              "_token_group_member"]
     assert cp["preload"] == "agave genesis --bpf-program", cp
     assert cp["all_agree"] and cp["pre_state_match"], cp
-    assert cp["mint_len"] == 979, cp
+    assert cp["mint_len"] == 903, cp
     assert cp["account_len"] == 200, cp
     assert cp["required_account_len"] == 195, cp
     assert cp["paused_after"] is True, cp
@@ -23450,6 +23610,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_confidential_fee_mint_burn,
     "token_2022_multisig_confidential_account":
         check_token_2022_multisig_confidential_account,
+    "token_2022_multisig_confidential_credits":
+        check_token_2022_multisig_confidential_credits,
     "token_2022_multisig_invalid_extension_combination":
         check_token_2022_multisig_invalid_extension_combination,
     "token_2022_multisig_scaled_ui_amount_schedule":
