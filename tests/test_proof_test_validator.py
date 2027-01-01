@@ -21925,11 +21925,11 @@ class TransactionShapeTest(unittest.TestCase):
         missing = "MissingRequiredSignature"
         kinds = [None] * 57
         codes = [None] * 57
-        for i in (5, 6, 25, 26, 27):
+        for i in (5, 6, 14, 25, 26, 27):
             kinds[i] = missing
         for i, code in ((1, 6), (7, 4), (9, 42),
                         (10, 42), (11, 42), (13, 45),
-                        (14, 45), (15, 43), (16, 43),
+                        (15, 43), (16, 43),
                         (18, 44), (28, 4), (30, 42),
                         (32, 17), (39, 4), (41, 42),
                         (43, 4), (45, 16), (46, 47),
@@ -22575,7 +22575,7 @@ class TransactionShapeTest(unittest.TestCase):
  (25, 37),
  (26, 37),
  (27, 67),
- (28, 67),
+ (28, 1),
  (30, 37),
  (33, 37),
  (34, 17),
