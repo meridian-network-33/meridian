@@ -312,6 +312,9 @@ RECEIPTS = {
     "nosana-staking":
         "proof/receipts/"
         "nosana-staking-2027-01-01.json",
+    "meteora-dlmm-pro":
+        "proof/receipts/"
+        "meteora-dlmm-pro-2027-01-01.json",
 }
 
 COLORS = {

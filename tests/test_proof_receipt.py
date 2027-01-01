@@ -6004,6 +6004,114 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_meteora_dlmm_pro_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-dlmm-pro-2027-01-01.json")
+        r = json.loads(path.read_text())
+        # Receipt #108. Meteora DLMM Pro
+        # mainnet, ID reverified at
+        # issuance from the official
+        # docs.meteora.ag DLMM Pro pages.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "Meteora DLMM Pro")
+        self.assertEqual(
+            r["program_id"],
+            "dPro1D5wiqnGMH8vMDG23jh35btTHoWdy"
+            "qXjqkqxe8n")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         1594944)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "f5772ba1320cb9aa633c2f73081d7650"
+            "656443d1f3773b5ac0e7125e97153a95")
+        self.assertEqual(r["elf"]["text_len"],
+                         1556392)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         482848103)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "2DWGYwAUkcKYKNiHcoH17ZA3VcYDrwUH"
+            "d6LYeDXdTcNz")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_meteora_dlmm_pro_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-dlmm-pro-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "JADaUV8kvDpDbJr55wxXJHVaBS3VCj8t"
+            "hZZHjfeuCVLd")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "9Lj8vuxHJehsDMjoa9MdjkX4XKYgWicR"
+            "nkQKZT7t5KF6")
+        self.assertEqual(vb["deployed_slot"],
+                         482848103)
+
+    def test_meteora_dlmm_pro_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-dlmm-pro-2027-01-01.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [True, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["5YmRW29jcdEAsXTmHtvWwvN8K9znERw"
+             "Yjqy7KydQMLNt",
+             "DfyxZMyuzmZyY9U8NjvACRb1hbtFcQy5"
+             "tackMQKyHCKC"])
+        self.assertIsNone(pins[0]["authority"])
+        self.assertTrue(pins[0]["mutable"])
+        self.assertEqual(pins[0]["data_length"], 11464)
+        self.assertEqual(
+            pins[0]["data_sha256"],
+            "fd173a8b76734f48b83779621ef59bf9"
+            "b771a76b019683081f55828d3ea5ebde")
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_meteora_dlmm_pro_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "meteora-dlmm-pro-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".rodata", ".text", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         184284)
+        self.assertEqual(census["instruction_slots"],
+                         194549)
+        self.assertEqual(census["distinct_opcodes"],
+                         61)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 17)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 2)
+
     def test_nosana_staking_receipt(self):
         path = (ROOT / "proof" / "receipts"
                 / "nosana-staking-2027-01-01.json")
