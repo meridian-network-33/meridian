@@ -216,6 +216,8 @@ class GenerateTest(unittest.TestCase):
                       badge.RECEIPTS)
         self.assertIn("nosana-staking",
                       badge.RECEIPTS)
+        self.assertIn("meteora-dlmm-pro",
+                      badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
 
@@ -459,6 +461,21 @@ class GenerateTest(unittest.TestCase):
         payload = json.loads(
             (ROOT / "badges"
              / "jupiter-lend-liquidity.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
+
+    def test_meteora_dlmm_pro_badge_registered(self):
+        self.assertEqual(
+            badge.RECEIPTS["meteora-dlmm-pro"],
+            "proof/receipts/"
+            "meteora-dlmm-pro-2027-01-01.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "meteora-dlmm-pro.json").read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")
