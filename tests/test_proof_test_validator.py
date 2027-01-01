@@ -11347,6 +11347,437 @@ class TransactionShapeTest(unittest.TestCase):
                 for i, case in enumerate(leg["cases"])]}
         ))
 
+    def _multisig_confidential_transfer_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "mint_key",
+                 "freeze_key", "new_key", "multisig",
+                 "mint", "spare", "src", "dst")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=201)}
+
+    def test_multisig_confidential_transfer_shapes(self):
+        addresses = \
+            self._multisig_confidential_transfer_addresses()
+        cases = test_validator \
+            .multisig_confidential_transfer_cases(addresses)
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m in cases),
+            22)
+        self.assertEqual([c[0] for c in cases], ['initialize-spare-no-authority-auto',
+ 'initialize-spare-again-overwrites',
+ 'initialize-again-on-mint',
+ 'update-unknown-subdiscriminant',
+ 'update-by-multisig-one-member',
+ 'update-by-multisig-two-members',
+ 'update-by-multisig-three-members',
+ 'update-by-multisig-duplicate-authority',
+ 'update-wrong-authority-holder-signed',
+ 'update-wrong-authority-unsigned',
+ 'transfer-checked-raw',
+ 'transfer-plain-raw',
+ 'mint-to',
+ 'burn-checked',
+ 'approve-account-unconfigured-by-multisig',
+ 'rotate-one-member',
+ 'rotate-duplicate-member',
+ 'rotate-member-and-nonmember',
+ 'rotate-unsigned-beside-one-member',
+ 'rotate-wrong-authority',
+ 'rotate-two-members-to-new-key',
+ 'update-by-former-multisig-two-members',
+ 'update-by-new-key-auto-auditor-2',
+ 'update-by-new-key-manual-no-auditor',
+ 'approve-account-unconfigured-by-new-key',
+ 'rotate-back-by-new-key-to-multisig',
+ 'update-by-multisig-two-members-again',
+ 'rotate-two-members-to-holder',
+ 'update-by-holder-auto-auditor-1',
+ 'rotate-by-holder-to-new-key',
+ 'freeze-source',
+ 'transfer-checked-frozen',
+ 'mint-to-frozen-source',
+ 'burn-checked-frozen',
+ 'thaw-source',
+ 'transfer-checked-after-thaw',
+ 'rotate-by-new-key-to-multisig',
+ 'clear-one-member',
+ 'clear-duplicate-member',
+ 'clear-member-and-nonmember',
+ 'clear-unsigned-beside-one-member',
+ 'clear-wrong-authority',
+ 'clear-two-members',
+ 'update-after-clear-multisig',
+ 'update-after-clear-new-key',
+ 'rotate-after-clear',
+ 'clear-again-after-clear',
+ 'approve-account-after-clear',
+ 'transfer-checked-after-clear',
+ 'mint-to-after-clear',
+ 'burn-checked-after-clear',
+ 'transfer-plain-after-clear',
+ 'initialize-again-on-mint-after-clear',
+ 'update-unknown-subdiscriminant-after-clear'])
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        self.assertTrue(all(
+            ix[0] == token_2022
+            for _l, ix, _ok, _r, _s, _m in cases))
+        for (_l, _ix, ok, _r, _s, model), prev in \
+                zip(cases[1:], cases, strict=False):
+            if not ok:
+                self.assertEqual(model, prev[5])
+        self.assertEqual(
+            [cases[i][5]["confidential_authority"]
+             for i in (0, 20, 25, 27, 29, 36, 42, 53)],
+            ["multisig", "new_key", "multisig", "holder",
+             "new_key", "multisig", None, None])
+        self.assertEqual(
+            [(cases[i][5]["auto_approve"],
+              cases[i][5]["auditor"])
+             for i in (0, 22, 23, 28, 42, 53)],
+            [(False, "auditor_1"), (True, "auditor_2"),
+             (False, None), (True, "auditor_1"),
+             (True, "auditor_1"), (True, "auditor_1")])
+        self.assertEqual(
+            [(cases[i][5]["spare_authority"],
+              cases[i][5]["spare_auto_approve"],
+              cases[i][5]["spare_auditor"])
+             for i in (0, 1)],
+            [(None, True, None),
+             ("multisig", False, "auditor_2")])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 963788)
+        self.assertEqual(final["src_amount"], 832766)
+        self.assertEqual(final["dst_amount"], 131022)
+        self.assertEqual(final["src_state"], 1)
+
+    def test_multisig_confidential_transfer_layout(self):
+        addresses = \
+            self._multisig_confidential_transfer_addresses()
+        cases = test_validator \
+            .multisig_confidential_transfer_cases(addresses)
+        self.assertEqual(
+            cases[0][1][2],
+            bytes([27, 0]) + bytes(32) + bytes([1])
+            + bytes(32))
+        self.assertEqual(
+            cases[0][1][1],
+            [(addresses["spare"], False, True)])
+        self.assertEqual(
+            cases[5][1][2],
+            bytes([27, 1, 1])
+            + test_validator.CONFIDENTIAL_AUDITOR_2)
+        self.assertEqual(
+            cases[5][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["multisig"], False, False),
+             (addresses["member_a"], True, False),
+             (addresses["member_b"], True, False)])
+        self.assertEqual(
+            cases[22][1][1],
+            [(addresses["mint"], False, True),
+             (addresses["new_key"], True, False)])
+        self.assertEqual(cases[14][1][2], bytes([27, 3]))
+        self.assertEqual(
+            cases[20][1][2],
+            bytes([6, 9, 1]) + addresses["new_key"])
+        self.assertEqual(cases[42][1][2],
+                         bytes([6, 9, 0]))
+        pubkeys = {role: addresses[role] for role in
+                   ("multisig", "new_key", "holder",
+                    "mint_key", "freeze_key")}
+        mint_bytes = test_validator \
+            .confidential_transfer_mint_bytes(
+                cases[-1][5], pubkeys)
+        self.assertEqual(len(mint_bytes), 235)
+        self.assertEqual(
+            mint_bytes[165:],
+            bytes([1]) + struct.pack("<HH", 4, 65)
+            + bytes(32) + bytes([1])
+            + test_validator.CONFIDENTIAL_AUDITOR_1)
+        decoded = test_validator \
+            .confidential_transfer_mint_decode(mint_bytes)
+        self.assertIsNone(
+            decoded["confidential_authority"])
+        self.assertTrue(decoded["auto_approve"])
+        self.assertEqual(
+            decoded["auditor"],
+            test_validator.CONFIDENTIAL_AUDITOR_1)
+        spare_bytes = test_validator \
+            .confidential_transfer_spare_bytes(
+                cases[-1][5], pubkeys)
+        self.assertEqual(len(spare_bytes), 235)
+        self.assertEqual(spare_bytes[165], 0)
+        self.assertEqual(
+            spare_bytes[166:170],
+            struct.pack("<HH", 4, 65))
+        self.assertEqual(
+            spare_bytes[170:202], addresses["multisig"])
+        self.assertIsNone(test_validator
+                          .confidential_transfer_mint_decode(
+                              spare_bytes))
+
+    def _multisig_confidential_transfer_leg(self):
+        cases = test_validator \
+            .multisig_confidential_transfer_cases(
+                self
+                ._multisig_confidential_transfer_addresses())
+        missing = "MissingRequiredSignature"
+        kinds = [None,
+ None,
+ 'Custom',
+ 'Custom',
+ missing,
+ missing,
+ missing,
+ missing,
+ 'Custom',
+ missing,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ missing,
+ missing,
+ missing,
+ missing,
+ 'Custom',
+ None,
+ missing,
+ None,
+ None,
+ 'Custom',
+ None,
+ missing,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ missing,
+ missing,
+ missing,
+ missing,
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom']
+        codes = [None,
+ None,
+ 6,
+ 12,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 999,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ None,
+ None,
+ None,
+ 999,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 17,
+ 17,
+ 17,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ 29,
+ 29,
+ 15,
+ 15,
+ 999,
+ None,
+ None,
+ None,
+ None,
+ 6,
+ 12]
+        members = ["member-a", "member-b", "member-c"]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "spare_mint": "spare",
+            "src": "src", "dst": "dst",
+            "mint_len": 235, "account_len": 165,
+            "src_owner": "holder", "dst_owner": "holder",
+            "holder_account": "holder",
+            "mint_authority_account": "mint-key",
+            "freeze_authority_account": "freeze-key",
+            "confidential_authority_before": "multisig",
+            "confidential_authority_rotated_to": "new-key",
+            "confidential_authority_after": None,
+            "confidential_authority_decoded": None,
+            "auto_approve_after": True,
+            "auto_approve_decoded": True,
+            "auditor_after_hex":
+                test_validator.CONFIDENTIAL_AUDITOR_1.hex(),
+            "auditor_decoded_hex":
+                test_validator.CONFIDENTIAL_AUDITOR_1.hex(),
+            "spare_authority_after": "multisig",
+            "spare_auto_approve_after": False,
+            "spare_auditor_after_hex":
+                test_validator.CONFIDENTIAL_AUDITOR_2.hex(),
+            "authority_type": 9,
+            "no_authority_error_code": 29,
+            "authority_not_supported_error_code": 15,
+            "transfer_amount": 100003,
+            "plain_transfer_amount": 2003,
+            "mint_amount": 7000,
+            "burn_amount": 45654,
+            "src_amount_before": 1000000,
+            "dst_amount_before": 7,
+            "supply_after": 963788,
+            "src_amount_after": 832766,
+            "dst_amount_after": 131022,
+            "mint_tail_hex":
+                "0104004100" + "00" * 32 + "01"
+                + test_validator
+                .CONFIDENTIAL_AUDITOR_1.hex(),
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": kind, "error_code": code,
+                 "signers": list(signers),
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for (label, _ix, ok, _r, signers, model),
+                    kind, code in zip(
+                    cases, kinds, codes, strict=True)]}
+
+    def test_multisig_confidential_transfer_gate(self):
+        gate = test_validator \
+            ._multisig_confidential_transfer_leg_ok
+        leg = self._multisig_confidential_transfer_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "auto_approve_after": False}))
+        self.assertFalse(gate(
+            {**leg,
+             "confidential_authority_decoded":
+                 "multisig"}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 963789}))
+        self.assertFalse(gate(
+            {**leg, "authority_type": 10}))
+        self.assertFalse(gate(
+            {**leg, "no_authority_error_code": 15}))
+        self.assertFalse(gate(
+            {**leg, "mint_len": 236}))
+        self.assertFalse(gate(
+            {**leg, "spare_auto_approve_after": True}))
+
+    def test_multisig_confidential_transfer_mutations(
+            self):
+        gate = test_validator \
+            ._multisig_confidential_transfer_leg_ok
+        leg = self._multisig_confidential_transfer_leg()
+        for index in (2, 3, 4, 5, 6, 7, 8, 9, 14, 15,
+                      19, 21, 24, 26, 31, 32, 33, 37,
+                      41, 43, 44, 45, 46, 47, 52, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index in (0, 1, 10, 11, 12, 13, 20, 22, 23,
+                      25, 27, 28, 30, 34, 35, 42, 48, 49,
+                      50, 51):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 6}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index, kind, code in (
+                (5, "Custom", 4),
+                (43, "MissingRequiredSignature", None),
+                (31, "Custom", 37)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 43 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
+    def test_multisig_confidential_transfer_registry(
+            self):
+        self.assertIn(
+            "token_2022_multisig_confidential_transfer",
+            test_validator.LEG_NAMES)
+        self.assertEqual(
+            test_validator.LEG_RESULT_VARS[
+                "token_2022_multisig"
+                "_confidential_transfer"],
+            "multisig_confidential_transfer")
+        self.assertNotIn(
+            "token_multisig_confidential_transfer",
+            test_validator.LEG_NAMES)
+        self.assertNotIn(
+            "token_2022_multisig_confidential_transfer",
+            test_validator.LEG_DEPENDENCIES)
+        self.assertEqual(
+            test_validator.CONFIDENTIAL_MINT_LEN, 235)
+        self.assertEqual(
+            test_validator.CONFIDENTIAL_AUTHORITY_TYPE, 9)
+
     def _multisig_scaled_ui_amount_schedule_addresses(
             self):
         roles = ("member_a", "member_b", "member_c",
