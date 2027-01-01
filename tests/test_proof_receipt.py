@@ -5796,6 +5796,108 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_streamflow_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "streamflow-2027-01-01.json")
+        r = json.loads(path.read_text())
+        # Receipt #97. Streamflow core program.
+        # Wormhole NTT checked first: official
+        # docs have each token deploy its own
+        # manager program, so no canonical
+        # singleton exists to receipt. Streamflow
+        # ID from official docs.streamflow.finance
+        # chain addresses, Solana mainnet.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"], "Streamflow")
+        self.assertEqual(
+            r["program_id"],
+            "strmRqUCoQUgGUan5YhzUZa6KqdzwX5L"
+            "6FpUxfmKg5m")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         1096864)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "8d84b7858e7209d390f2b6f8fcda4b1f"
+            "eba30156b7763810be3b3763f46e506a")
+        self.assertEqual(r["elf"]["text_len"], 715064)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         449063805)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "796tZf2QrH1ebZTQC1mDHYP6weDqSKuq"
+            "beyaXd64Prs")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_streamflow_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "streamflow-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "5u7o2WGgHckh18opTfPsqKb8E3nhDKcR"
+            "eBrbzUeXg2n7")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "GW3pfA2fmSazpmyGDzEZp6RxgdChWdjC"
+            "N3imHGtTjunm")
+        self.assertEqual(vb["deployed_slot"], 449063805)
+
+    def test_streamflow_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "streamflow-2027-01-01.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["HRhMQctPDgMwmRKzwhoC45fhFvNMfvo"
+             "vshYoF1ivwGW5",
+             "Q7Dtf8MsRk4XVShYMDzG7qguLTpVbY7"
+             "bi1Swhwo428Z"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_streamflow_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "streamflow-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         86201)
+        self.assertEqual(census["instruction_slots"],
+                         89383)
+        self.assertEqual(census["distinct_opcodes"], 56)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 14)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
     def test_nosana_jobs_receipt(self):
         path = (ROOT / "proof" / "receipts"
                 / "nosana-jobs-2027-01-01.json")
