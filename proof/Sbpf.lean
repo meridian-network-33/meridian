@@ -38320,6 +38320,271 @@ theorem serEntry_bridge_distance_trichotomy_parity
         prog) hall hfalse hvalid hinvalid⟩
 
 
+/-- The number of model-rejection causes
+    present: one for an unsigned account,
+    one for invalid UTF-8 data, so the
+    count is 0, 1, or 2 and the threshold
+    between acceptance and rejection is
+    count 0 against count at least 1. -/
+def memoCauseCount (signers : List Bool)
+    (data : List Nat) : Nat :=
+  (if signers.all id then 0 else 1)
+    + (if memoValidUtf8 data then 0 else 1)
+
+/-- The cause count never exceeds two:
+    there are only the signer cause and
+    the data cause. -/
+theorem memoCauseCount_le_two
+    (signers : List Bool) (data : List Nat) :
+    memoCauseCount signers data ≤ 2 := by
+  unfold memoCauseCount
+  split <;> split <;> omega
+
+/-- Cause-count threshold, acceptance
+    side: count 0 exactly when the model
+    accepts, equivalently model code 0. -/
+theorem memoCauseCount_eq_zero_iff
+    (signers : List Bool) (data : List Nat) :
+    (memoCauseCount signers data = 0
+      ↔ memoAcceptsOk signers data = true)
+    ∧ (memoCauseCount signers data = 0
+      ↔ memoModelCode signers data = 0) := by
+  constructor
+  · cases ha : signers.all id <;>
+      cases hv : memoValidUtf8 data <;>
+      simp [memoCauseCount, memoAcceptsOk,
+        ha, hv]
+  · rw [memoModelCode_eq_zero_iff]
+    cases ha : signers.all id <;>
+      cases hv : memoValidUtf8 data <;>
+      simp [memoCauseCount, memoAcceptsOk,
+        ha, hv]
+
+/-- Cause-count threshold, rejection
+    side: count at least 1 exactly when
+    the model rejects, equivalently model
+    code 1. Crossing from count 0 to
+    count 1 is the whole threshold; the
+    second cause changes nothing. -/
+theorem memoCauseCount_pos_iff
+    (signers : List Bool) (data : List Nat) :
+    (1 ≤ memoCauseCount signers data
+      ↔ memoAcceptsOk signers data = false)
+    ∧ (1 ≤ memoCauseCount signers data
+      ↔ memoModelCode signers data = 1) := by
+  constructor
+  · cases ha : signers.all id <;>
+      cases hv : memoValidUtf8 data <;>
+      simp [memoCauseCount, memoAcceptsOk,
+        ha, hv]
+  · rw [memoModelCode_eq_one_iff]
+    cases ha : signers.all id <;>
+      cases hv : memoValidUtf8 data <;>
+      simp [memoCauseCount, memoAcceptsOk,
+        ha, hv]
+
+/-- Count 2 exactly the both-cause cell:
+    an unsigned account and invalid data
+    together. -/
+theorem memoCauseCount_eq_two_iff
+    (signers : List Bool) (data : List Nat) :
+    memoCauseCount signers data = 2
+      ↔ (false ∈ signers)
+        ∧ memoValidUtf8 data = false := by
+  constructor
+  · intro h
+    cases ha : signers.all id with
+    | true =>
+      simp [memoCauseCount, ha] at h
+      cases hv : memoValidUtf8 data <;>
+        simp [hv] at h
+    | false =>
+      have hfalse : false ∈ signers := by
+        rw [List.all_eq_false] at ha
+        obtain ⟨x, hx, hxid⟩ := ha
+        cases x with
+        | true => simp at hxid
+        | false => exact hx
+      refine ⟨hfalse, ?_⟩
+      cases hv : memoValidUtf8 data with
+      | true =>
+        simp [memoCauseCount, ha, hv] at h
+      | false => rfl
+  · intro h
+    have ha : signers.all id = false := by
+      rw [List.all_eq_false]
+      exact ⟨false, h.1, by decide⟩
+    simp [memoCauseCount, ha, h.2]
+
+/-- Count 1 exactly the single-cause
+    cells: unsigned-only or invalid-only,
+    never both and never neither. -/
+theorem memoCauseCount_eq_one_iff
+    (signers : List Bool) (data : List Nat) :
+    memoCauseCount signers data = 1
+      ↔ ((false ∈ signers)
+          ∧ memoValidUtf8 data = true)
+        ∨ ((∀ t ∈ signers, t = true)
+          ∧ memoValidUtf8 data = false) := by
+  constructor
+  · intro h
+    cases ha : signers.all id with
+    | true =>
+      right
+      have hall : ∀ t ∈ signers, t = true :=
+        (List.all_eq_true).1 ha
+      refine ⟨hall, ?_⟩
+      cases hv : memoValidUtf8 data with
+      | true =>
+        simp [memoCauseCount, ha, hv] at h
+      | false => rfl
+    | false =>
+      left
+      have hfalse : false ∈ signers := by
+        rw [List.all_eq_false] at ha
+        obtain ⟨x, hx, hxid⟩ := ha
+        cases x with
+        | true => simp at hxid
+        | false => exact hx
+      refine ⟨hfalse, ?_⟩
+      cases hv : memoValidUtf8 data with
+      | true => rfl
+      | false =>
+        simp [memoCauseCount, ha, hv] at h
+  · intro h
+    cases h with
+    | inl h =>
+      have ha : signers.all id = false := by
+        rw [List.all_eq_false]
+        exact ⟨false, h.1, by decide⟩
+      simp [memoCauseCount, ha, h.2]
+    | inr h =>
+      have ha : signers.all id = true :=
+        (List.all_eq_true).2 h.1
+      simp [memoCauseCount, ha, h.2]
+
+/-- Correspondence by cause-count
+    threshold: exactly code 0 with count
+    0, or a nonzero code with count at
+    least 1. Failure is the crossed
+    pairing. -/
+theorem memoThreshold_corresponds
+    (signers : List Bool) (data : List Nat)
+    (prog : Prog) (n : Nat) (s : State) :
+    (memoExecCorresponds signers data prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ∧ memoCauseCount signers data = 0)
+        ∨ (trichotomyExecCode prog n s ≠ 0
+          ∧ 1 ≤ memoCauseCount signers
+              data))
+    ∧ (¬ memoExecCorresponds signers data
+          prog n s
+      ↔ (trichotomyExecCode prog n s = 0
+          ∧ 1 ≤ memoCauseCount signers
+              data)
+        ∨ (trichotomyExecCode prog n s ≠ 0
+          ∧ memoCauseCount signers data
+              = 0)) := by
+  have h0 := (memoCauseCount_eq_zero_iff
+    signers data).1
+  have h1 := (memoCauseCount_pos_iff
+    signers data).1
+  have hc := memoExecCorresponds_iff
+    signers data prog n s
+  have hf := memoExecCorresponds_not_iff
+    signers data prog n s
+  constructor
+  · rw [hc]
+    constructor
+    · intro h
+      cases h with
+      | inl h => exact Or.inl ⟨h.1, h0.2 h.2⟩
+      | inr h => exact Or.inr ⟨h.1, h1.2 h.2⟩
+    · intro h
+      cases h with
+      | inl h => exact Or.inl ⟨h.1, h0.1 h.2⟩
+      | inr h => exact Or.inr ⟨h.1, h1.1 h.2⟩
+  · rw [hf]
+    constructor
+    · intro h
+      cases h with
+      | inl h => exact Or.inl ⟨h.1, h1.2 h.2⟩
+      | inr h => exact Or.inr ⟨h.1, h0.2 h.2⟩
+    · intro h
+      cases h with
+      | inl h => exact Or.inl ⟨h.1, h1.1 h.2⟩
+      | inr h => exact Or.inr ⟨h.1, h0.1 h.2⟩
+
+/-- Cause-count threshold examples,
+    kernel decided: counts 0, 1, 1, 2
+    across the four cause cells, with
+    model codes 0, 1, 1, 1. -/
+theorem memoThreshold_examples :
+    memoCauseCount [true] [0x68, 0x69] = 0
+    ∧ memoCauseCount [false] [0x68, 0x69] = 1
+    ∧ memoCauseCount [true] [0xFF] = 1
+    ∧ memoCauseCount [false] [0xFF] = 2
+    ∧ memoModelCode [true] [0x68, 0x69] = 0
+    ∧ memoModelCode [false] [0xFF] = 1 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    the cause-count threshold: iteration
+    86 remainder plus code below four,
+    count at most two, and correspondence
+    exactly code 0 with count 0 or a
+    nonzero code with count at least 1.
+    Correspondence on any particular or
+    unrun execution is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_threshold
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ memoCauseCount signers data ≤ 2
+      ∧ (memoExecCorresponds signers data
+            (absProg fp) n
+            (serAbsEntry imageLen 282 entries
+              ix prog)
+        ↔ (trichotomyExecCode (absProg fp) n
+              (serAbsEntry imageLen 282
+                entries ix prog) = 0
+            ∧ memoCauseCount signers data
+                = 0)
+          ∨ (trichotomyExecCode (absProg fp) n
+                (serAbsEntry imageLen 282
+                  entries ix prog) ≠ 0
+            ∧ 1 ≤ memoCauseCount signers
+                data)) := by
+  obtain ⟨hbd, hlt, _hparity⟩ :=
+    serEntry_bridge_distance_trichotomy_parity
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  exact ⟨hbd, hlt,
+    memoCauseCount_le_two signers data,
+    (memoThreshold_corresponds signers data
+      (absProg fp) n
+      (serAbsEntry imageLen 282 entries ix
+        prog)).1⟩
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's

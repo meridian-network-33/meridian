@@ -257,6 +257,9 @@ RECEIPTS = {
     "axelar-gateway":
         "proof/receipts/"
         "axelar-gateway-2026-12-31.json",
+    "mayan-swift-v2":
+        "proof/receipts/"
+        "mayan-swift-v2-2026-12-31.json",
 }
 
 COLORS = {

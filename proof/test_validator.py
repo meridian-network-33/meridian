@@ -2985,6 +2985,8 @@ LEG_NAMES = (
     "_pausable_cpi_guard",
     "token_2022_multisig_memo_nontransferable"
     "_pausable_cpi_guard_default_state",
+    "token_2022_multisig_memo_pausable"
+    "_cpi_guard_transfer_fee",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3175,6 +3177,10 @@ LEG_RESULT_VARS = {
     "_pausable_cpi_guard_default_state":
         "multisig_memo_nontransferable_pausable"
         "_cpi_guard_default_state",
+    "token_2022_multisig_memo_pausable"
+    "_cpi_guard_transfer_fee":
+        "multisig_memo_pausable_cpi_guard"
+        "_transfer_fee",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -66504,7 +66510,7 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_default_state_leg(url, pay
 
     def throwaway(name):
         return Keypair(hashlib.sha256(
-            f"meridian-multisig-memo-nontransferable-pausable-cpi-guard-{name}"
+            f"meridian-multisig-memo-nontransferable-pausable-cpi-guard-default-state-{name}"
             .encode()).digest())
 
     member_kps = {role: throwaway(role.replace("_", "-"))
@@ -66947,6 +66953,1011 @@ def _multisig_memo_nontransferable_pausable_cpi_guard_default_state_leg(url, pay
             + final_model["dst_amount"])
     return leg
 
+
+
+# --- pinned Token-2022 memo + pausable + cpi-guard
+# + transfer-fee leg: the gate triple beside a fee
+# to charge. TransferFeeConfig (type 1) and
+# Pausable (type 26) on one 315-byte mint, fee
+# first; accounts 187 bytes, required 182
+# (TransferFeeAmount and PausableAccount tails),
+# room for the MemoTransfer (8) or CpiGuard (11)
+# tail. Multisig is pause authority, both fee
+# authorities, and src/dst owner; plain mint and
+# freeze authorities. Interaction pinned is
+# wrong-fee Custom 32 ordering: ahead of memo
+# Custom 36 (no memo, frozen destination or not),
+# guard Custom 42 and the threshold check for
+# owner CPI, and frozen destination Custom 17,
+# but behind paused Custom 67 and frozen source
+# Custom 17; correct fee refuses memo 36, guard
+# 42 (below threshold too), paused 67, frozen
+# 17. Plain form Custom 31. Pause gates burn
+# 67 ahead of guard burn 43, CPI approve 45 and
+# close 44 while paused, SetTransferFee stamped
+# two epochs out with the older fee charging,
+# harvest and withdraw land with no memo, and
+# clearing the pause authority while paused
+# strands the mint paused. Modeled precedence,
+# CI shard verifies.
+MPCF_MINT_LEN = 315
+MPCF_ACCOUNT_LEN = 187
+MPCF_REQUIRED_ACCOUNT_LEN = 182
+MPCF_SRC_AMOUNT = 1_000_000
+MPCF_DST_AMOUNT_BEFORE = 7
+MPCF_FEE_DST_AMOUNT_BEFORE = 13
+MPCF_REFUSAL_AMOUNT = 111_111
+MPCF_REFUSAL_FEE = 2_778
+MPCF_REFUSAL_WRONG_FEE = 2_779
+MPCF_BEFORE_GATES_AMOUNT = 10_001
+MPCF_BEFORE_GATES_FEE = 251
+MPCF_WITH_MEMO_AMOUNT = 30_000
+MPCF_WITH_MEMO_FEE = 750
+MPCF_APPROVED_AMOUNT = 50_000
+MPCF_DELEGATE_AMOUNT = 11_111
+MPCF_DELEGATE_FEE = 278
+MPCF_BOTH_GATES_AMOUNT = 20_000
+MPCF_BOTH_GATES_FEE = 500
+MPCF_APPROVE_CPI_AMOUNT = 70_000
+MPCF_HARVESTED_AMOUNT = (
+    MPCF_BEFORE_GATES_FEE + MPCF_WITH_MEMO_FEE
+    + MPCF_DELEGATE_FEE + MPCF_BOTH_GATES_FEE)
+MPCF_NEWER_STATED_FEE = 5_556
+MPCF_NEW_FEE_BASIS_POINTS = 500
+MPCF_NEW_FEE_MAXIMUM = 9_000
+MPCF_MEMO_CODE = 36
+MPCF_GUARD_LOCKED_CODE = 42
+MPCF_BURN_LOCKED_CODE = 43
+MPCF_CLOSE_LOCKED_CODE = 44
+MPCF_APPROVE_LOCKED_CODE = 45
+MPCF_PAUSED_CODE = 67
+MPCF_MINT_REQUIRED_CODE = 31
+MPCF_FEE_MISMATCH_CODE = 32
+MPCF_FROZEN_CODE = 17
+MPCF_OWNER_MISMATCH_CODE = 4
+MPCF_AUTHORITY_NOT_SUPPORTED_CODE = 15
+
+
+def memo_pausable_cpi_guard_transfer_fee_mint_bytes(
+        model, pubkeys, epoch):
+    """Exact modeled bytes of the 315-byte mint.
+    Pure. Base mint (plain mint and freeze
+    authorities) padded to 165, account type 1,
+    TransferFeeConfig TLV then Pausable TLV, in
+    initialization order. Authority roles resolve
+    through pubkeys, None is the zero slot."""
+    def slot(role):
+        return pubkeys[role] if role else bytes(32)
+
+    def fee(triple):
+        fee_epoch, maximum, basis_points = triple
+        return struct.pack("<QQH", fee_epoch, maximum,
+                           basis_points)
+
+    older = (epoch, EXT_FEE_MAXIMUM,
+             EXT_FEE_BASIS_POINTS)
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority":
+                    pubkeys["freeze_key"]})
+            + bytes(behavior.ACCOUNT_LEN
+                    - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 1, 108)
+            + slot(model["config_authority"])
+            + slot(model["withdraw_authority"])
+            + struct.pack("<Q", model["mint_withheld"])
+            + fee(older) + fee(model["newer"])
+            + struct.pack("<HH", 26, 33)
+            + slot(model["pause_authority"])
+            + bytes([1 if model["paused"] else 0]))
+
+
+def memo_pausable_cpi_guard_transfer_fee_account_bytes(
+        mint, owner, amount, withheld, delegate,
+        delegated_amount, state, extension):
+    """Exact modeled bytes of a 187-byte account.
+    Pure: base, type 2, TransferFeeAmount TLV,
+    PausableAccount TLV, then MemoTransfer (8) or
+    CpiGuard (11) TLV once first enabled,
+    extension (type, flag) or None, zero-padded
+    to 187."""
+    out = (behavior.encode_account({
+               "initialized": True, "mint": mint,
+               "owner": owner, "amount": amount,
+               "delegate": delegate, "state": state,
+               "is_native": None,
+               "delegated_amount": delegated_amount,
+               "close_authority": None})
+           + bytes([2])
+           + struct.pack("<HH", 2, 8)
+           + struct.pack("<Q", withheld)
+           + struct.pack("<HH", 27, 0))
+    if extension is not None:
+        kind, flag = extension
+        out += (struct.pack("<HH", kind, 1)
+                + bytes([1 if flag else 0]))
+    return out + bytes(MPCF_ACCOUNT_LEN - len(out))
+
+
+def memo_pausable_cpi_guard_transfer_fee_account_decode(
+        data):
+    """Decoded withheld fee and extension flag, or
+    None. Pure."""
+    if not data or len(data) != MPCF_ACCOUNT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 2:
+        return None
+    tail = data[behavior.ACCOUNT_LEN + 1:]
+    if struct.unpack_from("<HH", tail) != (2, 8):
+        return None
+    withheld = struct.unpack_from("<Q", tail, 4)[0]
+    rest = tail[12:]
+    if struct.unpack_from("<HH", rest) != (27, 0):
+        return None
+    rest = rest[4:]
+    if rest == bytes(len(rest)):
+        return {"withheld": withheld,
+                "extension_type": None, "flag": None}
+    kind, size = struct.unpack_from("<HH", rest)
+    if (size != 1 or kind not in (8, 11)
+            or rest[4] not in (0, 1)):
+        return None
+    if rest[5:] != bytes(len(rest) - 5):
+        return None
+    return {"withheld": withheld,
+            "extension_type": kind,
+            "flag": bool(rest[4])}
+
+
+def multisig_memo_pausable_cpi_guard_transfer_fee_cases(
+        addresses, epoch):
+    """54 rows. Pure. Multisig 2-of-3 is pause
+    authority, both fee authorities, and owns src
+    and dst; holder owns spare and fee_dst;
+    freeze_key is the plain freeze authority.
+    Model exact after each case."""
+    a, b, c = (addresses[role] for role in
+               ("member_a", "member_b", "member_c"))
+    multisig, mint = addresses["multisig"], addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    spare, fee_dst = addresses["spare"], addresses["fee_dst"]
+    holder, mallory = addresses["holder"], addresses["mallory"]
+    delegate = addresses["delegate"]
+    freeze_key = addresses["freeze_key"]
+    helper = addresses["helper"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    initial_fee = (epoch, EXT_FEE_MAXIMUM,
+                   EXT_FEE_BASIS_POINTS)
+    live = ACCOUNT_STATE_INITIALIZED
+    frozen = ACCOUNT_STATE_FROZEN
+    model = {
+        "supply": (MPCF_SRC_AMOUNT
+                   + MPCF_DST_AMOUNT_BEFORE
+                   + MPCF_FEE_DST_AMOUNT_BEFORE),
+        "src_amount": MPCF_SRC_AMOUNT, "src_withheld": 0,
+        "dst_amount": MPCF_DST_AMOUNT_BEFORE,
+        "dst_withheld": 0,
+        "fee_dst_amount": MPCF_FEE_DST_AMOUNT_BEFORE,
+        "fee_dst_withheld": 0, "mint_withheld": 0,
+        "paused": False, "pause_authority": "multisig",
+        "config_authority": "multisig",
+        "withdraw_authority": "multisig",
+        "newer": initial_fee,
+        "memo_dst": None,
+        "guard_src": None, "guard_spare": None,
+        "src_state": live, "dst_state": live,
+        "delegate": None, "delegated_amount": 0,
+        "spare_closed": False}
+    rows = []
+
+    def add(label, instruction, expect_ok, reason,
+            signers, expected_return=None, **updates):
+        nonlocal model
+        model = {**model, **updates}
+        rows.append((label, instruction, expect_ok,
+                     reason, signers, model,
+                     expected_return))
+
+    def moved(amount, fee):
+        return {
+            "src_amount": model["src_amount"] - amount,
+            "dst_amount": (model["dst_amount"]
+                           + amount - fee),
+            "dst_withheld": model["dst_withheld"] + fee}
+
+    def memo_dst(enable, signer_accounts, **kwargs):
+        return memo_transfer_instruction(
+            dst, multisig, signer_accounts, enable,
+            **kwargs)
+
+    def guard_src(enable, signer_accounts, **kwargs):
+        return cpi_guard_instruction(
+            src, multisig, signer_accounts, enable,
+            **kwargs)
+
+    def pause(signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, multisig, signer_accounts, **kwargs)
+
+    def resume(signer_accounts, **kwargs):
+        return pausable_toggle_instruction(
+            mint, multisig, signer_accounts,
+            pause=False, **kwargs)
+
+    def cpi_fee(amount, fee, signer_accounts,
+                authority=None, **kwargs):
+        return cpi_helper_transfer_with_fee_instruction(
+            helper, src, mint, dst,
+            multisig if authority is None else authority,
+            signer_accounts, amount, fee, **kwargs)
+
+    def direct_fee(amount, fee, signer_accounts,
+                   authority=None, **kwargs):
+        return transfer_checked_with_fee_instruction(
+            src, mint, dst,
+            multisig if authority is None else authority,
+            signer_accounts, amount, fee, **kwargs)
+
+    def with_memo(instruction):
+        return (memo_instruction(b"meridian"), instruction)
+
+    def freeze(account, thaw=False):
+        return multisig_freeze_instruction(
+            account, mint, freeze_key, [],
+            token_2022, thaw=thaw,
+            authority_signer=True)
+
+    threshold = "one member is below the 2-of-3 threshold"
+    duplicate = ("one member listed twice is still one "
+                 "distinct member")
+    nonmember = ("a nonmember signature does not count "
+                 "toward the threshold")
+    unsigned = ("the unsigned multisig account listed "
+                "beside one member is not its own member "
+                "and does not count toward the threshold")
+    paused_reason = ("the mint is paused; transferring, "
+                     "minting, and burning are refused "
+                     "Custom 67")
+    memo_reason = ("the destination requires an "
+                   "immediately preceding memo "
+                   "instruction Custom 36")
+    locked = ("the source is CPI-guard locked; a "
+              "transfer out through CPI by the owner "
+              "is refused Custom 42")
+    wrong_fee = ("the stated fee is not the fee the "
+                 "mint charges Custom 32")
+    frozen_reason = ("the account is frozen "
+                     "Custom 17")
+    refusal = MPCF_REFUSAL_AMOUNT
+    fee = MPCF_REFUSAL_FEE
+    wrong = MPCF_REFUSAL_WRONG_FEE
+    two = [(a, True), (b, True)]
+    add("get-account-data-size",
+        get_account_data_size_instruction(mint, token_2022),
+        True, None, (),
+        struct.pack("<Q", MPCF_REQUIRED_ACCOUNT_LEN))
+    add("cpi-with-fee-before-gates",
+        cpi_fee(MPCF_BEFORE_GATES_AMOUNT,
+                MPCF_BEFORE_GATES_FEE, two),
+        True, None, ("member_a", "member_b"),
+        **moved(MPCF_BEFORE_GATES_AMOUNT,
+                MPCF_BEFORE_GATES_FEE))
+    add("transfer-plain-before-gates",
+        multisig_plain_transfer_instruction(
+            src, dst, multisig, two, refusal, token_2022),
+        False, "the plain form carries no mint account "
+               "to charge the fee from, so the "
+               "missing-mint refusal Custom 31 comes "
+               "first",
+        ("member_a", "member_b"))
+    add("approve-direct-before-gates",
+        multisig_approve_instruction(
+            src, delegate, multisig,
+            MPCF_APPROVED_AMOUNT, token_2022,
+            signer_accounts=two, owner_signer=False),
+        True, None, ("member_a", "member_b"),
+        delegate="delegate",
+        delegated_amount=MPCF_APPROVED_AMOUNT)
+    add("enable-memo-one-member",
+        memo_dst(True, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("enable-memo-duplicate-member",
+        memo_dst(True, [(a, True), (a, True)]),
+        False, duplicate, ("member_a",))
+    add("enable-memo-member-and-nonmember",
+        memo_dst(True, [(a, True), (mallory, True)]),
+        False, nonmember, ("member_a", "mallory"))
+    add("enable-memo-unsigned-beside-one-member",
+        memo_dst(True, [(multisig, False), (a, True)]),
+        False, unsigned, ("member_a",))
+    add("enable-memo-wrong-authority",
+        memo_transfer_instruction(
+            dst, mallory, [], True,
+            authority_signer=True),
+        False, "the signer is not the account owner",
+        ("mallory",))
+    add("enable-memo-two-members",
+        memo_dst(True, two),
+        True, None, ("member_a", "member_b"),
+        memo_dst=True)
+    add("direct-wrong-fee-no-memo",
+        direct_fee(refusal, wrong, two),
+        False, wrong_fee + "; the fee mismatch "
+               "precedes the memo gate Custom 36",
+        ("member_a", "member_b"))
+    add("direct-correct-fee-no-memo",
+        direct_fee(refusal, fee, two),
+        False, memo_reason, ("member_a", "member_b"))
+    add("direct-wrong-fee-with-memo",
+        with_memo(direct_fee(refusal, wrong, two)),
+        False, wrong_fee + "; a memo satisfies the "
+               "gate and the fee still refuses",
+        ("member_a", "member_b"))
+    add("direct-correct-fee-with-memo",
+        with_memo(direct_fee(MPCF_WITH_MEMO_AMOUNT,
+                             MPCF_WITH_MEMO_FEE, two)),
+        True, None, ("member_a", "member_b"),
+        **moved(MPCF_WITH_MEMO_AMOUNT,
+                MPCF_WITH_MEMO_FEE))
+    add("cpi-correct-fee-owner-no-memo",
+        cpi_fee(refusal, fee, two),
+        False, memo_reason + "; a top-level memo "
+               "does not reach the CPI transfer",
+        ("member_a", "member_b"))
+    add("delegate-correct-fee-with-memo",
+        with_memo(direct_fee(
+            MPCF_DELEGATE_AMOUNT, MPCF_DELEGATE_FEE,
+            [], authority=delegate,
+            authority_signer=True)),
+        True, None, ("delegate",),
+        delegated_amount=(MPCF_APPROVED_AMOUNT
+                          - MPCF_DELEGATE_AMOUNT),
+        **moved(MPCF_DELEGATE_AMOUNT,
+                MPCF_DELEGATE_FEE))
+    add("enable-cpi-guard-src-one-member",
+        guard_src(True, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("enable-cpi-guard-src-wrong-authority",
+        cpi_guard_instruction(
+            src, mallory, [], True,
+            authority_signer=True),
+        False, "the signer is not the account owner",
+        ("mallory",))
+    add("enable-cpi-guard-src-two-members",
+        guard_src(True, two),
+        True, None, ("member_a", "member_b"),
+        guard_src=True)
+    add("cpi-correct-fee-gated-and-locked",
+        cpi_fee(refusal, fee, two),
+        False, locked + "; the guard refusal "
+               "precedes the memo gate",
+        ("member_a", "member_b"))
+    add("cpi-wrong-fee-gated-and-locked",
+        cpi_fee(refusal, wrong, two),
+        False, wrong_fee + "; the fee mismatch "
+               "precedes guard Custom 42 and memo "
+               "Custom 36",
+        ("member_a", "member_b"))
+    add("cpi-wrong-fee-one-member-gated-and-locked",
+        cpi_fee(refusal, wrong, [(a, True)]),
+        False, wrong_fee + "; the fee mismatch "
+               "precedes guard Custom 42, memo "
+               "Custom 36 and the threshold check",
+        ("member_a",))
+    add("cpi-correct-fee-one-member-gated-and-locked",
+        cpi_fee(refusal, fee, [(a, True)]),
+        False, locked + "; the guard refusal "
+               "precedes the memo gate and the "
+               "threshold check",
+        ("member_a",))
+    add("direct-correct-fee-no-memo-gated-and-locked",
+        direct_fee(refusal, fee, two),
+        False, memo_reason + "; the lock does not "
+               "block a direct transfer",
+        ("member_a", "member_b"))
+    add("direct-correct-fee-with-memo-gated-and-locked",
+        with_memo(direct_fee(MPCF_BOTH_GATES_AMOUNT,
+                             MPCF_BOTH_GATES_FEE, two)),
+        True, None, ("member_a", "member_b"),
+        **moved(MPCF_BOTH_GATES_AMOUNT,
+                MPCF_BOTH_GATES_FEE))
+    add("pause-one-member-while-gated-and-locked",
+        pause([(a, True)]),
+        False, threshold, ("member_a",))
+    add("pause-two-members-while-gated-and-locked",
+        pause(two),
+        True, None, ("member_a", "member_b"),
+        paused=True)
+    add("cpi-wrong-fee-paused-gated-and-locked",
+        cpi_fee(refusal, wrong, two),
+        False, paused_reason + "; the paused "
+               "refusal precedes fee Custom 32, "
+               "guard Custom 42 and memo Custom 36",
+        ("member_a", "member_b"))
+    add("cpi-correct-fee-paused-one-member",
+        cpi_fee(refusal, fee, [(a, True)]),
+        False, paused_reason + "; the paused "
+               "refusal precedes the fee, guard, "
+               "memo and threshold checks",
+        ("member_a",))
+    add("direct-wrong-fee-with-memo-while-paused",
+        with_memo(direct_fee(refusal, wrong, two)),
+        False, paused_reason + "; the paused "
+               "refusal precedes fee Custom 32",
+        ("member_a", "member_b"))
+    add("transfer-plain-while-paused-gated-and-locked",
+        multisig_plain_transfer_instruction(
+            src, dst, multisig, two, refusal, token_2022),
+        False, "the plain form carries no mint "
+               "account, so missing-mint Custom "
+               "31 comes first ahead of paused, "
+               "fee, guard and memo refusals",
+        ("member_a", "member_b"))
+    add("burn-cpi-owner-while-paused-and-locked",
+        cpi_helper_op_instruction(
+            helper, "burn", src, mint, None, multisig,
+            two, amount=refusal),
+        False, paused_reason + "; the paused "
+               "refusal precedes guard burn "
+               "Custom 43",
+        ("member_a", "member_b"))
+    add("approve-cpi-while-paused-and-locked",
+        cpi_helper_op_instruction(
+            helper, "approve", src, mint, delegate,
+            multisig, two,
+            amount=MPCF_APPROVE_CPI_AMOUNT),
+        False, "the source is CPI-guard locked; "
+               "granting a delegate through CPI "
+               "by the owner is refused Custom 45",
+        ("member_a", "member_b"))
+    add("enable-cpi-guard-spare-while-paused",
+        cpi_guard_instruction(
+            spare, holder, [], True,
+            authority_signer=True),
+        True, None, ("holder",), guard_spare=True)
+    add("close-spare-cpi-while-paused-and-locked",
+        cpi_helper_op_instruction(
+            helper, "close", spare, mint, mallory,
+            holder, [], authority_signer=True),
+        False, "the spare is CPI-guard locked; "
+               "closing through CPI with rent to "
+               "a third party is refused Custom 44",
+        ("holder",))
+    add("close-spare-direct-while-paused-and-locked",
+        multisig_close_instruction(
+            spare, holder, holder, [], token_2022,
+            authority_signer=True),
+        True, None, ("holder",), spare_closed=True)
+    add("resume-two-members-while-gated-and-locked",
+        resume([(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"),
+        paused=False)
+    add("freeze-dst-by-freeze-authority",
+        freeze(dst),
+        True, None, ("freeze_key",), dst_state=frozen)
+    add("direct-wrong-fee-to-frozen-dst-with-memo",
+        with_memo(direct_fee(refusal, wrong, two)),
+        False, wrong_fee + "; the fee mismatch "
+               "precedes frozen destination "
+               "Custom 17",
+        ("member_a", "member_b"))
+    add("direct-correct-fee-to-frozen-dst-with-memo",
+        with_memo(direct_fee(refusal, fee, two)),
+        False, frozen_reason + "; the destination "
+               "is frozen and the memo is present",
+        ("member_a", "member_b"))
+    add("direct-wrong-fee-to-frozen-dst-no-memo",
+        direct_fee(refusal, wrong, two),
+        False, wrong_fee + "; the fee mismatch "
+               "precedes memo Custom 36 and "
+               "frozen destination Custom 17",
+        ("member_a", "member_b"))
+    add("thaw-dst-by-freeze-authority",
+        freeze(dst, thaw=True),
+        True, None, ("freeze_key",), dst_state=live)
+    add("freeze-src-by-freeze-authority",
+        freeze(src),
+        True, None, ("freeze_key",), src_state=frozen)
+    add("direct-wrong-fee-from-frozen-src-with-memo",
+        with_memo(direct_fee(refusal, wrong, two)),
+        False, frozen_reason + "; the frozen "
+               "source refusal precedes fee "
+               "Custom 32 and memo Custom 36",
+        ("member_a", "member_b"))
+    add("direct-correct-fee-from-frozen-src-with-memo",
+        with_memo(direct_fee(refusal, fee, two)),
+        False, frozen_reason + "; the source is "
+               "frozen and the memo is present",
+        ("member_a", "member_b"))
+    add("thaw-src-by-freeze-authority",
+        freeze(src, thaw=True),
+        True, None, ("freeze_key",), src_state=live)
+    add("set-transfer-fee-one-member",
+        set_transfer_fee_instruction(
+            mint, multisig, [(c, True)],
+            MPCF_NEW_FEE_BASIS_POINTS,
+            MPCF_NEW_FEE_MAXIMUM),
+        False, threshold, ("member_c",))
+    add("set-transfer-fee-two-members",
+        set_transfer_fee_instruction(
+            mint, multisig, [(b, True), (c, True)],
+            MPCF_NEW_FEE_BASIS_POINTS,
+            MPCF_NEW_FEE_MAXIMUM),
+        True, None, ("member_b", "member_c"),
+        newer=(epoch + 2, MPCF_NEW_FEE_MAXIMUM,
+               MPCF_NEW_FEE_BASIS_POINTS))
+    add("direct-newer-fee-stated-with-memo",
+        with_memo(direct_fee(refusal,
+                             MPCF_NEWER_STATED_FEE,
+                             two)),
+        False, wrong_fee + "; the fee just set is "
+               "stamped two epochs out, so the "
+               "older fee still charges",
+        ("member_a", "member_b"))
+    add("harvest-dst-withheld-to-mint-no-memo",
+        harvest_withheld_instruction(mint, [dst]),
+        True, None, (),
+        dst_withheld=0,
+        mint_withheld=MPCF_HARVESTED_AMOUNT)
+    add("withdraw-from-mint-to-fee-dst-two-members",
+        withdraw_withheld_from_mint_instruction(
+            mint, fee_dst, multisig, two),
+        True, None, ("member_a", "member_b"),
+        mint_withheld=0,
+        fee_dst_amount=(MPCF_FEE_DST_AMOUNT_BEFORE
+                        + MPCF_HARVESTED_AMOUNT))
+    add("pause-again-two-members-while-gated-and-locked",
+        pause([(a, True), (c, True)]),
+        True, None, ("member_a", "member_c"),
+        paused=True)
+    add("clear-pause-authority-while-paused",
+        multisig_set_authority_instruction(
+            mint, multisig, two, 16, None, token_2022),
+        True, None, ("member_a", "member_b"),
+        pause_authority=None)
+    add("direct-correct-fee-with-memo-stranded-paused",
+        with_memo(direct_fee(refusal, fee, two)),
+        False, paused_reason + "; clearing the "
+               "pause authority strands the mint "
+               "paused, resume Custom 15",
+        ("member_a", "member_b"))
+    return rows
+
+
+def _multisig_memo_pausable_cpi_guard_transfer_fee_leg(
+        url, payer):
+    """Memo+Pausable+CpiGuard+TransferFee leg.
+
+    Setup deploys the checked-in CPI helper, then
+    creates the multisig, a 315-byte mint whose
+    TransferFeeConfig (multisig both fee
+    authorities) and Pausable (multisig pause
+    authority) extensions initialize before
+    InitializeMint2 (plain mint and freeze
+    authorities), and 187-byte source, destination,
+    fee destination, and spare accounts funded or
+    empty in setup. The cases sequence then runs
+    as signed transactions; bytes and lamports of
+    every watched account are read back after
+    every case and compared to the exact modeled
+    state, refusals included. Genesis preload of
+    the pinned Token-2022 and Memo bytes, as in
+    the other legs; not an audit."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            "meridian-multisig-memo-pausable-cpi-"
+            f"guard-transfer-fee-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    delegate = throwaway("delegate")
+    mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    helper_kp = throwaway("helper-program")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst",
+                     "fee_dst", "spare")}
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    fee_dst = account_kps["fee_dst"].pubkey
+    spare = account_kps["spare"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    helper_elf = CGH_HELPER_FIXTURE.read_bytes()
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers, instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    for step in deploy_program(url, payer, helper_kp,
+                               helper_elf):
+        setup.append({"step": "deploy-helper-"
+                              + step["step"],
+                      "sig": step.get("sig"),
+                      "err": step.get("err")})
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": MPCF_MINT_LEN,
+              "src": MPCF_ACCOUNT_LEN,
+              "dst": MPCF_ACCOUNT_LEN,
+              "fee_dst": MPCF_ACCOUNT_LEN,
+              "spare": MPCF_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url, "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    epoch = _rpc(url, "getEpochInfo", [])["epoch"]
+    send_step("initialize-transfer-fee-config", [payer], [
+        initialize_transfer_fee_config_instruction(
+            mint, multisig, multisig)])
+    send_step("initialize-pausable", [payer], [
+        initialize_pausable_instruction(mint, multisig)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account, owner in (
+            ("initialize-src", src, multisig),
+            ("initialize-dst", dst, multisig),
+            ("initialize-fee-dst", fee_dst,
+             holder.pubkey),
+            ("initialize-spare", spare, holder.pubkey)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, owner,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src, MPCF_SRC_AMOUNT),
+            ("mint-dst-amount", dst,
+             MPCF_DST_AMOUNT_BEFORE),
+            ("mint-fee-dst-amount", fee_dst,
+             MPCF_FEE_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+
+    pubkeys = {"multisig": multisig,
+               "holder": holder.pubkey,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey}
+    account_bytes = (
+        memo_pausable_cpi_guard_transfer_fee_account_bytes)
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M, members),
+            "mint": (
+                memo_pausable_cpi_guard_transfer_fee_mint_bytes(
+                    model, pubkeys, epoch)),
+            "src": account_bytes(
+                mint, multisig, model["src_amount"],
+                model["src_withheld"],
+                delegate.pubkey
+                if model["delegated_amount"] else None,
+                model["delegated_amount"],
+                model["src_state"],
+                None if model["guard_src"] is None
+                else (11, model["guard_src"])),
+            "dst": account_bytes(
+                mint, multisig, model["dst_amount"],
+                model["dst_withheld"], None, 0,
+                model["dst_state"],
+                None if model["memo_dst"] is None
+                else (8, model["memo_dst"])),
+            "fee_dst": account_bytes(
+                mint, holder.pubkey,
+                model["fee_dst_amount"],
+                model["fee_dst_withheld"], None, 0,
+                ACCOUNT_STATE_INITIALIZED, None),
+            "spare": (None if model["spare_closed"] else
+                      account_bytes(
+                          mint, holder.pubkey, 0, 0,
+                          None, 0,
+                          ACCOUNT_STATE_INITIALIZED,
+                          None if model["guard_spare"]
+                          is None else
+                          (11, model["guard_spare"]))),
+            "holder": b"" if model["spare_closed"] else None,
+            "mallory": None,
+        }
+
+    def modeled_lamports(model):
+        return {
+            **rents,
+            "spare": 0 if model["spare_closed"]
+                     else rents["spare"],
+            "holder": rents["spare"]
+                      if model["spare_closed"] else 0,
+            "mallory": 0,
+        }
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst,
+               "fee_dst": fee_dst, "spare": spare,
+               "holder": holder.pubkey,
+               "mallory": mallory.pubkey}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "delegate": delegate.pubkey,
+        "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "payer": payer.pubkey,
+        "helper": helper_kp.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "delegate": delegate,
+                  "mint_key": mint_key,
+                  "freeze_key": freeze_key}
+    clock_at_start = clock_unix_timestamp(url)
+    cases = (
+        multisig_memo_pausable_cpi_guard_transfer_fee_cases(
+            addresses, epoch))
+    pre_model = cases[0][5]
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model, expected_return in cases:
+        clock_before = clock_unix_timestamp(url)
+        instructions = ([instruction]
+                        if isinstance(instruction[0],
+                                      (bytes, bytearray))
+                        else list(instruction))
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            instructions)
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        evidence = _tx_evidence(url, sig)
+        observed = observed_return_data(evidence)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "instruction_count": len(instructions),
+            "via_cpi": any(
+                ix[0] == helper_kp.pubkey
+                for ix in instructions),
+            "cpi_max_depth":
+                evidence["cpi"]["max_depth"],
+            "cpi_inner_program_ids":
+                evidence["cpi"]["inner_program_ids"],
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "expected_return_hex": (
+                expected_return.hex()
+                if expected_return is not None else None),
+            "return_data_hex": (
+                observed.hex()
+                if observed is not None else None),
+            "return_match": observed == expected_return,
+            "clock_before_send": clock_before,
+            "wait_until": None,
+            "model": model,
+            "evidence": evidence,
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = pausable_transfer_fee_mint_decode(
+        final["mint"][1]) or {}
+    decode_account = (
+        memo_pausable_cpi_guard_transfer_fee_account_decode)
+    decoded_src = decode_account(final["src"][1]) or {}
+    decoded_dst = decode_account(final["dst"][1]) or {}
+
+    def b58_or_none(pubkey):
+        return (None if pubkey is None
+                else chain.b58encode(pubkey))
+
+    leg = {
+        "note": "pinned Token-2022 and Memo bytes "
+                "preloaded; CPI helper pinned; "
+                "multisig pause and both fee "
+                "authorities and src/dst owner, "
+                "mint 315, accounts 187 required "
+                "182; wrong fee Custom 32 ahead "
+                "of memo 36, guard 42, threshold "
+                "and frozen destination 17, "
+                "behind paused 67 and frozen "
+                "source 17; plain 31; approve "
+                "45, close 44, burn pause ahead "
+                "of guard 43 while paused; "
+                "clearing pause strands mint "
+                "paused; exact bytes/lamports, "
+                "refusals unchanged; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "helper_program_id": helper_kp.address,
+        "helper_fixture":
+            "proof/cpi-helper-program/deploy/"
+            "meridian_cpi_helper.so",
+        "helper_elf_bytes": len(helper_elf),
+        "helper_elf_sha256":
+            hashlib.sha256(helper_elf).hexdigest(),
+        "helper_pin_sha256": CGH_HELPER_ELF_SHA256,
+        "helper_fixture_matches_pin":
+            hashlib.sha256(helper_elf).hexdigest()
+            == CGH_HELPER_ELF_SHA256,
+        "helper_sbpf_version":
+            helper_elf[0x30] if len(helper_elf) > 0x30
+            else None,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": MPCF_MINT_LEN,
+        "account_len": MPCF_ACCOUNT_LEN,
+        "required_account_len": MPCF_REQUIRED_ACCOUNT_LEN,
+        "epoch": epoch,
+        "epoch_after": _rpc(url, "getEpochInfo",
+                            [])["epoch"],
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "fee_dst": chain.b58encode(fee_dst),
+        "spare": chain.b58encode(spare),
+        "src_owner": chain.b58encode(multisig),
+        "dst_owner": chain.b58encode(multisig),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "delegate_account": chain.b58encode(delegate.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "freeze_authority_account":
+            chain.b58encode(freeze_key.pubkey),
+        "pause_authority_before": chain.b58encode(multisig),
+        "pause_authority_after": None,
+        "pause_authority_decoded": b58_or_none(
+            decoded.get("pause_authority")),
+        "config_authority_decoded": b58_or_none(
+            decoded.get("config_authority")),
+        "withdraw_authority_decoded": b58_or_none(
+            decoded.get("withdraw_authority")),
+        "paused_after": final_model["paused"],
+        "paused_decoded": decoded.get("paused"),
+        "guard_src_after": final_model["guard_src"],
+        "guard_src_decoded": decoded_src.get("flag"),
+        "memo_dst_after": final_model["memo_dst"],
+        "memo_dst_decoded": decoded_dst.get("flag"),
+        "guard_spare_after": final_model["guard_spare"],
+        "delegated_amount_after":
+            final_model["delegated_amount"],
+        "clock_at_start": clock_at_start,
+        "clock_at_end": clock_unix_timestamp(url),
+        "waits": [],
+        "cpi_guard_locked_error_code": MPCF_GUARD_LOCKED_CODE,
+        "burn_locked_error_code": MPCF_BURN_LOCKED_CODE,
+        "close_locked_error_code": MPCF_CLOSE_LOCKED_CODE,
+        "approve_locked_error_code":
+            MPCF_APPROVE_LOCKED_CODE,
+        "memo_required_error_code": MPCF_MEMO_CODE,
+        "mint_paused_error_code": MPCF_PAUSED_CODE,
+        "mint_required_error_code":
+            MPCF_MINT_REQUIRED_CODE,
+        "fee_mismatch_error_code": MPCF_FEE_MISMATCH_CODE,
+        "frozen_error_code": MPCF_FROZEN_CODE,
+        "owner_mismatch_error_code":
+            MPCF_OWNER_MISMATCH_CODE,
+        "authority_not_supported_error_code":
+            MPCF_AUTHORITY_NOT_SUPPORTED_CODE,
+        "refusal_amount": MPCF_REFUSAL_AMOUNT,
+        "refusal_fee": MPCF_REFUSAL_FEE,
+        "refusal_wrong_fee": MPCF_REFUSAL_WRONG_FEE,
+        "harvested_amount": MPCF_HARVESTED_AMOUNT,
+        "src_amount_before": MPCF_SRC_AMOUNT,
+        "dst_amount_before": MPCF_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "dst_withheld_after": final_model["dst_withheld"],
+        "fee_dst_amount_after":
+            final_model["fee_dst_amount"],
+        "mint_withheld_after": final_model["mint_withheld"],
+        "spare_closed": final["spare"] == (0, None),
+        "spare_lamports_before_close": rents["spare"],
+        "holder_lamports_before": 0,
+        "holder_lamports_after": final["holder"][0],
+        "holder_lamports_delta": final["holder"][0],
+        "src_tail_hex": (final["src"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "dst_tail_hex": (final["dst"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "mint_tail_hex": (final["mint"][1] or b"")[
+            behavior.ACCOUNT_LEN:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and leg["helper_fixture_matches_pin"]
+        and pre_state_match
+        and leg["epoch_after"] == epoch
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"]
+                and r["return_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["pause_authority"] is None
+        and final_model["paused"] is True
+        and final_model["guard_src"] is True
+        and final_model["memo_dst"] is True
+        and final_model["spare_closed"]
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"]
+            + final_model["fee_dst_amount"])
+    return leg
 
 
 # --- pinned real Address Lookup Table leg -------------------------
@@ -70364,6 +71375,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                     _multisig_memo_nontransferable_pausable_cpi_guard_default_state_leg(
                         url, payer)
                 multisig_memo_nontransferable_pausable_cpi_guard_default_state[
+                    "preload"] = preload
+            if "token_2022_multisig_memo_pausable" \
+                    "_cpi_guard_transfer_fee" in selected:
+                multisig_memo_pausable_cpi_guard_transfer_fee = \
+                    _multisig_memo_pausable_cpi_guard_transfer_fee_leg(
+                        url, payer)
+                multisig_memo_pausable_cpi_guard_transfer_fee[
                     "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
@@ -88347,6 +89365,14 @@ def _run_ok(out):
                         "token_2022_multisig_memo"
                         "_nontransferable_pausable"
                         "_cpi_guard_default_state") or {}),
+        "token_2022_multisig_memo_pausable"
+        "_cpi_guard_transfer_fee":
+            lambda:
+                _multisig_memo_pausable_cpi_guard_transfer_fee_leg_ok(
+                    out.get(
+                        "token_2022_multisig_memo"
+                        "_pausable_cpi_guard"
+                        "_transfer_fee") or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
@@ -88888,6 +89914,324 @@ def _multisig_memo_pausable_cpi_guard_leg_ok(leg):
  None,
  None])
 
+
+
+def _multisig_memo_pausable_cpi_guard_transfer_fee_leg_ok(leg):
+    """Main gate: Memo+Pausable+CpiGuard+
+    TransferFee, wrong fee Custom 32 ahead
+    of memo 36, guard 42, threshold and
+    frozen destination 17, behind paused
+    67 and frozen source 17; plain 31;
+    approve 45, close 44, burn pause ahead
+    of guard 43; stranded pause."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases else {}
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("helper_fixture")
+            == "proof/cpi-helper-program/deploy/"
+               "meridian_cpi_helper.so"
+        and leg.get("helper_elf_bytes") == 26016
+        and leg.get("helper_elf_sha256")
+            == CGH_HELPER_ELF_SHA256
+        and leg.get("helper_fixture_matches_pin") is True
+        and leg.get("helper_sbpf_version") == 3
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == MPCF_MINT_LEN
+        and leg.get("account_len") == MPCF_ACCOUNT_LEN
+        and leg.get("required_account_len")
+            == MPCF_REQUIRED_ACCOUNT_LEN
+        and leg.get("epoch_after") == leg.get("epoch")
+        and leg.get("src_owner")
+            == leg.get("multisig_account")
+        and leg.get("dst_owner")
+            == leg.get("multisig_account")
+        and leg.get("pause_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("pause_authority_after") is None
+        and leg.get("pause_authority_decoded") is None
+        and leg.get("config_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("withdraw_authority_decoded")
+            == leg.get("multisig_account")
+        and leg.get("paused_after") is True
+        and leg.get("paused_decoded") is True
+        and leg.get("guard_src_after") is True
+        and leg.get("guard_src_decoded") is True
+        and leg.get("memo_dst_after") is True
+        and leg.get("memo_dst_decoded") is True
+        and leg.get("guard_spare_after") is True
+        and leg.get("delegated_amount_after") == 38889
+        and leg.get("memo_required_error_code")
+            == MPCF_MEMO_CODE
+        and leg.get("cpi_guard_locked_error_code")
+            == MPCF_GUARD_LOCKED_CODE
+        and leg.get("burn_locked_error_code")
+            == MPCF_BURN_LOCKED_CODE
+        and leg.get("close_locked_error_code")
+            == MPCF_CLOSE_LOCKED_CODE
+        and leg.get("approve_locked_error_code")
+            == MPCF_APPROVE_LOCKED_CODE
+        and leg.get("mint_paused_error_code")
+            == MPCF_PAUSED_CODE
+        and leg.get("mint_required_error_code")
+            == MPCF_MINT_REQUIRED_CODE
+        and leg.get("fee_mismatch_error_code")
+            == MPCF_FEE_MISMATCH_CODE
+        and leg.get("frozen_error_code")
+            == MPCF_FROZEN_CODE
+        and leg.get("owner_mismatch_error_code")
+            == MPCF_OWNER_MISMATCH_CODE
+        and leg.get("supply_after") == 1000020
+        and leg.get("src_amount_after") == 928888
+        and leg.get("dst_amount_after") == 69340
+        and leg.get("dst_withheld_after") == 0
+        and leg.get("fee_dst_amount_after") == 1792
+        and leg.get("mint_withheld_after") == 0
+        and leg.get("harvested_amount") == 1779
+        and leg.get("spare_closed") is True
+        and leg.get("src_tail_hex") == "020200080000000000000000001b0000000b00010001"
+        and leg.get("dst_tail_hex") == "020200080000000000000000001b0000000800010001"
+        and final_model.get("paused") is True
+        and final_model.get("pause_authority") is None
+        and final_model.get("memo_dst") is True
+        and final_model.get("guard_src") is True
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                and c.get("return_match") for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases] ==
+            [
+ 'get-account-data-size',
+ 'cpi-with-fee-before-gates',
+ 'transfer-plain-before-gates',
+ 'approve-direct-before-gates',
+ 'enable-memo-one-member',
+ 'enable-memo-duplicate-member',
+ 'enable-memo-member-and-nonmember',
+ 'enable-memo-unsigned-beside-one-member',
+ 'enable-memo-wrong-authority',
+ 'enable-memo-two-members',
+ 'direct-wrong-fee-no-memo',
+ 'direct-correct-fee-no-memo',
+ 'direct-wrong-fee-with-memo',
+ 'direct-correct-fee-with-memo',
+ 'cpi-correct-fee-owner-no-memo',
+ 'delegate-correct-fee-with-memo',
+ 'enable-cpi-guard-src-one-member',
+ 'enable-cpi-guard-src-wrong-authority',
+ 'enable-cpi-guard-src-two-members',
+ 'cpi-correct-fee-gated-and-locked',
+ 'cpi-wrong-fee-gated-and-locked',
+ 'cpi-wrong-fee-one-member-gated-and-locked',
+ 'cpi-correct-fee-one-member-gated-and-locked',
+ 'direct-correct-fee-no-memo-gated-and-locked',
+ 'direct-correct-fee-with-memo-gated-and-locked',
+ 'pause-one-member-while-gated-and-locked',
+ 'pause-two-members-while-gated-and-locked',
+ 'cpi-wrong-fee-paused-gated-and-locked',
+ 'cpi-correct-fee-paused-one-member',
+ 'direct-wrong-fee-with-memo-while-paused',
+ 'transfer-plain-while-paused-gated-and-locked',
+ 'burn-cpi-owner-while-paused-and-locked',
+ 'approve-cpi-while-paused-and-locked',
+ 'enable-cpi-guard-spare-while-paused',
+ 'close-spare-cpi-while-paused-and-locked',
+ 'close-spare-direct-while-paused-and-locked',
+ 'resume-two-members-while-gated-and-locked',
+ 'freeze-dst-by-freeze-authority',
+ 'direct-wrong-fee-to-frozen-dst-with-memo',
+ 'direct-correct-fee-to-frozen-dst-with-memo',
+ 'direct-wrong-fee-to-frozen-dst-no-memo',
+ 'thaw-dst-by-freeze-authority',
+ 'freeze-src-by-freeze-authority',
+ 'direct-wrong-fee-from-frozen-src-with-memo',
+ 'direct-correct-fee-from-frozen-src-with-memo',
+ 'thaw-src-by-freeze-authority',
+ 'set-transfer-fee-one-member',
+ 'set-transfer-fee-two-members',
+ 'direct-newer-fee-stated-with-memo',
+ 'harvest-dst-withheld-to-mint-no-memo',
+ 'withdraw-from-mint-to-fee-dst-two-members',
+ 'pause-again-two-members-while-gated-and-locked',
+ 'clear-pause-authority-while-paused',
+ 'direct-correct-fee-with-memo-stranded-paused']
+        and [c.get("actual_ok") for c in cases] ==
+            [
+ True,
+ True,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False,
+ False,
+ True,
+ False,
+ True,
+ False,
+ True,
+ True,
+ True,
+ True,
+ False]
+        and [c.get("error_kind") for c in cases] ==
+            [
+ None,
+ None,
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'MissingRequiredSignature',
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ 'Custom']
+        and [c.get("error_code") for c in cases] ==
+            [
+ None,
+ None,
+ 31,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ 32,
+ 36,
+ 32,
+ None,
+ 36,
+ None,
+ None,
+ 4,
+ None,
+ 42,
+ 32,
+ 32,
+ 42,
+ 36,
+ None,
+ None,
+ None,
+ 67,
+ 67,
+ 67,
+ 31,
+ 67,
+ 45,
+ None,
+ 44,
+ None,
+ None,
+ None,
+ 32,
+ 17,
+ 32,
+ None,
+ None,
+ 17,
+ 17,
+ None,
+ None,
+ None,
+ 32,
+ None,
+ None,
+ None,
+ None,
+ 67])
 
 def _multisig_memo_nontransferable_cpi_guard_leg_ok(leg):
     """Main gate: MemoTransfer+NonTransferable+

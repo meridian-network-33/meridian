@@ -5484,6 +5484,106 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_mayan_swift_v2_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "mayan-swift-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #90. Mayan Swift v2. ID
+        # verified at issuance from the
+        # official Mayan docs Swift page
+        # Solana source/destination program.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "Mayan Swift v2")
+        self.assertEqual(
+            r["program_id"],
+            "mayan34VedncxdK2XobtvWFDXQASUTBX"
+            "hUVzt2kKgny")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         778728)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "01640d60a772f7e49b31d0f4edf5f71f"
+            "47d6e6e8b2861b616bd2af37406b4815")
+        self.assertEqual(r["elf"]["text_len"], 689256)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         432030758)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "BxrqnZ1VQ42HBgcQcjxX52Rtd7iSqbQq"
+            "pcU5v8Z2goPc")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_mayan_swift_v2_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "mayan-swift-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "CdzQ3EsNGEzu5K9w1RG9m1rPW6gbckV8"
+            "23VWDJ9ghkdr")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "FwdTDeXPXjVAgcgM7Ex9gko1tTCNs1dM"
+            "KcSSkfNoSXXj")
+        self.assertEqual(vb["deployed_slot"], 432030758)
+
+    def test_mayan_swift_v2_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "mayan-swift-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["8EdDbsFxkRith7DpJry9b93YJ5F3hr3x"
+             "Ld4mnATo7anE",
+             "BGLP1kC24Nqs2Tp2LvefsQckoFWWNa9J"
+             "PFzYZqatRVZT"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_mayan_swift_v2_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "mayan-swift-v2-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         82386)
+        self.assertEqual(census["instruction_slots"],
+                         86157)
+        self.assertEqual(census["distinct_opcodes"], 46)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 14)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
