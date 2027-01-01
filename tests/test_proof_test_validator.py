@@ -30752,6 +30752,398 @@ class TransactionShapeTest(unittest.TestCase):
 
 
 
+
+    def _multisig_mnpcgp_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "delegate",
+                 "mint_key", "freeze_key", "new_key",
+                 "payer", "multisig", "mint", "src",
+                 "dst", "spare", "helper")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=200)}
+
+    def _multisig_mnpcgp_cases(self):
+        addresses = self \
+            ._multisig_mnpcgp_addresses()
+        return list(test_validator
+            .multisig_memo_nontransferable_pausable_cpi_guard_permanent_delegate_cases(
+                addresses))
+
+    def _multisig_mnpcgp_leg(self):
+        cases = self \
+            ._multisig_mnpcgp_cases()
+        codes = [
+         None,
+         6,
+         6,
+         None,
+         17,
+         None,
+         None,
+         None,
+         None,
+         None,
+         4,
+         None,
+         37,
+         37,
+         37,
+         None,
+         4,
+         None,
+         37,
+         37,
+         37,
+         37,
+         45,
+         None,
+         None,
+         None,
+         43,
+         1,
+         None,
+         None,
+         4,
+         None,
+         37,
+         37,
+         37,
+         67,
+         67,
+         67,
+         45,
+         None,
+         37,
+         None,
+         None,
+         44,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         15,
+         37,
+         None]
+        kinds = [
+         None,
+         'Custom',
+         'Custom',
+         None,
+         'Custom',
+         None,
+         None,
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'MissingRequiredSignature',
+         'Custom',
+         None,
+         'Custom',
+         'Custom',
+         'Custom',
+         'MissingRequiredSignature',
+         'Custom',
+         None,
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         None,
+         None,
+         None,
+         'Custom',
+         'Custom',
+         None,
+         'MissingRequiredSignature',
+         'Custom',
+         None,
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         'Custom',
+         None,
+         'Custom',
+         None,
+         None,
+         'Custom',
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         None,
+         'Custom',
+         'Custom',
+         None]
+        via = [
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         True,
+         False,
+         False,
+         False,
+         True,
+         True,
+         False,
+         True,
+         True,
+         True,
+         True,
+         False,
+         True,
+         True,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         True,
+         False,
+         False,
+         True,
+         True,
+         False,
+         False,
+         False,
+         False,
+         True,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False,
+         False]
+        rows = []
+        for i, case in enumerate(cases):
+            rows.append({
+                "label": case[0], "actual_ok": case[2],
+                "error_kind": kinds[i],
+                "error_code": codes[i],
+                "signers": list(case[4]),
+                "via_cpi": via[i],
+                "cpi_max_depth": 2 if via[i] else 1,
+                "return_data_hex": (
+                    "b200000000000000" if i == 0
+                    else None),
+                "state_match": True,
+                "lamports_match": True,
+                "return_match": True,
+                "unchanged": True, "model": case[5]})
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "helper_fixture":
+                "proof/cpi-helper-program/deploy/"
+                "meridian_cpi_helper.so",
+            "helper_elf_bytes": 26016,
+            "helper_elf_sha256":
+                test_validator.CGH_HELPER_ELF_SHA256,
+            "helper_fixture_matches_pin": True,
+            "helper_sbpf_version": 3,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": test_validator.MULTISIG_M,
+            "multisig_n": 3,
+            "members": ["a", "b", "c"],
+            "multisig_account": "multisig",
+            "mint_len": 243, "account_len": 183,
+            "required_account_len": 178,
+            "src_owner_before": "multisig",
+            "src_owner_after": "multisig",
+            "dst_owner": "multisig",
+            "new_key_account": "new_key",
+            "pause_authority_before": "multisig",
+            "pause_authority_after": None,
+            "paused_after": True,
+            "paused_decoded": True,
+            "non_transferable_decoded": True,
+            "permanent_delegate_before": "holder",
+            "permanent_delegate_after": "multisig",
+            "permanent_delegate_decoded": "multisig",
+            "holder_account": "holder",
+            "guard_src_after": False,
+            "memo_dst_after": False,
+            "memo_dst_decoded": False,
+            "guard_spare_after": True,
+            "delegated_amount_after": 0,
+            "non_transferable_error_code": 37,
+            "memo_required_error_code": 36,
+            "cpi_guard_locked_error_code": 42,
+            "burn_locked_error_code": 43,
+            "close_locked_error_code": 44,
+            "approve_locked_error_code": 45,
+            "mint_required_error_code": 31,
+            "frozen_error_code": 17,
+            "insufficient_funds_error_code": 1,
+            "owner_mismatch_error_code": 4,
+            "mint_paused_error_code": 67,
+            "supply_after": 988004,
+            "src_amount_after": 984997,
+            "dst_amount_after": 3007,
+            "dst_state_after": 1,
+            "spare_closed": True,
+            "src_tail_hex":
+                "020d000000070000001b0000000b00010000",
+            "dst_tail_hex":
+                "020d000000070000001b0000000800010000",
+            "mint_tail_hex":
+                "01090000001a002100" + "00" * 32
+                + "01" + "0c002000" + "ab" * 32,
+            "cases": rows}
+
+    def test_multisig_mnpcgp_shapes(self):
+        cases = self \
+            ._multisig_mnpcgp_cases()
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m, _e
+                in cases), 22)
+        for case, prev in zip(cases[1:], cases,
+                              strict=False):
+            if not case[2]:
+                self.assertEqual(case[5], prev[5])
+        self.assertEqual(
+            cases[0][6], struct.pack("<Q", 178))
+        final = cases[-1][5]
+        self.assertEqual(final["src_amount"], 984997)
+        self.assertEqual(final["dst_amount"], 3007)
+        self.assertEqual(final["dst_state"], 1)
+        self.assertFalse(final["memo_dst"])
+        self.assertFalse(final["guard_src"])
+        self.assertTrue(final["paused"])
+        self.assertIsNone(final["pause_authority"])
+
+    def test_multisig_mnpcgp_layout(self):
+        addresses = self \
+            ._multisig_mnpcgp_addresses()
+        src = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_permanent_delegate_account_bytes(
+                addresses["mint"], addresses["multisig"],
+                984997, 1, None, 0, (11, False))
+        self.assertEqual(len(src), 183)
+        self.assertEqual(
+            src[165:].hex(),
+            "020d000000070000001b0000000b00010000")
+        dst = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_permanent_delegate_account_bytes(
+                addresses["mint"], addresses["multisig"],
+                3007, 1, None, 0, (8, False))
+        self.assertEqual(
+            dst[165:].hex(),
+            "020d000000070000001b0000000800010000")
+        dec = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_permanent_delegate_account_decode(dst)
+        self.assertEqual(dec["extension_type"], 8)
+        self.assertFalse(dec["flag"])
+        self.assertTrue(dec["pausable_account"])
+        self.assertIsNone(test_validator
+            .memo_nontransferable_pausable_cpi_guard_permanent_delegate_account_decode(
+                bytes(183)))
+
+        mint = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_permanent_delegate_mint_bytes(
+                {"supply": 988004, "paused": True,
+                 "pause_authority": None,
+                 "permanent_delegate": "multisig"},
+                addresses)
+        self.assertEqual(len(mint), 243)
+        mdec = test_validator \
+            .memo_nontransferable_pausable_cpi_guard_permanent_delegate_mint_decode(mint)
+        self.assertTrue(mdec["non_transferable"])
+        self.assertTrue(mdec["paused"])
+        self.assertIsNone(mdec["pause_authority"])
+        self.assertEqual(mdec["permanent_delegate"],
+                         addresses["multisig"])
+
+    def test_multisig_mnpcgp_gate(self):
+        leg = self \
+            ._multisig_mnpcgp_leg()
+        self.assertTrue(test_validator
+            ._multisig_mnpcgp_leg_ok(leg))
+
+    def test_multisig_mnpcgp_mutations(self):
+        import copy
+        base = self \
+            ._multisig_mnpcgp_leg()
+        gate = test_validator \
+            ._multisig_mnpcgp_leg_ok
+        for mutate in (
+                lambda leg: leg.update(all_agree=False),
+                lambda leg: leg.update(mint_len=170),
+                lambda leg: leg.update(memo_dst_after=True),
+                lambda leg: leg["cases"][18].update(
+                    error_code=42),
+                lambda leg: leg["cases"][27].update(
+                    error_code=43),
+                lambda leg: leg.update(supply_after=1),
+        ):
+            leg = copy.deepcopy(base)
+            mutate(leg)
+            self.assertFalse(gate(leg))
+
+    def test_multisig_mnpcgp_precedence(self):
+        self.assertEqual(
+            test_validator.LEG_NAMES.count(
+                "token_2022_multisig_memo"
+                "_nontransferable_pausable"
+                "_cpi_guard_permanent_delegate"), 1)
+        self.assertEqual(
+            test_validator.MNPCGP_NON_TRANSFERABLE_CODE, 37)
+        self.assertEqual(
+            test_validator.MNPCGP_GUARD_LOCKED_CODE, 42)
+        self.assertEqual(test_validator.MNPCGP_MEMO_CODE, 36)
+        self.assertEqual(
+            test_validator.MNPCGP_MINT_REQUIRED_CODE, 31)
+        self.assertEqual(test_validator.MNPCGP_FROZEN_CODE, 17)
+        cases = self \
+            ._multisig_mnpcgp_cases()
+        by_label = {case[0]: case for case in cases}
+        for label in (
+                "permanent-delegate-transfer-frozen-src",
+                "permanent-delegate-transfer-with-memo-gated",
+                "permanent-delegate-cpi-transfer-gated-and-locked",
+                "permanent-delegate-burn-while-paused",
+                "permanent-delegate-transfer-into-frozen-dst-paused",
+                "permanent-delegate-transfer-stranded-paused",
+                "burn-cpi-owner-while-locked",
+                "burn-cpi-owner-insufficient-while-locked"):
+            self.assertFalse(by_label[label][2], label)
+        for label in (
+                "revoke-cpi-while-locked",
+                "permanent-delegate-burn-cpi-while-locked",
+                "permanent-delegate-burn-direct-while-locked",
+                "rotate-permanent-delegate-to-multisig",
+                "pause-two-members-while-gated-and-locked",
+                "resume-two-members-while-gated-and-locked",
+                "disable-memo-two-members-stranded-paused"):
+            self.assertTrue(by_label[label][2], label)
+
+
+
     def _multisig_memo_nontransferable_pausable_cpi_guard_default_state_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "delegate",

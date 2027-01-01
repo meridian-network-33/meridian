@@ -5796,6 +5796,105 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_debridge_dln_destination_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "debridge-dln-destination-2026-12-31.json")
+        r = json.loads(path.read_text())
+        # Receipt #93. deBridge DLN
+        # Destination. ID verified at
+        # issuance from official
+        # docs.debridge.com DlnClient
+        # destination listing.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"],
+                         "deBridge DLN Destination")
+        self.assertEqual(
+            r["program_id"],
+            "dst5MGcFPoBeREFAA5E3tU5ij8m5u"
+            "VYwkzkSAbsLbNo")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         688416)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "b0494708e9efb5ea42157e40120a805"
+            "a6306ded22471daa7cb579aa66e0efdd0")
+        self.assertEqual(r["elf"]["text_len"], 658408)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         482607167)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "p5rEyDSNNnYoQ6Fge34iz2xXjdc3pe"
+            "CLEQDzig6N8Hp")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_debridge_dln_destination_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "debridge-dln-destination-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "6EhmrJSgwCwRrF6aBAQ3ZJV3fWcJJbZ"
+            "LwQwyk96azAhj")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "f8Kc3mviKemdopKB4riFrtGBvihnqxj"
+            "5CQQVSUxu149")
+        self.assertEqual(vb["deployed_slot"], 482607167)
+
+    def test_debridge_dln_destination_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "debridge-dln-destination-2026-12-31.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["53nfoPRpg28NrP6oEgsDofQ5iNHB79"
+             "T66o7FCzHLTGzG",
+             "FDs5gMvyAfD6qMRx89RwcXS14X29Pq"
+             "ciLGrG847i2WDZ"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_debridge_dln_destination_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "debridge-dln-destination-2026-12-31.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".rodata", ".text", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         77781)
+        self.assertEqual(census["instruction_slots"],
+                         82301)
+        self.assertEqual(census["distinct_opcodes"], 60)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 21)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
 
 
 if __name__ == "__main__":

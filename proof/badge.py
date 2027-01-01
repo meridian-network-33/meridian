@@ -266,6 +266,9 @@ RECEIPTS = {
     "allbridge-core":
         "proof/receipts/"
         "allbridge-core-2026-12-31.json",
+    "debridge-dln-destination":
+        "proof/receipts/"
+        "debridge-dln-destination-2026-12-31.json",
 }
 
 COLORS = {
