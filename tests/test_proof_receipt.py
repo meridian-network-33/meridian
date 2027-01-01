@@ -6112,6 +6112,109 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 2)
 
+    def test_flash_trade_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "flash-trade-2027-01-01.json")
+        r = json.loads(path.read_text())
+        # Receipt #109. Flash Trade mainnet,
+        # ID reverified at issuance from the
+        # official flash-trade GitHub org
+        # (flash-sdk-rust declare_id and
+        # flash-sdk-v2 mainnet-beta constant).
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"], "Flash Trade")
+        self.assertEqual(
+            r["program_id"],
+            "FLASH6Lo6h3iasJKWDs2F8TkW2UKf3s15"
+            "C8PMGuVfgBn")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         7058195)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "4f79b70500370002a2eb1bc762dae1a1cc"
+            "8850e4ef7f2c6ee59d6ea54574ef9a")
+        self.assertEqual(r["elf"]["text_len"],
+                         5646024)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         447531048)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "8ta4NRHQxtYta4w1VqtW9mKDwrnS5F8wR"
+            "cSJDKLTGjTi")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_flash_trade_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "flash-trade-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "dhfZwJfdesv7fNW3nngCSjeGbx9zWUusL"
+            "tfPaWbVKvo")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "absent")
+        self.assertEqual(
+            vb["address"],
+            "9ZvzpKeyKcC3xL2TeR1ftpNdDUpmCdFYi"
+            "5SppP6qjwHo")
+        self.assertEqual(vb["deployed_slot"],
+                         447531048)
+
+    def test_flash_trade_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "flash-trade-2027-01-01.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["22S4zNkycbHZtgvnKCuoXeChwddLJeuX"
+             "QNGP7wuwbpTQ",
+             "6MfZ2AcnWMGALfUQJ3hV3BF7b3MaJf8H"
+             "stxYpvzx6fqP"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_flash_trade_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "flash-trade-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         674793)
+        self.assertEqual(census["instruction_slots"],
+                         705753)
+        self.assertEqual(census["distinct_opcodes"],
+                         62)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 13)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
     def test_nosana_staking_receipt(self):
         path = (ROOT / "proof" / "receipts"
                 / "nosana-staking-2027-01-01.json")
