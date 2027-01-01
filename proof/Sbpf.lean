@@ -40549,6 +40549,154 @@ theorem serEntry_bridge_distance_trichotomy_functional_dependency
     memoCode_determined_by_count
       signers signers' data data'⟩
 
+/-- Complement duality, count form:
+    flipping both causes (all-signers
+    verdict and valid-UTF-8 verdict)
+    complements the cause count to
+    two: accept pairs with both, and
+    the two single-cause cells pair
+    with each other. -/
+theorem memoCauseCount_complement
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (ha : signers.all id
+      = !(signers'.all id))
+    (hv : memoValidUtf8 data
+      = !(memoValidUtf8 data')) :
+    memoCauseCount signers data
+      + memoCauseCount signers' data' = 2 := by
+  cases h1 : signers.all id <;>
+    cases h2 : memoValidUtf8 data <;>
+    simp [memoCauseCount, h1, h2] at ha hv ⊢ <;>
+    simp [ha, hv]
+
+/-- Complement duality, code form:
+    under the same double flip, code 0
+    on one side exactly when the
+    complement count is 2, code 0 on
+    the complement exactly when this
+    count is 2, and count 1 is
+    self-complementary with code 1 on
+    both sides. -/
+theorem memoCode_complement_duality
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (ha : signers.all id
+      = !(signers'.all id))
+    (hv : memoValidUtf8 data
+      = !(memoValidUtf8 data')) :
+    (memoModelCode signers data = 0
+      ↔ memoCauseCount signers' data' = 2)
+    ∧ (memoModelCode signers' data' = 0
+      ↔ memoCauseCount signers data = 2)
+    ∧ (memoCauseCount signers data = 1
+      ↔ memoCauseCount signers' data' = 1
+        ∧ memoModelCode signers data = 1
+        ∧ memoModelCode signers' data' = 1) := by
+  cases h1 : signers.all id <;>
+    cases h2 : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoModelCode,
+      memoAcceptsOk, h1, h2] at ha hv ⊢ <;>
+    simp [ha, hv]
+
+/-- Complement is an involution on
+    count and code: complementing
+    twice returns the original count
+    and code. -/
+theorem memoComplement_involution
+    (signers signers' signers'' : List Bool)
+    (data data' data'' : List Nat)
+    (ha : signers.all id
+      = !(signers'.all id))
+    (hv : memoValidUtf8 data
+      = !(memoValidUtf8 data'))
+    (ha' : signers'.all id
+      = !(signers''.all id))
+    (hv' : memoValidUtf8 data'
+      = !(memoValidUtf8 data'')) :
+    memoCauseCount signers'' data''
+      = memoCauseCount signers data
+    ∧ memoModelCode signers'' data''
+      = memoModelCode signers data := by
+  have hcount :=
+    memoCauseCount_complement signers signers'
+      data data' ha hv
+  have hcount' :=
+    memoCauseCount_complement signers' signers''
+      data' data'' ha' hv'
+  have hcode :=
+    memoCode_determined_by_count
+      signers'' signers data'' data (by omega)
+  exact ⟨by omega, hcode⟩
+
+/-- Complement duality cells, kernel
+    decided: accept (0, code 0) pairs
+    with both (2, code 1), and
+    unsigned-only (1, code 1) pairs
+    with invalid-only (1, code 1),
+    each pair summing to count 2. -/
+theorem memoComplementDuality_examples :
+    memoCauseCount [true] [0x68, 0x69]
+      + memoCauseCount [false] [0xFF] = 2
+    ∧ memoCauseCount [false] [0x68, 0x69]
+      + memoCauseCount [true] [0xFF] = 2
+    ∧ memoModelCode [true] [0x68, 0x69] = 0
+    ∧ memoModelCode [false] [0xFF] = 1
+    ∧ memoModelCode [false] [0x68, 0x69] = 1
+    ∧ memoModelCode [true] [0xFF] = 1 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    complement duality: iteration 98
+    remainder plus the accepting input
+    and the unsigned invalid input as
+    complements, their cause counts
+    summing to two. Correspondence on
+    any particular or unrun execution
+    is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_complement_duality
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ memoCauseCount signers data
+        + memoCauseCount signers' data' = 2 := by
+  obtain ⟨hbd, hlt, -⟩ :=
+    serEntry_bridge_distance_trichotomy_functional_dependency
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  have hall' : signers.all id = true :=
+    List.all_eq_true.mpr (fun t ht => hall t ht)
+  have hfalse' : signers'.all id = false := by
+    cases h : signers'.all id with
+    | false => rfl
+    | true =>
+      exfalso
+      have h2 :=
+        List.all_eq_true.mp h false hfalse
+      simp at h2
+  exact ⟨hbd, hlt,
+    memoCauseCount_complement signers signers'
+      data data' (by simp [hall', hfalse'])
+      (by simp [hvalid, hinvalid])⟩
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
