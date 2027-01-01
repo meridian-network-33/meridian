@@ -281,7 +281,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
                  "memo-slice-guard-"
                  "code-by-count-2026-12-31.json",
                  "memo-slice-guard-"
-                 "fibers-2027-01-01.json"})
+                 "fibers-2027-01-01.json",
+                 "memo-slice-guard-"
+                 "mismatch-2027-01-01.json"})
 
 
 def census_data(elf, cases):
@@ -361,7 +363,9 @@ def decided_rows(cases, receipts_dir=sc.RECEIPTS):
                          "memo-slice-guard-"
                          "code-by-count-2026-12-31.json",
                          "memo-slice-guard-"
-                         "fibers-2027-01-01.json"):
+                         "fibers-2027-01-01.json",
+                         "memo-slice-guard-"
+                         "mismatch-2027-01-01.json"):
             continue
         receipt = json.loads(path.read_text())
         for case in receipt.get("cases") or []:

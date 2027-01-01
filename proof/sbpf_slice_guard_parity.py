@@ -78,7 +78,9 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "memo-slice-guard-"
                  "code-by-count-2026-12-31.json",
                  "memo-slice-guard-"
-                 "fibers-2027-01-01.json")
+                 "fibers-2027-01-01.json",
+                 "memo-slice-guard-"
+                 "mismatch-2027-01-01.json")
 
 NEW_THEOREMS = [
     "memoParity_signer_then_data",
