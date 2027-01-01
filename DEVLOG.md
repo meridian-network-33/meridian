@@ -2878,3 +2878,69 @@ security metadata absent, behavior unchecked,
 fresh, not audit.
 Vercel wait git only.
 1737 tests.
+
+
+## 2027-01-01 iteration 98
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard + TransferFee +
+DefaultAccountState frozen + PermanentDelegate +
+InterestBearingConfig + MintCloseAuthority +
+MetadataPointer + TokenMetadata multisig
+54 cases, the interest variant of the
+eleven-extension metadata mint gate stack
+on a 615-byte mint (created 520 funded for
+615, TokenMetadata reallocates), unique seed.
+Modeled metadata writes ungated: pointer
+repointed to the holder at threshold while
+memo-gated (one member refused), name updated
+while gated and locked, symbol and uri
+updated while paused, gated and locked, wrong
+metadata authority Custom 4; metadata update
+authority rotated to the multisig while
+paused and then stuck, two members beside the
+unsigned multisig cannot update it. Permanent
+delegate does not bypass frozen source Custom
+17, non-transferable Custom 37, paused Custom
+67 or memo Custom 36, delegate burn lands
+while locked, pause gates it, rate update
+lands while paused, gated and locked to 1000
+with the pre-update average folded in by the
+time-weighted formula over read-back
+timestamps, rate authority rotated type 7 and
+cleared stranded paused, mint close supply
+Custom 28 while paused, gated and locked,
+double-stranded pause and freeze at the end.
+Modeled precedence, CI shard verifies; flip
+model, checker and tests together if the
+shard proves opposite.
+Bridge: functional dependency in
+BridgeDistance, the cause count determines
+the model code (equal counts equal codes,
+code 0 exactly at count 0, code 1 exactly
+at counts 1 and 2, fibers {0} and {1, 2}),
+the converse fails since code 1 does not
+determine the count (single cause count 1
+and both causes count 2 share code 1), and
+the cause pair determines count and code,
+holds 135 fails 134 over 269 executions,
+census 47.8% equivalence not proved.
+Functional-dependency receipt added to
+later-receipt exclusions in all modules,
+including partition, monotonicity and site
+census, which were missing the monotonicity
+exclusion.
+Iter96 CI: tests red in seven slice-guard
+modules missing the partition exclusion,
+fixed in iteration 97, validator cancelled.
+Iter97 CI: tests and validator both still
+running at ship time, no red to fix here
+beyond the exclusions above.
+Receipt Jupiter Vaults Borrow hundred and
+first, official developers.jup.ag program
+addresses mainnet listing reverified at
+issuance, off-curve PDA authority, no
+verified build record under current
+authority, IDL and security metadata absent,
+behavior unchecked, fresh, not audit.
+Vercel wait git only.
+1752 tests.
