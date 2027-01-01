@@ -66,7 +66,7 @@ class GenerateTest(unittest.TestCase):
             self.assertEqual(payload["message"], "unknown")
 
     def test_checked_in_receipts_exist(self):
-        self.assertEqual(len(badge.RECEIPTS), 96)
+        self.assertEqual(len(badge.RECEIPTS), 97)
         self.assertIn("tensor-marketplace", badge.RECEIPTS)
         self.assertIn("sanctum-infinity", badge.RECEIPTS)
         self.assertIn("metaplex-bubblegum", badge.RECEIPTS)
@@ -193,6 +193,7 @@ class GenerateTest(unittest.TestCase):
             "circle-cctp-message-transmitter-v2",
             badge.RECEIPTS)
         self.assertIn("nosana-jobs", badge.RECEIPTS)
+        self.assertIn("streamflow", badge.RECEIPTS)
         for slug, path in badge.RECEIPTS.items():
             self.assertTrue((ROOT / path).exists(), slug)
 
@@ -412,6 +413,21 @@ class GenerateTest(unittest.TestCase):
         self.assertEqual(payload["color"],
                          "brightgreen")
 
+
+    def test_streamflow_badge_registered(self):
+        self.assertEqual(
+            badge.RECEIPTS["streamflow"],
+            "proof/receipts/"
+            "streamflow-2027-01-01.json")
+        payload = json.loads(
+            (ROOT / "badges"
+             / "streamflow.json").read_text())
+        self.assertEqual(payload["schemaVersion"], 1)
+        self.assertEqual(payload["label"],
+                         "meridian receipt")
+        self.assertEqual(payload["message"], "fresh")
+        self.assertEqual(payload["color"],
+                         "brightgreen")
 
     def test_nosana_jobs_badge_registered(self):
         self.assertEqual(

@@ -278,6 +278,9 @@ RECEIPTS = {
     "nosana-jobs":
         "proof/receipts/"
         "nosana-jobs-2027-01-01.json",
+    "streamflow":
+        "proof/receipts/"
+        "streamflow-2027-01-01.json",
 }
 
 COLORS = {
