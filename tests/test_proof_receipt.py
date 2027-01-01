@@ -5796,6 +5796,115 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
+    def test_nosana_jobs_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "nosana-jobs-2027-01-01.json")
+        r = json.loads(path.read_text())
+        # Receipt #96. Nosana Jobs. ID
+        # verified at issuance from the
+        # official nosana-ci/nosana-programs
+        # repo program table, mainnet.
+        # Behavior unchecked, not an audit.
+        self.assertEqual(r["label"], "Nosana Jobs")
+        self.assertEqual(
+            r["program_id"],
+            "nosJhNRqr2bc9g1nfGDcXXTXvYUmxD4c"
+            "Vwy2pMWhrYM")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         914080)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "610f52b957aaa51ce04b0aaa9cb3a396"
+            "a7dcbfc2939e599ad4cc6474c87f3d20")
+        self.assertEqual(r["elf"]["text_len"], 490888)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         479824629)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "7MfLnSgjBq6wf6MMCn25qzPmfe5pAYn"
+            "n5zicKSPLCf8v")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_nosana_jobs_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "nosana-jobs-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "GXs53JMXbgdMDhtmjE9iNgSmC1gu8f3"
+            "adZhXuCEq1Bx9")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["address"],
+            "Gy4Z12yXTDZq4Ayy5iHFCMD8y8S5YEh"
+            "tr9FX6nqretsw")
+        self.assertEqual(
+            vb["deploy_slot_relation"],
+            "recorded-before-deployment")
+        self.assertEqual(
+            vb["record"]["recorded_deploy_slot"],
+            462434394)
+        self.assertEqual(vb["deployed_slot"], 479824629)
+        self.assertEqual(vb["record"]["commit"],
+                         "v2.2.16")
+
+    def test_nosana_jobs_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "nosana-jobs-2027-01-01.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [True, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["2SfHeDUkwMpCiH3AUQWpRcdc3Sh3Pp"
+             "6cVfTnwVCLqEqx",
+             "BJpTUtriWKrYggAzGWRsHjtBLUuxag"
+             "3QsjM9t9GF2XAs"])
+        self.assertIsNone(pins[0]["authority"])
+        self.assertTrue(pins[0]["mutable"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_nosana_jobs_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "nosana-jobs-2027-01-01.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".text", ".rodata", ".data.rel.ro",
+             ".dynamic", ".dynsym", ".dynstr",
+             ".rel.dyn", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         57961)
+        self.assertEqual(census["instruction_slots"],
+                         61361)
+        self.assertEqual(census["distinct_opcodes"], 60)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 34)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
     def test_circle_cctp_message_transmitter_v2_receipt(self):
         path = (ROOT / "proof" / "receipts"
                 / "circle-cctp-message-transmitter-v2-2027-01-01.json")

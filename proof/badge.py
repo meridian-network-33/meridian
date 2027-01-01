@@ -275,6 +275,9 @@ RECEIPTS = {
     "circle-cctp-message-transmitter-v2":
         "proof/receipts/"
         "circle-cctp-message-transmitter-v2-2027-01-01.json",
+    "nosana-jobs":
+        "proof/receipts/"
+        "nosana-jobs-2027-01-01.json",
 }
 
 COLORS = {
