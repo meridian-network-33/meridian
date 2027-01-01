@@ -303,6 +303,9 @@ RECEIPTS = {
     "jupiter-lending-rewards-rate-model":
         "proof/receipts/"
         "jupiter-lending-rewards-rate-model-2027-01-01.json",
+    "jupiter-lend-amm":
+        "proof/receipts/"
+        "jupiter-lend-amm-2027-01-01.json",
 }
 
 COLORS = {
