@@ -40697,6 +40697,128 @@ theorem serEntry_bridge_distance_trichotomy_complement_duality
       data data' (by simp [hall', hfalse'])
       (by simp [hvalid, hinvalid])⟩
 
+/-- Absorption, cause-pair form: each
+    cause coordinate absorbs its meet
+    with the other coordinate under join
+    and absorbs its join with the other
+    under meet, so the cell is returned
+    unchanged either way. -/
+theorem memoCausePair_absorption
+    (signers : List Bool)
+    (data : List Nat) :
+    ((memoCausePair signers data).1
+        || ((memoCausePair signers data).1
+          && (memoCausePair signers data).2),
+      (memoCausePair signers data).2
+        || ((memoCausePair signers data).2
+          && (memoCausePair signers data).1))
+      = memoCausePair signers data
+    ∧ ((memoCausePair signers data).1
+        && ((memoCausePair signers data).1
+          || (memoCausePair signers data).2),
+      (memoCausePair signers data).2
+        && ((memoCausePair signers data).2
+          || (memoCausePair signers data).1))
+      = memoCausePair signers data := by
+  cases h : memoCausePair signers data with
+  | mk a b => cases a <;> cases b <;> simp
+
+/-- Absorption, count/code form: the
+    model code never exceeds the cause
+    count, so max of count and code is
+    the count and min of count and code
+    is the code. -/
+theorem memoCode_count_absorption
+    (signers : List Bool)
+    (data : List Nat) :
+    max (memoCauseCount signers data)
+        (memoModelCode signers data)
+      = memoCauseCount signers data
+    ∧ min (memoCauseCount signers data)
+        (memoModelCode signers data)
+      = memoModelCode signers data := by
+  cases h1 : signers.all id <;>
+    cases h2 : memoValidUtf8 data <;>
+    simp [memoCauseCount, memoModelCode,
+      memoAcceptsOk, h1, h2]
+
+/-- Absorption at the bounds: the
+    bottom count 0 is absorbed by max
+    with any cause count, and the top
+    count 2 absorbs any cause count
+    under min. -/
+theorem memoAbsorption_bounds
+    (signers : List Bool)
+    (data : List Nat) :
+    max 0 (memoCauseCount signers data)
+      = memoCauseCount signers data
+    ∧ min 2 (memoCauseCount signers data)
+      = memoCauseCount signers data := by
+  have h := memoCauseCount_le_two signers data
+  omega
+
+/-- Absorption cells, kernel decided:
+    accept, both single-cause cells and
+    both each absorb count/code under
+    max and min, with counts 0, 1, 1, 2
+    and codes 0, 1, 1, 1. -/
+theorem memoAbsorption_examples :
+    max (memoCauseCount [true] [0x68, 0x69])
+        (memoModelCode [true] [0x68, 0x69]) = 0
+    ∧ max (memoCauseCount [false] [0x68, 0x69])
+        (memoModelCode [false] [0x68, 0x69]) = 1
+    ∧ max (memoCauseCount [true] [0xFF])
+        (memoModelCode [true] [0xFF]) = 1
+    ∧ max (memoCauseCount [false] [0xFF])
+        (memoModelCode [false] [0xFF]) = 2
+    ∧ min (memoCauseCount [false] [0xFF])
+        (memoModelCode [false] [0xFF]) = 1 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    absorption: iteration 99 remainder
+    plus count/code absorption on the
+    accepting input. Correspondence on
+    any particular or unrun execution
+    is not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_absorption
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ max (memoCauseCount signers data)
+          (memoModelCode signers data)
+        = memoCauseCount signers data
+      ∧ min (memoCauseCount signers' data')
+          (memoModelCode signers' data')
+        = memoModelCode signers' data' := by
+  obtain ⟨hbd, hlt, -⟩ :=
+    serEntry_bridge_distance_trichotomy_complement_duality
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  exact ⟨hbd, hlt,
+    (memoCode_count_absorption
+      signers data).1,
+    (memoCode_count_absorption
+      signers' data').2⟩
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's

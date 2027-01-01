@@ -1732,6 +1732,9 @@ def prior_cases(receipts_dir=sc.RECEIPTS):
                  "2027-01-01.json",
                  "memo-slice-guard-"
                  "complement-duality-"
+                 "2027-01-01.json",
+                 "memo-slice-guard-"
+                 "absorption-"
                  "2027-01-01.json"})
 
 
