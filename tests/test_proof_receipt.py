@@ -5796,9 +5796,9 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 0)
 
-    def test_circle_cctp_message_transmitter_v2_receipt(self):  # noqa: E501
+    def test_circle_cctp_message_transmitter_v2_receipt(self):
         path = (ROOT / "proof" / "receipts"
-                / "circle-cctp-message-transmitter-v2-2027-01-01.json")  # noqa: E501
+                / "circle-cctp-message-transmitter-v2-2027-01-01.json")
         r = json.loads(path.read_text())
         # Receipt #95. Circle CCTP
         # MessageTransmitterV2. ID verified
@@ -5835,9 +5835,9 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertIsNone(r.get("behavior"))
         self.assertTrue(r["not_an_audit"])
 
-    def test_circle_cctp_message_transmitter_v2_authority_leg(self):  # noqa: E501
+    def test_circle_cctp_message_transmitter_v2_authority_leg(self):
         path = (ROOT / "proof" / "receipts"
-                / "circle-cctp-message-transmitter-v2-2027-01-01.json")  # noqa: E501
+                / "circle-cctp-message-transmitter-v2-2027-01-01.json")
         r = json.loads(path.read_text())
         self.assertEqual(
             r["program"]["upgrade_authority"],
@@ -5855,9 +5855,9 @@ class CheckedInReceipt(unittest.TestCase):
             "htRdioAimrJHpm")
         self.assertEqual(vb["deployed_slot"], 343321624)
 
-    def test_circle_cctp_message_transmitter_v2_metadata_pins(self):  # noqa: E501
+    def test_circle_cctp_message_transmitter_v2_metadata_pins(self):
         path = (ROOT / "proof" / "receipts"
-                / "circle-cctp-message-transmitter-v2-2027-01-01.json")  # noqa: E501
+                / "circle-cctp-message-transmitter-v2-2027-01-01.json")
         r = json.loads(path.read_text())
         pins = r["metadata"]["pins"]
         self.assertEqual([p["exists"] for p in pins],
@@ -5874,9 +5874,9 @@ class CheckedInReceipt(unittest.TestCase):
             r["metadata"]["second_read"]["verdict"],
             "match")
 
-    def test_circle_cctp_message_transmitter_v2_elf_and_tie(self):  # noqa: E501
+    def test_circle_cctp_message_transmitter_v2_elf_and_tie(self):
         path = (ROOT / "proof" / "receipts"
-                / "circle-cctp-message-transmitter-v2-2027-01-01.json")  # noqa: E501
+                / "circle-cctp-message-transmitter-v2-2027-01-01.json")
         r = json.loads(path.read_text())
         self.assertEqual(r["tie"]["pinned"]["verdict"],
                          "pinned")

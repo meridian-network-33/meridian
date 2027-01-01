@@ -412,15 +412,15 @@ class GenerateTest(unittest.TestCase):
                          "brightgreen")
 
 
-    def test_circle_cctp_message_transmitter_v2_badge_registered(self):  # noqa: E501
+    def test_circle_cctp_message_transmitter_v2_badge_registered(self):
         self.assertEqual(
             badge.RECEIPTS[
                 "circle-cctp-message-transmitter-v2"],
             "proof/receipts/"
-            "circle-cctp-message-transmitter-v2-2027-01-01.json")  # noqa: E501
+            "circle-cctp-message-transmitter-v2-2027-01-01.json")
         payload = json.loads(
             (ROOT / "badges"
-             / "circle-cctp-message-transmitter-v2.json").read_text())  # noqa: E501
+             / "circle-cctp-message-transmitter-v2.json").read_text())
         self.assertEqual(payload["schemaVersion"], 1)
         self.assertEqual(payload["label"],
                          "meridian receipt")
