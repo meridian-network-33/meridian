@@ -39987,6 +39987,158 @@ theorem serEntry_bridge_distance_trichotomy_decision_table
   · exact Or.inr (Or.inr (Or.inr
       ⟨ha, hv, hc, hm⟩))
 
+/-- Joint realization: every joint
+    count/code pair in the image is
+    realized by a concrete input, accept
+    (0, 0), single-cause (1, 1) and
+    both-cause (2, 1). The joint map is
+    surjective onto its three-pair
+    image, not merely confined to it. -/
+theorem memoJointRealization :
+    (∃ signers data,
+      memoCauseCount signers data = 0
+      ∧ memoModelCode signers data = 0)
+    ∧ (∃ signers data,
+      memoCauseCount signers data = 1
+      ∧ memoModelCode signers data = 1)
+    ∧ (∃ signers data,
+      memoCauseCount signers data = 2
+      ∧ memoModelCode signers data = 1) :=
+  ⟨⟨[true], [0x68, 0x69], by decide⟩,
+   ⟨[false], [0x68, 0x69], by decide⟩,
+   ⟨[false], [0xFF], by decide⟩⟩
+
+/-- Count surjectivity: every count up
+    to the bound two is realized. -/
+theorem memoCountSurjective
+    (n : Nat) (h : n ≤ 2) :
+    ∃ signers data,
+      memoCauseCount signers data = n := by
+  have hn : n = 0 ∨ n = 1 ∨ n = 2 := by
+    omega
+  rcases hn with rfl | rfl | rfl
+  · exact ⟨[true], [0x68, 0x69], by decide⟩
+  · exact ⟨[false], [0x68, 0x69], by decide⟩
+  · exact ⟨[false], [0xFF], by decide⟩
+
+/-- Code surjectivity: both model codes
+    are realized, accept and reject. -/
+theorem memoCodeSurjective
+    (n : Nat) (h : n ≤ 1) :
+    ∃ signers data,
+      memoModelCode signers data = n := by
+  have hn : n = 0 ∨ n = 1 := by omega
+  rcases hn with rfl | rfl
+  · exact ⟨[true], [0x68, 0x69], by decide⟩
+  · exact ⟨[false], [0x68, 0x69], by decide⟩
+
+/-- Joint image exactness: the joint
+    pair of any input is one of the
+    three realized pairs, no fourth
+    pair occurs. -/
+theorem memoJointImageExact
+    (signers : List Bool) (data : List Nat) :
+    (memoCauseCount signers data,
+      memoModelCode signers data) = (0, 0)
+    ∨ (memoCauseCount signers data,
+      memoModelCode signers data) = (1, 1)
+    ∨ (memoCauseCount signers data,
+      memoModelCode signers data) = (2, 1) := by
+  rcases memoDecisionTable signers data with
+    ⟨-, -, hc, hm, -⟩ | ⟨-, -, hc, hm, -⟩
+    | ⟨-, -, hc, hm, -⟩
+    | ⟨-, -, hc, hm, -⟩
+  · exact Or.inl (Prod.ext hc hm)
+  · exact Or.inr (Or.inl (Prod.ext hc hm))
+  · exact Or.inr (Or.inl (Prod.ext hc hm))
+  · exact Or.inr (Or.inr (Prod.ext hc hm))
+
+/-- Joint surjectivity onto the image:
+    every pair in the three-pair image
+    has a realizing input, and by
+    exactness no other pair does. -/
+theorem memoJointSurjective
+    (p : Nat × Nat)
+    (h : p = (0, 0) ∨ p = (1, 1)
+      ∨ p = (2, 1)) :
+    ∃ signers data,
+      (memoCauseCount signers data,
+        memoModelCode signers data) = p := by
+  rcases h with rfl | rfl | rfl
+  · exact ⟨[true], [0x68, 0x69], by decide⟩
+  · exact ⟨[false], [0x68, 0x69], by decide⟩
+  · exact ⟨[false], [0xFF], by decide⟩
+
+/-- Surjectivity examples, kernel
+    decided: the three realizing inputs
+    with their joint pairs, beside the
+    excluded pairs staying excluded on
+    those inputs. -/
+theorem memoJointSurjective_examples :
+    (memoCauseCount [true] [0x68, 0x69],
+      memoModelCode [true] [0x68, 0x69])
+      = (0, 0)
+    ∧ (memoCauseCount [true] [0xFF],
+      memoModelCode [true] [0xFF])
+      = (1, 1)
+    ∧ (memoCauseCount [false] [0xFF],
+      memoModelCode [false] [0xFF])
+      = (2, 1) := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    joint surjectivity: iteration 94
+    remainder plus every joint
+    count/code pair in the image
+    realized and no fourth pair
+    occurring. Correspondence on any
+    particular or unrun execution is
+    not claimed. -/
+theorem serEntry_bridge_distance_trichotomy_surjectivity
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ (∃ s d, memoCauseCount s d = 0
+          ∧ memoModelCode s d = 0)
+      ∧ (∃ s d, memoCauseCount s d = 1
+          ∧ memoModelCode s d = 1)
+      ∧ (∃ s d, memoCauseCount s d = 2
+          ∧ memoModelCode s d = 1)
+      ∧ ((memoCauseCount signers data,
+            memoModelCode signers data)
+            = (0, 0)
+          ∨ (memoCauseCount signers data,
+            memoModelCode signers data)
+            = (1, 1)
+          ∨ (memoCauseCount signers data,
+            memoModelCode signers data)
+            = (2, 1)) := by
+  obtain ⟨hbd, hlt, -⟩ :=
+    serEntry_bridge_distance_trichotomy_decision_table
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  obtain ⟨h0, h1, h2⟩ := memoJointRealization
+  exact ⟨hbd, hlt, h0, h1, h2,
+    memoJointImageExact signers data⟩
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
