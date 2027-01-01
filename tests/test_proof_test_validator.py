@@ -12079,6 +12079,284 @@ class TransactionShapeTest(unittest.TestCase):
         self.assertEqual(
             test_validator.CONF_ACCT_EXTENSION_TYPE, 5)
 
+
+    def _multisig_invalid_combination_addresses(self):
+        roles = ("member_a", "member_b", "member_c",
+                 "mallory", "holder", "mint_key",
+                 "freeze_key", "multisig", "mint",
+                 "src", "dst", "spare_a", "spare_b",
+                 "spare_c", "spare_d", "spare_e")
+        return {role: bytes([n]) * 32
+                for n, role in enumerate(roles, start=231)}
+
+    def test_multisig_invalid_combination_shapes(self):
+        addresses = \
+            self._multisig_invalid_combination_addresses()
+        cases = test_validator \
+            .multisig_invalid_extension_combination_cases(
+                addresses)
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m in cases),
+            11)
+        self.assertEqual([c[0] for c in cases],
+                         ['spare-a-initialize-mint2-multisig',
+                          'spare-a-initialize-mint2-plain-no-freeze',
+                          'spare-a-initialize-mint-legacy-multisig',
+                          'spare-a-initialize-mint2-decimals-0',
+                          'spare-a-initialize-mint2-decimals-9',
+                          'spare-a-initialize-mint2-decimals-18',
+                          'spare-b-initialize-mint2-multisig',
+                          'spare-b-initialize-mint2-plain-no-freeze',
+                          'spare-b-initialize-mint-legacy-multisig',
+                          'spare-b-initialize-mint2-decimals-0',
+                          'spare-b-initialize-mint2-decimals-9',
+                          'spare-b-initialize-mint2-decimals-18',
+                          'spare-c-initialize-mint2-multisig',
+                          'spare-c-initialize-mint2-plain-no-freeze',
+                          'spare-c-initialize-mint-legacy-multisig',
+                          'spare-c-initialize-mint2-decimals-0',
+                          'spare-c-initialize-mint2-decimals-9',
+                          'spare-c-initialize-mint2-decimals-18',
+                          'spare-d-initialize-mint2-multisig',
+                          'spare-d-initialize-mint2-plain-no-freeze',
+                          'spare-d-initialize-mint-legacy-multisig',
+                          'spare-d-initialize-mint2-decimals-0',
+                          'spare-d-initialize-mint2-decimals-9',
+                          'spare-d-initialize-mint2-decimals-18',
+                          'spare-e-initialize-mint2-multisig',
+                          'spare-e-initialize-mint2-plain-no-freeze',
+                          'spare-e-initialize-mint-legacy-multisig',
+                          'spare-e-initialize-mint2-decimals-0',
+                          'spare-e-initialize-mint2-decimals-9',
+                          'spare-e-initialize-mint2-decimals-18',
+                          'spare-a-reinitialize-extension',
+                          'spare-a-initialize-mint2-after-reinitialize',
+                          'spare-b-reinitialize-extension',
+                          'spare-b-initialize-mint2-after-reinitialize',
+                          'spare-c-reinitialize-extension',
+                          'spare-c-initialize-mint2-after-reinitialize',
+                          'spare-d-reinitialize-extension',
+                          'spare-d-initialize-mint2-after-reinitialize',
+                          'spare-e-reinitialize-extension',
+                          'spare-e-initialize-mint2-after-reinitialize',
+                          'mint-to-one-member',
+                          'mint-to-duplicate-member',
+                          'mint-to-member-and-nonmember',
+                          'mint-to-unsigned-beside-one-member',
+                          'mint-to-wrong-authority',
+                          'mint-to-two-members',
+                          'mint-to-checked-wrong-decimals-two-members',
+                          'transfer-plain-holder',
+                          'burn-checked-holder',
+                          'freeze-source',
+                          'transfer-plain-frozen-holder',
+                          'thaw-source',
+                          'rotate-mint-authority-one-member',
+                          'rotate-mint-authority-two-members'])
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        self.assertTrue(all(
+            ix[0] == token_2022
+            for _l, ix, _ok, _r, _s, _m in cases))
+        for (_l, _ix, ok, _r, _s, model), prev in \
+                zip(cases[1:], cases, strict=False):
+            if not ok:
+                self.assertEqual(model, prev[5])
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 961353)
+        self.assertEqual(final["src_amount"], 854343)
+        self.assertEqual(final["dst_amount"], 107010)
+        self.assertEqual(final["mint_authority"],
+                         "holder")
+        self.assertTrue(all(
+            final[role + "_reinitialized"]
+            for role in test_validator.IEC_SPARE_LENS))
+
+    def test_multisig_invalid_combination_layout(self):
+        addresses = \
+            self._multisig_invalid_combination_addresses()
+        cases = test_validator \
+            .multisig_invalid_extension_combination_cases(
+                addresses)
+        # InitializeMint2 data and legacy form.
+        self.assertEqual(cases[0][1][2][:2],
+                         bytes([20, behavior.DECIMALS]))
+        self.assertEqual(cases[2][1][2][:2],
+                         bytes([0, behavior.DECIMALS]))
+        self.assertEqual(cases[3][1][2][1], 0)
+        self.assertEqual(cases[4][1][2][1], 9)
+        self.assertEqual(cases[5][1][2][1], 18)
+        pubkeys = {role: addresses[role] for role in
+                   ("multisig", "holder", "mint_key",
+                    "freeze_key")}
+        interest = {
+            "initialization_timestamp": 100,
+            "pre_update_average_rate": 500,
+            "last_update_timestamp": 100,
+            "current_rate": 500}
+        for role, types in \
+                test_validator.IEC_SPARE_TYPES.items():
+            for model in (cases[0][5], cases[-1][5]):
+                data = test_validator \
+                    .invalid_extension_combination_spare_bytes(
+                        role, model, pubkeys, 7,
+                        interest)
+                self.assertEqual(
+                    len(data),
+                    test_validator.IEC_SPARE_LENS[role])
+                self.assertEqual(data[165], 0)
+                decoded = test_validator \
+                    .invalid_extension_combination_decode(
+                        data)
+                self.assertEqual(decoded["types"], types)
+        self.assertIsNone(test_validator
+                          .invalid_extension_combination_decode(
+                              bytes(165)))
+
+    def _multisig_invalid_combination_leg(self):
+        cases = test_validator \
+            .multisig_invalid_extension_combination_cases(
+                self
+                ._multisig_invalid_combination_addresses())
+        pinned = {}
+        for label, _ix, ok, _r, _s, _m in cases:
+            if ok:
+                continue
+            if "initialize-mint" in label:
+                pinned[label] = ("Custom", 51)
+            elif label == "mint-to-wrong-authority":
+                pinned[label] = ("Custom", 4)
+            elif "wrong-decimals" in label:
+                pinned[label] = ("Custom", 18)
+            elif "frozen" in label:
+                pinned[label] = ("Custom", 17)
+            else:
+                pinned[label] = (
+                    "MissingRequiredSignature", None)
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": ["member-a", "member-b",
+                        "member-c"],
+            "multisig_account": "multisig",
+            "mint": "mint", "src": "src", "dst": "dst",
+            "mint_len": 82, "account_len": 165,
+            "spare_lens": dict(
+                test_validator.IEC_SPARE_LENS),
+            "spare_types": {
+                role: list(types) for role, types in
+                test_validator.IEC_SPARE_TYPES.items()},
+            "invalid_combination_error_code": 51,
+            "src_owner": "holder",
+            "dst_owner": "holder",
+            "holder_account": "holder",
+            "supply_after": 961353,
+            "src_amount_after": 854343,
+            "dst_amount_after": 107010,
+            "mint_authority_after": "holder",
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": pinned.get(
+                     label, (None, None))[0]
+                     if not ok else None,
+                 "error_code": pinned.get(
+                     label, (None, None))[1]
+                     if not ok else None,
+                 "signers": list(signers),
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for label, _ix, ok, _r, signers, model
+                in cases]}
+
+    def test_multisig_invalid_combination_gate(self):
+        gate = test_validator \
+            ._multisig_invalid_extension_combination_leg_ok
+        leg = self._multisig_invalid_combination_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1}))
+        self.assertFalse(gate(
+            {**leg, "mint_authority_after":
+              "multisig"}))
+        self.assertFalse(gate(
+            {**leg, "invalid_combination_error_code":
+              50}))
+        self.assertFalse(gate(
+            {**leg, "spare_types": {
+                **leg["spare_types"],
+                "spare_a": [4]}}))
+        self.assertFalse(gate(
+            {**leg, "src_owner": "multisig"}))
+
+    def test_multisig_invalid_combination_mutations(
+            self):
+        gate = test_validator \
+            ._multisig_invalid_extension_combination_leg_ok
+        leg = self._multisig_invalid_combination_leg()
+        for index in (0, 6, 12, 18, 24, 31, 40, 44,
+                      46, 50, 52):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index in (30, 32, 34, 36, 38, 45, 47, 48,
+                      49, 51, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 6}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index, kind, code in (
+                (0, "Custom", 50),
+                (44, "Custom", None),
+                (46, "Custom", 17)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+
+    def test_multisig_invalid_combination_registry(
+            self):
+        self.assertIn(
+            "token_2022_multisig"
+            "_invalid_extension_combination",
+            test_validator.LEG_NAMES)
+        self.assertEqual(
+            test_validator.LEG_RESULT_VARS[
+                "token_2022_multisig"
+                "_invalid_extension_combination"],
+            "multisig_invalid_extension_combination")
+        self.assertNotIn(
+            "token_multisig"
+            "_invalid_extension_combination",
+            test_validator.LEG_NAMES)
+        self.assertNotIn(
+            "token_2022_multisig"
+            "_invalid_extension_combination",
+            test_validator.LEG_DEPENDENCIES)
+        self.assertEqual(
+            test_validator.IEC_INVALID_COMBINATION_CODE,
+            51)
+        self.assertEqual(
+            test_validator.IEC_SPARE_TYPES["spare_e"],
+            [10, 25])
+
     def _multisig_confidential_fee_mint_burn_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "freeze_key",
