@@ -19337,6 +19337,284 @@ def check_token_2022_multisig_mnpcfdps(
  29], cp
 
 
+def check_token_2022_multisig_mnpcfdpsc(
+        out):
+    cp = out["token_2022_multisig_memo_nontransferable"
+             "_pausable_cpi_guard_transfer_fee"
+             "_default_state_permanent_delegate"
+             "_scaled_ui_amount"]
+    assert cp["preload"] == "agave genesis --bpf-program", cp
+    assert cp["all_agree"] and cp["pre_state_match"], cp
+    assert cp["mint_len"] == 456, cp
+    assert cp["account_len"] == 195, cp
+    assert cp["required_account_len"] == 190, cp
+    assert cp["paused_after"] is True, cp
+    assert cp["default_state_after"] == 1, cp
+    assert cp["permanent_delegate_before"] == cp["holder_account"], cp
+    assert cp["permanent_delegate_after"] == cp["multisig_account"], cp
+    assert cp["permanent_delegate_decoded"] == cp["multisig_account"], cp
+    assert cp["delegated_amount_after"] == 50000, cp
+    assert cp["freeze_authority_after"] is None, cp
+    assert cp["multiplier_authority_before"] == cp["multisig_account"], cp
+    assert cp["multiplier_authority_after"] is None, cp
+    assert cp["multiplier_authority_decoded"] is None, cp
+    assert cp["mint_close_authority_before"] == cp["multisig_account"], cp
+    assert cp["mint_close_authority_after"] == "holder", cp
+    assert cp["mint_close_authority_decoded"] == cp["holder_account"], cp
+    assert cp["mint_has_supply_error_code"] == 28, cp
+    assert cp["initial_multiplier"] == 2.5, cp
+    assert cp["multiplier_after"] == 4.0, cp
+    assert cp["multiplier_decoded"] == 4.0, cp
+    assert cp["memo_dst_after"] is True, cp
+    assert cp["guard_src_after"] is True, cp
+    assert cp["non_transferable_error_code"] == 37, cp
+    assert cp["memo_required_error_code"] == 36, cp
+    assert cp["cpi_guard_locked_error_code"] == 42, cp
+    assert cp["burn_locked_error_code"] == 43, cp
+    assert cp["close_locked_error_code"] == 44, cp
+    assert cp["approve_locked_error_code"] == 45, cp
+    assert cp["mint_paused_error_code"] == 67, cp
+    assert cp["mint_required_error_code"] == 31, cp
+    assert cp["fee_mismatch_error_code"] == 32, cp
+    assert cp["frozen_error_code"] == 17, cp
+    assert cp["supply_after"] == 988017, cp
+    assert cp["src_amount_after"] == 984997, cp
+    assert cp["dst_amount_after"] == 3007, cp
+    assert cp["fee_dst_amount_after"] == 13, cp
+    assert cp["harvested_amount"] == 0, cp
+    assert cp["spare_closed"] is True, cp
+    assert cp["src_tail_hex"] == (
+        "020200080000000000000000000d000000070000001b"
+        "0000000b00010001"), cp
+    assert cp["dst_tail_hex"] == (
+        "020200080000000000000000000d000000070000001b"
+        "0000000800010001"), cp
+    assert [c["label"] for c in cp["cases"]] == [
+ 'get-account-data-size',
+ 'reinitialize-mint-close-authority',
+ 'reinitialize-transfer-fee-config',
+ 'reinitialize-scaled-ui-amount',
+ 'permanent-delegate-correct-fee-frozen-src-by-default',
+ 'direct-wrong-fee-frozen-src-by-default',
+ 'transfer-plain-frozen-src-by-default',
+ 'cpi-with-fee-frozen-src-by-default',
+ 'mint-to-frozen-dst-by-default',
+ 'permanent-delegate-burn-frozen-src-by-default',
+ 'update-default-state-wrong-authority',
+ 'update-default-state-to-initialized',
+ 'direct-correct-fee-frozen-src-after-default-update',
+ 'thaw-src',
+ 'thaw-dst',
+ 'permanent-delegate-correct-fee-thawed-before-gates',
+ 'close-mint-wrong-authority',
+ 'approve-direct-thawed',
+ 'enable-memo-one-member',
+ 'enable-memo-two-members',
+ 'update-multiplier-one-member-gated',
+ 'enable-cpi-guard-src-two-members',
+ 'close-mint-one-member',
+ 'permanent-delegate-cpi-correct-fee-gated-and-locked',
+ 'approve-cpi-while-locked',
+ 'permanent-delegate-burn-cpi-while-locked',
+ 'permanent-delegate-burn-direct-while-locked',
+ 'burn-cpi-owner-insufficient-while-locked',
+ 'mint-to-gated-dst-while-locked',
+ 'pause-two-members-while-gated-and-locked',
+ 'update-multiplier-wrong-authority-paused-gated-and-locked',
+ 'mint-to-while-paused-gated-and-locked',
+ 'permanent-delegate-burn-while-paused-gated-and-locked',
+ 'freeze-dst-while-paused-gated-and-locked',
+ 'close-mint-two-members-while-paused-gated-and-locked',
+ 'update-multiplier-two-members-while-paused-gated-and-locked',
+ 'thaw-dst-while-paused-gated-and-locked',
+ 'thaw-spare-while-paused',
+ 'enable-cpi-guard-spare-while-paused',
+ 'close-spare-cpi-while-paused-and-locked',
+ 'close-spare-direct-while-paused-and-locked',
+ 'resume-two-members-while-gated-and-locked',
+ 'rotate-permanent-delegate-to-multisig',
+ 'set-transfer-fee-two-members',
+ 'rotate-multiplier-authority-to-new-key-while-locked',
+ 'rotate-mint-close-authority-to-holder',
+ 'close-mint-by-holder-with-supply',
+ 'pause-again-two-members-while-gated',
+ 'clear-pause-authority-while-paused',
+ 'resume-after-pause-clear',
+ 'freeze-dst-again-stranded-paused',
+ 'clear-freeze-authority-while-dst-frozen',
+ 'clear-multiplier-authority-stranded-paused',
+ 'update-multiplier-after-clear-stranded-paused'], cp
+    assert [c["actual_ok"] for c in cp["cases"]] == [
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ False,
+ False,
+ True,
+ False,
+ True,
+ False,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ True,
+ True,
+ False,
+ True,
+ True,
+ True,
+ True,
+ True,
+ True,
+ False,
+ True,
+ True,
+ False,
+ True,
+ True,
+ True,
+ False,
+ ], cp
+    assert [c["error_kind"] for c in cp["cases"]] == [
+
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'MissingRequiredSignature',
+ None,
+ 'MissingRequiredSignature',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ 'Custom',
+ None,
+ None,
+ None,
+ 'Custom',
+            ], cp
+    assert [c["error_code"] for c in cp["cases"]] == [
+ None,
+ 6,
+ 6,
+ 6,
+ 17,
+ 17,
+ 17,
+ 17,
+ 17,
+ 17,
+ 4,
+ None,
+ 17,
+ None,
+ None,
+ 37,
+ 4,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 37,
+ 45,
+ None,
+ None,
+ 1,
+ None,
+ None,
+ 4,
+ 67,
+ 67,
+ None,
+ 28,
+ None,
+ None,
+ None,
+ None,
+ 44,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 28,
+ None,
+ None,
+ 15,
+ None,
+ None,
+ None,
+ 29,
+ ], cp
+
+
 def check_token_2022_multisig_mnpcgp(out):
     cp = out["token_2022_multisig_memo_nontransferable"
              "_pausable_cpi_guard_permanent_delegate"]
@@ -20317,6 +20595,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_mnpcfdps,
     "token_2022_multisig_memo_nontransferable_pausable_cpi_guard_interest_permanent_delegate":
         check_token_2022_multisig_mnpcig,
+    "token_2022_multisig_memo_nontransferable_pausable_cpi_guard_transfer_fee_default_state_permanent_delegate_scaled_ui_amount_mint_close_authority":
+        check_token_2022_multisig_mnpcfdpsc,
     "token_2022_multisig_nontransferable_pausable":
         check_token_2022_multisig_nontransferable_pausable,
     "token_2022_multisig_nontransferable_cpi_guard":
