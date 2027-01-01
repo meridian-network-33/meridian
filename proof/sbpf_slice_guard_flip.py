@@ -85,7 +85,9 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "memo-slice-guard-"
                  "mismatch-2027-01-01.json",
                  "memo-slice-guard-"
-                 "joint-image-2027-01-01.json")
+                 "joint-image-2027-01-01.json",
+                 "memo-slice-guard-"
+                 "decision-table-2027-01-01.json")
 
 NEW_THEOREMS = [
     "memoFlip_signer_single_cause",

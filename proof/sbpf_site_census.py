@@ -250,7 +250,9 @@ LATER_RECEIPTS = {"memo-deserialize-2026-12-27.json",
                  "memo-slice-guard-"
                  "mismatch-2027-01-01.json",
                  "memo-slice-guard-"
-                 "joint-image-2027-01-01.json"}
+                 "joint-image-2027-01-01.json",
+                 "memo-slice-guard-"
+                 "decision-table-2027-01-01.json"}
 
 NEW_THEOREMS = [
     "mem_distinctSites",
