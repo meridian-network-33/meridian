@@ -2476,3 +2476,46 @@ security metadata absent, behavior
 unchecked, fresh, not audit. Vercel wait
 git only.
 1617 tests.
+
+## 2027-01-01 iteration 90
+Validator: MemoTransfer + NonTransferable +
+Pausable + CpiGuard + PermanentDelegate
+multisig 54 cases, the gate quadruple beside
+a permanent delegate. Modeled: the delegate
+does not bypass non-transferable Custom 37
+like it bypasses the guard lock on burn;
+delegate transfer refuses 37 memo-gated,
+guard-locked, paused Custom 67 and into a
+frozen destination (37 ahead of frozen 17),
+frozen source refuses Custom 17 ahead of 37;
+delegate burn lands direct and through CPI
+while locked, pause gates delegate burn at
+67 ahead of guard burn 43, CPI approve 45,
+close 44, insufficient funds 1 ahead of
+guard burn; delegate rotated from holder to
+the multisig and still cannot move it,
+clearing pause while paused strands the
+mint paused with the memo gate toggleable.
+Modeled precedence, CI shard verifies; flip
+model, checker and tests together if the
+shard proves opposite.
+Bridge: code-by-count determination in
+BridgeDistance, model code determined by
+the cause count alone, code 0 exactly
+count 0, code 1 exactly count 1 or 2,
+equal counts give equal codes,
+correspondence exactly code 0 with count
+0 or a nonzero code with count 1 or 2,
+holds 111 fails 134 over 245 executions,
+census 47.8% equivalence not proved.
+Iter88 CI: tests and validator both green.
+Iter89 CI: tests green, validator workflow
+cancelled, no red to fix here.
+Receipt deBridge DLN Destination
+ninety-third, official docs.debridge.com
+DlnClient destination listing, off-curve
+PDA authority, no verified build record
+under current authority, IDL and security
+metadata absent, behavior unchecked,
+fresh, not audit. Vercel wait git only.
+1632 tests.
