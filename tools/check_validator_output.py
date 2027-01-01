@@ -10058,6 +10058,290 @@ def check_token_2022_multisig_scaled_ui_amount(out):
     ), su
 
 
+def check_token_2022_multisig_confidential_transfer(out):
+    cf = out["token_2022_multisig_confidential_transfer"]
+    assert (
+        cf["preload"] == "agave genesis --bpf-program"
+    ), cf
+    assert cf["all_agree"] and cf["pre_state_match"], cf
+    assert test_validator \
+        ._multisig_confidential_transfer_leg_ok(cf), cf
+    assert (
+        cf["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), cf
+    assert (
+        cf["multisig_len"] == 355 and
+        len(set(cf["members"])) == 3
+    ), cf
+    assert (
+        cf["mint_len"] == 235 and cf["account_len"] == 165
+    ), cf
+    assert (
+        cf["confidential_authority_before"] ==
+        cf["multisig_account"] and
+        cf["confidential_authority_rotated_to"] !=
+        cf["multisig_account"] and
+        cf["confidential_authority_after"] is None and
+        cf["confidential_authority_decoded"] is None
+    ), cf
+    assert (
+        cf["auto_approve_after"] is True and
+        cf["auto_approve_decoded"] is True and
+        cf["auditor_after_hex"] ==
+        cf["auditor_decoded_hex"] and
+        cf["spare_authority_after"] ==
+        cf["multisig_account"] and
+        cf["spare_auto_approve_after"] is False
+    ), cf
+    assert (
+        cf["authority_type"] == 9 and
+        cf["no_authority_error_code"] == 29 and
+        cf["authority_not_supported_error_code"] == 15
+    ), cf
+    assert (
+        cf["supply_after"] == 963788 and
+        cf["src_amount_after"] == 832766 and
+        cf["dst_amount_after"] == 131022
+    ), cf
+    assert (
+        cf["mint_tail_hex"] ==
+        "0104004100" + "00" * 32 + "01" +
+        cf["auditor_after_hex"]
+    ), cf
+    assert (
+        [c["label"] for c in cf["cases"]] == ['initialize-spare-no-authority-auto',
+ 'initialize-spare-again-overwrites',
+ 'initialize-again-on-mint',
+ 'update-unknown-subdiscriminant',
+ 'update-by-multisig-one-member',
+ 'update-by-multisig-two-members',
+ 'update-by-multisig-three-members',
+ 'update-by-multisig-duplicate-authority',
+ 'update-wrong-authority-holder-signed',
+ 'update-wrong-authority-unsigned',
+ 'transfer-checked-raw',
+ 'transfer-plain-raw',
+ 'mint-to',
+ 'burn-checked',
+ 'approve-account-unconfigured-by-multisig',
+ 'rotate-one-member',
+ 'rotate-duplicate-member',
+ 'rotate-member-and-nonmember',
+ 'rotate-unsigned-beside-one-member',
+ 'rotate-wrong-authority',
+ 'rotate-two-members-to-new-key',
+ 'update-by-former-multisig-two-members',
+ 'update-by-new-key-auto-auditor-2',
+ 'update-by-new-key-manual-no-auditor',
+ 'approve-account-unconfigured-by-new-key',
+ 'rotate-back-by-new-key-to-multisig',
+ 'update-by-multisig-two-members-again',
+ 'rotate-two-members-to-holder',
+ 'update-by-holder-auto-auditor-1',
+ 'rotate-by-holder-to-new-key',
+ 'freeze-source',
+ 'transfer-checked-frozen',
+ 'mint-to-frozen-source',
+ 'burn-checked-frozen',
+ 'thaw-source',
+ 'transfer-checked-after-thaw',
+ 'rotate-by-new-key-to-multisig',
+ 'clear-one-member',
+ 'clear-duplicate-member',
+ 'clear-member-and-nonmember',
+ 'clear-unsigned-beside-one-member',
+ 'clear-wrong-authority',
+ 'clear-two-members',
+ 'update-after-clear-multisig',
+ 'update-after-clear-new-key',
+ 'rotate-after-clear',
+ 'clear-again-after-clear',
+ 'approve-account-after-clear',
+ 'transfer-checked-after-clear',
+ 'mint-to-after-clear',
+ 'burn-checked-after-clear',
+ 'transfer-plain-after-clear',
+ 'initialize-again-on-mint-after-clear',
+ 'update-unknown-subdiscriminant-after-clear']
+    ), cf
+    assert (
+        [c["actual_ok"] for c in cf["cases"]] == [True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ False,
+ True,
+ False,
+ True,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ True,
+ False,
+ False]
+    ), cf
+    missing = "MissingRequiredSignature"
+    kinds = [None,
+ None,
+ 'Custom',
+ 'Custom',
+ missing,
+ missing,
+ missing,
+ missing,
+ 'Custom',
+ missing,
+ None,
+ None,
+ None,
+ None,
+ 'APPROVE',
+ missing,
+ missing,
+ missing,
+ missing,
+ 'Custom',
+ None,
+ missing,
+ None,
+ None,
+ 'APPROVE',
+ None,
+ missing,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ missing,
+ missing,
+ missing,
+ missing,
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'APPROVE',
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom']
+    codes = [None,
+ None,
+ 6,
+ 12,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 17,
+ 17,
+ 17,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ 29,
+ 29,
+ 15,
+ 15,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 6,
+ 12]
+    assert all(
+        (kind == "APPROVE"
+         and c["error_kind"] is not None)
+        or c["error_kind"] == kind
+        for c, kind in zip(cf["cases"], kinds,
+                           strict=True)), cf
+    assert all(
+        kind == "APPROVE" or c["error_code"] == code
+        for c, kind, code in zip(
+            cf["cases"], kinds, codes, strict=True)), cf
+
+
 def check_token_2022_multisig_scaled_ui_amount_schedule(out):
     su = out[
         "token_2022_multisig_scaled_ui_amount_schedule"]
@@ -22621,6 +22905,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_cpi_guard_permanent_delegate,
     "token_2022_multisig_scaled_ui_amount":
         check_token_2022_multisig_scaled_ui_amount,
+    "token_2022_multisig_confidential_transfer":
+        check_token_2022_multisig_confidential_transfer,
     "token_2022_multisig_scaled_ui_amount_schedule":
         check_token_2022_multisig_scaled_ui_amount_schedule,
     "token_2022_multisig_scaled_ui_amount_transfer_fee":

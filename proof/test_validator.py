@@ -3052,6 +3052,7 @@ LEG_NAMES = (
     "_group_pointer_token_group"
     "_transfer_hook_group_member_pointer"
     "_token_group_member",
+    "token_2022_multisig_confidential_transfer",
     "address_lookup_table",
     "address_lookup_table_close_cap",
     "v0_lookup_table",
@@ -3327,6 +3328,8 @@ LEG_RESULT_VARS = {
     "_transfer_hook_group_member_pointer"
     "_token_group_member":
         "multisig_mnpcfdpicmgthgm",
+    "token_2022_multisig_confidential_transfer":
+        "multisig_confidential_transfer",
     "address_lookup_table": "lookup_table",
     "address_lookup_table_close_cap":
         "lookup_table_close_cap",
@@ -32208,6 +32211,953 @@ def _multisig_scaled_ui_amount_leg(url, payer):
         and final_model["multiplier_authority"] is None
         and final_model["multiplier"]
             == SCALED_UI_FINAL_MULTIPLIER
+        and final_model["supply"]
+            == final_model["src_amount"]
+            + final_model["dst_amount"])
+    return leg
+
+
+# --- pinned Token-2022 confidential-transfer multisig leg ---
+# Standalone, not stacked: the sixteen-extension stack
+# carries TransferFeeConfig and NonTransferable, and
+# stacking ConfidentialTransferMint there would also
+# require ConfidentialTransferFeeConfig and
+# ConfidentialMintBurn, whose mint/burn conversion
+# rules reject the standard MintTo and Burn the stack
+# relies on. The pinned fixture carries the
+# confidential-transfer processor, so this leg starts
+# the family on its own: one 235-byte mint carrying
+# only ConfidentialTransferMint (type 4, 65-byte value:
+# authority, auto-approve flag, auditor ElGamal
+# pubkey), initialized before InitializeMint2 with a
+# 2-of-3 multisig as confidential authority beside
+# plain mint and freeze authorities; the holder's
+# accounts stay plain 165-byte accounts with no
+# ConfidentialTransferAccount tail, and a spare
+# 235-byte mint samples initialization (a no-authority
+# initialize lands, initializing again overwrites in
+# place while the base mint is uninitialized, the
+# live mint refuses Custom 6). UpdateMint checks the
+# authority account itself is a signer before it
+# checks the key, so the multisig cannot update even
+# at or above threshold (MissingRequiredSignature
+# with one, two, or three members beside it, and with
+# the multisig listed twice), a signed wrong authority
+# is Custom 4, and an unsigned wrong authority is
+# MissingRequiredSignature first. Approving the
+# unconfigured source account refuses under either
+# authority; the exact refusal is not pinned, only
+# that it refuses with state unchanged.
+# SetAuthority type 9 does take the multisig form:
+# rotating refuses the threshold shapes and a wrong
+# authority, lands at threshold, and only then can a
+# plain key update the auto-approve flag and auditor
+# alone, rotate back, and hand the authority to the
+# holder in turn. Clearing at threshold strands the
+# configuration: updating afterwards is Custom 29
+# (NoAuthorityExists) under either former authority,
+# rotating and clearing again are Custom 15
+# (AuthorityTypeNotSupported), and an unknown
+# subdiscriminant is Custom 12. Raw checked and plain
+# transfers, MintTo, and checked burns move the raw
+# units named throughout, freeze gates transfer, mint,
+# and burn (Custom 17) until thaw, and movement keeps
+# landing after the clear. Every refusal leaves every
+# watched account's bytes and lamports unchanged,
+# exact modeled bytes after every case. Configuring a
+# confidential account, deposit, withdraw, and
+# confidential transfer with their ZK proofs, the
+# confidential transfer fee, and confidential
+# mint/burn are not exercised; the auditor bytes are
+# opaque modeled patterns, no secret is claimed.
+CONFIDENTIAL_MINT_LEN = 235
+CONFIDENTIAL_ACCOUNT_LEN = 165
+CONFIDENTIAL_SRC_AMOUNT = 1_000_000
+CONFIDENTIAL_DST_AMOUNT_BEFORE = 7
+CONFIDENTIAL_TRANSFER_AMOUNT = 100_003
+CONFIDENTIAL_PLAIN_TRANSFER_AMOUNT = 2_003
+CONFIDENTIAL_MINT_AMOUNT = 7_000
+CONFIDENTIAL_BURN_AMOUNT = 45_654
+CONFIDENTIAL_AFTER_THAW_TRANSFER_AMOUNT = 3_003
+CONFIDENTIAL_AFTER_CLEAR_TRANSFER_AMOUNT = 10_003
+CONFIDENTIAL_AFTER_CLEAR_BURN_AMOUNT = 4_565
+CONFIDENTIAL_AUTHORITY_TYPE = 9
+CONFIDENTIAL_NO_AUTHORITY_CODE = 29
+CONFIDENTIAL_AUTHORITY_NOT_SUPPORTED_CODE = 15
+CONFIDENTIAL_AUDITOR_1 = bytes(range(1, 33))
+CONFIDENTIAL_AUDITOR_2 = bytes(range(33, 65))
+CONFIDENTIAL_AUDITORS = {
+    "auditor_1": CONFIDENTIAL_AUDITOR_1,
+    "auditor_2": CONFIDENTIAL_AUDITOR_2,
+}
+
+
+def initialize_confidential_transfer_instruction(
+        mint, authority, auto_approve, auditor):
+    """ConfidentialTransfer InitializeMint tuple. Pure.
+    Data [27, 0] plus the authority as a plain
+    OptionalNonZeroPubkey (zero bytes for None), the
+    auto-approve PodBool byte, and the auditor ElGamal
+    pubkey (zero bytes for None); the mint alone,
+    writable, before InitializeMint."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(mint, False, True)],
+            bytes([27, 0])
+            + (authority if authority else bytes(32))
+            + bytes([1 if auto_approve else 0])
+            + (auditor if auditor else bytes(32)))
+
+
+def update_confidential_transfer_instruction(
+        mint, authority, signer_accounts, auto_approve,
+        auditor, authority_signer=False,
+        subdiscriminant=1):
+    """ConfidentialTransfer UpdateMint tuple. Pure.
+    Data [27, 1] plus the auto-approve byte and the
+    auditor pubkey; accounts are the mint writable,
+    the authority, then any signer accounts listed
+    beside it. authority_signer is the single-key
+    form; subdiscriminant overrides the second byte,
+    for the unknown-subdiscriminant refusal."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(mint, False, True),
+             (authority, authority_signer, False)]
+            + [(pubkey, signer, False)
+               for pubkey, signer in signer_accounts],
+            bytes([27, subdiscriminant,
+                   1 if auto_approve else 0])
+            + (auditor if auditor else bytes(32)))
+
+
+def approve_confidential_transfer_instruction(
+        mint, account, authority, signer_accounts,
+        authority_signer=False):
+    """ConfidentialTransfer ApproveAccount tuple. Pure.
+    Data [27, 3]; accounts are the mint, the account
+    to approve writable, the authority, then any
+    signer accounts listed beside it."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(mint, False, False),
+             (account, False, True),
+             (authority, authority_signer, False)]
+            + [(pubkey, signer, False)
+               for pubkey, signer in signer_accounts],
+            bytes([27, 3]))
+
+
+def confidential_transfer_mint_bytes(model, pubkeys):
+    """Exact modeled bytes of the 235-byte mint. Pure.
+    The 82-byte base mint (plain mint and freeze
+    authorities) zero-padded to 165 bytes, account
+    type 1, then the ConfidentialTransferMint TLV:
+    type 4, length 65, the authority pubkey (zeroed
+    once cleared), the auto-approve byte, and the
+    auditor pubkey (zeroed when none)."""
+    authority = model["confidential_authority"]
+    auditor = model["auditor"]
+    return (behavior.encode_mint({
+                "initialized": True,
+                "decimals": behavior.DECIMALS,
+                "supply": model["supply"],
+                "mint_authority": pubkeys["mint_key"],
+                "freeze_authority": pubkeys["freeze_key"]})
+            + bytes(165 - behavior.MINT_LEN)
+            + bytes([1])
+            + struct.pack("<HH", 4, 65)
+            + (pubkeys[authority] if authority
+               else bytes(32))
+            + bytes([1 if model["auto_approve"] else 0])
+            + (CONFIDENTIAL_AUDITORS[auditor]
+               if auditor else bytes(32)))
+
+
+def confidential_transfer_spare_bytes(model, pubkeys):
+    """Exact modeled bytes of the spare 235-byte mint.
+    Pure. Blank until its extension initializes; then
+    the zero base mint and padding, account type 0
+    (the base mint never initializes), and the same
+    type-4 TLV."""
+    if model["spare_auto_approve"] is None:
+        return bytes(CONFIDENTIAL_MINT_LEN)
+    authority = model["spare_authority"]
+    auditor = model["spare_auditor"]
+    return (bytes(behavior.ACCOUNT_LEN)
+            + bytes([0])
+            + struct.pack("<HH", 4, 65)
+            + (pubkeys[authority] if authority
+               else bytes(32))
+            + bytes([1 if model["spare_auto_approve"]
+                     else 0])
+            + (CONFIDENTIAL_AUDITORS[auditor]
+               if auditor else bytes(32)))
+
+
+def confidential_transfer_mint_decode(data):
+    """Decoded ConfidentialTransferMint fields of a
+    modeled 235-byte mint, or None if the tail is not
+    account type 1 then the 65-byte type-4 TLV. Pure.
+    Authority and auditor decode as raw pubkeys, None
+    once zeroed."""
+    if not data or len(data) != CONFIDENTIAL_MINT_LEN:
+        return None
+    if data[behavior.ACCOUNT_LEN] != 1:
+        return None
+    kind, size = struct.unpack_from(
+        "<HH", data, behavior.ACCOUNT_LEN + 1)
+    if (kind, size) != (4, 65):
+        return None
+    pos = behavior.ACCOUNT_LEN + 5
+    authority = data[pos:pos + 32]
+    auditor = data[pos + 33:pos + 65]
+    return {
+        "confidential_authority": (
+            None if authority == bytes(32) else authority),
+        "auto_approve": bool(data[pos + 32]),
+        "auditor": (
+            None if auditor == bytes(32) else auditor),
+    }
+
+
+def multisig_confidential_transfer_cases(addresses):
+    """(label, instruction, expect_ok, reason, signers,
+    model) rows. Pure. addresses carries member_a..c,
+    mallory, holder, mint_key, freeze_key, new_key,
+    multisig, mint, spare, src, and dst. The multisig
+    is already initialized 2-of-3 and is the mint's
+    confidential authority with auto-approve off and
+    auditor_1 set; mint_key and freeze_key are the
+    plain mint and freeze authorities, the holder owns
+    plain source and destination accounts, and the
+    spare mint is blank. Model is the exact state
+    after the case: supply, source and destination
+    amounts, source state (1 initialized, 2 frozen),
+    which role holds the confidential authority (None
+    once cleared), the auto-approve flag, which
+    auditor pattern is set, and the spare mint's
+    authority, flag, and auditor. Each refusal differs
+    from a succeeding instruction in one respect --
+    signer set, repetition, authority account, frozen
+    state, or a cleared authority -- so the refusal is
+    attributable to that one difference. The approve
+    refusals pin no error code: the source carries no
+    ConfidentialTransferAccount tail to approve."""
+    members = [addresses[role] for role in
+               ("member_a", "member_b", "member_c")]
+    a, b, c = members
+    multisig = addresses["multisig"]
+    mint, spare = addresses["mint"], addresses["spare"]
+    src, dst = addresses["src"], addresses["dst"]
+    mallory = addresses["mallory"]
+    holder = addresses["holder"]
+    mint_key = addresses["mint_key"]
+    freeze_key = addresses["freeze_key"]
+    new_key = addresses["new_key"]
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    state = {
+        "supply": CONFIDENTIAL_SRC_AMOUNT
+        + CONFIDENTIAL_DST_AMOUNT_BEFORE,
+        "src_amount": CONFIDENTIAL_SRC_AMOUNT,
+        "dst_amount": CONFIDENTIAL_DST_AMOUNT_BEFORE,
+        "src_state": 1,
+        "confidential_authority": "multisig",
+        "auto_approve": False,
+        "auditor": "auditor_1",
+        "spare_authority": None,
+        "spare_auto_approve": None,
+        "spare_auditor": None,
+    }
+    rows = []
+
+    def add(label, instruction, expect_ok, reason,
+            signers, **changes):
+        state.update(changes)
+        rows.append((label, instruction, expect_ok,
+                     reason, signers, dict(state)))
+
+    def init(target, authority, auto, auditor):
+        return initialize_confidential_transfer_instruction(
+            target, authority, auto,
+            CONFIDENTIAL_AUDITORS.get(auditor))
+
+    def update(authority, signer_accounts, auto, auditor,
+               authority_signer=False, subdiscriminant=1):
+        return update_confidential_transfer_instruction(
+            mint, authority, signer_accounts, auto,
+            CONFIDENTIAL_AUDITORS.get(auditor),
+            authority_signer=authority_signer,
+            subdiscriminant=subdiscriminant)
+
+    def approve(authority, signer_accounts,
+                authority_signer=False):
+        return approve_confidential_transfer_instruction(
+            mint, src, authority, signer_accounts,
+            authority_signer=authority_signer)
+
+    def rotate(authority, signer_accounts, new_authority,
+               authority_signer=False):
+        return multisig_set_authority_instruction(
+            mint, authority, signer_accounts,
+            CONFIDENTIAL_AUTHORITY_TYPE, new_authority,
+            token_2022,
+            authority_signer=authority_signer)
+
+    def transfer(amount):
+        return multisig_transfer_instruction(
+            src, mint, dst, holder, [(holder, True)],
+            amount, token_2022)
+
+    missing = ("UpdateMint checks the authority "
+               "account itself is a signer before "
+               "the key, so members beside the "
+               "unsigned multisig do not count")
+    wrong = ("the authority account is not the mint's "
+             "confidential authority")
+    cleared = ("the confidential authority was "
+               "cleared; no account can update, "
+               "rotate, or clear it")
+    unconfigured = ("the source account carries no "
+                    "ConfidentialTransferAccount "
+                    "tail to approve")
+    threshold = ("below the 2-of-3 threshold, a "
+                 "duplicate, a nonmember, or an "
+                 "unsigned member does not rotate "
+                 "or clear the authority")
+    frozen = "the source account is frozen"
+
+    # Initialization shapes on the spare mint, then the
+    # live mint refusing, and an unknown subdiscriminant.
+    add("initialize-spare-no-authority-auto",
+        init(spare, None, True, None),
+        True, None, (),
+        spare_authority=None, spare_auto_approve=True,
+        spare_auditor=None)
+    add("initialize-spare-again-overwrites",
+        init(spare, multisig, False, "auditor_2"),
+        True, None, (),
+        spare_authority="multisig",
+        spare_auto_approve=False,
+        spare_auditor="auditor_2")
+    add("initialize-again-on-mint",
+        init(mint, multisig, True, "auditor_2"),
+        False, "the mint is already initialized", ())
+    add("update-unknown-subdiscriminant",
+        update(multisig, [(a, True), (b, True)], True,
+               "auditor_2", subdiscriminant=99),
+        False, "unknown confidential subdiscriminant",
+        ("member_a", "member_b"))
+    # The multisig cannot update at any member count;
+    # signer presence is checked before the key.
+    add("update-by-multisig-one-member",
+        update(multisig, [(a, True)], True, "auditor_2"),
+        False, missing, ("member_a",))
+    add("update-by-multisig-two-members",
+        update(multisig, [(a, True), (b, True)], True,
+               "auditor_2"),
+        False, missing, ("member_a", "member_b"))
+    add("update-by-multisig-three-members",
+        update(multisig, [(a, True), (b, True),
+                          (c, True)], True, "auditor_2"),
+        False, missing,
+        ("member_a", "member_b", "member_c"))
+    add("update-by-multisig-duplicate-authority",
+        update(multisig, [(multisig, False), (a, True),
+                          (b, True)], True, "auditor_2"),
+        False, missing, ("member_a", "member_b"))
+    add("update-wrong-authority-holder-signed",
+        update(holder, [], True, "auditor_2",
+               authority_signer=True),
+        False, wrong, ("holder",))
+    add("update-wrong-authority-unsigned",
+        update(holder, [(a, True), (b, True)], True,
+               "auditor_2"),
+        False, missing, ("member_a", "member_b"))
+    # Raw movement under the unconfigured accounts.
+    add("transfer-checked-raw",
+        transfer(CONFIDENTIAL_TRANSFER_AMOUNT),
+        True, None, ("holder",),
+        src_amount=state["src_amount"]
+        - CONFIDENTIAL_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONFIDENTIAL_TRANSFER_AMOUNT)
+    add("transfer-plain-raw",
+        multisig_plain_transfer_instruction(
+            src, dst, holder, [(holder, True)],
+            CONFIDENTIAL_PLAIN_TRANSFER_AMOUNT,
+            token_2022),
+        True, None, ("holder",),
+        src_amount=state["src_amount"]
+        - CONFIDENTIAL_PLAIN_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONFIDENTIAL_PLAIN_TRANSFER_AMOUNT)
+    add("mint-to",
+        multisig_mint_instruction(
+            mint, dst, mint_key, [],
+            CONFIDENTIAL_MINT_AMOUNT, token_2022,
+            authority_signer=True),
+        True, None, ("mint_key",),
+        supply=state["supply"] + CONFIDENTIAL_MINT_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONFIDENTIAL_MINT_AMOUNT)
+    add("burn-checked",
+        multisig_burn_instruction(
+            src, mint, holder, [],
+            CONFIDENTIAL_BURN_AMOUNT, token_2022,
+            authority_signer=True, checked=True),
+        True, None, ("holder",),
+        supply=state["supply"] - CONFIDENTIAL_BURN_AMOUNT,
+        src_amount=state["src_amount"]
+        - CONFIDENTIAL_BURN_AMOUNT)
+    add("approve-account-unconfigured-by-multisig",
+        approve(multisig, [(a, True), (b, True)]),
+        False, unconfigured, ("member_a", "member_b"))
+    # SetAuthority type 9 takes the multisig form.
+    add("rotate-one-member",
+        rotate(multisig, [(a, True)], new_key),
+        False, threshold, ("member_a",))
+    add("rotate-duplicate-member",
+        rotate(multisig, [(a, True), (a, True)], new_key),
+        False, threshold, ("member_a",))
+    add("rotate-member-and-nonmember",
+        rotate(multisig, [(a, True), (mallory, True)],
+               new_key),
+        False, threshold, ("member_a", "mallory"))
+    add("rotate-unsigned-beside-one-member",
+        rotate(multisig, [(a, False), (b, True)],
+               new_key),
+        False, threshold, ("member_b",))
+    add("rotate-wrong-authority",
+        rotate(holder, [], new_key,
+               authority_signer=True),
+        False, wrong, ("holder",))
+    add("rotate-two-members-to-new-key",
+        rotate(multisig, [(a, True), (b, True)], new_key),
+        True, None, ("member_a", "member_b"),
+        confidential_authority="new_key")
+    add("update-by-former-multisig-two-members",
+        update(multisig, [(a, True), (b, True)], True,
+               "auditor_2"),
+        False, missing, ("member_a", "member_b"))
+    add("update-by-new-key-auto-auditor-2",
+        update(new_key, [], True, "auditor_2",
+               authority_signer=True),
+        True, None, ("new_key",),
+        auto_approve=True, auditor="auditor_2")
+    add("update-by-new-key-manual-no-auditor",
+        update(new_key, [], False, None,
+               authority_signer=True),
+        True, None, ("new_key",),
+        auto_approve=False, auditor=None)
+    add("approve-account-unconfigured-by-new-key",
+        approve(new_key, [], authority_signer=True),
+        False, unconfigured, ("new_key",))
+    add("rotate-back-by-new-key-to-multisig",
+        rotate(new_key, [], multisig,
+               authority_signer=True),
+        True, None, ("new_key",),
+        confidential_authority="multisig")
+    add("update-by-multisig-two-members-again",
+        update(multisig, [(b, True), (c, True)], True,
+               "auditor_1"),
+        False, missing, ("member_b", "member_c"))
+    add("rotate-two-members-to-holder",
+        rotate(multisig, [(b, True), (c, True)], holder),
+        True, None, ("member_b", "member_c"),
+        confidential_authority="holder")
+    add("update-by-holder-auto-auditor-1",
+        update(holder, [], True, "auditor_1",
+               authority_signer=True),
+        True, None, ("holder",),
+        auto_approve=True, auditor="auditor_1")
+    add("rotate-by-holder-to-new-key",
+        rotate(holder, [], new_key,
+               authority_signer=True),
+        True, None, ("holder",),
+        confidential_authority="new_key")
+    # Freeze gates raw movement until thaw.
+    add("freeze-source",
+        multisig_freeze_instruction(
+            src, mint, freeze_key, [], token_2022,
+            authority_signer=True),
+        True, None, ("freeze_key",), src_state=2)
+    add("transfer-checked-frozen",
+        transfer(CONFIDENTIAL_AFTER_THAW_TRANSFER_AMOUNT),
+        False, frozen, ("holder",))
+    add("mint-to-frozen-source",
+        multisig_mint_instruction(
+            mint, src, mint_key, [],
+            CONFIDENTIAL_MINT_AMOUNT, token_2022,
+            authority_signer=True),
+        False, frozen, ("mint_key",))
+    add("burn-checked-frozen",
+        multisig_burn_instruction(
+            src, mint, holder, [],
+            CONFIDENTIAL_AFTER_CLEAR_BURN_AMOUNT,
+            token_2022, authority_signer=True,
+            checked=True),
+        False, frozen, ("holder",))
+    add("thaw-source",
+        multisig_freeze_instruction(
+            src, mint, freeze_key, [], token_2022,
+            thaw=True, authority_signer=True),
+        True, None, ("freeze_key",), src_state=1)
+    add("transfer-checked-after-thaw",
+        transfer(CONFIDENTIAL_AFTER_THAW_TRANSFER_AMOUNT),
+        True, None, ("holder",),
+        src_amount=state["src_amount"]
+        - CONFIDENTIAL_AFTER_THAW_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONFIDENTIAL_AFTER_THAW_TRANSFER_AMOUNT)
+    # Clearing strands the configuration in place.
+    add("rotate-by-new-key-to-multisig",
+        rotate(new_key, [], multisig,
+               authority_signer=True),
+        True, None, ("new_key",),
+        confidential_authority="multisig")
+    add("clear-one-member",
+        rotate(multisig, [(a, True)], None),
+        False, threshold, ("member_a",))
+    add("clear-duplicate-member",
+        rotate(multisig, [(a, True), (a, True)], None),
+        False, threshold, ("member_a",))
+    add("clear-member-and-nonmember",
+        rotate(multisig, [(a, True), (mallory, True)],
+               None),
+        False, threshold, ("member_a", "mallory"))
+    add("clear-unsigned-beside-one-member",
+        rotate(multisig, [(a, False), (b, True)], None),
+        False, threshold, ("member_b",))
+    add("clear-wrong-authority",
+        rotate(holder, [], None, authority_signer=True),
+        False, wrong, ("holder",))
+    add("clear-two-members",
+        rotate(multisig, [(a, True), (b, True)], None),
+        True, None, ("member_a", "member_b"),
+        confidential_authority=None)
+    add("update-after-clear-multisig",
+        update(multisig, [(a, True), (b, True)], False,
+               None),
+        False, cleared, ("member_a", "member_b"))
+    add("update-after-clear-new-key",
+        update(new_key, [], False, None,
+               authority_signer=True),
+        False, cleared, ("new_key",))
+    add("rotate-after-clear",
+        rotate(multisig, [(a, True), (b, True)], new_key),
+        False, cleared, ("member_a", "member_b"))
+    add("clear-again-after-clear",
+        rotate(multisig, [(b, True), (c, True)], None),
+        False, cleared, ("member_b", "member_c"))
+    add("approve-account-after-clear",
+        approve(multisig, [(a, True), (b, True)]),
+        False, unconfigured, ("member_a", "member_b"))
+    # Raw movement keeps landing after the clear.
+    add("transfer-checked-after-clear",
+        transfer(CONFIDENTIAL_AFTER_CLEAR_TRANSFER_AMOUNT),
+        True, None, ("holder",),
+        src_amount=state["src_amount"]
+        - CONFIDENTIAL_AFTER_CLEAR_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONFIDENTIAL_AFTER_CLEAR_TRANSFER_AMOUNT)
+    add("mint-to-after-clear",
+        multisig_mint_instruction(
+            mint, dst, mint_key, [],
+            CONFIDENTIAL_MINT_AMOUNT, token_2022,
+            authority_signer=True),
+        True, None, ("mint_key",),
+        supply=state["supply"] + CONFIDENTIAL_MINT_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONFIDENTIAL_MINT_AMOUNT)
+    add("burn-checked-after-clear",
+        multisig_burn_instruction(
+            src, mint, holder, [],
+            CONFIDENTIAL_AFTER_CLEAR_BURN_AMOUNT,
+            token_2022, authority_signer=True,
+            checked=True),
+        True, None, ("holder",),
+        supply=state["supply"]
+        - CONFIDENTIAL_AFTER_CLEAR_BURN_AMOUNT,
+        src_amount=state["src_amount"]
+        - CONFIDENTIAL_AFTER_CLEAR_BURN_AMOUNT)
+    add("transfer-plain-after-clear",
+        multisig_plain_transfer_instruction(
+            src, dst, holder, [(holder, True)],
+            CONFIDENTIAL_PLAIN_TRANSFER_AMOUNT,
+            token_2022),
+        True, None, ("holder",),
+        src_amount=state["src_amount"]
+        - CONFIDENTIAL_PLAIN_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONFIDENTIAL_PLAIN_TRANSFER_AMOUNT)
+    add("initialize-again-on-mint-after-clear",
+        init(mint, multisig, False, None),
+        False, "the mint is already initialized", ())
+    add("update-unknown-subdiscriminant-after-clear",
+        update(multisig, [(a, True), (b, True)], False,
+               None, subdiscriminant=99),
+        False, "unknown confidential subdiscriminant",
+        ("member_a", "member_b"))
+    return rows
+
+
+def _multisig_confidential_transfer_leg(url, payer):
+    """Confidential-transfer multisig leg on the
+    validator.
+
+    Setup creates a 355-byte 2-of-3 multisig, a
+    235-byte mint whose ConfidentialTransferMint
+    extension names the multisig as confidential
+    authority with auto-approve off and auditor_1 set
+    (initialized before InitializeMint2, which names
+    plain mint and freeze authorities), a blank spare
+    235-byte mint, and plain 165-byte source and
+    destination accounts owned by a separate holder;
+    the mint key mints the modeled balances in setup.
+    The multisig_confidential_transfer_cases sequence
+    then runs as signed transactions with the
+    validator payer as fee payer only; bytes and
+    lamports of the multisig, the mint, the spare
+    mint, the source, and the destination are read
+    back after every case and compared to the exact
+    modeled state, refusals included. Configuring a
+    confidential account, deposit, withdraw, and
+    confidential transfer with their ZK proofs, the
+    confidential transfer fee, and confidential
+    mint/burn are not exercised."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-confidential-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "spare",
+                     "src", "dst")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers,
+                            instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": CONFIDENTIAL_MINT_LEN,
+              "spare": CONFIDENTIAL_MINT_LEN,
+              "src": CONFIDENTIAL_ACCOUNT_LEN,
+              "dst": CONFIDENTIAL_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url,
+                    "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    spare = account_kps["spare"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-confidential-transfer",
+              [payer], [
+                  initialize_confidential_transfer_instruction(
+                      mint, multisig, False,
+                      CONFIDENTIAL_AUDITOR_1)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, account in (("initialize-src", src),
+                          ("initialize-dst", dst)):
+        send_step(step, [payer], [
+            initialize_account3_instruction(
+                account, mint, holder.pubkey,
+                behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src,
+             CONFIDENTIAL_SRC_AMOUNT),
+            ("mint-dst-amount", dst,
+             CONFIDENTIAL_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+
+    pubkeys = {"multisig": multisig,
+               "new_key": new_key.pubkey,
+               "holder": holder.pubkey,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey}
+
+    def account_bytes(amount, account_state):
+        return behavior.encode_account({
+            "initialized": True, "mint": mint,
+            "owner": holder.pubkey, "amount": amount,
+            "delegate": None, "state": account_state,
+            "is_native": None, "delegated_amount": 0,
+            "close_authority": None})
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M,
+                                       members),
+            "mint": confidential_transfer_mint_bytes(
+                model, pubkeys),
+            "spare": confidential_transfer_spare_bytes(
+                model, pubkeys),
+            "src": account_bytes(model["src_amount"],
+                                 model["src_state"]),
+            "dst": account_bytes(model["dst_amount"], 1),
+        }
+
+    def modeled_lamports(model):
+        return {role: rents[role] for role in spaces}
+
+    watched = {"multisig": multisig, "mint": mint,
+               "spare": spare, "src": src, "dst": dst}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mallory": mallory.pubkey,
+        "holder": holder.pubkey,
+        "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "new_key": new_key.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "freeze_key": freeze_key,
+                  "new_key": new_key}
+    cases = multisig_confidential_transfer_cases(
+        addresses)
+    # The first case initializes the spare mint, so
+    # the pre-state is its model with the spare blank.
+    pre_model = {**cases[0][5],
+                 "spare_authority": None,
+                 "spare_auto_approve": None,
+                 "spare_auditor": None}
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "model": model,
+            "evidence": _tx_evidence(url, sig),
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = confidential_transfer_mint_decode(
+        final["mint"][1]) or {}
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; standalone confidential leg, "
+                "not stacked on the sixteen-extension "
+                "mint, whose TransferFeeConfig and "
+                "NonTransferable would also require "
+                "the confidential fee and "
+                "confidential mint/burn extensions. "
+                "One 2-of-3 multisig is the 235-byte "
+                "mint's confidential authority "
+                "(ConfidentialTransferMint type 4, "
+                "initialized before InitializeMint2, "
+                "auto-approve off, auditor set) "
+                "beside plain mint and freeze "
+                "authorities, the holder owns plain "
+                "165-byte source and destination "
+                "accounts with no confidential tail, "
+                "and a spare 235-byte mint samples "
+                "initialization (no-authority lands, "
+                "initializing again overwrites in "
+                "place while the base mint is "
+                "uninitialized, the live mint "
+                "refuses Custom 6). UpdateMint "
+                "checks the authority account itself "
+                "is a signer before the key, so the "
+                "multisig cannot update with one, "
+                "two, or three members beside it "
+                "(MissingRequiredSignature), a "
+                "signed wrong authority is Custom "
+                "4, and an unsigned wrong authority "
+                "is MissingRequiredSignature first. "
+                "Approving the unconfigured source "
+                "refuses under either authority, "
+                "exact refusal unpinned. "
+                "SetAuthority type 9 takes the "
+                "multisig form: rotating refuses "
+                "the threshold shapes, lands at "
+                "threshold, and a plain key then "
+                "updates alone before rotating "
+                "back and handing over in turn. "
+                "Clearing at threshold strands the "
+                "configuration: updating afterwards "
+                "is Custom 29, rotating and "
+                "clearing again Custom 15, and an "
+                "unknown subdiscriminant Custom "
+                "12. Raw checked and plain "
+                "transfers, MintTo, and checked "
+                "burns move the raw units named, "
+                "freeze gates movement (Custom 17) "
+                "until thaw, and movement keeps "
+                "landing after the clear. The fee "
+                "payer is a separate key and signs "
+                "no case as a member. Configuring "
+                "a confidential account, deposit, "
+                "withdraw, and confidential "
+                "transfer with their ZK proofs, "
+                "the confidential transfer fee, "
+                "and confidential mint/burn are "
+                "not exercised; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": CONFIDENTIAL_MINT_LEN,
+        "account_len": CONFIDENTIAL_ACCOUNT_LEN,
+        "spare_mint": chain.b58encode(spare),
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "src_owner": chain.b58encode(holder.pubkey),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "mint_authority_account":
+            chain.b58encode(mint_key.pubkey),
+        "freeze_authority_account":
+            chain.b58encode(freeze_key.pubkey),
+        "confidential_authority_before":
+            chain.b58encode(multisig),
+        "confidential_authority_rotated_to":
+            chain.b58encode(new_key.pubkey),
+        "confidential_authority_after": None,
+        "confidential_authority_decoded": (
+            chain.b58encode(
+                decoded["confidential_authority"])
+            if decoded.get("confidential_authority")
+            else None),
+        "auto_approve_after": final_model["auto_approve"],
+        "auto_approve_decoded": decoded.get(
+            "auto_approve"),
+        "auditor_after_hex":
+            CONFIDENTIAL_AUDITOR_1.hex(),
+        "auditor_decoded_hex": (
+            decoded["auditor"].hex()
+            if decoded.get("auditor") else None),
+        "spare_authority_after":
+            chain.b58encode(multisig),
+        "spare_auto_approve_after":
+            final_model["spare_auto_approve"],
+        "spare_auditor_after_hex":
+            CONFIDENTIAL_AUDITOR_2.hex(),
+        "authority_type": CONFIDENTIAL_AUTHORITY_TYPE,
+        "no_authority_error_code":
+            CONFIDENTIAL_NO_AUTHORITY_CODE,
+        "authority_not_supported_error_code":
+            CONFIDENTIAL_AUTHORITY_NOT_SUPPORTED_CODE,
+        "transfer_amount": CONFIDENTIAL_TRANSFER_AMOUNT,
+        "plain_transfer_amount":
+            CONFIDENTIAL_PLAIN_TRANSFER_AMOUNT,
+        "mint_amount": CONFIDENTIAL_MINT_AMOUNT,
+        "burn_amount": CONFIDENTIAL_BURN_AMOUNT,
+        "src_amount_before": CONFIDENTIAL_SRC_AMOUNT,
+        "dst_amount_before":
+            CONFIDENTIAL_DST_AMOUNT_BEFORE,
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "mint_tail_hex": final["mint"][1][165:].hex(),
+        "spare_tail_hex": final["spare"][1][165:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["confidential_authority"] is None
+        and final_model["auto_approve"] is True
+        and final_model["auditor"] == "auditor_1"
         and final_model["supply"]
             == final_model["src_amount"]
             + final_model["dst_amount"])
@@ -93473,6 +94423,13 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                         url, payer)
                 leg102["preload"] = preload
                 multisig_mnpcfdpicmgthgm = leg102
+            if "token_2022_multisig" \
+                    "_confidential_transfer" in selected:
+                multisig_confidential_transfer = \
+                    _multisig_confidential_transfer_leg(
+                        url, payer)
+                multisig_confidential_transfer[
+                    "preload"] = preload
             if "address_lookup_table" in selected:
                 lookup_table = _lookup_table_leg(url, payer)
                 lookup_table["preload"] = preload
@@ -100078,6 +101035,397 @@ def _multisig_scaled_ui_amount_leg_ok(leg):
             '40420f0000000000', '302e303030303036',
             '0000000000000000', None, None, None, None, None,
             None])
+
+
+def _multisig_confidential_transfer_leg_ok(leg):
+    """Main-gate shape for the confidential-transfer
+    multisig leg. Pure. One 2-of-3 multisig is the
+    235-byte mint's confidential authority
+    (ConfidentialTransferMint type 4) beside plain
+    mint and freeze authorities; the holder owns
+    plain 165-byte accounts and a spare 235-byte mint
+    samples initialization. UpdateMint refuses the
+    multisig at any member count
+    (MissingRequiredSignature, signer presence before
+    the key), a signed wrong authority (Custom 4),
+    and approving the unconfigured source under
+    either authority (exact refusal unpinned).
+    Rotating (SetAuthority type 9) refuses the
+    threshold shapes, lands at threshold, and a plain
+    key updates alone before rotating back and
+    handing over in turn. Clearing lands at threshold
+    and strands auto-approve on with auditor_1:
+    updating afterwards is Custom 29, rotating and
+    clearing again Custom 15, re-initializing the
+    live mint Custom 6, and an unknown
+    subdiscriminant Custom 12. Freeze gates raw
+    movement (Custom 17) until thaw, and raw checked
+    and plain transfers, MintTo, and checked burns
+    keep landing after the clear."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    missing = "MissingRequiredSignature"
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    kinds = [None,
+ None,
+ 'Custom',
+ 'Custom',
+ missing,
+ missing,
+ missing,
+ missing,
+ 'Custom',
+ missing,
+ None,
+ None,
+ None,
+ None,
+ 'APPROVE',
+ missing,
+ missing,
+ missing,
+ missing,
+ 'Custom',
+ None,
+ missing,
+ None,
+ None,
+ 'APPROVE',
+ None,
+ missing,
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ None,
+ None,
+ None,
+ missing,
+ missing,
+ missing,
+ missing,
+ 'Custom',
+ None,
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'Custom',
+ 'APPROVE',
+ None,
+ None,
+ None,
+ None,
+ 'Custom',
+ 'Custom']
+    codes = [None,
+ None,
+ 6,
+ 12,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 17,
+ 17,
+ 17,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 4,
+ None,
+ 29,
+ 29,
+ 15,
+ 15,
+ None,
+ None,
+ None,
+ None,
+ None,
+ 6,
+ 12]
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == CONFIDENTIAL_MINT_LEN
+        and leg.get("account_len")
+            == CONFIDENTIAL_ACCOUNT_LEN
+        and leg.get("spare_mint")
+            not in (leg.get("mint"), leg.get("src"),
+                    leg.get("dst"))
+        and leg.get("src_owner") == leg.get("holder_account")
+        and leg.get("dst_owner") == leg.get("holder_account")
+        and leg.get("holder_account") not in members
+        and leg.get("mint_authority_account")
+            not in members
+        and leg.get("freeze_authority_account")
+            not in members
+        and leg.get("confidential_authority_before")
+            == leg.get("multisig_account")
+        and leg.get("confidential_authority_rotated_to")
+            not in members
+        and leg.get("confidential_authority_rotated_to")
+            != leg.get("multisig_account")
+        and leg.get("confidential_authority_after") is None
+        and leg.get("confidential_authority_decoded")
+            is None
+        and leg.get("auto_approve_after") is True
+        and leg.get("auto_approve_decoded") is True
+        and leg.get("auditor_after_hex")
+            == CONFIDENTIAL_AUDITOR_1.hex()
+        and leg.get("auditor_decoded_hex")
+            == CONFIDENTIAL_AUDITOR_1.hex()
+        and leg.get("spare_authority_after")
+            == leg.get("multisig_account")
+        and leg.get("spare_auto_approve_after") is False
+        and leg.get("spare_auditor_after_hex")
+            == CONFIDENTIAL_AUDITOR_2.hex()
+        and leg.get("authority_type")
+            == CONFIDENTIAL_AUTHORITY_TYPE
+        and leg.get("no_authority_error_code")
+            == CONFIDENTIAL_NO_AUTHORITY_CODE
+        and leg.get("authority_not_supported_error_code")
+            == CONFIDENTIAL_AUTHORITY_NOT_SUPPORTED_CODE
+        and leg.get("transfer_amount")
+            == CONFIDENTIAL_TRANSFER_AMOUNT
+        and leg.get("plain_transfer_amount")
+            == CONFIDENTIAL_PLAIN_TRANSFER_AMOUNT
+        and leg.get("mint_amount")
+            == CONFIDENTIAL_MINT_AMOUNT
+        and leg.get("burn_amount")
+            == CONFIDENTIAL_BURN_AMOUNT
+        and leg.get("src_amount_before")
+            == CONFIDENTIAL_SRC_AMOUNT
+        and leg.get("dst_amount_before")
+            == CONFIDENTIAL_DST_AMOUNT_BEFORE
+        and leg.get("supply_after") == 963788
+        and leg.get("src_amount_after") == 832766
+        and leg.get("dst_amount_after") == 131022
+        and leg.get("mint_tail_hex")
+            == "0104004100" + "00" * 32 + "01"
+            + CONFIDENTIAL_AUDITOR_1.hex()
+        and final_model.get("confidential_authority")
+            is None
+        and final_model.get("auto_approve") is True
+        and final_model.get("auditor") == "auditor_1"
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and [c.get("label") for c in cases]
+            == ['initialize-spare-no-authority-auto',
+ 'initialize-spare-again-overwrites',
+ 'initialize-again-on-mint',
+ 'update-unknown-subdiscriminant',
+ 'update-by-multisig-one-member',
+ 'update-by-multisig-two-members',
+ 'update-by-multisig-three-members',
+ 'update-by-multisig-duplicate-authority',
+ 'update-wrong-authority-holder-signed',
+ 'update-wrong-authority-unsigned',
+ 'transfer-checked-raw',
+ 'transfer-plain-raw',
+ 'mint-to',
+ 'burn-checked',
+ 'approve-account-unconfigured-by-multisig',
+ 'rotate-one-member',
+ 'rotate-duplicate-member',
+ 'rotate-member-and-nonmember',
+ 'rotate-unsigned-beside-one-member',
+ 'rotate-wrong-authority',
+ 'rotate-two-members-to-new-key',
+ 'update-by-former-multisig-two-members',
+ 'update-by-new-key-auto-auditor-2',
+ 'update-by-new-key-manual-no-auditor',
+ 'approve-account-unconfigured-by-new-key',
+ 'rotate-back-by-new-key-to-multisig',
+ 'update-by-multisig-two-members-again',
+ 'rotate-two-members-to-holder',
+ 'update-by-holder-auto-auditor-1',
+ 'rotate-by-holder-to-new-key',
+ 'freeze-source',
+ 'transfer-checked-frozen',
+ 'mint-to-frozen-source',
+ 'burn-checked-frozen',
+ 'thaw-source',
+ 'transfer-checked-after-thaw',
+ 'rotate-by-new-key-to-multisig',
+ 'clear-one-member',
+ 'clear-duplicate-member',
+ 'clear-member-and-nonmember',
+ 'clear-unsigned-beside-one-member',
+ 'clear-wrong-authority',
+ 'clear-two-members',
+ 'update-after-clear-multisig',
+ 'update-after-clear-new-key',
+ 'rotate-after-clear',
+ 'clear-again-after-clear',
+ 'approve-account-after-clear',
+ 'transfer-checked-after-clear',
+ 'mint-to-after-clear',
+ 'burn-checked-after-clear',
+ 'transfer-plain-after-clear',
+ 'initialize-again-on-mint-after-clear',
+ 'update-unknown-subdiscriminant-after-clear']
+        and [c.get("actual_ok") for c in cases]
+            == [True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ False,
+ True,
+ False,
+ True,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ True,
+ True,
+ False,
+ False]
+        and all(
+            (kind == "APPROVE"
+             and c.get("error_kind") is not None)
+            or c.get("error_kind") == kind
+            for c, kind in zip(cases, kinds, strict=True))
+        and all(
+            kind == "APPROVE"
+            or c.get("error_code") == code
+            for c, kind, code in zip(
+                cases, kinds, codes, strict=True))
+        and [c.get("signers") for c in cases]
+            == [[],
+ [],
+ [],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['holder'],
+ ['holder'],
+ ['mint_key'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['new_key'],
+ ['new_key'],
+ ['new_key'],
+ ['new_key'],
+ ['member_b', 'member_c'],
+ ['member_b', 'member_c'],
+ ['holder'],
+ ['holder'],
+ ['freeze_key'],
+ ['holder'],
+ ['mint_key'],
+ ['holder'],
+ ['freeze_key'],
+ ['holder'],
+ ['new_key'],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['new_key'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['holder'],
+ ['mint_key'],
+ ['holder'],
+ ['holder'],
+ [],
+ ['member_a', 'member_b']])
 
 
 def _multisig_scaled_ui_amount_schedule_leg_ok(leg):
@@ -111684,6 +113032,12 @@ def _run_ok(out):
                         "_transfer_hook"
                         "_group_member_pointer"
                         "_token_group_member") or {}),
+        "token_2022_multisig_confidential_transfer":
+            lambda:
+                _multisig_confidential_transfer_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_confidential_transfer") or {}),
         "address_lookup_table": lambda: _lookup_table_leg_ok(
             out.get("address_lookup_table") or {}),
         "address_lookup_table_close_cap": lambda:
