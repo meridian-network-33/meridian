@@ -147,7 +147,10 @@ LATER_RECEIPTS = ("memo-slice-guard-"
                  "2027-01-01.json",
                  "memo-slice-guard-"
                  "gray-code-"
-                 "2027-01-01.json")
+                 "2027-01-01.json",
+                 "memo-slice-guard-"
+                 "walsh-"
+                 "2027-01-02.json")
 
 NEW_THEOREMS = [
     "memoResidual_code_lt_four",
