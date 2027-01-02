@@ -346,7 +346,7 @@ def cause_char(mask, pair):
     of a cause cell at a mask, minus
     one to the number of picked causes
     present, so plus or minus one."""
-    picked = sum(1 for m, p in zip(mask, pair)
+    picked = sum(1 for m, p in zip(mask, pair, strict=True)
                  if m and p)
     return -1 if picked % 2 else 1
 
