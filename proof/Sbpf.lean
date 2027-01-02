@@ -41992,6 +41992,208 @@ theorem serEntry_bridge_distance_trichotomy_gray_code
       hall', hfalse', hvalid, hinvalid]
 
 
+/-- Walsh character of a cause cell at
+    a mask: minus one to the number of
+    picked causes present. The empty
+    mask is the constant character, the
+    signer and data masks read one
+    cause each, and the both mask is
+    the parity character. -/
+def memoCauseChar (mask p : Bool × Bool) :
+    Int :=
+  (if mask.1 && p.1 then -1 else 1)
+    * (if mask.2 && p.2 then -1 else 1)
+
+/-- Walsh values and product rule:
+    every character value is plus or
+    minus one, its square is one, the
+    empty mask is constantly one, and
+    the product of two characters at a
+    cell is the character of the xor
+    mask, so the four characters form
+    a group under pointwise product. -/
+theorem memoWalshChar_values_product
+    (mask mask' p : Bool × Bool) :
+    (memoCauseChar mask p = 1
+      ∨ memoCauseChar mask p = -1)
+    ∧ memoCauseChar mask p
+        * memoCauseChar mask p = 1
+    ∧ memoCauseChar (false, false) p = 1
+    ∧ memoCauseChar mask p
+        * memoCauseChar mask' p
+      = memoCauseChar
+          (xor mask.1 mask'.1,
+            xor mask.2 mask'.2) p := by
+  obtain ⟨a, b⟩ := mask
+  obtain ⟨c, d⟩ := mask'
+  obtain ⟨e, f⟩ := p
+  cases a <;> cases b <;> cases c <;>
+    cases d <;> cases e <;> cases f <;>
+    decide
+
+/-- Walsh orthogonality: summed over
+    the four cause cells, a character
+    against itself gives four and
+    against a distinct character gives
+    zero, so the four characters are
+    pairwise orthogonal. -/
+theorem memoWalshChar_orthogonal
+    (mask mask' : Bool × Bool) :
+    memoCauseChar mask (false, false)
+        * memoCauseChar mask' (false, false)
+      + memoCauseChar mask (true, false)
+        * memoCauseChar mask' (true, false)
+      + memoCauseChar mask (false, true)
+        * memoCauseChar mask' (false, true)
+      + memoCauseChar mask (true, true)
+        * memoCauseChar mask' (true, true)
+      = (if mask = mask' then 4 else 0) := by
+  obtain ⟨a, b⟩ := mask
+  obtain ⟨c, d⟩ := mask'
+  cases a <;> cases b <;> cases c <;>
+    cases d <;> decide
+
+/-- Accept indicator expansion: the
+    four characters summed at a cell
+    give four on accept and zero on
+    every rejecting cell, so acceptance
+    is the average of the characters. -/
+theorem memoWalshChar_accept_indicator
+    (p : Bool × Bool) :
+    memoCauseChar (false, false) p
+      + memoCauseChar (true, false) p
+      + memoCauseChar (false, true) p
+      + memoCauseChar (true, true) p
+      = (if p = (false, false) then 4
+          else 0)
+    ∧ (memoCauseChar (false, false) p
+        + memoCauseChar (true, false) p
+        + memoCauseChar (false, true) p
+        + memoCauseChar (true, true) p = 4
+      ↔ memoCauseOr p = false) := by
+  obtain ⟨a, b⟩ := p
+  cases a <;> cases b <;>
+    decide
+
+/-- Walsh flip: flipping the signer
+    cause multiplies a character by
+    minus one exactly when the mask
+    picks the signer coordinate, and
+    likewise for the data cause, so a
+    character reads exactly the causes
+    its mask picks. -/
+theorem memoWalshChar_flip
+    (mask p : Bool × Bool) :
+    memoCauseChar mask
+        (memoCauseFlip (true, false) p)
+      = (if mask.1 then -1 else 1)
+        * memoCauseChar mask p
+    ∧ memoCauseChar mask
+        (memoCauseFlip (false, true) p)
+      = (if mask.2 then -1 else 1)
+        * memoCauseChar mask p := by
+  obtain ⟨a, b⟩ := mask
+  obtain ⟨c, d⟩ := p
+  cases a <;> cases b <;> cases c <;>
+    cases d <;> decide
+
+/-- Walsh cells, kernel decided: the
+    signer character is minus one
+    exactly on unsigned-only and both,
+    the both character is minus one
+    exactly on the single-cause cells,
+    and the character sum is four on
+    accept. -/
+theorem memoWalshChar_examples :
+    memoCauseChar (true, false)
+        (memoCausePair [true] [0x68, 0x69]) = 1
+    ∧ memoCauseChar (true, false)
+        (memoCausePair [false] [0x68, 0x69])
+      = -1
+    ∧ memoCauseChar (true, true)
+        (memoCausePair [false] [0x68, 0x69])
+      = -1
+    ∧ memoCauseChar (true, true)
+        (memoCausePair [false] [0xFF]) = 1
+    ∧ memoCauseChar (false, false)
+        (memoCausePair [true] [0x68, 0x69])
+      + memoCauseChar (true, false)
+        (memoCausePair [true] [0x68, 0x69])
+      + memoCauseChar (false, true)
+        (memoCausePair [true] [0x68, 0x69])
+      + memoCauseChar (true, true)
+        (memoCausePair [true] [0x68, 0x69])
+      = 4 := by
+  decide
+
+/-- `BridgeDistance` at entry 282 with
+    Walsh characters: iteration 107
+    remainder plus the character sum
+    four on the accepting cell and
+    zero on the both cell.
+    Correspondence on any particular
+    or unrun execution is not
+    claimed. -/
+theorem serEntry_bridge_distance_trichotomy_walsh
+    {fp : FProg}
+    {imageLen base N n : Nat}
+    {entries : List SerEntry}
+    {ix prog : List Nat}
+    (signers signers' : List Bool)
+    (data data' : List Nat)
+    (hall : ∀ t ∈ signers, t = true)
+    (hfalse : false ∈ signers')
+    (hvalid : memoValidUtf8 data = true)
+    (hinvalid : memoValidUtf8 data' = false)
+    (hbound : fDstBoundOk fp = true)
+    (hWF : SerEntriesWF 0 entries)
+    (hcount : entries.length < 2 ^ 64)
+    (hix : ix.length < 2 ^ 64)
+    (hprog : prog.length = 32) :
+    BridgeDistance fp imageLen 282 base N
+        n entries ix prog
+      ∧ trichotomyExecCode (absProg fp) n
+          (serAbsEntry imageLen 282 entries
+            ix prog) < 4
+      ∧ memoCauseChar (false, false)
+            (memoCausePair signers data)
+          + memoCauseChar (true, false)
+            (memoCausePair signers data)
+          + memoCauseChar (false, true)
+            (memoCausePair signers data)
+          + memoCauseChar (true, true)
+            (memoCausePair signers data)
+        = 4
+      ∧ memoCauseChar (false, false)
+            (memoCausePair signers' data')
+          + memoCauseChar (true, false)
+            (memoCausePair signers' data')
+          + memoCauseChar (false, true)
+            (memoCausePair signers' data')
+          + memoCauseChar (true, true)
+            (memoCausePair signers' data')
+        = 0 := by
+  obtain ⟨hbd, hlt, -, -⟩ :=
+    serEntry_bridge_distance_trichotomy_gray_code
+      signers signers' data data' hall
+      hfalse hvalid hinvalid hbound hWF
+      hcount hix hprog
+  have hall' : signers.all id = true :=
+    List.all_eq_true.mpr (fun t ht => hall t ht)
+  have hfalse' : signers'.all id = false := by
+    cases h : signers'.all id with
+    | false => rfl
+    | true =>
+      exfalso
+      have h2 :=
+        List.all_eq_true.mp h false hfalse
+      simp at h2
+  refine ⟨hbd, hlt, ?_, ?_⟩ <;>
+    simp [memoCauseChar, memoCausePair,
+      hall', hfalse', hvalid, hinvalid]
+
+
+
 -- Kernel-checked step examples over the executed subset. Each
 -- projects the outcome to a register or pc so the kernel can
 -- decide it; they pin the semantics to the interpreter's
