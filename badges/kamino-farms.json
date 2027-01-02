@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "label": "meridian receipt",
-  "message": "fresh",
-  "color": "brightgreen",
+  "message": "unknown",
+  "color": "lightgrey",
   "cacheSeconds": 3600
 }
