@@ -10652,6 +10652,218 @@ True]
     ), ca
 
 
+def check_token_2022_multisig_confidential_send(out):
+    ca = out["token_2022_multisig_confidential_send"]
+    assert (
+        ca["preload"] == "agave genesis --bpf-program"
+    ), ca
+    assert ca["all_agree"] and ca["pre_state_match"], ca
+    assert test_validator \
+        ._multisig_confidential_send_leg_ok(ca), ca
+    assert (
+        ca["token_program_id"] ==
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    ), ca
+    assert (
+        ca["multisig_len"] == 355 and
+        len(set(ca["members"])) == 3
+    ), ca
+    assert (
+        ca["mint_len"] == 235 and
+        ca["src_len_before"] == 165 and
+        ca["src_len_after"] == 465 and
+        ca["extension_type"] == 5 and
+        ca["extension_len"] == 295
+    ), ca
+    assert (
+        ca["src_owner"] == ca["multisig_account"] and
+        ca["approved_after"] is False and
+        ca["approved_decoded"] is None and
+        ca["tail_zero_after_approved"] is None and
+        ca["tail_zero_after_reallocate"] is True and
+        ca["transfer_subdiscriminant"] == 7 and
+        ca["transfer_with_fee_subdiscriminant"] == 13 and
+        ca["extension_not_found_error_code"] == 48 and
+        ca["confidential_send_landed_after"] is False
+    ), ca
+    assert (
+        ca["supply_after"] == 961353 and
+        ca["src_amount_after"] == 849337 and
+        ca["dst_amount_after"] == 112016
+    ), ca
+    assert (
+        [c["label"] for c in ca["cases"]] == [
+'reallocate-one-member',
+ 'reallocate-duplicate-member',
+ 'reallocate-member-and-nonmember',
+ 'reallocate-unsigned-beside-one-member',
+ 'reallocate-wrong-owner',
+ 'reallocate-two-members',
+ 'reallocate-again-two-members',
+ 'confidential-send-one-member-no-proof',
+ 'confidential-send-duplicate-member-no-proof',
+ 'confidential-send-member-and-nonmember-no-proof',
+ 'confidential-send-unsigned-beside-one-no-proof',
+ 'confidential-send-wrong-authority-no-proof',
+ 'confidential-send-two-members-no-proof',
+ 'confidential-send-three-members-no-proof',
+ 'confidential-send-offset-zero-sysvar-no-proof',
+ 'confidential-send-offset-negative-no-proof',
+ 'confidential-send-offsets-all-one-no-proof',
+ 'confidential-send-offsets-reversed-no-proof',
+ 'confidential-send-to-self-two-members-no-proof',
+ 'confidential-send-wrong-mint-two-members-no-proof',
+ 'confidential-send-proof-account-dst-no-proof',
+ 'confidential-send-with-fee-one-member-no-proof',
+ 'confidential-send-with-fee-duplicate-member-no-proof',
+ 'confidential-send-with-fee-member-and-nonmember-no-proof',
+ 'confidential-send-with-fee-unsigned-beside-one-no-proof',
+ 'confidential-send-with-fee-wrong-authority-no-proof',
+ 'confidential-send-with-fee-two-members-no-proof',
+ 'confidential-send-with-fee-three-members-no-proof',
+ 'confidential-send-with-fee-offset-zero-sysvar-no-proof',
+ 'confidential-send-with-fee-offset-negative-no-proof',
+ 'confidential-send-with-fee-offsets-all-one-no-proof',
+ 'confidential-send-with-fee-offsets-reversed-no-proof',
+ 'confidential-send-with-fee-to-self-two-members-no-proof',
+ 'confidential-send-with-fee-wrong-mint-two-members-no-proof',
+ 'confidential-send-with-fee-proof-account-dst-no-proof',
+ 'confidential-send-unknown-subdiscriminant-14',
+ 'confidential-send-unknown-subdiscriminant-99',
+ 'confidential-send-truncated-data-two-members',
+ 'confidential-send-with-fee-truncated-data-two-members',
+ 'confidential-send-trailing-byte-two-members',
+ 'confidential-send-with-fee-trailing-byte-two-members',
+ 'approve-account-unconfigured-by-confidential-authority',
+ 'transfer-checked-two-members',
+ 'transfer-checked-one-member',
+ 'transfer-plain-two-members',
+ 'mint-to-destination',
+ 'burn-checked-two-members',
+ 'freeze-source',
+ 'transfer-checked-frozen-two-members',
+ 'confidential-send-frozen-two-members-no-proof',
+ 'confidential-send-with-fee-frozen-two-members-no-proof',
+ 'thaw-source',
+ 'transfer-checked-after-thaw-two-members',
+ 'confidential-send-after-thaw-two-members-no-proof']
+    ), ca
+    assert (
+        [c["actual_ok"] for c in ca["cases"]] == [
+False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False]
+    ), ca
+    assert (
+        [c["signers"] for c in ca["cases"]] == [
+['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_c'],
+ ['member_b', 'member_c'],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_c'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_c'],
+ ['member_b', 'member_c'],
+ ['new_key'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_b', 'member_c'],
+ ['mint_key'],
+ ['member_a', 'member_b'],
+ ['freeze_key'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['freeze_key'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b']]
+    ), ca
+
+
 def check_token_2022_multisig_confidential_fee_mint_burn(out):
     cf = out["token_2022_multisig_confidential_fee_mint_burn"]
     assert (
@@ -22661,9 +22873,9 @@ def check_token_2022_multisig_mnpcgp(out):
     assert [c["signers"] for c in cp["cases"]] == [[],
  [],
  [],
- ['member_a', 'member_b'],
- ['member_a', 'member_b'],
- ['member_a', 'member_b'],
+ ['freeze_key'],
+ ['holder'],
+ ['freeze_key'],
  ['member_a', 'member_b'],
  ['member_a'],
  ['member_a', 'mallory'],
@@ -22671,19 +22883,19 @@ def check_token_2022_multisig_mnpcgp(out):
  ['mallory'],
  ['member_a', 'member_b'],
  ['member_a', 'member_b'],
- ['member_a', 'member_b'],
+ ['holder'],
  ['member_a', 'member_b'],
  ['member_a'],
  ['mallory'],
  ['member_a', 'member_b'],
- ['member_a', 'member_b'],
+ ['holder'],
  ['member_a'],
  ['member_a', 'member_b'],
  ['delegate'],
  ['member_a', 'member_b'],
- ['delegate'],
+ ['holder'],
  ['member_a', 'member_b'],
- ['member_a', 'member_b'],
+ ['holder'],
  ['member_a', 'member_b'],
  ['member_a', 'member_b'],
  ['mint_key'],
@@ -22694,17 +22906,17 @@ def check_token_2022_multisig_mnpcgp(out):
  ['member_a', 'member_b'],
  ['member_a', 'member_b'],
  ['mint_key'],
- ['member_a', 'member_b'],
+ ['holder'],
  ['member_a', 'member_b'],
  ['member_a', 'member_b'],
  ['freeze_key'],
- ['member_a', 'member_b'],
+ ['holder'],
  ['freeze_key'],
  ['holder'],
  ['holder'],
  ['holder'],
  ['member_a', 'member_b'],
- ['member_a', 'member_b'],
+ ['holder'],
  ['member_a', 'member_b'],
  ['member_b', 'member_c'],
  ['member_a', 'member_b'],
@@ -22717,7 +22929,7 @@ def check_token_2022_multisig_mnpcgp(out):
  False,
  False,
  False,
- True,
+ False,
  False,
  False,
  False,
@@ -22771,7 +22983,7 @@ def check_token_2022_multisig_mnpcgp(out):
  1,
  1,
  1,
- 2,
+ 1,
  1,
  1,
  1,
@@ -23612,6 +23824,8 @@ SECTION_CHECKS = {
         check_token_2022_multisig_confidential_account,
     "token_2022_multisig_confidential_credits":
         check_token_2022_multisig_confidential_credits,
+    "token_2022_multisig_confidential_send":
+        check_token_2022_multisig_confidential_send,
     "token_2022_multisig_invalid_extension_combination":
         check_token_2022_multisig_invalid_extension_combination,
     "token_2022_multisig_scaled_ui_amount_schedule":

@@ -12411,6 +12411,362 @@ class TransactionShapeTest(unittest.TestCase):
             .CONF_CREDITS_EXTENSION_NOT_FOUND_CODE, 48)
 
 
+
+    def _multisig_confidential_send_addresses(self):
+        return self._multisig_confidential_account_addresses()
+
+    def test_multisig_confidential_send_shapes(self):
+        addresses = \
+            self._multisig_confidential_send_addresses()
+        cases = test_validator \
+            .multisig_confidential_send_cases(addresses)
+        self.assertEqual(len(cases), 54)
+        self.assertEqual(
+            sum(ok for _l, _ix, ok, _r, _s, _m in cases),
+            9)
+        self.assertEqual([c[0] for c in cases],
+                         [
+'reallocate-one-member',
+ 'reallocate-duplicate-member',
+ 'reallocate-member-and-nonmember',
+ 'reallocate-unsigned-beside-one-member',
+ 'reallocate-wrong-owner',
+ 'reallocate-two-members',
+ 'reallocate-again-two-members',
+ 'confidential-send-one-member-no-proof',
+ 'confidential-send-duplicate-member-no-proof',
+ 'confidential-send-member-and-nonmember-no-proof',
+ 'confidential-send-unsigned-beside-one-no-proof',
+ 'confidential-send-wrong-authority-no-proof',
+ 'confidential-send-two-members-no-proof',
+ 'confidential-send-three-members-no-proof',
+ 'confidential-send-offset-zero-sysvar-no-proof',
+ 'confidential-send-offset-negative-no-proof',
+ 'confidential-send-offsets-all-one-no-proof',
+ 'confidential-send-offsets-reversed-no-proof',
+ 'confidential-send-to-self-two-members-no-proof',
+ 'confidential-send-wrong-mint-two-members-no-proof',
+ 'confidential-send-proof-account-dst-no-proof',
+ 'confidential-send-with-fee-one-member-no-proof',
+ 'confidential-send-with-fee-duplicate-member-no-proof',
+ 'confidential-send-with-fee-member-and-nonmember-no-proof',
+ 'confidential-send-with-fee-unsigned-beside-one-no-proof',
+ 'confidential-send-with-fee-wrong-authority-no-proof',
+ 'confidential-send-with-fee-two-members-no-proof',
+ 'confidential-send-with-fee-three-members-no-proof',
+ 'confidential-send-with-fee-offset-zero-sysvar-no-proof',
+ 'confidential-send-with-fee-offset-negative-no-proof',
+ 'confidential-send-with-fee-offsets-all-one-no-proof',
+ 'confidential-send-with-fee-offsets-reversed-no-proof',
+ 'confidential-send-with-fee-to-self-two-members-no-proof',
+ 'confidential-send-with-fee-wrong-mint-two-members-no-proof',
+ 'confidential-send-with-fee-proof-account-dst-no-proof',
+ 'confidential-send-unknown-subdiscriminant-14',
+ 'confidential-send-unknown-subdiscriminant-99',
+ 'confidential-send-truncated-data-two-members',
+ 'confidential-send-with-fee-truncated-data-two-members',
+ 'confidential-send-trailing-byte-two-members',
+ 'confidential-send-with-fee-trailing-byte-two-members',
+ 'approve-account-unconfigured-by-confidential-authority',
+ 'transfer-checked-two-members',
+ 'transfer-checked-one-member',
+ 'transfer-plain-two-members',
+ 'mint-to-destination',
+ 'burn-checked-two-members',
+ 'freeze-source',
+ 'transfer-checked-frozen-two-members',
+ 'confidential-send-frozen-two-members-no-proof',
+ 'confidential-send-with-fee-frozen-two-members-no-proof',
+ 'thaw-source',
+ 'transfer-checked-after-thaw-two-members',
+ 'confidential-send-after-thaw-two-members-no-proof'])
+        self.assertEqual([list(c[4]) for c in cases],
+                         [
+['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_c'],
+ ['member_b', 'member_c'],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_c'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_c'],
+ ['member_b', 'member_c'],
+ ['new_key'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_b', 'member_c'],
+ ['mint_key'],
+ ['member_a', 'member_b'],
+ ['freeze_key'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['freeze_key'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b']])
+        token_2022 = chain.b58decode(
+            behavior.TOKEN_2022_PROGRAM_ID)
+        self.assertTrue(all(
+            ix[0] == token_2022
+            for _l, ix, _ok, _r, _s, _m in cases))
+        for (_l, _ix, ok, _r, _s, model), prev in \
+                zip(cases[1:], cases, strict=False):
+            if not ok:
+                self.assertEqual(model, prev[5])
+        self.assertEqual(
+            [cases[i][5]["src_reallocated"]
+             for i in (0, 5, 53)],
+            [False, True, True])
+        self.assertTrue(all(
+            not c[5]["approved"]
+            and not c[5]["confidential_send_landed"]
+            for c in cases))
+        final = cases[-1][5]
+        self.assertEqual(final["supply"], 961353)
+        self.assertEqual(final["src_amount"], 849337)
+        self.assertEqual(final["dst_amount"], 112016)
+        self.assertEqual(final["src_state"], 1)
+
+    def test_multisig_confidential_send_layout(self):
+        addresses = \
+            self._multisig_confidential_send_addresses()
+        cases = test_validator \
+            .multisig_confidential_send_cases(addresses)
+        self.assertEqual(cases[5][1][2],
+                         bytes([29])
+                         + struct.pack("<H", 5))
+        # Transfer data: [27, 7], decryptable,
+        # auditor lo/hi, three proof offsets.
+        self.assertEqual(
+            cases[12][1][2],
+            bytes([27, 7])
+            + test_validator.CONF_ACCT_DECRYPTABLE
+            + test_validator.CONF_SEND_AUDITOR_CIPHERTEXT_LO
+            + test_validator.CONF_SEND_AUDITOR_CIPHERTEXT_HI
+            + struct.pack("<bbb", 1, 2, 3))
+        self.assertEqual(len(cases[12][1][2]), 169)
+        # TransferWithFee data: [27, 13], same
+        # ciphertexts, five proof offsets.
+        self.assertEqual(
+            cases[26][1][2],
+            bytes([27, 13])
+            + test_validator.CONF_ACCT_DECRYPTABLE
+            + test_validator.CONF_SEND_AUDITOR_CIPHERTEXT_LO
+            + test_validator.CONF_SEND_AUDITOR_CIPHERTEXT_HI
+            + struct.pack("<bbbbb", 1, 2, 3, 4, 5))
+        self.assertEqual(len(cases[26][1][2]), 171)
+        self.assertEqual(cases[14][1][2][-3:],
+                         struct.pack("<bbb", 0, 0, 0))
+        self.assertEqual(cases[15][1][2][-3:],
+                         struct.pack("<bbb", -1, -2, -3))
+        self.assertEqual(cases[35][1][2], bytes([27, 14]))
+        self.assertEqual(cases[36][1][2], bytes([27, 99]))
+        self.assertEqual(len(cases[39][1][2]), 170)
+        self.assertEqual(len(cases[40][1][2]), 172)
+        pubkeys = {role: addresses[role] for role in
+                   ("multisig", "new_key", "holder",
+                    "mint_key", "freeze_key")}
+        mint_bytes = test_validator \
+            .confidential_account_mint_bytes(
+                cases[-1][5], pubkeys)
+        self.assertEqual(len(mint_bytes), 235)
+        src_bytes = test_validator \
+            .confidential_account_src_bytes(
+                cases[-1][5], addresses["mint"],
+                addresses["multisig"])
+        self.assertEqual(len(src_bytes), 465)
+        self.assertEqual(src_bytes[165], 2)
+        self.assertEqual(src_bytes[166:], bytes(299))
+        self.assertIsNone(test_validator
+                          .confidential_account_decode(
+                              src_bytes))
+
+    def _multisig_confidential_send_leg(self):
+        cases = test_validator \
+            .multisig_confidential_send_cases(
+                self
+                ._multisig_confidential_send_addresses())
+        pinned = {
+            'approve-account-unconfigured-by-confidential-authority':
+                ('Custom', 48),
+            'transfer-checked-one-member':
+                ('MissingRequiredSignature', None),
+            'transfer-checked-frozen-two-members':
+                ('Custom', 17),
+        }
+        members = ["member-a", "member-b", "member-c"]
+        return {
+            "all_agree": True, "pre_state_match": True,
+            "token_program_id":
+                behavior.TOKEN_2022_PROGRAM_ID,
+            "multisig_len": test_validator.MULTISIG_LEN,
+            "multisig_m": 2, "multisig_n": 3,
+            "members": members,
+            "multisig_account": "multisig",
+            "mint": "mint", "src": "src", "dst": "dst",
+            "mint_len": 235, "src_len_before": 165,
+            "src_len_after": 465, "account_len": 165,
+            "extension_type": 5, "extension_len": 295,
+            "src_owner": "multisig",
+            "dst_owner": "holder",
+            "holder_account": "holder",
+            "confidential_authority_account": "new-key",
+            "freeze_authority_account": "freeze-key",
+            "approved_after": False,
+            "approved_decoded": None,
+            "tail_zero_after_approved": None,
+            "tail_zero_after_reallocate": True,
+            "transfer_subdiscriminant": 7,
+            "transfer_with_fee_subdiscriminant": 13,
+            "extension_not_found_error_code": 48,
+            "confidential_send_landed_after": False,
+            "supply_after": 961353,
+            "src_amount_after": 849337,
+            "dst_amount_after": 112016,
+            "cases": [
+                {"label": label, "actual_ok": ok,
+                 "error_kind": pinned.get(
+                     label, (None, None))[0]
+                     if not ok else None,
+                 "error_code": pinned.get(
+                     label, (None, None))[1]
+                     if not ok else None,
+                 "signers": list(signers),
+                 "unchanged": not ok,
+                 "state_match": True,
+                 "lamports_match": True,
+                 "model": model}
+                for label, _ix, ok, _r, signers, model
+                in cases]}
+
+    def test_multisig_confidential_send_gate(self):
+        gate = test_validator \
+            ._multisig_confidential_send_leg_ok
+        leg = self._multisig_confidential_send_leg()
+        self.assertTrue(gate(leg))
+        self.assertFalse(gate(
+            {**leg, "approved_after": True}))
+        self.assertFalse(gate(
+            {**leg,
+              "confidential_send_landed_after": True}))
+        self.assertFalse(gate(
+            {**leg, "transfer_subdiscriminant": 8}))
+        self.assertFalse(gate(
+            {**leg,
+              "transfer_with_fee_subdiscriminant": 7}))
+        self.assertFalse(gate(
+            {**leg, "extension_not_found_error_code": 47}))
+        self.assertFalse(gate(
+            {**leg, "supply_after": 1}))
+        self.assertFalse(gate(
+            {**leg, "src_len_after": 165}))
+
+    def test_multisig_confidential_send_mutations(
+            self):
+        gate = test_validator \
+            ._multisig_confidential_send_leg_ok
+        leg = self._multisig_confidential_send_leg()
+        for index in (0, 4, 7, 12, 20, 26, 34, 35,
+                      41, 43, 48, 49, 53):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": True,
+                     "error_kind": None,
+                     "error_code": None}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index in (5, 6, 42, 44, 45, 46, 47, 51, 52):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "actual_ok": False,
+                     "error_kind": "Custom",
+                     "error_code": 6}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        for index, kind, code in (
+                (41, "Custom", 47),
+                (43, "Custom", None),
+                (48, "Custom", 48)):
+            self.assertFalse(gate(
+                {**leg, "cases": [
+                    {**case, "error_kind": kind,
+                     "error_code": code}
+                    if i == index else case
+                    for i, case in enumerate(leg["cases"])]}
+            ))
+        self.assertFalse(gate(
+            {**leg, "cases": [
+                {**case, "unchanged": False}
+                if i == 12 else case
+                for i, case in enumerate(leg["cases"])]}
+        ))
+
+    def test_multisig_confidential_send_registry(
+            self):
+        self.assertIn(
+            "token_2022_multisig_confidential_send",
+            test_validator.LEG_NAMES)
+        self.assertEqual(
+            test_validator.LEG_RESULT_VARS[
+                "token_2022_multisig"
+                "_confidential_send"],
+            "multisig_confidential_send")
+        self.assertNotIn(
+            "token_multisig_confidential_send",
+            test_validator.LEG_NAMES)
+        self.assertNotIn(
+            "token_2022_multisig_confidential_send",
+            test_validator.LEG_DEPENDENCIES)
+        self.assertEqual(
+            test_validator
+            .CONF_SEND_TRANSFER_SUBDISCRIMINANT,
+            7)
+        self.assertEqual(
+            test_validator
+            .CONF_SEND_TRANSFER_WITH_FEE_SUBDISCRIMINANT,
+            13)
+        self.assertEqual(
+            len(test_validator
+                .CONF_SEND_AUDITOR_CIPHERTEXT_LO), 64)
+        self.assertEqual(
+            len(test_validator
+                .CONF_SEND_AUDITOR_CIPHERTEXT_HI), 64)
+
+
     def _multisig_invalid_combination_addresses(self):
         roles = ("member_a", "member_b", "member_c",
                  "mallory", "holder", "mint_key",

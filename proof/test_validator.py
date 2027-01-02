@@ -3056,6 +3056,7 @@ LEG_NAMES = (
     "token_2022_multisig_confidential_fee_mint_burn",
     "token_2022_multisig_confidential_account",
     "token_2022_multisig_confidential_credits",
+    "token_2022_multisig_confidential_send",
     "token_2022_multisig_invalid_extension_combination",
     "address_lookup_table",
     "address_lookup_table_close_cap",
@@ -3340,6 +3341,8 @@ LEG_RESULT_VARS = {
         "multisig_confidential_account",
     "token_2022_multisig_confidential_credits":
         "multisig_confidential_credits",
+    "token_2022_multisig_confidential_send":
+        "multisig_confidential_send",
     "token_2022_multisig_invalid_extension_combination":
         "multisig_invalid_extension_combination",
     "address_lookup_table": "lookup_table",
@@ -34385,6 +34388,78 @@ def empty_confidential_account_instruction(
             + struct.pack("<b", proof_offset))
 
 
+CONF_SEND_TRANSFER_SUBDISCRIMINANT = 7
+CONF_SEND_TRANSFER_WITH_FEE_SUBDISCRIMINANT = 13
+CONF_SEND_AUDITOR_CIPHERTEXT_LO = bytes(range(64))
+CONF_SEND_AUDITOR_CIPHERTEXT_HI = bytes(range(64, 128))
+
+
+def confidential_send_instruction(
+        source, mint, destination, proof_account,
+        authority, signer_accounts, offsets=(1, 2, 3),
+        authority_signer=False):
+    """ConfidentialTransfer Transfer tuple. Pure.
+    Data [27, 7] plus the 36-byte new source
+    decryptable available balance, the two 64-byte
+    auditor ciphertexts (lo and hi, opaque modeled
+    patterns here), and the equality, ciphertext
+    validity and range proof instruction offsets
+    as i8; accounts are the source writable, the
+    mint, the destination writable, the
+    instructions sysvar or context state account,
+    the authority, then any signer accounts listed
+    beside it. authority_signer is the single-key
+    form. No ZK proof is generated or claimed."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(source, False, True),
+             (mint, False, False),
+             (destination, False, True),
+             (proof_account, False, False),
+             (authority, authority_signer, False)]
+            + [(pubkey, signer, False)
+               for pubkey, signer in signer_accounts],
+            bytes([27, CONF_SEND_TRANSFER_SUBDISCRIMINANT])
+            + CONF_ACCT_DECRYPTABLE
+            + CONF_SEND_AUDITOR_CIPHERTEXT_LO
+            + CONF_SEND_AUDITOR_CIPHERTEXT_HI
+            + struct.pack("<bbb", *offsets))
+
+
+def confidential_send_with_fee_instruction(
+        source, mint, destination, proof_account,
+        authority, signer_accounts,
+        offsets=(1, 2, 3, 4, 5),
+        authority_signer=False):
+    """ConfidentialTransfer TransferWithFee tuple.
+    Pure. Data [27, 13] plus the 36-byte new
+    source decryptable available balance, the two
+    64-byte auditor ciphertexts (lo and hi, opaque
+    modeled patterns here), and the equality,
+    transfer-amount ciphertext validity, fee
+    sigma, fee ciphertext validity and range
+    proof instruction offsets as i8; accounts are
+    the source writable, the mint, the
+    destination writable, the instructions sysvar
+    or context state account, the authority, then
+    any signer accounts listed beside it.
+    authority_signer is the single-key form. No
+    ZK proof is generated or claimed."""
+    return (chain.b58decode(behavior.TOKEN_2022_PROGRAM_ID),
+            [(source, False, True),
+             (mint, False, False),
+             (destination, False, True),
+             (proof_account, False, False),
+             (authority, authority_signer, False)]
+            + [(pubkey, signer, False)
+               for pubkey, signer in signer_accounts],
+            bytes([27,
+                   CONF_SEND_TRANSFER_WITH_FEE_SUBDISCRIMINANT])
+            + CONF_ACCT_DECRYPTABLE
+            + CONF_SEND_AUDITOR_CIPHERTEXT_LO
+            + CONF_SEND_AUDITOR_CIPHERTEXT_HI
+            + struct.pack("<bbbbb", *offsets))
+
+
 def confidential_deposit_instruction(
         account, mint, authority, signer_accounts,
         amount, decimals=behavior.DECIMALS,
@@ -35877,6 +35952,723 @@ def _multisig_confidential_credits_leg(url, payer):
             "allow_non_confidential_credits"]
         and final_model["pending_counter"] == 0)
     return leg
+
+
+def multisig_confidential_send_cases(addresses):
+    """(label, instruction, expect_ok, reason,
+    signers, model) rows. Pure. addresses carries
+    member_a..c, mallory, holder, mint_key,
+    freeze_key, new_key, payer, multisig, mint,
+    src, and dst. Same setup as the confidential
+    account and credits legs: the 2-of-3 multisig
+    owns the source, new_key is the mint's plain
+    confidential authority with auto-approve off,
+    the holder owns the destination, and the
+    source starts plain 165-byte and reallocates
+    to 465 bytes with account type 2 then 299
+    zero bytes and no ConfidentialTransferAccount
+    TLV, because ConfigureAccount never runs.
+    Model is the exact state after the case:
+    supply, source and destination amounts,
+    source state, reallocation, and the
+    confidential fields that never exist on
+    chain (approved, whether a confidential send
+    landed), both staying false. Transfer
+    (subdiscriminant 7) and TransferWithFee (13)
+    are modeled refusing at ZK proof extraction
+    with no valid proof present, whatever the
+    signer shape, offsets, destination or mint
+    account named, frozen or not, because no
+    equality, ciphertext validity, fee or range
+    proof instruction or context state account
+    accompanies them; the auditor ciphertexts
+    are opaque modeled patterns. Unknown
+    subdiscriminants, truncated data and a
+    trailing byte refuse the same way, and
+    ApproveAccount under the plain confidential
+    authority refuses ExtensionNotFound Custom
+    48 because no TLV was ever initialized. No
+    ZK proof is generated or claimed, no
+    confidential transfer or fee lands, and no
+    pending balance is credited. Modeled
+    precedence; the lookup shard verifies, and
+    proof-extraction refusals pin no error code.
+    Flip model, checker and tests together if
+    the shard proves opposite."""
+    members = [addresses[role] for role in
+               ("member_a", "member_b", "member_c")]
+    a, b, c = members
+    multisig = addresses["multisig"]
+    mint = addresses["mint"]
+    src, dst = addresses["src"], addresses["dst"]
+    mallory = addresses["mallory"]
+    holder = addresses["holder"]
+    mint_key = addresses["mint_key"]
+    freeze_key = addresses["freeze_key"]
+    new_key = addresses["new_key"]
+    payer = addresses["payer"]
+    sysvar = chain.b58decode(INSTRUCTIONS_SYSVAR)
+    token_2022 = behavior.TOKEN_2022_PROGRAM_ID
+    state = {
+        "supply": CONF_ACCT_SRC_AMOUNT
+        + CONF_ACCT_DST_AMOUNT_BEFORE,
+        "src_amount": CONF_ACCT_SRC_AMOUNT,
+        "dst_amount": CONF_ACCT_DST_AMOUNT_BEFORE,
+        "src_state": 1,
+        "src_reallocated": False,
+        "approved": False,
+        "confidential_send_landed": False,
+    }
+    rows = []
+
+    def add(label, instruction, expect_ok, reason,
+            signers, **changes):
+        state.update(changes)
+        rows.append((label, instruction, expect_ok,
+                     reason, signers, dict(state)))
+
+    def realloc(owner, signer_accounts,
+                owner_signer=False):
+        return reallocate_instruction(
+            src, payer, owner, signer_accounts,
+            [CONF_ACCT_EXTENSION_TYPE],
+            owner_signer=owner_signer)
+
+    def send(authority, signer_accounts,
+             destination=None, mint_account=None,
+             proof_account=None, offsets=(1, 2, 3),
+             authority_signer=False):
+        return confidential_send_instruction(
+            src, mint_account or mint,
+            destination or dst,
+            proof_account or sysvar, authority,
+            signer_accounts, offsets=offsets,
+            authority_signer=authority_signer)
+
+    def send_with_fee(authority, signer_accounts,
+                      destination=None,
+                      mint_account=None,
+                      proof_account=None,
+                      offsets=(1, 2, 3, 4, 5),
+                      authority_signer=False):
+        return confidential_send_with_fee_instruction(
+            src, mint_account or mint,
+            destination or dst,
+            proof_account or sysvar, authority,
+            signer_accounts, offsets=offsets,
+            authority_signer=authority_signer)
+
+    threshold = ("below the 2-of-3 threshold, a "
+                 "duplicate, a nonmember, or an "
+                 "unsigned member does not act for "
+                 "the multisig owner")
+    no_proof = ("no valid ZK proof accompanies the "
+                "instruction, and proof extraction "
+                "is modeled before owner, extension "
+                "and frozen checks")
+    unconfigured = ("the reallocated tail carries "
+                    "no ConfidentialTransferAccount "
+                    "TLV, ExtensionNotFound "
+                    "Custom 48")
+    frozen = "the source account is frozen"
+
+    # Reallocate the source for the confidential
+    # tail under the multisig owner; reallocate
+    # expands without writing the TLV header.
+    add("reallocate-one-member",
+        realloc(multisig, [(a, True)]),
+        False, threshold, ("member_a",))
+    add("reallocate-duplicate-member",
+        realloc(multisig, [(a, True), (a, True)]),
+        False, threshold, ("member_a",))
+    add("reallocate-member-and-nonmember",
+        realloc(multisig, [(a, True), (mallory, True)]),
+        False, threshold, ("member_a", "mallory"))
+    add("reallocate-unsigned-beside-one-member",
+        realloc(multisig, [(a, False), (b, True)]),
+        False, threshold, ("member_b",))
+    add("reallocate-wrong-owner",
+        realloc(holder, [], owner_signer=True),
+        False, "the authority account is not the owner",
+        ("holder",))
+    add("reallocate-two-members",
+        realloc(multisig, [(a, True), (b, True)]),
+        True, None, ("member_a", "member_b"),
+        src_reallocated=True)
+    add("reallocate-again-two-members",
+        realloc(multisig, [(b, True), (c, True)]),
+        True, None, ("member_b", "member_c"))
+    # Transfer (7): every signer shape, offset
+    # shape, self-send, wrong mint and non-context
+    # proof account refuse with no valid proof.
+    add("confidential-send-one-member-no-proof",
+        send(multisig, [(a, True)]),
+        False, no_proof, ("member_a",))
+    add("confidential-send-duplicate-member-no-proof",
+        send(multisig, [(a, True), (a, True)]),
+        False, no_proof, ("member_a",))
+    add("confidential-send-member-and-nonmember-no-proof",
+        send(multisig, [(a, True), (mallory, True)]),
+        False, no_proof, ("member_a", "mallory"))
+    add("confidential-send-unsigned-beside-one-no-proof",
+        send(multisig, [(a, False), (b, True)]),
+        False, no_proof, ("member_b",))
+    add("confidential-send-wrong-authority-no-proof",
+        send(holder, [], authority_signer=True),
+        False, no_proof, ("holder",))
+    add("confidential-send-two-members-no-proof",
+        send(multisig, [(a, True), (b, True)]),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-three-members-no-proof",
+        send(multisig,
+             [(a, True), (b, True), (c, True)]),
+        False, no_proof,
+        ("member_a", "member_b", "member_c"))
+    add("confidential-send-offset-zero-sysvar-no-proof",
+        send(multisig, [(a, True), (b, True)],
+             offsets=(0, 0, 0)),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-offset-negative-no-proof",
+        send(multisig, [(a, True), (b, True)],
+             offsets=(-1, -2, -3)),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-offsets-all-one-no-proof",
+        send(multisig, [(a, True), (b, True)],
+             offsets=(1, 1, 1)),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-offsets-reversed-no-proof",
+        send(multisig, [(b, True), (c, True)],
+             offsets=(3, 2, 1)),
+        False, no_proof, ("member_b", "member_c"))
+    add("confidential-send-to-self-two-members-no-proof",
+        send(multisig, [(a, True), (b, True)],
+             destination=src),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-wrong-mint-two-members-no-proof",
+        send(multisig, [(a, True), (c, True)],
+             mint_account=dst),
+        False, no_proof, ("member_a", "member_c"))
+    add("confidential-send-proof-account-dst-no-proof",
+        send(multisig, [(b, True), (c, True)],
+             proof_account=dst),
+        False, no_proof, ("member_b", "member_c"))
+    # TransferWithFee (13): the same shapes; the
+    # mint carries no transfer-fee or confidential
+    # fee extension either, and no fee proof is
+    # present, so nothing lands.
+    add("confidential-send-with-fee-one-member-no-proof",
+        send_with_fee(multisig, [(a, True)]),
+        False, no_proof, ("member_a",))
+    add("confidential-send-with-fee-duplicate-member-no-proof",
+        send_with_fee(multisig, [(a, True), (a, True)]),
+        False, no_proof, ("member_a",))
+    add("confidential-send-with-fee-member-and-nonmember-no-proof",
+        send_with_fee(multisig,
+                      [(a, True), (mallory, True)]),
+        False, no_proof, ("member_a", "mallory"))
+    add("confidential-send-with-fee-unsigned-beside-one-no-proof",
+        send_with_fee(multisig, [(a, False), (b, True)]),
+        False, no_proof, ("member_b",))
+    add("confidential-send-with-fee-wrong-authority-no-proof",
+        send_with_fee(holder, [], authority_signer=True),
+        False, no_proof, ("holder",))
+    add("confidential-send-with-fee-two-members-no-proof",
+        send_with_fee(multisig, [(a, True), (b, True)]),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-with-fee-three-members-no-proof",
+        send_with_fee(multisig,
+                      [(a, True), (b, True), (c, True)]),
+        False, no_proof,
+        ("member_a", "member_b", "member_c"))
+    add("confidential-send-with-fee-offset-zero-sysvar-no-proof",
+        send_with_fee(multisig, [(a, True), (b, True)],
+                      offsets=(0, 0, 0, 0, 0)),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-with-fee-offset-negative-no-proof",
+        send_with_fee(multisig, [(a, True), (b, True)],
+                      offsets=(-1, -2, -3, -4, -5)),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-with-fee-offsets-all-one-no-proof",
+        send_with_fee(multisig, [(a, True), (b, True)],
+                      offsets=(1, 1, 1, 1, 1)),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-with-fee-offsets-reversed-no-proof",
+        send_with_fee(multisig, [(b, True), (c, True)],
+                      offsets=(5, 4, 3, 2, 1)),
+        False, no_proof, ("member_b", "member_c"))
+    add("confidential-send-with-fee-to-self-two-members-no-proof",
+        send_with_fee(multisig, [(a, True), (b, True)],
+                      destination=src),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-with-fee-wrong-mint-two-members-no-proof",
+        send_with_fee(multisig, [(a, True), (c, True)],
+                      mint_account=dst),
+        False, no_proof, ("member_a", "member_c"))
+    add("confidential-send-with-fee-proof-account-dst-no-proof",
+        send_with_fee(multisig, [(b, True), (c, True)],
+                      proof_account=dst),
+        False, no_proof, ("member_b", "member_c"))
+    # Data shapes and the unconfigured approve.
+    add("confidential-send-unknown-subdiscriminant-14",
+        with_instruction_data(
+            send(multisig, [(a, True), (b, True)]),
+            bytes([27, 14])),
+        False, "unknown confidential subdiscriminant",
+        ("member_a", "member_b"))
+    add("confidential-send-unknown-subdiscriminant-99",
+        with_instruction_data(
+            send(multisig, [(b, True), (c, True)]),
+            bytes([27, 99])),
+        False, "unknown confidential subdiscriminant",
+        ("member_b", "member_c"))
+    add("confidential-send-truncated-data-two-members",
+        with_instruction_data(
+            send(multisig, [(a, True), (b, True)]),
+            bytes([27, 7]) + CONF_ACCT_DECRYPTABLE[:8]),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-with-fee-truncated-data-two-members",
+        with_instruction_data(
+            send_with_fee(multisig,
+                          [(b, True), (c, True)]),
+            bytes([27, 13]) + CONF_ACCT_DECRYPTABLE[:8]),
+        False, no_proof, ("member_b", "member_c"))
+    add("confidential-send-trailing-byte-two-members",
+        with_instruction_data(
+            send(multisig, [(a, True), (c, True)]),
+            send(multisig, [(a, True), (c, True)])[2]
+            + bytes([0])),
+        False, no_proof, ("member_a", "member_c"))
+    add("confidential-send-with-fee-trailing-byte-two-members",
+        with_instruction_data(
+            send_with_fee(multisig,
+                          [(b, True), (c, True)]),
+            send_with_fee(multisig,
+                          [(b, True), (c, True)])[2]
+            + bytes([0])),
+        False, no_proof, ("member_b", "member_c"))
+    add("approve-account-unconfigured-by-confidential-authority",
+        approve_confidential_account_instruction(
+            src, mint, new_key, [],
+            authority_signer=True),
+        False, unconfigured, ("new_key",))
+    # Raw movement under the multisig owner still
+    # lands; the public account works.
+    add("transfer-checked-two-members",
+        multisig_transfer_instruction(
+            src, mint, dst, multisig,
+            [(a, True), (b, True)],
+            CONF_ACCT_TRANSFER_AMOUNT, token_2022),
+        True, None, ("member_a", "member_b"),
+        src_amount=state["src_amount"]
+        - CONF_ACCT_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONF_ACCT_TRANSFER_AMOUNT)
+    add("transfer-checked-one-member",
+        multisig_transfer_instruction(
+            src, mint, dst, multisig, [(a, True)],
+            CONF_ACCT_PLAIN_TRANSFER_AMOUNT, token_2022),
+        False, threshold, ("member_a",))
+    add("transfer-plain-two-members",
+        multisig_plain_transfer_instruction(
+            src, dst, multisig, [(b, True), (c, True)],
+            CONF_ACCT_PLAIN_TRANSFER_AMOUNT, token_2022),
+        True, None, ("member_b", "member_c"),
+        src_amount=state["src_amount"]
+        - CONF_ACCT_PLAIN_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONF_ACCT_PLAIN_TRANSFER_AMOUNT)
+    add("mint-to-destination",
+        multisig_mint_instruction(
+            mint, dst, mint_key, [],
+            CONF_ACCT_MINT_AMOUNT, token_2022,
+            authority_signer=True),
+        True, None, ("mint_key",),
+        supply=state["supply"] + CONF_ACCT_MINT_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONF_ACCT_MINT_AMOUNT)
+    add("burn-checked-two-members",
+        multisig_burn_instruction(
+            src, mint, multisig, [(a, True), (b, True)],
+            CONF_ACCT_BURN_AMOUNT, token_2022,
+            checked=True),
+        True, None, ("member_a", "member_b"),
+        supply=state["supply"] - CONF_ACCT_BURN_AMOUNT,
+        src_amount=state["src_amount"]
+        - CONF_ACCT_BURN_AMOUNT)
+    # Freeze gates raw movement until thaw; both
+    # confidential send shapes still refuse with
+    # no valid proof, frozen and after thaw alike.
+    add("freeze-source",
+        multisig_freeze_instruction(
+            src, mint, freeze_key, [], token_2022,
+            authority_signer=True),
+        True, None, ("freeze_key",), src_state=2)
+    add("transfer-checked-frozen-two-members",
+        multisig_transfer_instruction(
+            src, mint, dst, multisig,
+            [(a, True), (b, True)],
+            CONF_ACCT_AFTER_THAW_TRANSFER_AMOUNT,
+            token_2022),
+        False, frozen, ("member_a", "member_b"))
+    add("confidential-send-frozen-two-members-no-proof",
+        send(multisig, [(a, True), (b, True)]),
+        False, no_proof, ("member_a", "member_b"))
+    add("confidential-send-with-fee-frozen-two-members-no-proof",
+        send_with_fee(multisig, [(b, True), (c, True)]),
+        False, no_proof, ("member_b", "member_c"))
+    add("thaw-source",
+        multisig_freeze_instruction(
+            src, mint, freeze_key, [], token_2022,
+            thaw=True, authority_signer=True),
+        True, None, ("freeze_key",), src_state=1)
+    add("transfer-checked-after-thaw-two-members",
+        multisig_transfer_instruction(
+            src, mint, dst, multisig,
+            [(b, True), (c, True)],
+            CONF_ACCT_AFTER_THAW_TRANSFER_AMOUNT,
+            token_2022),
+        True, None, ("member_b", "member_c"),
+        src_amount=state["src_amount"]
+        - CONF_ACCT_AFTER_THAW_TRANSFER_AMOUNT,
+        dst_amount=state["dst_amount"]
+        + CONF_ACCT_AFTER_THAW_TRANSFER_AMOUNT)
+    add("confidential-send-after-thaw-two-members-no-proof",
+        send(multisig, [(a, True), (b, True)]),
+        False, no_proof, ("member_a", "member_b"))
+    return rows
+
+
+
+def _multisig_confidential_send_leg(url, payer):
+    """Confidential send multisig leg on the
+    validator.
+
+    Setup creates a 355-byte 2-of-3 multisig, a
+    235-byte mint whose ConfidentialTransferMint
+    extension names a plain key as confidential
+    authority with auto-approve off and auditor_1
+    set (initialized before InitializeMint2, which
+    names plain mint and freeze authorities), a
+    plain 165-byte source owned by the multisig,
+    and a plain 165-byte destination owned by the
+    holder; the mint key mints the modeled
+    balances in setup. The
+    multisig_confidential_send_cases sequence
+    then runs as signed transactions with the
+    validator payer as fee payer (and reallocate
+    payer) only; bytes and lamports of the
+    multisig, the mint, the source, and the
+    destination are read back after every case
+    and compared to the exact modeled state,
+    refusals included. Transfer (7) and
+    TransferWithFee (13) are modeled refusing at
+    ZK proof extraction with no valid proof
+    present, whatever the signer shape, offsets,
+    destination or mint account named, frozen or
+    not; ApproveAccount refuses ExtensionNotFound
+    Custom 48 because ConfigureAccount never ran
+    and no ConfidentialTransferAccount TLV
+    exists. No ZK proof is generated or claimed,
+    no confidential transfer or fee lands, and
+    no pending balance is credited. Modeled
+    precedence; the lookup shard verifies."""
+    token_key = chain.b58decode(
+        behavior.TOKEN_2022_PROGRAM_ID)
+    system_key = chain.b58decode(SYSTEM_PROGRAM)
+
+    def throwaway(name):
+        return Keypair(hashlib.sha256(
+            f"meridian-multisig-confidential-send-{name}"
+            .encode()).digest())
+
+    member_kps = {role: throwaway(role.replace("_", "-"))
+                  for role in ("member_a", "member_b",
+                               "member_c")}
+    mallory = throwaway("mallory")
+    holder = throwaway("holder")
+    mint_key = throwaway("mint-key")
+    freeze_key = throwaway("freeze-key")
+    new_key = throwaway("new-key")
+    account_kps = {
+        role: throwaway(role.replace("_", "-"))
+        for role in ("multisig", "mint", "src", "dst")}
+    setup = []
+
+    def send_step(step, signers, instructions):
+        sig, status = _send(url, payer, signers,
+                            instructions)
+        setup.append({"step": step, "sig": sig,
+                      "err": status.get("err")})
+        return status.get("err")
+
+    spaces = {"multisig": MULTISIG_LEN,
+              "mint": CONF_ACCT_MINT_LEN,
+              "src": CONF_ACCT_ACCOUNT_LEN,
+              "dst": CONF_ACCT_ACCOUNT_LEN}
+    rents = {}
+    for role, kp in account_kps.items():
+        rent = _rpc(url,
+                    "getMinimumBalanceForRentExemption",
+                    [spaces[role]])
+        rents[role] = rent
+        send_step(f"create-{role}", [payer, kp], [(
+            system_key,
+            [(payer.pubkey, True, True),
+             (kp.pubkey, True, True)],
+            struct.pack("<IQQ", 0, rent, spaces[role])
+            + token_key)])
+    src_rent_reallocated = _rpc(
+        url, "getMinimumBalanceForRentExemption",
+        [CONF_ACCT_SRC_LEN])
+    multisig = account_kps["multisig"].pubkey
+    mint = account_kps["mint"].pubkey
+    src = account_kps["src"].pubkey
+    dst = account_kps["dst"].pubkey
+    members = [member_kps[role].pubkey for role in
+               ("member_a", "member_b", "member_c")]
+    send_step("initialize-multisig", [payer], [
+        initialize_multisig_instruction(
+            multisig, members, MULTISIG_M,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-confidential-transfer",
+              [payer], [
+                  initialize_confidential_transfer_instruction(
+                      mint, new_key.pubkey, False,
+                      CONFIDENTIAL_AUDITOR_1)])
+    send_step("initialize-mint", [payer], [
+        initialize_mint2_instruction(
+            mint, behavior.DECIMALS, mint_key.pubkey,
+            freeze_key.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-src", [payer], [
+        initialize_account3_instruction(
+            src, mint, multisig,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    send_step("initialize-dst", [payer], [
+        initialize_account3_instruction(
+            dst, mint, holder.pubkey,
+            behavior.TOKEN_2022_PROGRAM_ID)])
+    for step, dest, amount in (
+            ("mint-src-amount", src,
+             CONF_ACCT_SRC_AMOUNT),
+            ("mint-dst-amount", dst,
+             CONF_ACCT_DST_AMOUNT_BEFORE)):
+        send_step(step, [payer, mint_key], [
+            multisig_mint_instruction(
+                mint, dest, mint_key.pubkey, [], amount,
+                behavior.TOKEN_2022_PROGRAM_ID,
+                authority_signer=True)])
+
+    pubkeys = {"multisig": multisig,
+               "new_key": new_key.pubkey,
+               "holder": holder.pubkey,
+               "mint_key": mint_key.pubkey,
+               "freeze_key": freeze_key.pubkey}
+
+    def modeled_state(model):
+        return {
+            "multisig": multisig_bytes(MULTISIG_M,
+                                       members),
+            "mint": confidential_account_mint_bytes(
+                model, pubkeys),
+            "src": confidential_account_src_bytes(
+                model, mint, multisig),
+            "dst": behavior.encode_account({
+                "initialized": True, "mint": mint,
+                "owner": holder.pubkey,
+                "amount": model["dst_amount"],
+                "delegate": None, "state": 1,
+                "is_native": None,
+                "delegated_amount": 0,
+                "close_authority": None}),
+        }
+
+    def modeled_lamports(model):
+        out = {role: rents[role] for role in spaces}
+        if model["src_reallocated"]:
+            out["src"] = src_rent_reallocated
+        return out
+
+    watched = {"multisig": multisig, "mint": mint,
+               "src": src, "dst": dst}
+
+    def snapshot():
+        return {role: _read_account(url, pubkey)
+                for role, pubkey in watched.items()}
+
+    addresses = {
+        **watched, "mallory": mallory.pubkey,
+        "holder": holder.pubkey,
+        "mint_key": mint_key.pubkey,
+        "freeze_key": freeze_key.pubkey,
+        "new_key": new_key.pubkey,
+        "payer": payer.pubkey,
+        **{role: kp.pubkey for role, kp in
+           member_kps.items()}}
+    signer_kps = {**member_kps, "mallory": mallory,
+                  "holder": holder, "mint_key": mint_key,
+                  "freeze_key": freeze_key,
+                  "new_key": new_key}
+    cases = multisig_confidential_send_cases(
+        addresses)
+    pre_model = dict(cases[0][5])
+    previous = snapshot()
+    pre_state_match = all(
+        previous[role]
+        == (modeled_lamports(pre_model)[role],
+            modeled_state(pre_model)[role])
+        for role in watched)
+    rows = []
+    final_model = pre_model
+    for label, instruction, expect_ok, reason, signers, \
+            model in cases:
+        sig, status = _send(
+            url, payer,
+            [payer] + [signer_kps[role]
+                       for role in signers],
+            [instruction])
+        err = status.get("err")
+        after = snapshot()
+        expected = modeled_state(model)
+        expected_lamports = modeled_lamports(model)
+        rows.append({
+            "label": label,
+            "expect_ok": expect_ok,
+            "expect_reason": reason,
+            "signers": list(signers),
+            "sig": sig,
+            "err": err,
+            "error_kind": instruction_error_kind(err),
+            "error_code": instruction_error_code(err),
+            "actual_ok": err is None,
+            "unchanged": after == previous,
+            "state_match": all(
+                after[role][1] == expected[role]
+                for role in watched),
+            "lamports_match": all(
+                after[role][0] == expected_lamports[role]
+                for role in watched),
+            "model": model,
+            "evidence": _tx_evidence(url, sig),
+        })
+        previous = after
+        final_model = model
+    final = previous
+    decoded = confidential_account_decode(
+        final["src"][1]) or {}
+    leg = {
+        "note": "pinned Token-2022 bytes preloaded at "
+                "its canonical id, as in the token "
+                "legs; standalone confidential "
+                "send leg, not stacked on the "
+                "sixteen-extension mint. One "
+                "2-of-3 multisig owns the source "
+                "account of a 235-byte mint whose "
+                "ConfidentialTransferMint type 4 "
+                "names a plain key as confidential "
+                "authority with auto-approve off; "
+                "the source reallocates 165 to 465 "
+                "bytes for the "
+                "ConfidentialTransferAccount type "
+                "5 tail space under the multisig "
+                "owner, account type 2 then 299 "
+                "zero bytes, no TLV written, "
+                "because ConfigureAccount never "
+                "runs. Transfer (subdiscriminant "
+                "7) and TransferWithFee (13) are "
+                "modeled refusing at ZK proof "
+                "extraction with no valid proof "
+                "present, whatever the signer "
+                "shape, proof offsets, "
+                "destination or mint account "
+                "named, frozen or not; unknown "
+                "subdiscriminants, truncated data "
+                "and a trailing byte refuse too, "
+                "and ApproveAccount refuses "
+                "ExtensionNotFound Custom 48. No "
+                "ZK proof is generated or "
+                "claimed, no confidential "
+                "transfer or fee lands, and no "
+                "pending balance is credited. "
+                "Raw movement under the multisig "
+                "owner lands, freeze gates "
+                "transfer Custom 17 until thaw. "
+                "The fee payer is a separate key "
+                "and signs no case as a member; "
+                "modeled precedence, lookup "
+                "shard verifies; not an audit",
+        "token_program_id": behavior.TOKEN_2022_PROGRAM_ID,
+        "multisig_len": MULTISIG_LEN,
+        "multisig_m": MULTISIG_M,
+        "multisig_n": len(members),
+        "members": [chain.b58encode(m) for m in members],
+        "multisig_account": chain.b58encode(multisig),
+        "mint": chain.b58encode(mint),
+        "mint_len": CONF_ACCT_MINT_LEN,
+        "src_len_before": CONF_ACCT_ACCOUNT_LEN,
+        "src_len_after": CONF_ACCT_SRC_LEN,
+        "account_len": CONF_ACCT_ACCOUNT_LEN,
+        "extension_type": CONF_ACCT_EXTENSION_TYPE,
+        "extension_len": CONF_ACCT_EXTENSION_LEN,
+        "src": chain.b58encode(src),
+        "dst": chain.b58encode(dst),
+        "src_owner": chain.b58encode(multisig),
+        "dst_owner": chain.b58encode(holder.pubkey),
+        "holder_account": chain.b58encode(holder.pubkey),
+        "confidential_authority_account":
+            chain.b58encode(new_key.pubkey),
+        "freeze_authority_account":
+            chain.b58encode(freeze_key.pubkey),
+        "approved_after": final_model["approved"],
+        "approved_decoded": decoded.get("approved"),
+        "tail_zero_after_approved":
+            decoded.get("tail_zero_after_approved"),
+        "tail_zero_after_reallocate":
+            final["src"][1][165:]
+            == bytes([2]) + bytes(299),
+        "transfer_subdiscriminant":
+            CONF_SEND_TRANSFER_SUBDISCRIMINANT,
+        "transfer_with_fee_subdiscriminant":
+            CONF_SEND_TRANSFER_WITH_FEE_SUBDISCRIMINANT,
+        "extension_not_found_error_code":
+            CONF_CREDITS_EXTENSION_NOT_FOUND_CODE,
+        "confidential_send_landed_after":
+            final_model["confidential_send_landed"],
+        "supply_after": final_model["supply"],
+        "src_amount_after": final_model["src_amount"],
+        "dst_amount_after": final_model["dst_amount"],
+        "src_tail_hex": final["src"][1][165:].hex(),
+        "setup": setup,
+        "pre_state_match": pre_state_match,
+        "cases": rows,
+        "bytes_match": {
+            role: final[role][1]
+            == modeled_state(final_model)[role]
+            for role in watched},
+        "multisig_decoded":
+            multisig_decode(final["multisig"][1]),
+        "mint_decoded": behavior.decode_mint(
+            final["mint"][1]),
+        "src_decoded": behavior.decode_account(
+            final["src"][1]),
+        "dst_decoded": behavior.decode_account(
+            final["dst"][1]),
+    }
+    leg["all_agree"] = bool(
+        all(s["err"] is None for s in setup)
+        and pre_state_match
+        and all(r["actual_ok"] == r["expect_ok"]
+                and r["state_match"]
+                and r["lamports_match"] for r in rows)
+        and all(r["unchanged"] for r in rows
+                if not r["actual_ok"])
+        and all(leg["bytes_match"].values())
+        and final_model["src_reallocated"]
+        and not final_model["approved"]
+        and not final_model[
+            "confidential_send_landed"])
+    return leg
+
 
 
 # --- pinned Token-2022 invalid extension combination leg ---
@@ -97736,6 +98528,14 @@ def run(elf_path=None, cap=1_000_000, settle_to=400_000,
                 multisig_confidential_credits[
                     "preload"] = preload
             if "token_2022_multisig" \
+                    "_confidential_send" \
+                    in selected:
+                multisig_confidential_send = \
+                    _multisig_confidential_send_leg(
+                        url, payer)
+                multisig_confidential_send[
+                    "preload"] = preload
+            if "token_2022_multisig" \
                     "_invalid_extension_combination" \
                     in selected:
                 multisig_invalid_extension_combination = \
@@ -105295,6 +106095,262 @@ True]
 ['member_a', 'member_b'],
 ['freeze_key'],
 ['member_b', 'member_c']])
+
+
+def _multisig_confidential_send_leg_ok(leg):
+    """Main-gate shape for the confidential send
+    multisig leg. Pure. One 2-of-3 multisig owns
+    the source of a 235-byte confidential mint
+    beside a plain confidential authority; the
+    source reallocates 165 to 465 bytes, account
+    type 2 then 299 zero bytes, no
+    ConfidentialTransferAccount TLV, because
+    ConfigureAccount never runs. Transfer (7) and
+    TransferWithFee (13) refuse every signer,
+    offset, destination and mint shape with no
+    valid ZK proof present, frozen or not;
+    unknown subdiscriminants, truncated data and
+    a trailing byte refuse too, and ApproveAccount
+    refuses ExtensionNotFound Custom 48. No ZK
+    success, no confidential transfer or fee
+    lands, no pending balance credited; raw
+    movement lands. Error kinds are pinned only
+    where the modeled precedence fixes them;
+    proof-extraction refusals pin no code."""
+    cases = leg.get("cases") or []
+    members = leg.get("members") or []
+    final_model = (cases[-1].get("model") or {}) if cases \
+        else {}
+    pinned = {
+        'approve-account-unconfigured-by-confidential-authority':
+            ('Custom', 48),
+        'transfer-checked-one-member':
+            ('MissingRequiredSignature', None),
+        'transfer-checked-frozen-two-members':
+            ('Custom', 17),
+    }
+    return bool(
+        leg.get("all_agree")
+        and leg.get("pre_state_match")
+        and leg.get("token_program_id")
+            == behavior.TOKEN_2022_PROGRAM_ID
+        and leg.get("multisig_len") == MULTISIG_LEN
+        and leg.get("multisig_m") == MULTISIG_M
+        and leg.get("multisig_n") == 3
+        and len(members) == 3
+        and len(set(members)) == 3
+        and leg.get("mint_len") == CONF_ACCT_MINT_LEN
+        and leg.get("src_len_before")
+            == CONF_ACCT_ACCOUNT_LEN
+        and leg.get("src_len_after") == CONF_ACCT_SRC_LEN
+        and leg.get("extension_type")
+            == CONF_ACCT_EXTENSION_TYPE
+        and leg.get("extension_len")
+            == CONF_ACCT_EXTENSION_LEN
+        and leg.get("src_owner")
+            == leg.get("multisig_account")
+        and leg.get("dst_owner")
+            == leg.get("holder_account")
+        and leg.get("confidential_authority_account")
+            not in members
+        and leg.get("confidential_authority_account")
+            != leg.get("multisig_account")
+        and leg.get("approved_after") is False
+        and leg.get("approved_decoded") is None
+        and leg.get("tail_zero_after_approved") is None
+        and leg.get("tail_zero_after_reallocate") is True
+        and leg.get("transfer_subdiscriminant")
+            == CONF_SEND_TRANSFER_SUBDISCRIMINANT
+        and leg.get("transfer_with_fee_subdiscriminant")
+            == CONF_SEND_TRANSFER_WITH_FEE_SUBDISCRIMINANT
+        and leg.get("extension_not_found_error_code")
+            == CONF_CREDITS_EXTENSION_NOT_FOUND_CODE
+        and leg.get("confidential_send_landed_after")
+            is False
+        and leg.get("supply_after") == 961353
+        and leg.get("src_amount_after") == 849337
+        and leg.get("dst_amount_after") == 112016
+        and final_model.get("src_reallocated") is True
+        and final_model.get("approved") is False
+        and final_model.get(
+            "confidential_send_landed") is False
+        and all(c.get("state_match")
+                and c.get("lamports_match")
+                for c in cases)
+        and all(c.get("unchanged") for c in cases
+                if not c.get("actual_ok"))
+        and all(
+            (c.get("error_kind"), c.get("error_code"))
+            == pinned[c["label"]]
+            for c in cases if c.get("label") in pinned)
+        and [c.get("label") for c in cases]
+            == [
+'reallocate-one-member',
+ 'reallocate-duplicate-member',
+ 'reallocate-member-and-nonmember',
+ 'reallocate-unsigned-beside-one-member',
+ 'reallocate-wrong-owner',
+ 'reallocate-two-members',
+ 'reallocate-again-two-members',
+ 'confidential-send-one-member-no-proof',
+ 'confidential-send-duplicate-member-no-proof',
+ 'confidential-send-member-and-nonmember-no-proof',
+ 'confidential-send-unsigned-beside-one-no-proof',
+ 'confidential-send-wrong-authority-no-proof',
+ 'confidential-send-two-members-no-proof',
+ 'confidential-send-three-members-no-proof',
+ 'confidential-send-offset-zero-sysvar-no-proof',
+ 'confidential-send-offset-negative-no-proof',
+ 'confidential-send-offsets-all-one-no-proof',
+ 'confidential-send-offsets-reversed-no-proof',
+ 'confidential-send-to-self-two-members-no-proof',
+ 'confidential-send-wrong-mint-two-members-no-proof',
+ 'confidential-send-proof-account-dst-no-proof',
+ 'confidential-send-with-fee-one-member-no-proof',
+ 'confidential-send-with-fee-duplicate-member-no-proof',
+ 'confidential-send-with-fee-member-and-nonmember-no-proof',
+ 'confidential-send-with-fee-unsigned-beside-one-no-proof',
+ 'confidential-send-with-fee-wrong-authority-no-proof',
+ 'confidential-send-with-fee-two-members-no-proof',
+ 'confidential-send-with-fee-three-members-no-proof',
+ 'confidential-send-with-fee-offset-zero-sysvar-no-proof',
+ 'confidential-send-with-fee-offset-negative-no-proof',
+ 'confidential-send-with-fee-offsets-all-one-no-proof',
+ 'confidential-send-with-fee-offsets-reversed-no-proof',
+ 'confidential-send-with-fee-to-self-two-members-no-proof',
+ 'confidential-send-with-fee-wrong-mint-two-members-no-proof',
+ 'confidential-send-with-fee-proof-account-dst-no-proof',
+ 'confidential-send-unknown-subdiscriminant-14',
+ 'confidential-send-unknown-subdiscriminant-99',
+ 'confidential-send-truncated-data-two-members',
+ 'confidential-send-with-fee-truncated-data-two-members',
+ 'confidential-send-trailing-byte-two-members',
+ 'confidential-send-with-fee-trailing-byte-two-members',
+ 'approve-account-unconfigured-by-confidential-authority',
+ 'transfer-checked-two-members',
+ 'transfer-checked-one-member',
+ 'transfer-plain-two-members',
+ 'mint-to-destination',
+ 'burn-checked-two-members',
+ 'freeze-source',
+ 'transfer-checked-frozen-two-members',
+ 'confidential-send-frozen-two-members-no-proof',
+ 'confidential-send-with-fee-frozen-two-members-no-proof',
+ 'thaw-source',
+ 'transfer-checked-after-thaw-two-members',
+ 'confidential-send-after-thaw-two-members-no-proof']
+        and [c.get("actual_ok") for c in cases]
+            == [
+False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ False,
+ True,
+ False,
+ True,
+ True,
+ True,
+ True,
+ False,
+ False,
+ False,
+ True,
+ True,
+ False]
+        and [c.get("signers") for c in cases]
+            == [
+['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_c'],
+ ['member_b', 'member_c'],
+ ['member_a'],
+ ['member_a'],
+ ['member_a', 'mallory'],
+ ['member_b'],
+ ['holder'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_c'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_c'],
+ ['member_b', 'member_c'],
+ ['new_key'],
+ ['member_a', 'member_b'],
+ ['member_a'],
+ ['member_b', 'member_c'],
+ ['mint_key'],
+ ['member_a', 'member_b'],
+ ['freeze_key'],
+ ['member_a', 'member_b'],
+ ['member_a', 'member_b'],
+ ['member_b', 'member_c'],
+ ['freeze_key'],
+ ['member_b', 'member_c'],
+ ['member_a', 'member_b']])
 
 
 def _multisig_invalid_extension_combination_leg_ok(leg):
@@ -117571,6 +118627,12 @@ def _run_ok(out):
                         "token_2022_multisig"
                         "_confidential_credits")
                     or {}),
+        "token_2022_multisig_confidential_send":
+            lambda:
+                _multisig_confidential_send_leg_ok(
+                    out.get(
+                        "token_2022_multisig"
+                        "_confidential_send") or {}),
         "token_2022_multisig_invalid_extension_combination":
             lambda:
                 _multisig_invalid_extension_combination_leg_ok(
