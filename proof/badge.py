@@ -321,6 +321,9 @@ RECEIPTS = {
     "adrena":
         "proof/receipts/"
         "adrena-2027-01-01.json",
+    "exponent-core":
+        "proof/receipts/"
+        "exponent-core-2027-01-02.json",
 }
 
 COLORS = {

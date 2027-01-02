@@ -6112,6 +6112,116 @@ class CheckedInReceipt(unittest.TestCase):
         self.assertEqual(run["halt"], "exit")
         self.assertEqual(run["r0"], 2)
 
+    def test_exponent_core_receipt(self):
+        path = (ROOT / "proof" / "receipts"
+                / "exponent-core-2027-01-02.json")
+        r = json.loads(path.read_text())
+        # Receipt #111. Exponent Core mainnet, ID
+        # reverified at issuance from the
+        # official Exponent docs
+        # (docs.exponent.finance Programs &
+        # Security). Behavior unchecked, not
+        # an audit.
+        self.assertEqual(r["label"], "Exponent Core")
+        self.assertEqual(
+            r["program_id"],
+            "ExponentnaRg3CQbW6dqQNZKXp7gtZ9D"
+            "GMp1cwC4HAS7")
+        self.assertEqual(r["program"]["bytecode_len"],
+                         2023961)
+        self.assertEqual(
+            r["program"]["bytecode_sha256"],
+            "dd2b8426f820ef010b2a27564c89aa38"
+            "a62422183ccb45197b5377d295e8d938")
+        self.assertEqual(r["elf"]["text_len"],
+                         1434520)
+        self.assertEqual(r["program"]["deployed_slot"],
+                         456483984)
+        self.assertEqual(
+            r["program"]["programdata"],
+            "BA7Hr379x6GD59VrFtW7zaYnuY64deZE"
+            "kngHK93qrK7u")
+        self.assertEqual(r["staleness_at_issue"]["status"],
+                         "fresh")
+        self.assertIsNone(r["layout_hash"])
+        self.assertEqual(r["program"]["loader"],
+                         "upgradeable")
+        self.assertTrue(r["program"]["executable"])
+        self.assertIsNone(r.get("behavior"))
+        self.assertTrue(r["not_an_audit"])
+
+    def test_exponent_core_authority_leg(self):
+        path = (ROOT / "proof" / "receipts"
+                / "exponent-core-2027-01-02.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(
+            r["program"]["upgrade_authority"],
+            "2tX7aHkV1r7am6bnTPqQJNBbEkbqDpNW"
+            "HBYPahSQb9TP")
+        cls = r["authority"]["classification"]
+        self.assertEqual(cls["classification"],
+                         "off-curve PDA")
+        self.assertFalse(cls["on_curve"])
+        vb = r["authority"]["verified_build"]
+        self.assertEqual(vb["status"], "present")
+        self.assertEqual(
+            vb["address"],
+            "5fK1unpfoDfegYUT9eYYeLEaAVKpoGWb"
+            "gNwJJnWbrUbw")
+        self.assertEqual(vb["deployed_slot"],
+                         456483984)
+        self.assertEqual(vb["deploy_slot_relation"],
+                         "recorded-before-deployment")
+        self.assertEqual(
+            vb["record"]["git_url"],
+            "https://github.com/exponent-finance/"
+            "exponent-core")
+        self.assertEqual(
+            vb["record"]["recorded_deploy_slot"],
+            419311653)
+
+    def test_exponent_core_metadata_pins(self):
+        path = (ROOT / "proof" / "receipts"
+                / "exponent-core-2027-01-02.json")
+        r = json.loads(path.read_text())
+        pins = r["metadata"]["pins"]
+        self.assertEqual([p["exists"] for p in pins],
+                         [False, False])
+        self.assertEqual([p["seed"] for p in pins],
+                         ["idl", "security"])
+        self.assertEqual(
+            [p["address"] for p in pins],
+            ["82sdqRWiKxE9C12WQLFzFM16NJPntCFk"
+            "gGf5gx6QR6WN",
+             "EPp2nfjp3sBmEhcJqPyrkbtxk3Dknywa"
+            "ad7XhGdk2URj"])
+        self.assertEqual(
+            r["metadata"]["second_read"]["verdict"],
+            "match")
+
+    def test_exponent_core_elf_and_tie(self):
+        path = (ROOT / "proof" / "receipts"
+                / "exponent-core-2027-01-02.json")
+        r = json.loads(path.read_text())
+        self.assertEqual(r["tie"]["pinned"]["verdict"],
+                         "pinned")
+        self.assertEqual(
+            r["tie"]["second_read"]["verdict"], "match")
+        self.assertEqual(
+            r["elf"]["sections"],
+            ["?", ".rodata", ".text", ".shstrtab"])
+        census = r["elf"]["census"]
+        self.assertEqual(census["instructions_counted"],
+                         172650)
+        self.assertEqual(census["instruction_slots"],
+                         179315)
+        self.assertEqual(census["distinct_opcodes"],
+                         61)
+        run = r["elf"]["zeroed_input_run"]
+        self.assertEqual(run["measured_steps"], 34)
+        self.assertEqual(run["halt"], "exit")
+        self.assertEqual(run["r0"], 0)
+
     def test_adrena_receipt(self):
         path = (ROOT / "proof" / "receipts"
                 / "adrena-2027-01-01.json")
