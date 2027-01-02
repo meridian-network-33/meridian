@@ -3579,3 +3579,66 @@ audit. Adrena badge fresh at
 issue.
 Vercel wait git only.
 1887 tests.
+
+## 2027-01-02 iteration 108
+Validator: confidential Transfer
+and TransferWithFee multisig leg,
+54 cases, 2-of-3 multisig source
+reallocated 165 to 465 bytes,
+account type 2 then 299 zero
+bytes, no ConfidentialTransfer
+Account TLV because Configure
+Account never runs. All 28 send
+shapes (subdiscriminants 7 and
+13, previously unexercised)
+refuse with no valid ZK proof
+across signer, offset, self-send,
+wrong-mint, proof-account and
+frozen variants; unknown
+subdiscriminants 14 and 99,
+truncated data and trailing byte
+refuse; ApproveAccount refuses
+ExtensionNotFound Custom 48.
+Raw movement lands, freeze
+Custom 17, thaw. No ZK success,
+no confidential transfer lands,
+no pending balance credited.
+Modeled precedence; lookup shard
+verifies.
+Iter107 CI: tests passed,
+validator core shard failed on
+stale checker signer and CPI
+lists in the mnpcgp leg; modeled
+and actual agreed. Fixed here,
+checker verified against that
+run's actual core output.
+Bridge: Walsh characters in
+BridgeDistance, values plus or
+minus one, product is the xor
+mask character, distinct
+characters orthogonal over the
+four cells, four characters sum
+to four on accept and zero
+elsewhere, flipping a cause
+multiplies by minus one exactly
+when the mask picks it, holds
+165 fails 134 over 299
+executions, census 47.8%,
+equivalence not proved. Walsh
+receipt added to later receipt
+exclusions in all modules.
+Receipt Exponent Core hundred
+and eleventh, official Exponent
+docs reverified at issuance, off
+curve PDA authority, verified
+build record present under the
+current authority but recorded
+before the current deployment so
+it does not cover the current
+bytes, canonical IDL and
+security metadata absent,
+behavior unchecked, fresh, not
+audit. Exponent badge fresh at
+issue.
+Vercel wait git only.
+1902 tests.
