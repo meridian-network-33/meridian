@@ -135,8 +135,9 @@ class TestExportLedger(unittest.TestCase):
         entry["voucher_signature_hex"] = key.sign(msg).hex()
         # Flip one signature byte: the build must refuse to print it.
         bad = dict(entry)
-        bad["voucher_signature_hex"] = (
-            "00" + entry["voucher_signature_hex"][2:])
+        sig = bytearray.fromhex(entry["voucher_signature_hex"])
+        sig[0] ^= 0xFF
+        bad["voucher_signature_hex"] = sig.hex()
         with self.assertRaises(ValueError):
             export_ledger.build([bad])
 
